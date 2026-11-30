@@ -130,6 +130,46 @@ describe('隔离区', () => {
     expect(existsSync(target)).toBe(false)
   })
 
+  it('清单被截断：restore 不会递归删除同会话清单外隔离文件', async () => {
+    const s1 = sandbox.file('quarantine/trunc-a.txt', 'aaa')
+    const s2 = sandbox.file('quarantine/trunc-b.txt', 'bbb')
+    const session = app.ctx.quarantine.beginSession('session-trunc')
+    const r1 = await session.move(s1, 'temp', 3)
+    const r2 = await session.move(s2, 'temp', 3)
+    const dir = path.join(app.ctx.quarantine.directory, 'session-trunc')
+    const manifest = path.join(dir, 'manifest.jsonl')
+    // 模拟截断：只保留第一条记录，第二条成为“清单外文件”
+    writeFileSync(manifest, JSON.stringify(r1) + '\n')
+    const result = await app.ctx.quarantine.restore([r1.id])
+    expect(result.restored).toBe(1)
+    expect((await app.ctx.quarantine.list()).some((item) => item.id === r1.id)).toBe(false)
+    // 会话目录与第二条隔离文件必须保留，不能被整目录递归删除
+    expect(existsSync(path.join(dir, r2.storedName))).toBe(true)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('manifest 被替换成目录时 list/purge 降级而不抛错', async () => {
+    const dir = path.join(app.ctx.quarantine.directory, 'session-broken-manifest')
+    mkdirSync(path.join(dir, 'manifest.jsonl'), { recursive: true })
+    writeFileSync(path.join(dir, 'manifest.jsonl', 'child'), 'x')
+    const list = await app.ctx.quarantine.list()
+    expect(Array.isArray(list)).toBe(true)
+    const removed = await app.ctx.quarantine.purge(['session-broken-manifest/0001_any'])
+    expect(removed).toBe(0)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('清单重复条目：purge 按真实文件数计数，不重复计数', async () => {
+    const source = sandbox.file('quarantine/dup.txt', 'dup')
+    const session = app.ctx.quarantine.beginSession('session-dup')
+    const record = await session.move(source, 'temp', 3)
+    const dir = path.join(app.ctx.quarantine.directory, 'session-dup')
+    const manifest = path.join(dir, 'manifest.jsonl')
+    writeFileSync(manifest, Array.from({ length: 5 }, () => JSON.stringify(record)).join('\n') + '\n')
+    const removed = await app.ctx.quarantine.purge([record.id])
+    expect(removed).toBe(1)
+    rmSync(dir, { recursive: true, force: true })
+  })
   it('清单被篡改：恢复目标必须是绝对路径且不在隔离区内', async () => {
     const source = sandbox.file('quarantine/i.txt', 'i-content')
     const session = app.ctx.quarantine.beginSession('session-9')

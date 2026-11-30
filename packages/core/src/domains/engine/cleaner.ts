@@ -615,7 +615,7 @@ export class CleanerService extends Service implements CleanerLike {
       }
       if (this.cleanController === controller) this.cleanController = undefined
       this.currentSessionId = undefined
-      this.ctx.history.finishSession(sessionId, cleaned)
+      this.ctx.history.finishSession(sessionId, cleaned, controller.signal.aborted ? 'interrupted' : 'done')
     }
   }
 

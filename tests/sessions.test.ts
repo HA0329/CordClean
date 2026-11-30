@@ -22,4 +22,15 @@ describe('清理会话持久化', () => {
       await second.dispose()
     }
   })
+  it('取消的清理会话标记为 interrupted，而不是 done', async () => {
+    const dataDir = path.join(sandbox.dataDir, 'sessions-cancel')
+    const app = await createApp({ dataDir, logger: false, manifest: manifestOf([]) })
+    try {
+      app.ctx.history.beginSession('s-cancel', ['temp'])
+      app.ctx.history.finishSession('s-cancel', 2, 'interrupted')
+      expect(app.ctx.history.sessions()[0]).toMatchObject({ sessionId: 's-cancel', status: 'interrupted', cleaned: 2 })
+    } finally {
+      await app.dispose()
+    }
+  })
 })

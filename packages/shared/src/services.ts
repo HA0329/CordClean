@@ -244,7 +244,7 @@ export interface CleanSessionRecord {
 
 export interface HistoryLike {
   beginSession(sessionId: string, taskIds: string[]): void
-  finishSession(sessionId: string, cleaned: number): void
+  finishSession(sessionId: string, cleaned: number, status?: 'done' | 'interrupted'): void
   sessions(): CleanSessionRecord[]
   append(entry: HistoryEntry): void
   list(limit?: number): HistoryEntry[]

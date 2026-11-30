@@ -128,7 +128,15 @@ export class QuarantineService extends Service implements QuarantineLike {
     const manifest = path.join(dir, MANIFEST)
     if (!existsSync(manifest)) return []
     const records: QuarantineRecord[] = []
-    for (const line of readFileSync(manifest, 'utf8').split('\n')) {
+    let content: string
+    try {
+      content = readFileSync(manifest, 'utf8')
+    } catch (error) {
+      // manifest 被替换成目录/被占用/无权限时 fail-closed：列表降级为空，绝不据此删除
+      this.ctx.logger?.warn?.('隔离区清单不可读，已按空清单降级：%s', errorMessage(error))
+      return []
+    }
+    for (const line of content.split('\n')) {
       const trimmed = line.trim()
       if (!trimmed) continue
       try {
@@ -140,6 +148,26 @@ export class QuarantineService extends Service implements QuarantineLike {
       }
     }
     return records
+  }
+
+  /**
+   * 会话目录里是否存在「清单未列出的文件/子目录」。
+   * 清单可能被截断/篡改；恢复或定点删除后绝不能因为清单为空就递归删整个会话目录，
+   * 否则会连带删除同会话中未入清单的隔离文件（不可恢复的数据丢失，P7-D1）。
+   */
+  private hasUnlistedEntries(dir: string, keep: QuarantineRecord[]): boolean {
+    try {
+      const keepNames = new Set(keep.map((record) => record.storedName))
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === MANIFEST) continue
+        if (keepNames.has(entry.name)) continue
+        return true
+      }
+    } catch {
+      // 读不了目录时按「有清单外内容」处理，宁可不删会话目录
+      return true
+    }
+    return false
   }
 
   private listSessions(): string[] {
@@ -266,9 +294,11 @@ export class QuarantineService extends Service implements QuarantineLike {
         }
       }
       writeFileSync(path.join(dir, MANIFEST), remaining.map((item) => JSON.stringify(item)).join('\n') + (remaining.length ? '\n' : ''), 'utf8')
-      if (!remaining.length) {
-        // 会话已清空：目录删除也经执行器内部通道（quarantine reason 校验前缀）
+      if (!remaining.length && !this.hasUnlistedEntries(dir, remaining)) {
+        // 会话已清空且没有清单外残留：目录删除也经执行器内部通道（quarantine reason 校验前缀）
         await this.ctx.executor.deleteInternal(dir, 'quarantine').catch(() => undefined)
+      } else if (!remaining.length) {
+        this.ctx.logger?.warn?.('隔离会话存在清单外文件，保留目录不递归删除：%s', dir)
       }
     }
     return { restored, failed }
@@ -277,6 +307,7 @@ export class QuarantineService extends Service implements QuarantineLike {
   /** 彻底删除隔离项（不传 ids 表示清空全部） */
   async purge(ids?: string[]): Promise<number> {
     const target = new Set(ids ?? [])
+    const seen = new Set<string>()
     let removed = 0
     for (const session of this.listSessions()) {
       // 会话目录必须落在隔离区根目录内（清单/目录名都可能被篡改）
@@ -297,6 +328,9 @@ export class QuarantineService extends Service implements QuarantineLike {
           this.ctx.logger?.warn?.('隔离区清单中的文件名非法，已丢弃该记录（未执行删除）：%s', String(record.storedName).slice(0, 120))
           continue
         }
+        // 清单可能被篡改出重复条目：removed 按真实目标去重计数，不把一次删除计成多次
+        if (seen.has(storedPath)) continue
+        seen.add(storedPath)
         const deleted = await this.ctx.executor.deleteInternal(storedPath, 'quarantine')
         if (deleted.ok) removed++
         else remaining.push(record)
@@ -308,8 +342,11 @@ export class QuarantineService extends Service implements QuarantineLike {
           'utf8',
         )
       }
-      if (!remaining.length) {
+      if (!remaining.length && !this.hasUnlistedEntries(dir, remaining)) {
         await this.ctx.executor.deleteInternal(dir, 'quarantine').catch(() => undefined)
+      } else if (!remaining.length) {
+        // 清单可能被截断/替换：只要目录里还有清单外文件，一律保留（fail-closed）
+        this.ctx.logger?.warn?.('隔离会话存在清单外文件，保留目录不递归删除：%s', dir)
       }
     }
     return removed

@@ -64,10 +64,10 @@ export class HistoryService extends Service implements HistoryLike {
     this.saveSessions()
   }
 
-  finishSession(sessionId: string, cleaned: number): void {
+  finishSession(sessionId: string, cleaned: number, status: 'done' | 'interrupted' = 'done'): void {
     const session = this.sessionList.find((item) => item.sessionId === sessionId)
     if (!session) return
-    session.status = 'done'
+    session.status = status
     session.finishedAt = Date.now()
     session.cleaned = cleaned
     this.saveSessions()
