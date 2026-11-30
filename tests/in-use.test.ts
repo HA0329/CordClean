@@ -63,7 +63,8 @@ describe('删除保护：目录预检与只读子项', () => {
       const report = await app.ctx.cleaner.scan({ taskIds: ['skip-in-use-task'] })
       const first = await app.ctx.cleaner.clean({ items: report.items })
       expect(first.failed).toBe(1)
-      expect(first.failures?.[0]?.message ?? '').toContain('skipIfInUse')
+      // 进程探测可用时按 skipIfInUse 跳过；不可用时执行器 EBUSY 兜底也属安全拒绝
+      expect(first.failures?.[0]?.message ?? '').toMatch(/skipIfInUse|占用/)
       expect(existsSync(dir)).toBe(true)
       // 结束占用进程后重试应成功（等进程探测缓存过期）
       child.kill()

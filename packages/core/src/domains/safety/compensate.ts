@@ -375,15 +375,15 @@ export class CompensateService extends Service {
 
 /** 运行中的进程（executable/commandline）；失败返回空数组，尽力探测不阻塞主流程 */
 interface RunningProcInfo { exe: string; cmd: string }
-let processCache: { at: number; items: RunningProcInfo[] } | undefined
-async function runningProcesses(): Promise<RunningProcInfo[]> {
+let processCache: { at: number; items: RunningProcInfo[] | null } | undefined
+async function runningProcesses(): Promise<RunningProcInfo[] | null> {
   const now = Date.now()
   if (processCache && now - processCache.at < 1500) return processCache.items
   const result = await powershell(
     "Get-CimInstance Win32_Process | Select-Object ExecutablePath,CommandLine | ConvertTo-Json -Compress",
     { timeout: 4000, maxBuffer: 8 * 1024 * 1024 },
   )
-  if (!result.ok || !result.stdout.trim()) return (processCache = { at: now, items: [] }).items
+  if (!result.ok || !result.stdout.trim()) return (processCache = { at: now, items: null }).items
   try {
     const parsed = JSON.parse(result.stdout)
     const list = Array.isArray(parsed) ? parsed : [parsed]
@@ -403,7 +403,10 @@ function normalizeForMatch(value: string): string {
 async function isProcessUsing(target: string): Promise<boolean> {
   const needle = normalizeForMatch(target)
   if (!needle) return false
-  for (const proc of await runningProcesses()) {
+  const processes = await runningProcesses()
+  // 进程探测不可用（PowerShell/WMI 失败、输出异常）时按“可能占用”处理：skipIfInUse 宁可漏清不可误删
+  if (!processes) return true
+  for (const proc of processes) {
     const exe = normalizeForMatch(proc.exe)
     if (exe && (exe === needle || exe.startsWith(needle + '\\'))) return true
     const cmd = normalizeForMatch(proc.cmd)
