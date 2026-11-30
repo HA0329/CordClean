@@ -223,7 +223,11 @@ async function scanRule(
   const drafts: DraftWithRule[] = []
   const push = (draft: CleanItemDraft) => {
     if (drafts.length >= options.maxItems) return
-    drafts.push({ rule, draft })
+    // 把规则级 skipIfInUse 透传到清理项 meta，供补偿链在删除前做进程占用检查
+    const next = target.skipIfInUse
+      ? { ...draft, meta: { ...(draft.meta ?? {}), skipIfInUse: true } }
+      : draft
+    drafts.push({ rule, draft: next })
   }
 
   if (target.type === 'clear_dir' || target.type === 'delete_dir') {

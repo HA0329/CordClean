@@ -14,7 +14,7 @@ import { lstat, open, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { Service, type Context } from 'cordis'
 import type { CleanItem, CleanMode } from '@cordclean/shared'
-import { canonicalizePath, findLinkAncestor, normalizePath } from '@cordclean/utils'
+import { canonicalizePath, findLinkAncestor, normalizePath, powershell } from '@cordclean/utils'
 import type { PathPolicyLike } from '@cordclean/shared'
 
 export type RejectReason =
@@ -207,6 +207,12 @@ export class CompensateService extends Service {
         }
       }
 
+      // ④b 规则级 skipIfInUse：目标目录/缓存被运行中进程使用（可执行文件/命令行位于目标内）时跳过
+      if (item.meta?.skipIfInUse === true && (await isProcessUsing(canonical))) {
+        reject(item, 'in-use', '目标正被运行中的程序使用，已跳过（规则要求 skipIfInUse）')
+        continue
+      }
+
       // ④ 条件：文件被占用时跳过（尽力探测，删除失败仍会单独归类）
       if (item.kind === 'file' && (await isFileBusy(canonical))) {
         reject(item, 'in-use', '文件正被其它程序占用')
@@ -367,6 +373,44 @@ export class CompensateService extends Service {
   }
 }
 
+/** 运行中的进程（executable/commandline）；失败返回空数组，尽力探测不阻塞主流程 */
+interface RunningProcInfo { exe: string; cmd: string }
+let processCache: { at: number; items: RunningProcInfo[] } | undefined
+async function runningProcesses(): Promise<RunningProcInfo[]> {
+  const now = Date.now()
+  if (processCache && now - processCache.at < 1500) return processCache.items
+  const result = await powershell(
+    "Get-CimInstance Win32_Process | Select-Object ExecutablePath,CommandLine | ConvertTo-Json -Compress",
+    { timeout: 4000, maxBuffer: 8 * 1024 * 1024 },
+  )
+  if (!result.ok || !result.stdout.trim()) return (processCache = { at: now, items: [] }).items
+  try {
+    const parsed = JSON.parse(result.stdout)
+    const list = Array.isArray(parsed) ? parsed : [parsed]
+    const items = list.map((entry: any) => ({ exe: String(entry?.ExecutablePath ?? ''), cmd: String(entry?.CommandLine ?? '') }))
+    processCache = { at: now, items }
+    return items
+  } catch {
+    return (processCache = { at: now, items: [] }).items
+  }
+}
+
+function normalizeForMatch(value: string): string {
+  return value.replace(/\//g, '\\').toLowerCase().replace(/\\+$/, '')
+}
+
+/** 是否有运行中进程的可执行文件或命令行位于目标路径内（目录/文件） */
+async function isProcessUsing(target: string): Promise<boolean> {
+  const needle = normalizeForMatch(target)
+  if (!needle) return false
+  for (const proc of await runningProcesses()) {
+    const exe = normalizeForMatch(proc.exe)
+    if (exe && (exe === needle || exe.startsWith(needle + '\\'))) return true
+    const cmd = normalizeForMatch(proc.cmd)
+    if (cmd && cmd.includes(needle)) return true
+  }
+  return false
+}
 /** 路径本身是否为符号链接/联接点（不存在或权限不足时返回 false） */
 async function isLinkPath(target: string): Promise<boolean> {
   try {
