@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -32,14 +32,14 @@ const DEP_CODE = NO_DEPS_CODE.replace('workshop-e2e', 'workshop-dep').replace(
   "setup(ctx) {\n    const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)\n    if (!isNumber(1)) throw new Error('demo')",
 )
 
-async function makeHandlers(name: string) {
+async function makeHandlers(name: string, version = 'test') {
   const dataDir = path.join(tempRoot, name)
   mkdirSync(dataDir, { recursive: true })
   const app = await createApp({ dataDir, logger: false, manifest: [] as any })
   const handlers = createHandlers({
     ctx: app.ctx,
     dataDir,
-    version: 'test',
+    version,
     bootMs: 0,
     shell: {
       electron: false,
@@ -107,6 +107,55 @@ describe('插件工坊安装 API 与残留清理', () => {
     }
   })
 
+  it('v2 包重复安装失败不残留 .staging，且重启后仍为空', async () => {
+    const { app, dataDir, handlers } = await makeHandlers('staging-clean', '0.6.15')
+    const code = `export const name = 'stage-demo'
+export const inject = ['cleaner']
+export function apply(ctx) {
+  ctx.effect(() => ctx.cleaner.define({
+    id: 'stage-demo-task',
+    name: 'staging demo',
+    category: 'system',
+    risk: 'safe',
+    targets: [],
+    scan(scan) { scan.emit({ path: 'C:/cordclean-test/stage.log', size: 1 }) },
+  }))
+}
+`
+    const manifest: any = {
+      apiVersion: 2, id: 'stage-demo', name: 'stage-demo', version: '1.0.0', kind: 'cleaner',
+      engines: { cordclean: '>=0.5.0 <1.0.0' }, entry: 'index.mjs',
+      client: { mode: 'declarative' },
+      permissions: { services: ['cleaner'], fsRoots: [], network: false, subprocess: false },
+      inject: [], contributes: {},
+    }
+    const stagingDir = path.join(dataDir, 'plugins', '.staging')
+    const stagedCount = () => (existsSync(stagingDir) ? readdirSync(stagingDir).length : 0)
+    try {
+      const first = await handlers['ai/plugin/install']({
+        name: 'stage-demo', code, dependencies: {}, format: 'package', manifest,
+        files: [{ path: 'index.mjs', content: code }], acknowledgePermissions: true,
+      })
+      expect(first.id).toBe('external:stage-demo')
+      await expect(
+        handlers['ai/plugin/install']({
+          name: 'stage-demo', code, dependencies: {}, format: 'package', manifest,
+          files: [{ path: 'index.mjs', content: code }], acknowledgePermissions: true,
+        }),
+      ).rejects.toThrow(/已安装/)
+      expect(stagedCount()).toBe(0)
+      expect(app.ctx.plugins.list().some((item) => item.id === 'external:stage-demo')).toBe(true)
+    } finally {
+      await app.dispose()
+    }
+    const app2 = await createApp({ dataDir, logger: false, manifest: [] as any })
+    try {
+      expect(stagedCount()).toBe(0)
+      expect(app2.ctx.plugins.list().some((item) => item.id === 'external:stage-demo')).toBe(true)
+    } finally {
+      await app2.dispose()
+    }
+  })
   it('安装后重启仍能自动加载（持久化 externalPath）', async () => {
     const { app, dataDir, handlers } = await makeHandlers('persist')
     let file = ''

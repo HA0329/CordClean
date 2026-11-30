@@ -214,7 +214,7 @@ export function defaultConfigOf(plugin: any): Record<string, any> {
 }
 
 export class PluginManagerService extends Service implements PluginManagerLike {
-  static inject = ['cleaner', 'settings', 'ui', 'window']
+  static inject = ['cleaner', 'settings', 'ui', 'window', 'executor']
 
   private records = new Map<string, RuntimeRecord>()
   private readonly appVersion: string
