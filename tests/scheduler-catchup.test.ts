@@ -200,6 +200,23 @@ describe('interval 到期判定', () => {
 /* 三、启动补跑与去重                                                  */
 /* ------------------------------------------------------------------ */
 
+describe('配置校验（NaN/越界收敛）', () => {
+  it('NaN 计划值不会落成 null，按有限数值收敛', () => {
+    const parsed: any = (schedulerPlugin as any).Config({
+      plans: [{ id: 'plan-nan', name: 'NaN plan', everyMinutes: Number.NaN, atHour: Number.NaN, atMinute: Number.NaN }],
+      everyMinutes: Number.NaN,
+      atHour: Number.NaN,
+      atMinute: Number.NaN,
+    })
+    expect(Number.isFinite(parsed.everyMinutes)).toBe(true)
+    expect(Number.isFinite(parsed.atHour)).toBe(true)
+    expect(Number.isFinite(parsed.atMinute)).toBe(true)
+    expect(Number.isFinite(parsed.plans[0].everyMinutes)).toBe(true)
+    expect(Number.isFinite(parsed.plans[0].atHour)).toBe(true)
+    expect(Number.isFinite(parsed.plans[0].atMinute)).toBe(true)
+  })
+})
+
 describe('启动补跑', () => {
   it('错过的 daily/interval 会进入补跑清单，并标记 catchup', () => {
     const now = at(5, 20, 9, 0)

@@ -175,6 +175,7 @@ export class SettingsService extends Service implements SettingsLike {
     settings.scan.maxEntriesPerTask = clamp(settings.scan.maxEntriesPerTask, 1000, 5_000_000, 400000)
     settings.scan.largeFileThreshold = clamp(settings.scan.largeFileThreshold, 1024 ** 2, 1024 ** 4, 100 * 1024 ** 2)
     settings.scan.duplicateMinSize = clamp(settings.scan.duplicateMinSize, 1024, 1024 ** 3, 1024 ** 2)
+    settings.scan.duplicateMaxCandidates = clamp(settings.scan.duplicateMaxCandidates, 1, 1_000_000, 4000)
     settings.quarantine.maxBytes = clamp(settings.quarantine.maxBytes, 0, 1024 ** 5, 2 * 1024 ** 3)
     settings.quarantine.maxFiles = clamp(settings.quarantine.maxFiles, 0, 1_000_000, 20000)
     settings.quarantine.retentionDays = clamp(settings.quarantine.retentionDays, 0, 3650, 0)
@@ -189,8 +190,8 @@ export class SettingsService extends Service implements SettingsLike {
     clean.highRiskQuarantine = clean.highRiskQuarantine !== false
     clean.quarantineFallback = clean.quarantineFallback === true
     if (!clean.budget || typeof clean.budget !== 'object') clean.budget = { maxFiles: 50_000, maxBytes: 20 * 1024 * 1024 * 1024 }
-    clean.budget.maxFiles = Math.max(1, Number(clean.budget.maxFiles) || 50_000)
-    clean.budget.maxBytes = Math.max(1, Number(clean.budget.maxBytes) || 20 * 1024 * 1024 * 1024)
+    clean.budget.maxFiles = clamp(clean.budget.maxFiles, 1, 1_000_000, 50_000)
+    clean.budget.maxBytes = clamp(clean.budget.maxBytes, 1, 1024 ** 5, 20 * 1024 ** 3)
     if (!settings.privacy || typeof settings.privacy !== 'object') settings.privacy = { onlineAi: true }
     settings.privacy.onlineAi = settings.privacy.onlineAi !== false
     if (!settings.ui || typeof settings.ui !== 'object') settings.ui = { theme: 'dark', lastPage: 'overview', editorCommand: '' }

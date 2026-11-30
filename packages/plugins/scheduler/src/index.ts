@@ -54,14 +54,21 @@ export interface SchedulerConfig {
   atMinute: number
 }
 
+const finiteNumber = (min: number, max: number, fallback: number) =>
+  Schema.transform(Schema.number().min(min).max(max).default(fallback), (value: unknown) => {
+    const num = Number(value)
+    if (!Number.isFinite(num)) return fallback
+    return Math.min(max, Math.max(min, Math.round(num)))
+  })
+
 const PlanSchema = Schema.object({
   id: Schema.string().required(),
   name: Schema.string().default('定时任务'),
   enabled: Schema.boolean().default(true),
   daily: Schema.boolean().default(false),
-  everyMinutes: Schema.number().min(15).max(24 * 60).default(120),
-  atHour: Schema.number().min(0).max(23).default(3),
-  atMinute: Schema.number().min(0).max(59).default(0),
+  everyMinutes: finiteNumber(15, 24 * 60, 120),
+  atHour: finiteNumber(0, 23, 3),
+  atMinute: finiteNumber(0, 59, 0),
   taskIds: Schema.array(Schema.string()).default([]),
   mode: Schema.union(['scan', 'clean']).default('scan'),
   authorizedHash: Schema.string().default(''),
@@ -70,13 +77,13 @@ const PlanSchema = Schema.object({
 export const Config: Schema<SchedulerConfig> = Schema.object({
   plans: Schema.array(PlanSchema).default([]),
   enabled: Schema.boolean().default(false),
-  everyMinutes: Schema.number().min(15).max(24 * 60).default(120),
+  everyMinutes: finiteNumber(15, 24 * 60, 120),
   taskIds: Schema.array(Schema.string()).default([]),
   mode: Schema.union(['scan', 'clean']).default('scan'),
   authorizedHash: Schema.string().default(''),
   daily: Schema.boolean().default(false),
-  atHour: Schema.number().min(0).max(23).default(3),
-  atMinute: Schema.number().min(0).max(59).default(0),
+  atHour: finiteNumber(0, 23, 3),
+  atMinute: finiteNumber(0, 59, 0),
 })
 
 /**

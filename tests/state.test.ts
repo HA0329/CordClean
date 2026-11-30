@@ -44,6 +44,12 @@ describe('设置服务', () => {
       expect(app.ctx.settings.get().scan.concurrency).toBe(1)
       app.ctx.settings.set('scan.maxDepth', 100000)
       expect(app.ctx.settings.get().scan.maxDepth).toBe(128)
+      app.ctx.settings.set('scan.duplicateMaxCandidates', 1e18)
+      expect(app.ctx.settings.get().scan.duplicateMaxCandidates).toBe(1_000_000)
+      app.ctx.settings.set('clean.budget.maxFiles', 1e18)
+      app.ctx.settings.set('clean.budget.maxBytes', 1e18)
+      expect(app.ctx.settings.get().clean.budget.maxFiles).toBe(1_000_000)
+      expect(app.ctx.settings.get().clean.budget.maxBytes).toBe(1024 ** 5)
     } finally {
       await app.dispose()
     }
