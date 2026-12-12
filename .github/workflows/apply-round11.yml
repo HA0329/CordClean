@@ -1,4 +1,4 @@
-name: Apply round11 patch
+name: Apply round11 tree
 
 on:
   push:
@@ -15,15 +15,16 @@ jobs:
         with:
           ref: fix/quality-hardening-round11
           fetch-depth: 0
-      - name: Apply patch
+      - name: Apply archive
         run: |
-          curl -fsSL https://aka.doubaocdn.com/s/sCBi8MJBxX -o /tmp/round11.patch
+          curl -fsSL https://aka.doubaocdn.com/s/4DySGaMoeo -o /tmp/round11.tar.gz
+          tar -xzf /tmp/round11.tar.gz
+      - name: Remove temporary workflow
+        run: git rm .github/workflows/apply-round11.yml
+      - name: Commit and push
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git am --3way /tmp/round11.patch
-      - name: Remove temporary workflow
-        run: |
-          git rm .github/workflows/apply-round11.yml
-          git commit -m "chore: remove temporary round11 apply workflow"
-      - name: Push branch
-        run: git push origin HEAD:fix/quality-hardening-round11
+          git add -A
+          git commit -m "feat: 移植质量强化第二轮并保留 v0.6.16 安全修复"
+          git push origin HEAD:fix/quality-hardening-round11
