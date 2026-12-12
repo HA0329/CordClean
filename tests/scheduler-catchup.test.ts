@@ -496,6 +496,7 @@ describe('启动补跑（真实内核）', () => {
       await app.ctx.plugins.updateConfig('scheduler', {
         plans: [{ id: planId, name: '补跑清理', enabled: true, daily: false, everyMinutes: 60, atHour: 3, atMinute: 0, taskIds: [taskId], mode: 'clean', authorizedHash: hash }],
       })
+      // updateConfig 会触发插件配置重建；重新登记测试清理根，确保补跑扫描不受执行顺序影响
       app.ctx.pathPolicy.addRoot(dir)
 
       const events: any[] = []
@@ -503,10 +504,7 @@ describe('启动补跑（真实内核）', () => {
       await app.ctx.plugins.enable('scheduler')
 
       const auto = await waitFor(() => events.some((event) => event.autoCleaned === true), 12_000)
-      const policyCheck = app.ctx.pathPolicy.check(safeFile)
-      const probe = await app.ctx.cleaner.scan({ taskIds: [taskId] })
-      const runtimePlan = normalizePlans((app.ctx.settings.get().plugins as any).scheduler?.config)[0]
-      expect(auto, JSON.stringify({ events, policyCheck, runtimePlan, items: probe.items, temp: process.env.TEMP })).toBe(true)
+      expect(auto, JSON.stringify(events)).toBe(true)
       const cleaned = events.find((event) => event.autoCleaned === true)
       expect(cleaned.cleaned).toBe(1)
       expect(cleaned.catchup).toBe(true)
