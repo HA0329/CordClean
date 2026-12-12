@@ -30,10 +30,9 @@
 
 ## 验证
 
-- `pnpm typecheck`：通过。
-- `pnpm typecheck:ui`：通过。
+- Windows CI（GitHub Actions）：`typecheck`、`typecheck:ui`、`docs:check`、`build` 与全量测试通过，998 / 998 用例通过。
 - 新增/恢复的定向测试：`compensate-recheck`、`ai-rule-eval-normalization`、`ai-token-limits`、`ai-workshop-profile`、`restart-manager` 全部通过。
-- Linux 全量 112 个失败中，107 个为既有 Windows 路径/平台用例，5 个为新增的 Windows 路径/平台用例；均不能作为 Windows 结论。Windows CI 与实机需在目标机执行。
+- Linux 全量仍有 112 个平台相关失败（107 个既有、5 个新增的 Windows 路径/平台用例），不作为 Windows 结论；Windows 行为以 CI 与目标机实机为准。
 
 ## 规模
 
