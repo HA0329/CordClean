@@ -17,7 +17,7 @@
   回退启发式，不再静默变成“0 条建议”；数值/路径/数组字段增加边界；
 - AI 工坊修正流式进度 `elapsedMs`（原实现误用 Unix 时间戳），取消/新生成不再多发 cancelled；
 - 设置数值上限与 scheduler NaN 计划收敛；v2 插件失败安装清理 staging；
-- 规模：12 插件 / 38 任务 / 73 RPC / **109 测试文件 / 959 用例** / 395 规则；
+- 规模：12 插件 / 38 任务 / 73 RPC / **109 测试文件 / 961 用例** / 395 规则；
 - 验证：`pnpm typecheck`、`pnpm typecheck:ui`、定向单测通过；Windows 全量与实机由 CI/目标机执行；
 - 详细说明：[docs/release-notes-v0.6.16.md](docs/release-notes-v0.6.16.md)。
 
