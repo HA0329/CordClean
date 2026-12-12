@@ -328,7 +328,8 @@ export async function clearDirectoryWithRestartManager(
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
         if (code === 'ENOTEMPTY' || code === 'EEXIST') {
-          outcome.failed.push(directory.path)
+          // 目录里仍留有 busy/unknown 或签发后新增的子项：保留目录本身，
+          // 由调用方按 skipped/failed 明细决定整项状态；不能把“保留”误报成删除失败。
           outcome.children.push({ path: directory.path, kind: 'directory', status: 'directory-not-empty', bytes: 0, reason: '目录仍包含被跳过的项目或签发后新建的内容' })
         } else if (code !== 'ENOENT') {
           outcome.failed.push(directory.path)

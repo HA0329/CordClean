@@ -34,6 +34,8 @@ const item: CleanTicketItem = {
   mode: 'delete',
   taskId: 'recheck-task',
   skipIfInUse: true,
+  // Windows 目录票据要求签发时的子项清单；空目录用空数组表示“无子项”。
+  children: [],
 }
 
 describe('执行前占用复核', () => {

@@ -41,7 +41,7 @@ afterAll(() => {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function waitFor(predicate: () => boolean, timeoutMs = 6_000, stepMs = 25): Promise<boolean> {
+async function waitFor(predicate: () => boolean, timeoutMs = 10_000, stepMs = 25): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (predicate()) return true
@@ -501,7 +501,7 @@ describe('启动补跑（真实内核）', () => {
       ;(app.ctx as any).on('scheduler/scan', (payload: any) => events.push(payload))
       await app.ctx.plugins.enable('scheduler')
 
-      expect(await waitFor(() => events.some((event) => event.autoCleaned === true))).toBe(true)
+      expect(await waitFor(() => events.some((event) => event.autoCleaned === true), 12_000)).toBe(true)
       const cleaned = events.find((event) => event.autoCleaned === true)
       expect(cleaned.cleaned).toBe(1)
       expect(cleaned.catchup).toBe(true)

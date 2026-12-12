@@ -364,9 +364,9 @@ export class CompensateService extends Service {
 
       const action: 'delete' | 'clear' | 'compact' = clear ? 'clear' : (item.meta as any)?.action === 'compact' ? 'compact' : 'delete'
       let children: CleanTicketChild[] | undefined
-      // 目录永久删除或 clear 都按签发时清单逐项授权；clear 也必须带清单，
-      // 否则 Windows 执行器会因 manifest 为空而静默跳过所有子项。
-      if (item.kind === 'directory' && (mode === 'delete' || clear)) {
+      // 目录永久删除或 clear 都按签发时清单逐项授权；仅 Windows 执行器使用该清单，
+      // 且 clear 也必须带清单，否则 Windows 执行器会因 manifest 为空而静默跳过所有子项。
+      if (process.platform === 'win32' && item.kind === 'directory' && (mode === 'delete' || clear)) {
         const manifest = await buildDirectoryTicketChildren(canonical, request.signal)
         if (!manifest.children) {
           reject(item, 'changed', manifest.error ?? '无法建立完整子项授权')

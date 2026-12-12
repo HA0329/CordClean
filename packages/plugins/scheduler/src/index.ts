@@ -209,12 +209,9 @@ export default defineCleanerPlugin<SchedulerConfig>({
       ctx.settings.set('scheduler.lastRuns', next)
     }
 
-    // 插件启用时立即清理已删除计划的历史运行时间；不改变任何有效计划的触发时间。
-    const compactedRuns = readLastRuns()
-    const storedRuns = ctx.settings.get().scheduler?.lastRuns ?? {}
-    if (JSON.stringify(compactedRuns) !== JSON.stringify(storedRuns)) {
-      ctx.settings.set('scheduler.lastRuns', compactedRuns)
-    }
+    // lastRuns 的清理放在读取时做（readLastRuns）和写回时做（markRun），
+    // 不要在本插件 apply 阶段直接 set：此时 settings/plans 可能尚未完成加载，
+    // 会把合法的 lastRuns 覆盖成空对象，导致启动补跑丢失。
 
     /**
      * 发出 scheduler/scan 事件：保留原有 payload 字段，额外补上

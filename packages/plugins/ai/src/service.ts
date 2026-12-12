@@ -607,7 +607,12 @@ export class AiService extends Service implements AiLike {
     this.throwIfAborted(signal)
     const info = await this.ctx.system.info()
     this.throwIfAborted(signal)
-    const hotspots = (await this.ctx.system.hotspots(signal)).filter((item) => item.label !== '下载目录')
+    const hotspots = (await this.ctx.system.hotspots(signal).catch((error: unknown) => {
+      // system.hotspots 在取消时抛的是普通 Error（“热点采集已取消”），
+      // 这里统一映射成稳定的 CANCELLED，调用方才能按取消而不是失败处理。
+      if (signal?.aborted) throw new AiError('请求已取消', 'CANCELLED')
+      throw error
+    })).filter((item) => item.label !== '下载目录')
     this.throwIfAborted(signal)
     let scan = this.ctx.cleaner.lastScan()
     if (!scan) {
