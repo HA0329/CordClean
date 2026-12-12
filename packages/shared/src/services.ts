@@ -560,10 +560,21 @@ export interface RecycleLike {
   }>
 }
 
+/** 进程探测结果（executable / command line）；null 表示探测不可用 */
+export interface RunningProcessInfo {
+  exe: string
+  cmd: string
+}
+
 /** 补偿链能力（`ctx.compensate`） */
 export interface CompensateLike {
   issue(request: { items: CleanItem[]; mode: CleanMode; signal?: AbortSignal }): Promise<any>
-  recheck(item: any): Promise<{ itemId: string; path: string; reason: string; message: string } | undefined>
+  /** 取一次进程快照，供执行器在一轮清理中复用；探测不可用返回 null */
+  snapshotProcesses(): Promise<RunningProcessInfo[] | null>
+  recheck(
+    item: any,
+    processes?: RunningProcessInfo[] | null,
+  ): Promise<{ itemId: string; path: string; reason: string; message: string } | undefined>
   /**
    * 消费一次性令牌：执行器在真正删除前同步调用。
    * 过期（`TICKET_TTL_MS`）或重复消费（重放）必须拒绝。

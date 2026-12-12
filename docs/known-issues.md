@@ -22,3 +22,25 @@
 后续提交改用带超时写法并逐次网页核对。
 
 > 该问题只影响本机推送通道，不影响应用运行与 GitHub Actions。
+
+## 2026-12-12：`skipIfInUse` 依赖 PowerShell/WMI
+
+**现象**：规则级占用检查通过 `powershell.exe` 的 `Get-CimInstance Win32_Process` 获取进程列表。PowerShell 被组策略禁用、WMI 服务损坏或命令超时时，探测结果为 `unknown`。
+
+**当前处置**：
+- `unknown` 按“可能占用”保守跳过，清理结果文案写“无法确认占用”，不把未知状态当成空闲；
+- 执行器一次快照（2s TTL）复用，避免逐项拉起 PowerShell；不会因为探测失败无限重试；
+- 若整批 `skipIfInUse` 项都被跳过，先检查 PowerShell/WMI 是否可用，再决定是否临时关闭对应规则。
+
+**限制**：当前只匹配进程 executable / command line，不做文件句柄级占用检测；Windows Restart Manager 仍未实现。
+
+## 2026-12-12：`pnpm facts` 的用例数在 Linux/Windows 上相差 2
+
+**现象**：Linux 上 `vitest list` 收集到 959 条，Windows 目标机/CI 为 961 条；Linux 全量运行的实际总数也是 961（2 条仅 Windows 执行的条件用例被跳过）。
+
+**当前口径**：
+- 论文、README 与项目事实表统一写 **961**（Windows 目标机口径）；
+- 本地 Linux 仅做代码与类型检查，不用 `vitest list` 的结果改写事实表；`pnpm facts` 在 Linux 上会生成 959，属预期平台差异，不要据此改文档；
+- `docs:check` 以提交的事实表为准，CI 在 Windows 上重新生成后校验。
+
+**影响**：无功能影响；仅涉及文档计数与本地生成脚本的平台差异。

@@ -140,7 +140,7 @@ requireText(pkg.description ?? '', '基于 Cordis 插件架构的 Windows 安全
 
 if (failures.length) {
   console.error('\n文档口径检查失败：')
-  for (const failure of failures) console.error('  - ' + failure)
+  for (const failure of failures) console.error('::error::' + failure)
   console.error(`\n共检查 ${checked.length} 个文件；请先运行 pnpm facts，再按 docs/project-facts.md 修改文档。`)
   process.exit(1)
 }

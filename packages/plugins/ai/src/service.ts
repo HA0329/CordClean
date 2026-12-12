@@ -107,7 +107,7 @@ export function normalizeSuggestions(raw: unknown): AiSuggestion[] {
     targets: Array.isArray(item?.targets)
       ? item.targets.slice(0, 6).map((target: unknown) => String(target).slice(0, 60))
       : [],
-    estimatedBytes: Math.max(0, Math.trunc(Number(item?.estimatedBytes) || 0)),
+    estimatedBytes: Math.trunc(clampNumber(item?.estimatedBytes, 0, Number.MAX_SAFE_INTEGER, 0)),
     confidence: clampNumber(item?.confidence, 0, 1, 0.5),
     risk: normalizeRisk(item?.risk),
   }))
@@ -142,6 +142,80 @@ export interface RuleEvalResult {
   suggest: boolean
   risk: RiskLevel
   reason: string
+}
+
+/**
+ * 统计模型输出里能对上的规则结论数（按 ruleId 去重）。
+ *
+ * `normalizeRuleEvalResults` 会为每个输入补齐“未返回结论”的保守结果，因此它返回的
+ * Map 永远非空；`evaluateRules` 不能再用 `map.size` 判断模型是否真的给了结论。
+ * 空输出/全是未知 ID 必须继续抛 INVALID_RESPONSE，让评估器回退启发式并留下告警。
+ */
+export function countUsableRuleEvalRows(inputs: readonly RuleEvalInput[], raw: unknown): number {
+  const expected = new Set(inputs.map((item) => item.ruleId))
+  const rows = Array.isArray((raw as any)?.items) ? (raw as any).items : []
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    const id = typeof row?.ruleId === 'string' ? row.ruleId : ''
+    if (!expected.has(id)) continue
+    counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  // 与 normalizeRuleEvalResults 对齐：只有“恰好一条”的规则才会产生有效结论；
+  // 重复结论会被归一化拒绝，不能算作可用行，否则全重复输出会绕过 INVALID_RESPONSE 回退。
+  let usable = 0
+  for (const count of counts.values()) {
+    if (count === 1) usable++
+  }
+  return usable
+}
+
+export function hasUsableRuleEvalRows(inputs: readonly RuleEvalInput[], raw: unknown): boolean {
+  return countUsableRuleEvalRows(inputs, raw) > 0
+}
+
+/**
+ * AI 只能收紧规则风险，不能降低规则作者声明的风险等级。
+ * 未知/重复/缺失的模型结论一律不产生默认清理建议。
+ */
+export function normalizeRuleEvalResults(
+  inputs: readonly RuleEvalInput[],
+  raw: unknown,
+): Map<string, RuleEvalResult> {
+  const expected = new Map(inputs.map((item) => [item.ruleId, item]))
+  const rows = Array.isArray((raw as any)?.items) ? (raw as any).items : []
+  const grouped = new Map<string, any[]>()
+  for (const row of rows) {
+    const id = typeof row?.ruleId === 'string' ? row.ruleId : ''
+    if (!expected.has(id)) continue
+    const bucket = grouped.get(id) ?? []
+    bucket.push(row)
+    grouped.set(id, bucket)
+  }
+
+  const rank: Record<RiskLevel, number> = { safe: 0, caution: 1, risky: 2 }
+  const result = new Map<string, RuleEvalResult>()
+  for (const [id, input] of expected) {
+    const matches = grouped.get(id) ?? []
+    if (matches.length !== 1) {
+      result.set(id, {
+        suggest: false,
+        risk: input.risk,
+        reason: matches.length ? 'AI 返回重复结论，已拒绝默认建议' : 'AI 未返回结论，已保留原始规则风险',
+      })
+      continue
+    }
+    const row = matches[0]
+    const proposed: RiskLevel = row.risk === 'safe' || row.risk === 'caution' || row.risk === 'risky'
+      ? row.risk
+      : 'caution'
+    const risk = rank[proposed] < rank[input.risk] ? input.risk : proposed
+    result.set(id, {
+      suggest: row.suggest === true && input.risk === 'safe' && risk === 'safe',
+      risk,
+      reason: String(row.reason ?? '').slice(0, 120) || 'AI 未提供充分理由',
+    })
+  }
+  return result
 }
 
 export function estimateTokens(text: string): number {
@@ -183,7 +257,7 @@ export class AiService extends Service implements AiLike {
       this.throwIfAborted(signal)
       const dir = path.join(home, name)
       try {
-        const stat = await folderSize(dir, { maxEntries: 3000 })
+        const stat = await folderSize(dir, { maxEntries: 3000, signal })
         if (stat.bytes > 200 * 1024 * 1024) items.push({ id: name, path: dir, size: stat.bytes })
       } catch {
         /* 忽略不可读目录 */
@@ -543,10 +617,11 @@ export class AiService extends Service implements AiLike {
    * 不含任何路径；输出是逐条规则的结构化评估。结果按输入签名缓存，避免同一扫描内重复调用。
    */
   async evaluateRules(inputs: RuleEvalInput[]): Promise<Map<string, RuleEvalResult>> {
+    if (!inputs.length) return new Map()
     const key = this.requireKey()
     const limits = this.modelLimits()
     const config = { ...this.rawConfig, maxTokens: Math.min(limits.maxOutputTokens, Math.max(32_768, this.rawConfig.maxTokens)) }
-    const signature = JSON.stringify(inputs.map((item) => [item.ruleId, item.count, Math.round(item.bytes / 1024), item.risk]))
+    const signature = JSON.stringify(inputs.map((item) => [item.ruleId, item.name, item.category, item.count, Math.round(item.bytes / 1024), item.risk]))
     const cached = this.evalCache.get(signature)
     if (cached && Date.now() - cached.at < 5 * 60_000) return cached.result
 
@@ -588,19 +663,12 @@ export class AiService extends Service implements AiLike {
         text: parsed.text.slice(0, 300),
       })
     }
-    const items = Array.isArray(data?.items) ? data.items : []
-    const map = new Map<string, RuleEvalResult>()
-    for (const item of items) {
-      const ruleId = String(item?.ruleId ?? '')
-      if (!ruleId) continue
-      const risk = item?.risk === 'risky' || item?.risk === 'caution' ? item.risk : 'safe'
-      map.set(ruleId, {
-        suggest: item?.suggest === true,
-        risk,
-        reason: String(item?.reason ?? '').slice(0, 120),
-      })
+    const map = normalizeRuleEvalResults(inputs, data)
+    const usableCount = countUsableRuleEvalRows(inputs, data)
+    if (!usableCount) throw new AiError('评估器没有返回任何规则结论', 'INVALID_RESPONSE', result.status, data)
+    if (usableCount < inputs.length) {
+      this.ctx.logger.warn('AI 规则评估缺失 %d/%d 条结论，缺失项按保守策略处理', inputs.length - usableCount, inputs.length)
     }
-    if (!map.size) throw new AiError('评估器没有返回任何规则结论', 'INVALID_RESPONSE', result.status, data)
     this.evalCache.set(signature, { at: Date.now(), result: map })
     return map
   }
@@ -1363,8 +1431,24 @@ const RULE_HINT =
   '[{"name":"名称","category":"分类key","risk":"safe|caution|risky","target":{"type":"clear_dir","path":"%LOCALAPPDATA%/某软件/Cache"},"reason":"依据"}]；没有则输出 "rules": []。' +
   '只建议可重建的缓存，不得建议删除用户数据。'
 
+function positiveRuleNumber(value: unknown, max: number): number | undefined {
+  const number = Number(value)
+  if (!Number.isFinite(number) || number <= 0) return undefined
+  return Math.min(max, Math.max(1, Math.trunc(number)))
+}
+
+/** 字符串数组：限制条数与单条长度，避免模型用超长路径/文件名撑大草稿。 */
+function normalizeRuleStringList(value: unknown, maxItems: number, maxLength: number): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const list = value
+    .map((entry) => String(entry).trim().slice(0, maxLength))
+    .filter(Boolean)
+    .slice(0, maxItems)
+  return list.length ? list : undefined
+}
+
 /** 把 AI 给出的 rules 规范化成可校验的建议（最多 5 条） */
-function normalizeRuleSuggestions(input: unknown): AiRuleSuggestion[] {
+export function normalizeRuleSuggestions(input: unknown): AiRuleSuggestion[] {
   if (!Array.isArray(input)) return []
   const output: AiRuleSuggestion[] = []
   for (const item of input.slice(0, 5)) {
@@ -1373,7 +1457,14 @@ function normalizeRuleSuggestions(input: unknown): AiRuleSuggestion[] {
     if (!target || typeof target !== 'object') continue
     if (!RULE_TARGET_TYPES.includes(target.type) || !SUPPORTED_RULE_TYPES.includes(target.type)) continue
     if (!target.path && !target.paths?.length && !target.base && !target.bases?.length) continue
-    const risk = (item as any).risk === 'risky' || (item as any).risk === 'caution' ? (item as any).risk : 'safe'
+    const rawRisk = (item as any).risk
+    const risk: RiskLevel = rawRisk === 'safe' || rawRisk === 'caution' || rawRisk === 'risky' ? rawRisk : 'caution'
+    const paths = normalizeRuleStringList(target.paths, 20, 1024)
+    const bases = normalizeRuleStringList(target.bases, 20, 1024)
+    const names = normalizeRuleStringList(target.names, 100, 120)
+    const olderThanDays = positiveRuleNumber(target.olderThanDays, 36500)
+    const minSizeMb = positiveRuleNumber(target.minSizeMb, 1_048_576)
+    const maxDepth = positiveRuleNumber(target.maxDepth, 64)
     output.push({
       name: String((item as any).name ?? 'AI 建议规则').slice(0, 60),
       category: String((item as any).category ?? 'ai-custom').slice(0, 40),
@@ -1381,16 +1472,16 @@ function normalizeRuleSuggestions(input: unknown): AiRuleSuggestion[] {
       risk,
       target: {
         type: target.type,
-        ...(target.path ? { path: String(target.path) } : {}),
-        ...(Array.isArray(target.paths) ? { paths: target.paths.map(String) } : {}),
-        ...(target.base ? { base: String(target.base) } : {}),
-        ...(Array.isArray(target.bases) ? { bases: target.bases.map(String) } : {}),
-        ...(target.pattern ? { pattern: String(target.pattern) } : {}),
-        ...(Array.isArray(target.names) ? { names: target.names.map(String) } : {}),
+        ...(target.path ? { path: String(target.path).slice(0, 1024) } : {}),
+        ...(paths ? { paths } : {}),
+        ...(target.base ? { base: String(target.base).slice(0, 1024) } : {}),
+        ...(bases ? { bases } : {}),
+        ...(target.pattern ? { pattern: String(target.pattern).slice(0, 256) } : {}),
+        ...(names ? { names } : {}),
         ...(target.action === 'clear' || target.action === 'delete' ? { action: target.action } : {}),
-        ...(target.olderThanDays ? { olderThanDays: Number(target.olderThanDays) } : {}),
-        ...(target.minSizeMb ? { minSizeMb: Number(target.minSizeMb) } : {}),
-        ...(target.maxDepth ? { maxDepth: Number(target.maxDepth) } : {}),
+        ...(olderThanDays !== undefined ? { olderThanDays } : {}),
+        ...(minSizeMb !== undefined ? { minSizeMb } : {}),
+        ...(maxDepth !== undefined ? { maxDepth } : {}),
       },
       reason: String((item as any).reason ?? '').slice(0, 160),
     })

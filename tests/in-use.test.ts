@@ -9,6 +9,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from '@cordclean/core'
 import { preflightDirectory } from '../packages/core/src/domains/safety/executor.ts'
+import { parseRunningProcessesResult } from '../packages/core/src/domains/safety/compensate.ts'
 import { createSandbox, manifestOf } from './helpers.ts'
 
 const sandbox = createSandbox()
@@ -27,6 +28,21 @@ function chmodRecursive(dir: string) {
     }
   } catch {}
 }
+
+describe('进程占用探测结果解析', () => {
+  it('命令失败、空输出和损坏 JSON 均返回 unknown（null），不误判为无占用', () => {
+    expect(parseRunningProcessesResult({ ok: false, stdout: '' })).toBeNull()
+    expect(parseRunningProcessesResult({ ok: true, stdout: '' })).toBeNull()
+    expect(parseRunningProcessesResult({ ok: true, stdout: '{broken' })).toBeNull()
+    expect(parseRunningProcessesResult({ ok: true, stdout: 'null' })).toBeNull()
+    expect(parseRunningProcessesResult({ ok: true, stdout: '{}' })).toBeNull()
+  })
+
+  it('有效的单对象和数组输出均可解析', () => {
+    expect(parseRunningProcessesResult({ ok: true, stdout: '{"ExecutablePath":"C:\\\\app.exe","CommandLine":"app.exe"}' })).toEqual([{ exe: 'C:\\app.exe', cmd: 'app.exe' }])
+    expect(parseRunningProcessesResult({ ok: true, stdout: '[{"ExecutablePath":"a.exe"},{"CommandLine":"b"}]' })).toEqual([{ exe: 'a.exe', cmd: '' }, { exe: '', cmd: 'b' }])
+  })
+})
 
 describe('删除保护：目录预检与只读子项', () => {
   it('预检只检查顶层可读性：可读目录通过，缺失目录返回不可读', async () => {

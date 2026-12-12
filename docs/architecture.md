@@ -4,7 +4,7 @@
 > 关键流程、安全模型与工程折中。所有结论均可在源码中找到对应实现。
 >
 > 事实基准：12 个内置插件（8 个默认启用）、默认 38 个清理任务、73 个 RPC 方法、
-> 107 个测试文件 / 946 个用例、规则库 37 类/395 条（catalog 28 类/265 条 + extra 9 类/130 条）。数字由
+> 109 个测试文件 / 961 个用例、规则库 37 类/395 条（catalog 28 类/265 条 + extra 9 类/130 条）。数字由
 > [`pnpm facts`](../scripts/collect-facts.ts) 生成，口径见 [项目事实表](project-facts.md)。
 > 安全边界与残余风险另见 [威胁模型与信任边界](threat-model.md)。
 
@@ -163,7 +163,7 @@ clean({ items | itemIds, dryRun, forceQuarantine })
 | 1. 路径策略 | `PathPolicyService.check()` | 误删系统目录、越权删除（插件 bug）、驱动器根目录、尾点/短名写法绕过 |
 | 2. 链接祖先检查 | `findLinkAncestor()` + 清理引擎 | 辖区内 junction 把删除引到辖区外（越界删除） |
 | 3. 补偿链 | `CompensateService.issue()` 七步复核 + `CleanTicket`（nonce + 5 分钟 TTL + 一次性消费） | 未过策略、条件不成立、预览变化、批量超预算的删除请求 |
-| 4. 执行器 | 用户数据唯一删除入口 + 内部维护路径受控通道 `deleteInternal()`（回收站 `$I/$R`、启动项、隔离区、日志、插件 staging）+ 逐项 `recheck()`（策略/存在性/签发后 size·mtime） | 伪造票据、类型不符的路径、扫描后已不存在的文件 |
+| 4. 执行器 | 用户数据唯一删除入口 + 内部维护路径受控通道 `deleteInternal()`（回收站 `$I/$R`、启动项、隔离区、日志、插件 staging）+ 逐项 `recheck()`（策略/链接/规则级占用/存在性/签发后 size·mtime）；`skipIfInUse` 使用执行前进程快照，按 2s TTL 刷新，不逐项拉起 PowerShell | 伪造票据、类型不符的路径、扫描后已不存在的文件、签发后被运行中程序占用的缓存 |
 | 5. 隔离区/回收站 | `QuarantineService` / 回收站逐项回执 | 用户误勾选高风险项、清理后想找回；可恢复副本与 manifest |
 | 6. 审计 | 清理历史、报表、诊断日志 | “删了什么、为什么删、失败在哪一步”不可追溯 |
 
@@ -327,7 +327,7 @@ ctx.effect(() => {
 
 | 层次 | 方式 | 覆盖 |
 | --- | --- | --- |
-| 单元 / 集成 | Vitest（107 个测试文件 / **946 个用例**，口径见 [项目事实表](project-facts.md)） | 路径策略与攻击面、文件系统安全、长路径/UNC、引擎、插件管理、外部插件边界、隔离区、设置/历史、Host/Origin 鉴权、RPC、AI、规则纯逻辑 |
+| 单元 / 集成 | Vitest（109 个测试文件 / **961 个用例**，口径见 [项目事实表](project-facts.md)） | 路径策略与攻击面、文件系统安全、长路径/UNC、引擎、插件管理、外部插件边界、隔离区、设置/历史、Host/Origin 鉴权、RPC、AI、规则纯逻辑 |
 | 设计属性 | `tests/e7-unload.test.ts` / `tests/e8-dependency.test.ts` | E7 卸载无残留；E8 provider/consumer 依赖挂起与自动恢复（见 [E7](experiments/e7-unload-residue.md) / [E8](experiments/e8-dependency-response.md)） |
 | 插件审计 | `scripts/audit-plugins.ts` | 12 个内置插件真实扫描 + 清理项契约不变量（只读） |
 | 插件自测 | `scripts/check-*.ts` | 现有插件的定向验证（只扫描，清理只用 dryRun） |
@@ -507,13 +507,15 @@ catalog.json / 用户规则（数据）
 | ① 规范化 | `normalizePath` + `canonicalizePath`，拒绝相对路径/盘符根 | `normalize` 拒绝 |
 | ② 黑名单 | 路径策略（前缀树）判定受保护目录 | `protected` 拒绝 |
 | ③ 白名单 | 必须命中插件登记的辖区；`action=clear` 走清空白名单 | `outside` 拒绝 |
-| ④ 条件 | 只处理文件/目录；链接祖先检查阻断 junction 穿透；文件占用探测 | `in-use` / `protected` |
+| ④ 条件 | 只处理文件/目录；链接祖先检查阻断 junction 穿透；规则级/文件占用探测（探测失败按 unknown 保守跳过） | `in-use` / `protected` |
 | ⑤ 预览一致性 | 文件大小与扫描时不一致 → 跳过；不一致比例 > 5% → 整批中止 | `changed` / `changed-ratio` |
 | ⑥ 预算 | 单次 ≤ 5 万项 / 20 GB（可配置） | `budget` 整批拒绝 |
 | ⑦ 回收站 | 按卷探测 `$Recycle.Bin`；不可用且允许回落 → 逐项改走隔离区 | `recycle-unavailable` |
 
 令牌是模块私有 `Symbol` 标记的类实例：`isCleanTicket()` 做运行期身份校验，
-类型标注挡不住 `any`，所以执行器在每次执行前还会逐项 `recheck()`（规范化 + 策略 + 存在性）。
+类型标注挡不住 `any`，所以执行器在每次执行前还会逐项 `recheck()`（策略 + 链接 + 规则级占用 +
+存在性 + size/mtime）。规则级占用检查复用执行器在删除前取的进程快照（2s TTL），
+避免为每个 `skipIfInUse` 项启动一次 PowerShell/WMI；探测不可用时返回 `unknown`，仍按占用保守跳过。
 
 ### 12.2 诚实计量
 

@@ -14,8 +14,11 @@ import { Service, type Context } from 'cordis'
 import type { CleanItemResult } from '@cordclean/shared'
 import { clearDirectory, compactSqlite, deletePath, describeDeleteError, isSubPath, mapLimit, normalizePath, pathKey } from '@cordclean/utils'
 import type { QuarantineSession } from './quarantine.ts'
-import { isCleanTicket, type CleanTicket, type CleanTicketItem } from './compensate.ts'
+import { isCleanTicket, type CleanTicket, type CleanTicketItem, type RunningProcInfo } from './compensate.ts'
 import { protectedComponentName } from './path-policy.ts'
+
+/** 执行中进程快照的刷新间隔：单次 WMI 查询覆盖一段清理，避免逐项拉起 PowerShell。 */
+const PROCESS_SNAPSHOT_TTL_MS = 2_000
 
 export interface ExecuteOptions {
   signal?: AbortSignal
@@ -147,10 +150,24 @@ export class ExecutorService extends Service {
     const plainQueue: CleanTicketItem[] = []
     const pending = new Map<string, CleanTicketItem>()
 
+    // 规则级占用快照：只在确有 skipIfInUse 项时查询，并在执行中按 TTL 刷新。
+    // 绝不能把 snapshotProcesses() 放进逐项循环——那样每项都会启动一次 PowerShell/WMI。
+    const needsProcessSnapshot = ticket.items.some((item) => item.skipIfInUse)
+    let processSnapshot: RunningProcInfo[] | null = null
+    let processSnapshotAt = 0
+    if (needsProcessSnapshot) {
+      processSnapshot = await this.ctx.compensate.snapshotProcesses()
+      processSnapshotAt = Date.now()
+    }
+
     // 第一遍：复核 + 分类（回收站批量处理效率最高）
     for (const item of ticket.items) {
       if (options.signal?.aborted) break
-      const rejection = await this.ctx.compensate.recheck(item)
+      if (needsProcessSnapshot && Date.now() - processSnapshotAt > PROCESS_SNAPSHOT_TTL_MS) {
+        processSnapshot = await this.ctx.compensate.snapshotProcesses()
+        processSnapshotAt = Date.now()
+      }
+      const rejection = await this.ctx.compensate.recheck(item, needsProcessSnapshot ? processSnapshot : undefined)
       if (rejection) {
         if (rejection.reason === 'vanished') outcome.vanished++
         else outcome.skipped++

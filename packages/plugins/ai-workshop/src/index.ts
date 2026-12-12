@@ -61,6 +61,7 @@ export class AiWorkshopService extends Service {
   private draftController?: AbortController
   /** 生成序号：取消/新生成都会 +1，迟到的结果据此判断是否还属于当前请求 */
   private draftSeq = 0
+  private draftStartedAt = 0
 
   constructor(ctx: Context, raw: Partial<AiConfig> & { extraBodyText?: string; extraHeadersText?: string }) {
     super(ctx, 'aiWorkshop')
@@ -137,17 +138,23 @@ export class AiWorkshopService extends Service {
   /**
    * 取消正在进行的生成：中断宿主 HTTP 请求（SSE / JSON）。
    * 返回 false 表示当前没有进行中的生成（界面可提示「没有可取消的生成」）。
+   * `notify=false` 用于「新生成取代旧生成」：只中断旧请求，不向界面发 cancelled，
+   * 否则用户会看到一闪而过的“已取消”。
    */
-  cancelDraft(): boolean {
+  cancelDraft(notify = true): boolean {
     const controller = this.draftController
     this.draftSeq++
     this.draftController = undefined
     if (!controller) return false
     controller.abort()
-    try {
-      ;(this.ctx.emit as any)('ai/workshop/progress', { phase: 'cancelled', textLength: 0, toolCalls: 0, elapsedMs: 0 })
-    } catch {
-      /* UI 未连接忽略 */
+    const elapsedMs = this.draftStartedAt ? Math.max(0, Date.now() - this.draftStartedAt) : 0
+    this.draftStartedAt = 0
+    if (notify) {
+      try {
+        ;(this.ctx.emit as any)('ai/workshop/progress', { phase: 'cancelled', textLength: 0, toolCalls: 0, elapsedMs })
+      } catch {
+        /* UI 未连接忽略 */
+      }
     }
     return true
   }
@@ -159,7 +166,7 @@ export class AiWorkshopService extends Service {
         phase,
         textLength: Math.max(0, Math.floor(Number(extra.textLength) || 0)),
         toolCalls: Math.max(0, Math.floor(Number(extra.toolCalls) || 0)),
-        elapsedMs: 0,
+        elapsedMs: this.draftStartedAt ? Math.max(0, Date.now() - this.draftStartedAt) : 0,
       })
     } catch {
       /* UI 未连接忽略 */
@@ -186,7 +193,7 @@ export class AiWorkshopService extends Service {
           phase,
           textLength: text.length,
           toolCalls: calls.size,
-          elapsedMs: now,
+          elapsedMs: this.draftStartedAt ? Math.max(0, now - this.draftStartedAt) : 0,
         })
       } catch {
         /* UI 未连接忽略 */
@@ -240,15 +247,20 @@ export class AiWorkshopService extends Service {
 
   /** 对外入口：同一时间只允许一个生成；新生成会先取消上一次请求 */
   async draftPlugin(requirement: string): Promise<AiPluginDraft> {
-    this.cancelDraft()
+    // 新生成取代旧生成：只中断旧请求，不发 cancelled（否则界面会闪“已取消”）
+    this.cancelDraft(false)
     this.draftSeq += 1
     const seq = this.draftSeq
     const controller = new AbortController()
     this.draftController = controller
+    this.draftStartedAt = Date.now()
     try {
       return await this.runDraft(requirement, controller.signal)
     } finally {
-      if (this.draftSeq === seq && this.draftController === controller) this.draftController = undefined
+      if (this.draftSeq === seq && this.draftController === controller) {
+        this.draftController = undefined
+        this.draftStartedAt = 0
+      }
     }
   }
 
