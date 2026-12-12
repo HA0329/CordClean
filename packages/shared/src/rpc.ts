@@ -209,8 +209,12 @@ export interface ApiMap {
   'ai/plugin/draft': { params: { requirement: string }; result: AiPluginDraft }
   /** AI 插件工坊（独立插件）运行时状态 */
   'ai/workshop/status': { params: void; result: AiWorkshopStatus }
+  /** 将已安装外部 v2 插件只读导入为工坊本地草稿副本 */
+  'ai/workshop/import-installed': { params: { pluginId: string }; result: AiPluginDraft }
   /** AI 插件工坊生成 v2 插件包草稿（走独立的 ai-workshop 插件） */
-  'ai/workshop/draft': { params: { requirement: string }; result: AiPluginDraft }
+  'ai/workshop/draft': { params: { requirement: string; profile?: string }; result: AiPluginDraft }
+  'ai/workshop/repair-file': { params: { requirement: string; filePath: string; content: string; errors: string[]; context?: string }; result: { content: string } }
+  'ai/workshop/modify': { params: { requirement: string; profile?: string; draft: AiPluginDraft }; result: AiPluginDraft }
   /** 取消正在进行的工坊生成：真正中断宿主 HTTP 请求（返回是否有进行中的生成） */
   'ai/workshop/cancel': { params: void; result: { cancelled: boolean } }
   /** AI 插件工坊自己的模型列表（独立接口配置） */

@@ -197,6 +197,12 @@ export async function deletePath(target: string, options: { recursive?: boolean;
   // 目录：先统计字节数，供「释放空间」统计使用
   const bytes = await measurePath(target)
   const retries = options.retries ?? 2
+  // 非递归删除只允许移除空目录；`fs.rm(..., { recursive: false })` 对目录会直接
+  // 报 ERR_FS_EISDIR（Node 语义是“递归删除才接受目录”），必须显式 rmdir。
+  if (!options.recursive) {
+    await fs.rmdir(toLongPath(target))
+    return { bytes, linkOnly: false }
+  }
   let attempt = 0
   while (true) {
     try {

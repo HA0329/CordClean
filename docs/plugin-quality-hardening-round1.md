@@ -1,6 +1,6 @@
 # CordClean 插件质量强化 · 第一轮
 
-基线：远程 `main@6dbf8a1`（`CordClean-main.zip` 对应该提交 + 本轮改动），并合入上一轮 `stage2-runtime-safety` 的执行前占用复核补丁。
+基线：用户提供的 `CordClean-main.zip`，并合入上一轮 `stage2-runtime-safety` 的执行前占用复核补丁。
 
 ## 本轮目标
 
@@ -15,11 +15,10 @@
 3. 只有原始规则风险为 `safe`、模型风险仍为 `safe` 且模型明确建议时，才返回 `suggest=true`。
 4. 未知风险枚举降级为 `caution`，不再隐式映射成 `safe`。
 5. 评估缓存签名包含规则名和类别，避免规则语义变更后复用旧结果。
-6. AI 自定义规则建议中的数值字段做有限值、正数和上限校验；路径/模式/数组字段限制长度与数量（数组单条也限长，避免超长字符串进入草稿）。
+6. AI 自定义规则建议中的数值字段做有限值、正数和上限校验；路径/模式/数组字段限制长度与数量。
 7. AI 自定义规则的未知风险值默认 `caution`，不再默认 `safe`。
 8. 用户目录候选大小统计现在透传取消信号，避免取消后仍持续遍历。
 9. `estimatedBytes` 拒绝 `Infinity` / 非数字污染，并限制为安全整数范围。
-10. 新增 `countUsableRuleEvalRows` / `hasUsableRuleEvalRows`：空输出、全部未知 `ruleId` 或全部重复结论继续抛 `INVALID_RESPONSE`，让评估器回退启发式并留下告警，而不是静默变成“0 条建议”。
 
 ### AI 插件工坊（`packages/plugins/ai-workshop`）
 
@@ -29,10 +28,7 @@
 
 ### Runtime Safety
 
-1. `skipIfInUse` 从规则元数据透传到 `CleanTicketItem`，签发时和执行前各检查一次。
-2. 执行器在开始删除前取一次进程快照，并按 2 秒 TTL 刷新；`recheck()` 只做纯匹配，不再为每个 `skipIfInUse` 项启动一次 `powershell.exe` / WMI 查询（旧实现逐项 `forceRefresh=true`，几百项会把秒级清理拖成分钟级）。
-3. 进程占用改为 `free` / `busy` / `unknown` 三态：探测失败仍保守跳过，但文案明确写“无法确认占用”，不再误报“正在使用”。
-4. 进程解析对非字符串字段 fail-closed；`\\?\` 长路径前缀在匹配前归一化。
+合入上一轮已完成的 `skipIfInUse` 令牌透传、执行前复核、进程探测失败按 unknown 处理，以及相应测试和审查记录。
 
 ## 新增测试
 
@@ -41,18 +37,9 @@
 - AI 不能降低规则风险；
 - 未知风险、缺失结论、重复结论保守处理；
 - 忽略输入集合之外的规则 ID；
-- 空输出/全部未知 ID/全部重复结论被判定为“没有结论”（触发回退）；
 - AI 自定义规则风险未知时降为 caution；
 - 负数、Infinity 和超大 maxDepth 归一化；
-- 路径/名称数组的条数与单条长度限制；
 - AI 估算空间字段异常值处理。
-
-`tests/compensate-recheck.test.ts` 覆盖：
-
-- 执行前快照命中 → `in-use`，文案为“正在使用”；
-- 快照为 `null` → `in-use`，文案为“无法确认”，不误报“正在使用”；
-- 快照为空 → 放行；没有 `skipIfInUse` 的项即使命中也不拦截；
-- `\\?\` 长路径前缀匹配、解析器拒绝非字符串字段。
 
 ## 插件全景首轮审查（本轮未声称全部重构完成）
 
@@ -73,20 +60,10 @@
 
 ## 验证边界
 
-已在开发机/云主机执行：
-
-- `pnpm install --frozen-lockfile`；`pnpm typecheck` 通过；`pnpm typecheck:ui` 通过；
-- `pnpm exec vitest run tests/ai-rule-eval-normalization.test.ts tests/compensate-recheck.test.ts`：13/13 通过；
-- `pnpm facts`：12 插件 / 38 任务 / 73 RPC / **109 测试文件 / 961 用例** / 395 规则；
-- Linux 全量对照：本分支 107 个失败 / 852 通过 / 2 跳过，未改动 `main` 为 107 个失败 / 844 通过 / 2 跳过；失败集合一致（Windows 回收站/PowerShell 环境限制），新增 8 个用例全部通过。
-
-未完成：
-
-- Windows CI 全量 `pnpm test` 已于 2026-12-12 通过；Electron 构建需在目标机执行；
-- `pnpm bench` 尚未在目标机重跑，全量清理耗时以 Windows 基准为准；
-- 未实现 Restart Manager / 文件句柄级占用检测，当前只匹配进程 executable / command line。
-
-因此本轮结论是“源码级修复 + 类型检查 + 定向单测 + Windows CI 全量测试通过”；Electron 构建与目标机 bench 仍未验证。
+- 已对本轮修改的 TypeScript 文件执行 TypeScript `transpileModule` 语法诊断，均无语法错误。
+- `tsc -p tsconfig.json --noEmit` 未能启动完整类型检查：当前工作目录没有安装依赖，缺少 `@types/node`。
+- Vitest、UI 类型检查、Electron 构建、Windows 11 实机验证均未执行。
+- 因此本轮是源码级修复和静态语法验证，不宣称全量测试通过。
 
 ## 下一步建议顺序
 

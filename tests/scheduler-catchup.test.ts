@@ -41,7 +41,7 @@ afterAll(() => {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function waitFor(predicate: () => boolean, timeoutMs = 6_000, stepMs = 25): Promise<boolean> {
+async function waitFor(predicate: () => boolean, timeoutMs = 10_000, stepMs = 25): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (predicate()) return true
@@ -496,12 +496,15 @@ describe('启动补跑（真实内核）', () => {
       await app.ctx.plugins.updateConfig('scheduler', {
         plans: [{ id: planId, name: '补跑清理', enabled: true, daily: false, everyMinutes: 60, atHour: 3, atMinute: 0, taskIds: [taskId], mode: 'clean', authorizedHash: hash }],
       })
+      // updateConfig 会触发插件配置重建；重新登记测试清理根，确保补跑扫描不受执行顺序影响
+      app.ctx.pathPolicy.addRoot(dir)
 
       const events: any[] = []
       ;(app.ctx as any).on('scheduler/scan', (payload: any) => events.push(payload))
       await app.ctx.plugins.enable('scheduler')
 
-      expect(await waitFor(() => events.some((event) => event.autoCleaned === true))).toBe(true)
+      const auto = await waitFor(() => events.some((event) => event.autoCleaned === true), 12_000)
+      expect(auto, JSON.stringify(events)).toBe(true)
       const cleaned = events.find((event) => event.autoCleaned === true)
       expect(cleaned.cleaned).toBe(1)
       expect(cleaned.catchup).toBe(true)

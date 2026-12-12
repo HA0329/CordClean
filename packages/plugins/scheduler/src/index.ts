@@ -23,7 +23,7 @@ import {
   clampEveryMinutes,
   collectDuePlans,
   nextRunAt,
-  sanitizeLastRuns,
+  pruneLastRuns,
   startupCatchupPlans,
   type PlanLike,
 } from './schedule.ts'
@@ -187,7 +187,7 @@ export function normalizePlans(config: Partial<SchedulerConfig> | null | undefin
 
 export default defineCleanerPlugin<SchedulerConfig>({
   name: 'scheduler',
-  version: '2.1.0',
+  version: '2.2.0',
   description: '多计划定时扫描；启动补跑错过的计划，授权后可自动清理安全项，规则一变授权失效',
   inject: ['cleaner', 'settings', 'rules'],
   Config,
@@ -198,14 +198,20 @@ export default defineCleanerPlugin<SchedulerConfig>({
     let queue: Promise<void> = Promise.resolve()
 
     const plans = (): SchedulePlan[] => normalizePlans(config)
-    const readLastRuns = (): Record<string, number> => sanitizeLastRuns(ctx.settings.get().scheduler?.lastRuns)
+    const readLastRuns = (): Record<string, number> =>
+      pruneLastRuns(ctx.settings.get().scheduler?.lastRuns, plans())
 
-    /** 写回 lastRuns：用 set 整体替换（patch 是深合并，会把已删除计划的旧记录一直留着） */
+    /** 写回 lastRuns：只保留当前计划，避免删除/重命名计划后留下陈旧记录 */
     const markRun = (planId: string): void => {
       const next = readLastRuns()
+      if (!plans().some((plan) => plan.id === planId)) return
       next[planId] = Date.now()
       ctx.settings.set('scheduler.lastRuns', next)
     }
+
+    // lastRuns 的清理放在读取时做（readLastRuns）和写回时做（markRun），
+    // 不要在本插件 apply 阶段直接 set：此时 settings/plans 可能尚未完成加载，
+    // 会把合法的 lastRuns 覆盖成空对象，导致启动补跑丢失。
 
     /**
      * 发出 scheduler/scan 事件：保留原有 payload 字段，额外补上

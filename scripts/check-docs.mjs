@@ -7,7 +7,7 @@
  * 只检查“当前口径”文档；release notes、verification、defect-log 等历史快照
  * 保留发布时数字，不在本脚本的检查范围内。
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 const root = process.cwd()
@@ -138,9 +138,37 @@ if (!Array.isArray(benchmarkJson.rows) || benchmarkJson.rows.length === 0) {
 const pkg = JSON.parse(requireFile('package.json'))
 requireText(pkg.description ?? '', '基于 Cordis 插件架构的 Windows 安全清理工具', 'package.json 描述')
 
+/* ------------------------------------------------------------------ */
+/* 内置插件包元数据：包版本必须与运行时插件版本一致，依赖声明与核心对齐 */
+/* ------------------------------------------------------------------ */
+const pluginRoot = path.join(root, 'packages/plugins')
+const corePkg = JSON.parse(read('packages/core/package.json'))
+const sharedPkg = JSON.parse(read('packages/shared/package.json'))
+const coreSchemastery = corePkg.dependencies?.schemastery
+for (const id of readdirSync(pluginRoot).sort()) {
+  const packageFile = `packages/plugins/${id}/package.json`
+  const sourceFile = `packages/plugins/${id}/src/index.ts`
+  if (!existsSync(path.join(root, packageFile)) || !existsSync(path.join(root, sourceFile))) {
+    failures.push(`${id}: 内置插件缺少 package.json 或 src/index.ts`)
+    continue
+  }
+  const pluginPackage = JSON.parse(read(packageFile))
+  const source = read(sourceFile)
+  const runtimeVersion = source.match(/version:\s*'([^']+)'/)?.[1]
+  if (!runtimeVersion || pluginPackage.version !== runtimeVersion) {
+    failures.push(`${id}: package.json 版本 ${pluginPackage.version ?? '(缺失)'} 与运行时版本 ${runtimeVersion ?? '(缺失)'} 不一致`)
+  }
+  if (pluginPackage.dependencies?.schemastery !== coreSchemastery) {
+    failures.push(`${id}: schemastery 依赖声明应与 core 一致（${coreSchemastery}）`)
+  }
+  if (pluginPackage.dependencies?.cordis && pluginPackage.dependencies.cordis !== sharedPkg.peerDependencies?.cordis) {
+    failures.push(`${id}: cordis 依赖与 shared peerDependency 不一致`)
+  }
+}
+
 if (failures.length) {
   console.error('\n文档口径检查失败：')
-  for (const failure of failures) console.error('::error::' + failure)
+  for (const failure of failures) console.error('  - ' + failure)
   console.error(`\n共检查 ${checked.length} 个文件；请先运行 pnpm facts，再按 docs/project-facts.md 修改文档。`)
   process.exit(1)
 }

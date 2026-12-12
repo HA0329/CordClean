@@ -199,6 +199,9 @@ AI 工坊默认生成**原生 Cordis 通用插件**（P1 起），由 `PluginMan
 
 旧式零依赖 worker cleaner 契约仍兼容：`export default { name, version, capabilities, Config, setup }`，但新生成默认走原生契约。
 
+
+AI 工坊生成的 v2 插件包可以包含多个入口/辅助模块。包内相对 `import` 必须写出完整扩展名并与包内文件路径精确一致（例如 `import { x } from './lib/x.mjs'`）；Node ESM 不会自动补 `.mjs`、`.js` 或 `/index`。入口和所有 helper 脚本都会在生成阶段及宿主安装前分别执行语法检查。所有注册、事件监听和定时器都应使用 `ctx.effect()` 管理生命周期。
+
 > 安全提醒：原生插件拥有完整 Cordis/Node 权限；插件 iframe 页面与独立 BrowserWindow 只是 UI 隔离，不是插件沙箱。第三方 npm 包与插件拥有相同权限；禁用安装脚本只能阻止安装期脚本，不能阻止包代码在 import 时执行。请只安装你信任的依赖，见 [威胁模型](threat-model.md) §3.2。
 
 **残留清理**：依赖安装、静态校验或插件加载任一步失败，宿主会卸载已部分注册的插件并删除本次生成的 `generated-plugins/<name>/`（含 `node_modules`）；卸载外部插件时也会删除对应文件/目录；原生插件路径持久化到 `settings.plugins[id].externalPath`，重启自动加载；启动时会清理没有持久化记录的工坊残留。npm/pnpm 自身的全局下载缓存不会删除——它是共享缓存，不属于某个插件。

@@ -10,11 +10,11 @@
  * 任何一步失败都返回结构化拒绝原因，由执行器与界面如实呈现（论文 5.3 / 表 5-2）。
  */
 import { randomUUID } from 'node:crypto'
-import { lstat, open, stat } from 'node:fs/promises'
+import { lstat, open, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { Service, type Context } from 'cordis'
-import type { CleanItem, CleanMode } from '@cordclean/shared'
-import { canonicalizePath, findLinkAncestor, normalizePath, powershell } from '@cordclean/utils'
+import type { CleanItem, CleanMode, FileOccupancyResult } from '@cordclean/shared'
+import { canonicalizePath, findLinkAncestor, normalizePath, powershell, queryRestartManagerFiles, toLongPath } from '@cordclean/utils'
 import type { PathPolicyLike } from '@cordclean/shared'
 
 export type RejectReason =
@@ -65,16 +65,34 @@ const TICKET_BRAND = Symbol('cordclean.clean-ticket')
 /** 通过补偿链的删除令牌：只有本模块能构造，执行器只认这个身份 */
 export class CleanTicket {
   readonly [TICKET_BRAND] = true
+  readonly items: CleanTicketItem[]
   constructor(
     readonly id: string,
     readonly mode: CleanMode,
-    readonly items: CleanTicketItem[],
+    items: CleanTicketItem[],
     readonly issuedAt: number,
     /** 一次性身份：执行器消费后同一令牌不能再次执行 */
     readonly nonce: string,
     /** 有效期截止时间：过期令牌一律拒绝（防签发后长时间休眠再执行） */
     readonly expiresAt: number,
-  ) {}
+  ) {
+    // 票据签发后冻结根项和子项授权，避免调用方在签发与执行之间扩充删除范围。
+    this.items = Object.freeze(items.map((item) => Object.freeze({
+      ...item,
+      ...(item.children ? { children: Object.freeze(item.children.map((child) => Object.freeze({ ...child }))) as unknown as CleanTicketChild[] } : {}),
+    }))) as unknown as CleanTicketItem[]
+    Object.freeze(this)
+  }
+}
+
+export interface CleanTicketChild {
+  path: string
+  kind: 'file' | 'directory' | 'link' | 'unsupported'
+  size: number
+  mtimeMs: number
+  /** 文件系统对象身份提示；执行前同时比较，减少同路径替换风险。 */
+  dev?: number
+  ino?: number
 }
 
 export interface CleanTicketItem {
@@ -82,6 +100,9 @@ export interface CleanTicketItem {
   path: string
   kind: 'file' | 'directory'
   size: number
+  /** 文件系统身份提示；执行前与子项清单一起复核。 */
+  dev?: number
+  ino?: number
   /** 签发时的 mtime：执行前复核同路径内容是否被替换 */
   mtimeMs: number
   /** clear = 清空目录内容、保留目录 */
@@ -91,6 +112,8 @@ export interface CleanTicketItem {
   taskId: string
   /** 规则要求跳过被运行中进程使用的目标；执行前复核时再次检查 */
   skipIfInUse?: boolean
+  /** 目录永久删除/清空时签发的受限子项清单；不在清单中的新文件永不获得删除授权。 */
+  children?: CleanTicketChild[]
 }
 
 /** 运行期身份校验：类型标注挡不住 any，必须用私有 brand */
@@ -105,7 +128,55 @@ export const CHANGE_RATIO_LIMIT = 0.05
 export const TICKET_TTL_MS = 5 * 60_000
 
 /** 执行前复核允许的 mtime 偏差（文件系统时间精度与快速写入） */
+
 const RECHECK_MTIME_TOLERANCE_MS = 2000
+/** 单个目录票据最多授权的子项数，超出时整项拒绝签发，避免无界枚举和超大票据。 */
+export const MAX_DIRECTORY_TICKET_CHILDREN = 20_000
+
+async function buildDirectoryTicketChildren(
+  root: string,
+  signal?: AbortSignal,
+): Promise<{ children?: CleanTicketChild[]; error?: string }> {
+  const rootInfo = await lstat(toLongPath(root)).catch(() => undefined)
+  if (!rootInfo?.isDirectory() || rootInfo.isSymbolicLink()) return { error: '目录在签发子项授权前已消失或变成链接' }
+  const children: CleanTicketChild[] = []
+  const stack = [root]
+  while (stack.length) {
+    if (signal?.aborted) return { error: '子项授权枚举已取消' }
+    const directory = stack.pop()!
+    let entries
+    try {
+      entries = await readdir(toLongPath(directory), { withFileTypes: true })
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? 'UNKNOWN'
+      return { error: `无法完整枚举目录子项（${code}），拒绝签发不完整授权` }
+    }
+    for (const entry of entries) {
+      if (signal?.aborted) return { error: '子项授权枚举已取消' }
+      const childPath = path.join(directory, entry.name)
+      const info = await lstat(toLongPath(childPath)).catch(() => undefined)
+      if (!info) return { error: `枚举期间子项发生变化，拒绝签发：${childPath}` }
+      let kind: CleanTicketChild['kind']
+      if (info.isSymbolicLink()) kind = 'link'
+      else if (info.isDirectory()) kind = 'directory'
+      else if (info.isFile()) kind = 'file'
+      else kind = 'unsupported'
+      children.push({
+        path: childPath,
+        kind,
+        size: info.size,
+        mtimeMs: info.mtimeMs,
+        dev: Number.isFinite(info.dev) ? info.dev : undefined,
+        ino: Number.isFinite(info.ino) ? info.ino : undefined,
+      })
+      if (children.length > MAX_DIRECTORY_TICKET_CHILDREN) {
+        return { error: `目录子项超过安全授权上限 ${MAX_DIRECTORY_TICKET_CHILDREN}，请缩小清理范围` }
+      }
+      if (kind === 'directory') stack.push(childPath)
+    }
+  }
+  return { children }
+}
 
 export class CompensateService extends Service {
   static inject = ['pathPolicy', 'settings', 'recycleBin']
@@ -140,6 +211,13 @@ export class CompensateService extends Service {
       }
       return { rejections, stats }
     }
+
+    // Windows 文件句柄级占用查询：一次批量调用 PowerShell，在内部逐文件使用
+    // Restart Manager session；只查文件，不把目录注册为资源（目录注册可能拒绝访问）。
+    // 查询失败/权限不足返回 unknown，必须保守跳过。
+    const restartManagerChecks = process.platform === 'win32'
+      ? await queryRestartManagerFiles(request.items.filter((item) => item.kind === 'file').map((item) => item.path), { timeoutMs: 20_000, signal: request.signal })
+      : undefined
 
     for (const item of request.items) {
       stats.checked++
@@ -225,19 +303,36 @@ export class CompensateService extends Service {
         }
       }
 
-      // ④ 条件：文件被占用时跳过（尽力探测，删除失败仍会单独归类）
+      // ④ 条件：Restart Manager 句柄级检查优先；未知状态保守跳过。
+      if (item.kind === 'file' && restartManagerChecks) {
+        const rm = restartManagerChecks.get(normalizeForMatch(canonical))
+        if (!rm || rm.state === 'unknown') {
+          reject(item, 'in-use', `无法确认文件句柄占用状态，已保守跳过${rm?.error ? `：${rm.error}` : ''}`)
+          continue
+        }
+        if (rm.state === 'busy') {
+          const names = rm.processes.map((proc) => proc.appName || `PID ${proc.pid}`).slice(0, 3).join('、')
+          reject(item, 'in-use', `Restart Manager 检测到文件被占用${names ? `：${names}` : ''}`)
+          continue
+        }
+      }
+      // 仍保留文件系统独占探测作为第二道检查。
       if (item.kind === 'file' && (await isFileBusy(canonical))) {
-        reject(item, 'in-use', '文件正被其它程序占用')
+        reject(item, 'in-use', '文件正被其它程序占用（文件系统独占检查）')
         continue
       }
 
       // ⑤ 预览一致性：扫描后文件被改过/删掉，不按旧预览删除
       let currentSize = item.size
       let currentMtime = 0
+      let currentDev: number | undefined
+      let currentIno: number | undefined
       try {
         const info = await stat(canonical)
         currentSize = info.size
         currentMtime = info.mtimeMs
+        currentDev = Number.isFinite(info.dev) ? info.dev : undefined
+        currentIno = Number.isFinite(info.ino) ? info.ino : undefined
         // 目录的 stat.size 只是目录项大小（通常为 0），不能和聚合体积比较
         if (item.mtimeMs && item.mtimeMs > 0 && Math.abs(info.mtimeMs - item.mtimeMs) > 2000) {
           stats.changed++
@@ -268,16 +363,30 @@ export class CompensateService extends Service {
       }
 
       const action: 'delete' | 'clear' | 'compact' = clear ? 'clear' : (item.meta as any)?.action === 'compact' ? 'compact' : 'delete'
+      let children: CleanTicketChild[] | undefined
+      // 目录永久删除或 clear 都按签发时清单逐项授权；仅 Windows 执行器使用该清单，
+      // 且 clear 也必须带清单，否则 Windows 执行器会因 manifest 为空而静默跳过所有子项。
+      if (process.platform === 'win32' && item.kind === 'directory' && (mode === 'delete' || clear)) {
+        const manifest = await buildDirectoryTicketChildren(canonical, request.signal)
+        if (!manifest.children) {
+          reject(item, 'changed', manifest.error ?? '无法建立完整子项授权')
+          continue
+        }
+        children = manifest.children
+      }
       candidates.push({
         itemId: item.id,
         path: canonical,
         kind: item.kind,
         size: currentSize,
+        dev: currentDev,
+        ino: currentIno,
         mtimeMs: currentMtime,
         action,
         mode,
         taskId: item.taskId,
         ...(item.meta?.skipIfInUse === true ? { skipIfInUse: true } : {}),
+        ...(children ? { children } : {}),
       })
       stats.accepted++
     }
@@ -353,20 +462,53 @@ export class CompensateService extends Service {
   }
 
   /**
-   * 执行前的逐项复核（不信任令牌内容，论文 5.3 "令牌化入口"）。
-   * 检查：路径策略 + 清空链接 + 规则级占用（可复用执行器快照）+ 存在性 +
-   * 签发后的 size/mtime 一致性。只做便宜且必须的检查；真正的删除仍由执行器完成。
+   * 取一次文件句柄快照，供执行器在一轮清理中复用。
+   *
+   * Restart Manager 每次调用都会启动 PowerShell 并 `Add-Type` 编译 C#；
+   * 逐文件调用比旧 WMI 更重，必须按批取一次，再由 `recheck()` 纯查表。
    */
-  async recheck(item: CleanTicketItem, processes?: RunningProcInfo[] | null): Promise<CompensateRejection | undefined> {
+  async snapshotFileOccupancy(paths: readonly string[]): Promise<Map<string, FileOccupancyResult> | null> {
+    if (process.platform !== 'win32' || !paths.length) return null
+    return queryRestartManagerFiles(paths, { timeoutMs: 20_000 })
+  }
+
+  /**
+   * 执行前的逐项复核（不信任令牌内容，论文 5.3 "令牌化入口"）。
+   * 检查：路径策略 + 清空链接 + 规则级占用（可复用执行器快照）+ 文件句柄占用 +
+   * 存在性 + 签发后的 size/mtime 一致性。只做便宜且必须的检查；真正的删除仍由执行器完成。
+   */
+  async recheck(
+    item: CleanTicketItem,
+    processes?: RunningProcInfo[] | null,
+    fileOccupancy?: ReadonlyMap<string, FileOccupancyResult> | null,
+  ): Promise<CompensateRejection | undefined> {
+    if (process.platform === 'win32' && item.kind === 'directory' && (item.mode === 'delete' || item.action === 'clear') && !Array.isArray(item.children)) {
+      return { itemId: item.itemId, path: item.path, reason: 'changed', message: '执行前复核：目录票据缺少签发时的子项授权清单，拒绝执行' }
+    }
     const policy: PathPolicyLike = this.ctx.pathPolicy
     const clearCheck = item.action === 'clear' ? policy.checkClear(item.path) : undefined
     const check = clearCheck?.allowed ? clearCheck : policy.check(item.path)
     if (!check.allowed) {
       return { itemId: item.itemId, path: item.path, reason: 'protected', message: `执行前复核失败：${check.reason ?? 'policy'}` }
     }
-    // 清空目标在执行前被替换成链接：clearDirectory 会顺着链接删除，必须复核
-    if (item.action === 'clear' && (await isLinkPath(item.path))) {
-      return { itemId: item.itemId, path: item.path, reason: 'protected', message: '执行前复核：清空目标已变成联接点/符号链接' }
+    // 根项在执行前变成链接/联接点时一律拒绝，不能让目录操作穿透到目标树。
+    if (await isLinkPath(item.path)) {
+      return { itemId: item.itemId, path: item.path, reason: 'protected', message: '执行前复核：目标已变成联接点/符号链接' }
+    }
+    // 文件句柄级检查复用执行器快照；快照缺失/查询失败一律按 unknown 保守跳过。
+    // 这里绝不能再逐文件调用 queryRestartManagerFiles()——每次都会启动 PowerShell。
+    if (item.kind === 'file' && process.platform === 'win32') {
+      const rm = fileOccupancy?.get(normalizeForMatch(item.path))
+      if (!rm || rm.state !== 'clear') {
+        return {
+          itemId: item.itemId,
+          path: item.path,
+          reason: 'in-use',
+          message: rm?.state === 'busy'
+            ? '执行前复核：Restart Manager 检测到文件仍被占用'
+            : `执行前复核：无法确认文件句柄占用状态，已保守跳过${rm?.error ? `：${rm.error}` : ''}`,
+        }
+      }
     }
     // 规则级占用保护必须在签发和执行前各检查一次，缩小扫描/签发与删除之间的竞态窗口。
     // 执行器传入本轮快照，避免逐项拉起 PowerShell；未传时退回 1.5s 缓存。
@@ -386,9 +528,15 @@ export class CompensateService extends Service {
     }
     let info
     try {
-      info = await stat(item.path)
+      info = await lstat(item.path)
     } catch {
       return { itemId: item.itemId, path: item.path, reason: 'vanished', message: '执行前复核：目标已不存在' }
+    }
+    if (info.isSymbolicLink() || (item.kind === 'file' ? !info.isFile() : !info.isDirectory())) {
+      return { itemId: item.itemId, path: item.path, reason: 'changed', message: '执行前复核：目标类型已变化或变成链接' }
+    }
+    if ((item.dev !== undefined && info.dev !== item.dev) || (item.ino !== undefined && info.ino !== item.ino)) {
+      return { itemId: item.itemId, path: item.path, reason: 'changed', message: '执行前复核：目标文件系统身份与签发时不一致' }
     }
     // 签发后同路径内容被替换：按签发时的 size/mtime 复核，不能只看“还在不在”
     if (item.kind === 'file') {

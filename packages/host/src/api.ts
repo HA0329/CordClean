@@ -32,6 +32,7 @@ import {
   cleanupGeneratedPlugins,
   generatedPluginPath,
   installPluginDependencies,
+  importInstalledPluginDraft,
   isGeneratedPluginPath,
   saveGeneratedPlugin,
   validatePluginCode,
@@ -469,7 +470,10 @@ export function createHandlers(api: ApiContext): HandlerMap {
           inheritsModel: false,
           shape: '',
           baseUrl: '',
-          maxTokens: 65_536,
+          maxTokens: 60_000,
+          maxInputTokens: 60_000,
+          contextWindow: 0,
+          maxOutputTokens: 0,
           retries: 1,
           timeoutMs: 180_000,
           systemPromptExtra: '',
@@ -480,12 +484,27 @@ export function createHandlers(api: ApiContext): HandlerMap {
       }
       return workshop.status()
     },
-    'ai/workshop/draft': async ({ requirement }) => {
-      const workshop = (ctx as unknown as { aiWorkshop?: { draftPlugin?(text: string): Promise<any> } }).aiWorkshop
+    'ai/workshop/import-installed': async ({ pluginId }) => {
+      const source = ctx.plugins.sourcePath(pluginId)
+      if (!source) throw new Error('找不到该插件的源码目录；仅支持已安装且保留源码的外部 v2 插件')
+      return importInstalledPluginDraft(api.dataDir, source, pluginId)
+    },
+    'ai/workshop/draft': async ({ requirement, profile }) => {
+      const workshop = (ctx as unknown as { aiWorkshop?: { draftPlugin?(text: string, profile?: string): Promise<any> } }).aiWorkshop
       if (!workshop?.draftPlugin) {
         throw new Error('「AI 插件工坊」插件未启用：请在插件页启用它')
       }
-      return workshop.draftPlugin(String(requirement ?? ''))
+      return workshop.draftPlugin(String(requirement ?? ''), String(profile ?? 'auto') as any)
+    },
+    'ai/workshop/modify': async ({ requirement, profile, draft }) => {
+      const workshop = (ctx as unknown as { aiWorkshop?: { modifyPlugin?(text: string, draft: any, profile?: string): Promise<any> } }).aiWorkshop
+      if (!workshop?.modifyPlugin) throw new Error('AI 插件工坊未启用或版本过旧')
+      return workshop.modifyPlugin(requirement, draft, String(profile ?? draft.kind ?? 'auto'))
+    },
+    'ai/workshop/repair-file': async ({ requirement, filePath, content, errors, context }) => {
+      const workshop = (ctx as unknown as { aiWorkshop?: { repairFile?(input: any): Promise<string> } }).aiWorkshop
+      if (!workshop?.repairFile) throw new Error('AI 插件工坊未启用或版本过旧')
+      return { content: await workshop.repairFile({ requirement, filePath, content, errors, context }) }
     },
     'ai/workshop/cancel': () => {
       const workshop = (ctx as unknown as { aiWorkshop?: { cancelDraft?(): boolean } }).aiWorkshop

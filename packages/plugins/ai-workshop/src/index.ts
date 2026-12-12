@@ -9,8 +9,7 @@
  */
 import Schema from 'schemastery'
 import { Service, type Context } from 'cordis'
-import { defineCleanerPlugin } from '@cordclean/shared'
-import type { AiModelInfo, AiPluginDraft, AiWorkshopStatus } from '@cordclean/shared'
+import { defineCleanerPlugin, AI_WORKSHOP_PROFILES, buildWorkshopProfilePrompt, type AiWorkshopProfile, type AiModelInfo, type AiPluginDraft, type AiWorkshopStatus } from '@cordclean/shared'
 import {
   AiError,
   FALLBACK_MODELS,
@@ -33,6 +32,7 @@ import {
   type AiConfig,
 } from '@cordclean/plugin-ai'
 import { WORKSHOP_PACKAGE_CONTRACT, prepareWorkshopDraft } from './contract.ts'
+import { estimateTokens } from '@cordclean/plugin-ai'
 
 export const Config = Schema.object({
   apiKey: Schema.string().default('').description('工坊独立 API Key（留空则读取环境变量 DEEPSEEK_API_KEY / OPENAI_API_KEY）'),
@@ -42,7 +42,8 @@ export const Config = Schema.object({
   modelsPath: Schema.string().default('/models').description('模型列表路径（相对 baseUrl）'),
   modelsUrl: Schema.string().default('').description('模型列表完整 URL（优先于 modelsPath）'),
   model: Schema.string().default('deepseek-flash').description('工坊生成插件使用的模型；建议 deepseek-flash（1M 上下文，适合长代码）'),
-  maxTokens: Schema.number().default(65_536).min(0).max(1_000_000).description('单次生成最大输出 token；0 表示使用默认值 131072 内收敛；小于等于 2048 的值会被自动提升为 65536，避免代码输出被截断'),
+  maxInputTokens: Schema.number().default(60_000).min(0).max(1_000_000).description('插件需求/项目约束最大输入 token 预算；建议 60000 起步，最高 320000'),
+  maxTokens: Schema.number().default(60_000).min(0).max(1_000_000).description('单次生成最大输出 token；建议 60000 起步，最高 320000，实际受模型上限约束'),
   temperature: Schema.number().default(-1).min(-1).max(2).description('温度；-1 表示不发送'),
   timeoutMs: Schema.number().default(180_000).min(0).max(600_000).description('单次请求超时（毫秒）；0=默认 180 秒'),
   retries: Schema.number().default(1).min(0).max(5).description('失败重试次数（截断/契约不通过会额外重试）'),
@@ -85,6 +86,7 @@ export class AiWorkshopService extends Service {
   }
 
   status(): AiWorkshopStatus {
+    const modelInfo = this.modelCache?.models.find((item) => item.id === this.config.model) ?? FALLBACK_MODELS.find((item) => item.id === this.config.model)
     return {
       available: true,
       configured: this.configured(),
@@ -93,7 +95,10 @@ export class AiWorkshopService extends Service {
       inheritsModel: false,
       shape: this.config.apiShape,
       baseUrl: this.config.baseUrl,
-      maxTokens: this.config.maxTokens || 65_536,
+      maxTokens: this.config.maxTokens || 60_000,
+      maxInputTokens: this.config.maxInputTokens || 60_000,
+      contextWindow: modelInfo?.contextWindow,
+      maxOutputTokens: modelInfo?.maxOutputTokens,
       retries: this.config.retries,
       timeoutMs: this.config.timeoutMs || 180_000,
       systemPromptExtra: this.config.systemPrompt,
@@ -124,24 +129,30 @@ export class AiWorkshopService extends Service {
   }
 
   private projectBrief(): string {
+    const lines = [
+      '【CordClean / Cordis 工程架构】',
+      'AI 工坊产物必须是原生 Cordis v2 插件包，不是独立 Node 脚本，也不是 defineCleanerPlugin worker。入口导出 name、kind、inject、contributes（按需）和 apply(ctx)。',
+      '插件包可多文件：index.mjs 为入口；lib/ 放可复用逻辑；client/index.html 仅在确实需要复杂 UI 时使用。包内相对 import 必须写出完整扩展名并精确匹配文件路径，所有 JS/MJS 文件必须语法完整。',
+      '服务注入必须最小化且 inject 与 manifest.permissions.services 一致；所有监听、定时器、UI resolver/command 注册通过 ctx.effect 管理生命周期。',
+      '清理插件只通过 ctx.cleaner.define 注册任务，scan 只读并 emit 候选；绝不自行删除、移动、覆盖或改写用户文件。',
+      'UI 优先使用 contributes + ctx.ui.resolve/command/emit/notify 的声明式宿主能力；不要为了展示而生成自定义页面。',
+      '原生插件拥有宿主用户权限，不是沙箱。network/subprocess 默认 false；第三方依赖尽量为零，任何新增权限或依赖都必须有明确必要性。',
+      '宿主分层：packages/shared 是契约；packages/core 是 Cordis 内核与安全/插件管理；packages/host 是 RPC/安装事务；packages/ui 是 Vue UI；packages/plugins 是插件实现。外部插件不能 import @cordclean/*、@cordisjs/* 内部包。',
+    ]
     try {
-      const tasks = this.ctx.cleaner
-        .list()
-        .slice(0, 80)
-        .map((task) => `${task.id}（${task.name}，${task.category}/${task.risk}）`)
-      return tasks.length ? `当前内置清理任务如下，生成的插件不要重复定义这些任务：${tasks.join('；')}` : ''
+      const tasks = this.ctx.cleaner.list().slice(0, 80).map((task) => `${task.id}（${task.name}，${task.category}/${task.risk}）`)
+      if (tasks.length) lines.push('当前内置清理任务（避免重复定义）：' + tasks.join('；'))
     } catch {
-      return ''
+      // 工坊可独立加载；没有 cleaner 服务时仍保留基础 Cordis 工程说明。
     }
+    return lines.join('\n')
   }
 
   /**
    * 取消正在进行的生成：中断宿主 HTTP 请求（SSE / JSON）。
    * 返回 false 表示当前没有进行中的生成（界面可提示「没有可取消的生成」）。
-   * `notify=false` 用于「新生成取代旧生成」：只中断旧请求，不向界面发 cancelled，
-   * 否则用户会看到一闪而过的“已取消”。
    */
-  cancelDraft(notify = true): boolean {
+  cancelDraft(): boolean {
     const controller = this.draftController
     this.draftSeq++
     this.draftController = undefined
@@ -149,12 +160,10 @@ export class AiWorkshopService extends Service {
     controller.abort()
     const elapsedMs = this.draftStartedAt ? Math.max(0, Date.now() - this.draftStartedAt) : 0
     this.draftStartedAt = 0
-    if (notify) {
-      try {
-        ;(this.ctx.emit as any)('ai/workshop/progress', { phase: 'cancelled', textLength: 0, toolCalls: 0, elapsedMs })
-      } catch {
-        /* UI 未连接忽略 */
-      }
+    try {
+      ;(this.ctx.emit as any)('ai/workshop/progress', { phase: 'cancelled', textLength: 0, toolCalls: 0, elapsedMs })
+    } catch {
+      /* UI 未连接忽略 */
     }
     return true
   }
@@ -182,6 +191,7 @@ export class AiWorkshopService extends Service {
     if (config.apiShape !== 'chat') return null
     let text = ''
     let finish: string | undefined
+    let overTokenLimit = false
     const calls = new Map<number, { name: string; args: string }>()
     let lastEmit = 0
     const emit = (phase: string) => {
@@ -207,11 +217,16 @@ export class AiWorkshopService extends Service {
           body: JSON.stringify({ ...(request.body as Record<string, unknown>), stream: true }),
           timeoutMs: config.timeoutMs || 180_000,
           signal,
+          maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+          stopWhen: () => overTokenLimit,
         },
         (payload: any) => {
           const choice = payload?.choices?.[0]
           const delta = choice?.delta
-          if (typeof delta?.content === 'string' && delta.content) text += delta.content
+          if (typeof delta?.content === 'string' && delta.content) {
+            text += delta.content
+            if (estimateTokens(text) > config.maxTokens) { overTokenLimit = true; finish = 'length' }
+          }
           if (Array.isArray(delta?.tool_calls)) {
             for (const call of delta.tool_calls) {
               const index = Number(call?.index ?? 0)
@@ -220,8 +235,9 @@ export class AiWorkshopService extends Service {
               if (typeof call?.function?.arguments === 'string') current.args += call.function.arguments
               calls.set(index, current)
             }
+            if (estimateTokens(text + [...calls.values()].map((item) => item.args).join('')) > config.maxTokens) { overTokenLimit = true; finish = 'length' }
           }
-          if (typeof choice?.finish_reason === 'string') finish = choice.finish_reason
+          if (typeof choice?.finish_reason === 'string' && !overTokenLimit) finish = choice.finish_reason
           emit('streaming')
         },
       )
@@ -246,16 +262,15 @@ export class AiWorkshopService extends Service {
   }
 
   /** 对外入口：同一时间只允许一个生成；新生成会先取消上一次请求 */
-  async draftPlugin(requirement: string): Promise<AiPluginDraft> {
-    // 新生成取代旧生成：只中断旧请求，不发 cancelled（否则界面会闪“已取消”）
-    this.cancelDraft(false)
+  async draftPlugin(requirement: string, profile: AiWorkshopProfile = 'auto'): Promise<AiPluginDraft> {
+    this.cancelDraft()
     this.draftSeq += 1
     const seq = this.draftSeq
     const controller = new AbortController()
     this.draftController = controller
     this.draftStartedAt = Date.now()
     try {
-      return await this.runDraft(requirement, controller.signal)
+      return await this.runDraft(requirement, controller.signal, profile)
     } finally {
       if (this.draftSeq === seq && this.draftController === controller) {
         this.draftController = undefined
@@ -264,7 +279,74 @@ export class AiWorkshopService extends Service {
     }
   }
 
-  private async runDraft(requirement: string, signal: AbortSignal): Promise<AiPluginDraft> {
+  /** 基于现有插件包继续迭代：把当前 manifest、依赖和多文件源码作为输入，要求模型返回完整新版本供 Diff 审阅。 */
+  async modifyPlugin(requirement: string, existing: AiPluginDraft, profile: AiWorkshopProfile = 'auto'): Promise<AiPluginDraft> {
+    const files = Array.isArray(existing.files) ? existing.files : [{ path: existing.manifest?.entry ?? 'index.mjs', content: existing.code }]
+    if (files.length > 50 || files.some((file) => String(file.content ?? '').length > 300_000)) {
+      throw new AiError('当前插件文件数量或单文件大小超过迭代输入限制', 'BAD_REQUEST')
+    }
+    const snapshot = JSON.stringify({
+      name: existing.name,
+      kind: existing.kind,
+      manifest: existing.manifest ?? null,
+      dependencies: existing.dependencies ?? {},
+      files: files.map((file) => ({ path: file.path, content: file.content })),
+    })
+    if (snapshot.length > 900_000) throw new AiError('当前插件包过大，无法作为单次迭代上下文发送', 'BAD_REQUEST')
+    const prompt = `请基于下面的现有 Cordis 插件包继续修改。保留未涉及的功能、文件、kind、权限和依赖；只按本轮需求做必要变更。必须输出完整的新插件包（manifest + files），不要省略未修改文件。\n本轮修改需求：${String(requirement ?? '').slice(0, 4000)}\n现有插件包快照：\n<EXISTING_PLUGIN_JSON>\n${snapshot}\n</EXISTING_PLUGIN_JSON>`
+    const lockedProfile = AI_WORKSHOP_PROFILES.some((item) => item.id === existing.kind)
+      ? existing.kind as AiWorkshopProfile
+      : profile
+    return this.draftPlugin(prompt, lockedProfile)
+  }
+
+  /** 只修复指定文件：不要求模型重写整个插件包，返回纯文件内容供 UI 做差异审阅。 */
+  async repairFile(input: { requirement: string; filePath: string; content: string; errors: string[]; context?: string }): Promise<string> {
+    this.cancelDraft()
+    this.draftSeq += 1
+    const seq = this.draftSeq
+    const controller = new AbortController()
+    this.draftController = controller
+    this.draftStartedAt = Date.now()
+    try {
+      const key = this.resolveKey()
+      if (!key) throw new AiError('AI 插件工坊尚未配置 API Key', 'AUTH')
+      const filePath = String(input.filePath ?? '').trim()
+      if (!filePath || filePath.startsWith('/') || filePath.includes('..') || filePath.includes('\\')) {
+        throw new AiError('目标文件路径不合法', 'BAD_REQUEST')
+      }
+      const current = String(input.content ?? '')
+      if (current.length > 300_000) throw new AiError('目标文件超过 300KB，拒绝发送修复请求', 'BAD_REQUEST')
+      const errors = (Array.isArray(input.errors) ? input.errors : []).slice(0, 30).map((item) => String(item).slice(0, 500))
+      const context = String(input.context ?? '').slice(0, 12_000)
+      const system = [PLUGIN_SYSTEM_PROMPT, WORKSHOP_PACKAGE_CONTRACT,
+        '【定点修复模式】只输出目标文件的完整内容，不要输出 JSON、Markdown 围栏或解释。不要修改其它文件，不要改变插件功能范围、kind、权限、依赖或 manifest。遵守 Cordis 插件契约。'].join('\n\n')
+      const user = `需求：${String(input.requirement ?? '').slice(0, 4000)}\n目标文件：${filePath}\n诊断：\n${errors.map((e) => '- ' + e).join('\n')}\n相关上下文：\n${context}\n当前文件完整内容如下：\n<FILE>\n${current}\n</FILE>\n请仅修复此文件，并返回该文件完整内容。`
+      if (estimateTokens(system + user) > Math.min(320_000, this.config.maxInputTokens || 60_000)) {
+        throw new AiError('定点修复上下文超过输入预算，请缩短相关上下文或目标文件', 'BAD_REQUEST')
+      }
+      const repairConfig = { ...this.config, jsonMode: 'off' as const, stream: false }
+      const request = buildRequest(repairConfig, key, system, user)
+      const response = await requestJson(request.url, {
+        headers: request.headers, body: request.body, timeoutMs: this.config.timeoutMs || 180_000,
+        retries: 0, signal: controller.signal, maxResponseBytes: Math.min(4 * 1024 * 1024, this.config.maxTokens * 12 + 65_536),
+      })
+      const parsed = parseResponse(repairConfig, response.payload)
+      let result = String(parsed.text ?? '').trim()
+      result = result.replace(/^```(?:[a-zA-Z0-9_-]+)?\s*/, '').replace(/\s*```$/, '')
+      if (!result || parsed.truncated || estimateTokens(result) > Math.min(320_000, this.config.maxTokens || 60_000)) {
+        throw new AiError('模型没有返回完整的目标文件内容', 'INVALID_RESPONSE')
+      }
+      return result
+    } finally {
+      if (this.draftSeq === seq && this.draftController === controller) {
+        this.draftController = undefined
+        this.draftStartedAt = 0
+      }
+    }
+  }
+
+  private async runDraft(requirement: string, signal: AbortSignal, profile: AiWorkshopProfile): Promise<AiPluginDraft> {
     const demand = String(requirement ?? '').trim()
     if (!demand) throw new AiError('请先描述你想要的插件', 'BAD_REQUEST')
     const key = this.resolveKey()
@@ -278,7 +360,7 @@ export class AiWorkshopService extends Service {
     const brief = this.projectBrief()
     const extra = String(base.systemPrompt ?? '').trim()
     const attempts = Math.max(1, Math.min(5, Math.trunc(base.retries ?? 1) + 1))
-    const baseMaxTokens = Math.max(32_768, base.maxTokens || 65_536)
+    const baseMaxTokens = Math.min(320_000, Math.max(60_000, base.maxTokens || 60_000))
     /** 只有「输出被截断」才扩容 token；契约/语法失败扩容只会让输出更啰嗦 */
     let boostTokens = false
     let lastError = '生成失败'
@@ -288,24 +370,36 @@ export class AiWorkshopService extends Service {
     for (let attempt = 0; attempt < attempts; attempt++) {
       // 每轮尝试前检查取消：用户放弃后不再发起重试/下一次请求
       if (signal.aborted) throw new AiError('生成已取消', 'CANCELLED')
-      const maxTokens = boostTokens ? Math.min(131_072, baseMaxTokens * 2) : baseMaxTokens
+      const selectedModel = this.modelCache?.models.find((item) => item.id === base.model) ?? FALLBACK_MODELS.find((item) => item.id === base.model)
+      const modelOutputLimit = selectedModel?.maxOutputTokens ?? 320_000
+      const contextWindow = selectedModel?.contextWindow ?? 128_000
+      const maxTokens = Math.min(320_000, modelOutputLimit, Math.max(60_000, Math.min(baseMaxTokens * (boostTokens ? 2 : 1), contextWindow - 12_288)))
+      const selectedProfile = AI_WORKSHOP_PROFILES.some((item) => item.id === profile) ? profile : 'auto'
       const systemPrompt =
         PLUGIN_SYSTEM_PROMPT +
         '\n\n' +
         WORKSHOP_PACKAGE_CONTRACT +
+        '\n\n' +
+        buildWorkshopProfilePrompt(selectedProfile) +
         (brief ? '\n\n' + brief : '') +
         (extra ? '\n\n【工坊额外要求】\n' + extra : '')
+      const userPrompt = PLUGIN_USER_PREFIX + demand + feedback
+      const inputEstimate = estimateTokens(systemPrompt + userPrompt)
+      const inputBudget = Math.min(base.maxInputTokens || 60_000, Math.max(2_048, contextWindow - maxTokens - 4_096))
+      if (inputEstimate > inputBudget) {
+        throw new AiError(`本次插件需求与项目上下文约 ${inputEstimate.toLocaleString()} tokens，超过输入预算 ${inputBudget.toLocaleString()}。请提高输入预算（最高 320000）、缩短需求，或选择更大上下文模型。`, 'BAD_REQUEST')
+      }
       const request = buildRequest(
         { ...base, maxTokens },
         key,
         systemPrompt,
-        PLUGIN_USER_PREFIX + demand + feedback,
+        userPrompt,
         [PLUGIN_TOOL],
       )
       this.emitProgress('request')
       let parsed: any
       let streamedToolArgs: any
-      const streamed = await this.streamChatDraft(request, base, signal)
+      const streamed = await this.streamChatDraft(request, { ...base, maxTokens }, signal)
       if (streamed) {
         parsed = {
           text: streamed.text,
@@ -324,9 +418,11 @@ export class AiWorkshopService extends Service {
           timeoutMs: base.timeoutMs || 180_000,
           retries: base.retries ?? 1,
           signal,
+          maxResponseBytes: Math.min(16 * 1024 * 1024, maxTokens * 12 + 65_536),
         })
         parsed = parseResponse(base, result.payload)
       }
+      if (estimateTokens(String(parsed.text ?? '') + JSON.stringify(parsed.toolCalls ?? [])) > maxTokens) parsed.truncated = true
       if (parsed.truncated) {
         lastFailure = 'truncated'
         lastError = `输出被截断（${parsed.finish ?? 'length'}）`
@@ -350,7 +446,18 @@ export class AiWorkshopService extends Service {
           ? toolArgs.code.trim()
           : fileCode || extractPluginCode(parsed.text)
       const dependencies = normalizeDependencies(toolArgs?.dependencies ?? extractDependenciesFromText(parsed.text))
-      const kind = pickPluginKind(toolArgs?.kind ?? extractKindFromCode(code))
+      const codeKind = extractKindFromCode(code)
+      const kind = pickPluginKind(toolArgs?.kind ?? packageManifest?.kind ?? codeKind)
+      const declaredKinds = [toolArgs?.kind, packageManifest?.kind, codeKind]
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+      const profileMismatch = selectedProfile !== 'auto' && (kind !== selectedProfile || declaredKinds.some((value) => value !== selectedProfile))
+      if (profileMismatch) {
+        lastFailure = 'contract'
+        lastError = `所选插件类型为 ${selectedProfile}，模型声明了 ${[...new Set(declaredKinds)].join('/') || kind}`
+        feedback = `\n\n本次用户已明确选择 kind=${selectedProfile}。上一次输出的工具 kind、manifest.kind 或源码 export const kind 存在不一致（${[...new Set(declaredKinds)].join('/') || kind}）。请将三处统一修正为 ${selectedProfile}，不要改变用户选择。`
+        this.emitProgress('retry', { textLength: parsed.text.length, toolCalls: 1 })
+        continue
+      }
       if (!code && packageFiles.length === 0) {
         lastFailure = 'empty'
         lastError = '模型没有返回有效的插件代码'
@@ -381,12 +488,12 @@ export class AiWorkshopService extends Service {
         this.emitProgress('retry', { textLength: parsed.text.length, toolCalls: 1 })
         continue
       }
-      const syntaxError = await checkPluginSyntax(prep.draft.code)
-      if (syntaxError) {
+      const syntaxFailure = await checkWorkshopFilesSyntax(prep.draft.files ?? [])
+      if (syntaxFailure) {
         lastFailure = 'syntax'
-        lastError = '语法错误：' + syntaxError
-        feedback = '\n\n上一次生成的插件代码有语法错误：\n' + syntaxError + '\n请输出语法完整、括号配对的代码，不要省略结尾。'
-        this.ctx.logger.info('工坊插件代码语法错误，自动重试：%s', syntaxError.slice(0, 200))
+        lastError = '语法错误：' + syntaxFailure
+        feedback = '\n\n上一次生成的插件包存在语法错误：\n' + syntaxFailure + '\n请修复该文件，并检查所有 .mjs/.js 辅助模块；输出完整文件，不要省略结尾。'
+        this.ctx.logger.info('工坊插件包文件语法错误，自动重试：%s', syntaxFailure.slice(0, 200))
         this.emitProgress('retry', { textLength: parsed.text.length, toolCalls: 1 })
         continue
       }
@@ -397,6 +504,17 @@ export class AiWorkshopService extends Service {
     }
     throw finalDraftError(lastFailure, lastError)
   }
+}
+
+async function checkWorkshopFilesSyntax(files: readonly { path: string; content: string }[]): Promise<string> {
+  const targets = files.filter((file) => /\.(?:mjs|js)$/i.test(file.path) && !file.path.startsWith('client/'))
+  for (let offset = 0; offset < targets.length; offset += 4) {
+    const batch = targets.slice(offset, offset + 4)
+    const results = await Promise.all(batch.map(async (file) => ({ path: file.path, error: await checkPluginSyntax(file.content) })))
+    const failed = results.find((item) => item.error)
+    if (failed) return `${failed.path}：${failed.error}`
+  }
+  return ''
 }
 
 function parseJsonRecord(text: string | undefined): Record<string, unknown> | undefined {

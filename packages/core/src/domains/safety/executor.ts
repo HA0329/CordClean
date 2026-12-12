@@ -8,17 +8,15 @@
  * - `quarantinedBytes`：进了隔离区的字节（可恢复）；
  * - `vanished`：执行前发现目标已不存在（不虚报释放量）。
  */
-import { lstat, readdir, stat } from 'node:fs/promises'
+import { lstat, readdir, rmdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { Service, type Context } from 'cordis'
-import type { CleanItemResult } from '@cordclean/shared'
-import { clearDirectory, compactSqlite, deletePath, describeDeleteError, isSubPath, mapLimit, normalizePath, pathKey } from '@cordclean/utils'
+import type { CleanItemChildResult, CleanItemResult, CompensateLike, FileOccupancyResult } from '@cordclean/shared'
+import { clearDirectory, compactSqlite, deletePath, describeDeleteError, isSubPath, mapLimit, normalizePath, pathKey, queryRestartManagerFiles, toLongPath } from '@cordclean/utils'
+import type { RestartManagerResult } from '@cordclean/utils'
 import type { QuarantineSession } from './quarantine.ts'
-import { isCleanTicket, type CleanTicket, type CleanTicketItem, type RunningProcInfo } from './compensate.ts'
+import { isCleanTicket, type CleanTicket, type CleanTicketChild, type CleanTicketItem } from './compensate.ts'
 import { protectedComponentName } from './path-policy.ts'
-
-/** 执行中进程快照的刷新间隔：单次 WMI 查询覆盖一段清理，避免逐项拉起 PowerShell。 */
-const PROCESS_SNAPSHOT_TTL_MS = 2_000
 
 export interface ExecuteOptions {
   signal?: AbortSignal
@@ -26,6 +24,9 @@ export interface ExecuteOptions {
   dryRun?: boolean
   onItem?(result: CleanItemResult): void
 }
+
+/** 进程/文件句柄快照的复用窗口；过短会频繁拉起 PowerShell，过长会放大竞态。 */
+const OCCUPANCY_SNAPSHOT_TTL_MS = 2_000
 
 /**
  * 内部维护路径的删除理由（受控通道，非用户数据辖区）。
@@ -64,6 +65,306 @@ export interface ExecuteOutcome {
 
 /** 目录预检结果：只拦“连顶层目录都读不了”的情况 */
 export type PreflightResult = { ok: true; entries: number } | { ok: false; path: string; message: string }
+
+export interface SmartClearResult {
+  bytes: number
+  skippedLinks: number
+  skippedBusy: number
+  skippedUnknown: number
+  failed: string[]
+  cancelled: boolean
+  children: CleanItemChildResult[]
+}
+
+type RestartManagerQuery = (
+  paths: readonly string[],
+  options?: { timeoutMs?: number; signal?: AbortSignal },
+) => Promise<Map<string, RestartManagerResult>>
+
+function restartManagerKey(value: string): string {
+  return normalizePath(value).replace(/\/+$/, '').replace(/\\+$/, '').toLowerCase()
+}
+
+function smartClearFsPath(value: string): string {
+  return process.platform === 'win32' ? toLongPath(value) : value
+}
+
+/**
+ * Windows 目录智能部分清理：
+ * - 只递归枚举普通目录，不跟随符号链接/联接点；
+ * - 每批文件在删除前通过 Restart Manager 查询，busy/unknown 一律保留；
+ * - 删除前再次 lstat，文件身份元数据变化则跳过；
+ * - 只尝试 rmdir 空子目录，不递归删除目录，避免连带删除被跳过的文件；
+ * - 根目录始终保留，符合 action=clear 语义。
+ *
+ * query 参数用于测试注入；生产调用使用 Windows 原生 Restart Manager 包装器。
+ */
+export async function clearDirectoryWithRestartManager(
+  target: string,
+  options: { retries?: number; signal?: AbortSignal; batchSize?: number; manifest?: readonly CleanTicketChild[]; rootIdentity?: { dev?: number; ino?: number } } = {},
+  query: RestartManagerQuery = queryRestartManagerFiles,
+): Promise<SmartClearResult> {
+  const outcome: SmartClearResult = {
+    bytes: 0,
+    skippedLinks: 0,
+    skippedBusy: 0,
+    skippedUnknown: 0,
+    failed: [],
+    cancelled: false,
+    children: [],
+  }
+  const rootInfo = await lstat(smartClearFsPath(target)).catch(() => undefined)
+  if (!rootInfo?.isDirectory() || rootInfo.isSymbolicLink()
+    || (options.rootIdentity?.dev !== undefined && rootInfo.dev !== options.rootIdentity.dev)
+    || (options.rootIdentity?.ino !== undefined && rootInfo.ino !== options.rootIdentity.ino)) {
+    outcome.failed.push(target)
+    return outcome
+  }
+
+  const directories: Array<{ path: string; size: number; mtimeMs: number; dev?: number; ino?: number }> = [
+    { path: target, size: rootInfo.size, mtimeMs: rootInfo.mtimeMs, dev: rootInfo.dev, ino: rootInfo.ino },
+  ]
+  const files: Array<{ path: string; size: number; mtimeMs: number; dev?: number; ino?: number }> = []
+  const rootManifest: CleanTicketChild = { path: target, kind: 'directory', size: rootInfo.size, mtimeMs: rootInfo.mtimeMs, dev: options.rootIdentity?.dev ?? rootInfo.dev, ino: options.rootIdentity?.ino ?? rootInfo.ino }
+  const links: CleanTicketChild[] = []
+  const unsupported: CleanTicketChild[] = []
+  const authorizedPaths = new Set<string>()
+  const directoryIdentity = new Map<string, CleanTicketChild>([[pathKey(target), rootManifest]])
+
+  if (options.manifest) {
+    // 生产执行只处理签发时冻结的子项清单；新建文件不会因为“执行时刚好在目录里”获得授权。
+    for (const child of options.manifest) {
+      authorizedPaths.add(pathKey(child.path))
+      if (!isSubPath(target, child.path) || pathKey(child.path) === pathKey(target)) {
+        outcome.failed.push(child.path)
+        outcome.children.push({ path: child.path, kind: child.kind, status: 'failed', bytes: 0, reason: '票据子项路径越界或指向根目录' })
+        continue
+      }
+      if (child.kind === 'file') files.push(child)
+      else if (child.kind === 'directory') { directories.push(child); directoryIdentity.set(pathKey(child.path), child) }
+      else if (child.kind === 'link') links.push(child)
+      else unsupported.push(child)
+    }
+  } else {
+    // 仅供独立单元测试/兼容调用；正式票据执行必须传入签发时 manifest。
+    const stack = [target]
+    while (stack.length) {
+      if (options.signal?.aborted) {
+        outcome.cancelled = true
+        return outcome
+      }
+      const directory = stack.pop()!
+      let entries
+      try {
+        entries = await readdir(smartClearFsPath(directory), { withFileTypes: true })
+      } catch {
+        outcome.failed.push(directory)
+        continue
+      }
+      for (const entry of entries) {
+        const childPath = path.join(directory, entry.name)
+        const info = await lstat(smartClearFsPath(childPath)).catch(() => undefined)
+        if (!info) {
+          outcome.failed.push(childPath)
+          continue
+        }
+        const child: CleanTicketChild = {
+          path: childPath,
+          kind: info.isSymbolicLink() ? 'link' : info.isDirectory() ? 'directory' : info.isFile() ? 'file' : 'unsupported',
+          size: info.size,
+          mtimeMs: info.mtimeMs,
+          dev: info.dev,
+          ino: info.ino,
+        }
+        authorizedPaths.add(pathKey(childPath))
+        if (child.kind === 'link') links.push(child)
+        else if (child.kind === 'directory') { directories.push(child); directoryIdentity.set(pathKey(child.path), child); stack.push(childPath) }
+        else if (child.kind === 'file') files.push(child)
+        else unsupported.push(child)
+      }
+    }
+  }
+
+  for (const link of links) {
+    outcome.skippedLinks++
+    outcome.children.push({ path: link.path, kind: 'link', status: 'preserved-link', bytes: 0, reason: '符号链接/联接点不在本轮删除授权范围内' })
+  }
+  for (const child of unsupported) {
+    outcome.failed.push(child.path)
+    outcome.children.push({ path: child.path, kind: 'unsupported', status: 'failed', bytes: 0, reason: '非普通文件系统对象，不执行删除' })
+  }
+
+  const batchSize = Math.max(1, Math.min(64, Math.floor(options.batchSize ?? 64)))
+  for (let offset = 0; offset < files.length; offset += batchSize) {
+    if (options.signal?.aborted) {
+      outcome.cancelled = true
+      break
+    }
+    const batch = files.slice(offset, offset + batchSize)
+    let states: Map<string, RestartManagerResult>
+    try {
+      states = await query(batch.map((file) => file.path), { timeoutMs: 15_000, signal: options.signal })
+    } catch {
+      states = new Map()
+    }
+    if (options.signal?.aborted) {
+      outcome.cancelled = true
+      break
+    }
+    for (const file of batch) {
+      if (options.signal?.aborted) {
+        outcome.cancelled = true
+        break
+      }
+      const rm = states.get(restartManagerKey(file.path))
+      if (rm?.state === 'busy') {
+        outcome.skippedBusy++
+        outcome.children.push({ path: file.path, kind: 'file', status: 'busy', bytes: 0, reason: 'Restart Manager 检测到文件占用', processNames: (rm.processes ?? []).map((proc) => proc.appName || `PID ${proc.pid}`).filter(Boolean).slice(0, 8) })
+        continue
+      }
+      if (rm?.state !== 'clear') {
+        outcome.skippedUnknown++
+        outcome.children.push({ path: file.path, kind: 'file', status: 'unknown', bytes: 0, reason: rm?.error ?? 'Restart Manager 未返回可确认的 clear 状态' })
+        continue
+      }
+      // 根目录及每一级父目录必须仍是普通目录；清单之外的新项目不会被处理。
+      let parent = target
+      let ancestorsSafe = true
+      const relativeParent = path.relative(target, path.dirname(file.path))
+      if (relativeParent.startsWith('..') || path.isAbsolute(relativeParent)) ancestorsSafe = false
+      if (ancestorsSafe && relativeParent && relativeParent !== '.') {
+        for (const segment of relativeParent.split(path.sep)) {
+          parent = path.join(parent, segment)
+          const parentInfo = await lstat(smartClearFsPath(parent)).catch(() => undefined)
+          const expectedParent = directoryIdentity.get(pathKey(parent))
+          if (!parentInfo?.isDirectory() || parentInfo.isSymbolicLink() || !expectedParent
+            || (expectedParent.dev !== undefined && parentInfo.dev !== expectedParent.dev)
+            || (expectedParent.ino !== undefined && parentInfo.ino !== expectedParent.ino)) {
+            ancestorsSafe = false
+            break
+          }
+        }
+      }
+      const currentRootInfo = await lstat(smartClearFsPath(target)).catch(() => undefined)
+      if (!currentRootInfo?.isDirectory() || currentRootInfo.isSymbolicLink()
+        || (options.rootIdentity?.dev !== undefined && currentRootInfo.dev !== options.rootIdentity.dev)
+        || (options.rootIdentity?.ino !== undefined && currentRootInfo.ino !== options.rootIdentity.ino)) ancestorsSafe = false
+      if (!ancestorsSafe) {
+        outcome.failed.push(file.path)
+        outcome.children.push({ path: file.path, kind: 'file', status: 'changed', bytes: 0, reason: '父目录在签发后发生变化或成为链接' })
+        continue
+      }
+      const current = await lstat(smartClearFsPath(file.path)).catch(() => undefined)
+      if (!current?.isFile() || current.isSymbolicLink()
+        || current.size !== file.size || current.mtimeMs !== file.mtimeMs
+        || (file.dev !== undefined && current.dev !== file.dev)
+        || (file.ino !== undefined && current.ino !== file.ino)) {
+        outcome.failed.push(file.path)
+        outcome.children.push({ path: file.path, kind: 'file', status: 'changed', bytes: 0, reason: '文件类型、大小、修改时间或文件系统身份与签发清单不一致' })
+        continue
+      }
+      try {
+        const removed = await deletePath(file.path, { recursive: false, retries: options.retries ?? 2 })
+        outcome.bytes += removed.bytes
+        outcome.children.push({ path: file.path, kind: 'file', status: 'deleted', bytes: removed.bytes })
+      } catch (error) {
+        const reason = describeDeleteError(error)
+        outcome.failed.push(file.path)
+        outcome.children.push({ path: file.path, kind: 'file', status: 'failed', bytes: 0, reason })
+      }
+    }
+    if (outcome.cancelled) break
+  }
+
+  // 只移除票据明确授权且身份未变化的空子目录；新建/替换目录不会被移除。
+  if (!outcome.cancelled) {
+    for (const directory of directories.slice(1).reverse()) {
+      if (options.signal?.aborted) {
+        outcome.cancelled = true
+        break
+      }
+      let directoryChainSafe = true
+      const relativeParent = path.relative(target, path.dirname(directory.path))
+      if (relativeParent.startsWith('..') || path.isAbsolute(relativeParent)) directoryChainSafe = false
+      if (directoryChainSafe && relativeParent && relativeParent !== '.') {
+        let parent = target
+        for (const segment of relativeParent.split(path.sep)) {
+          parent = path.join(parent, segment)
+          const parentInfo = await lstat(smartClearFsPath(parent)).catch(() => undefined)
+          const expectedParent = directoryIdentity.get(pathKey(parent))
+          if (!parentInfo?.isDirectory() || parentInfo.isSymbolicLink() || !expectedParent
+            || (expectedParent.dev !== undefined && parentInfo.dev !== expectedParent.dev)
+            || (expectedParent.ino !== undefined && parentInfo.ino !== expectedParent.ino)) {
+            directoryChainSafe = false
+            break
+          }
+        }
+      }
+      const currentRootInfo = await lstat(smartClearFsPath(target)).catch(() => undefined)
+      if (!currentRootInfo?.isDirectory() || currentRootInfo.isSymbolicLink()
+        || (options.rootIdentity?.dev !== undefined && currentRootInfo.dev !== options.rootIdentity.dev)
+        || (options.rootIdentity?.ino !== undefined && currentRootInfo.ino !== options.rootIdentity.ino)) directoryChainSafe = false
+      const info = await lstat(smartClearFsPath(directory.path)).catch(() => undefined)
+      if (!directoryChainSafe) {
+        outcome.failed.push(directory.path)
+        outcome.children.push({ path: directory.path, kind: 'directory', status: 'changed', bytes: 0, reason: '目录父级链在执行期间发生变化' })
+        continue
+      }
+      if (!info) {
+        outcome.failed.push(directory.path)
+        outcome.children.push({ path: directory.path, kind: 'directory', status: 'changed', bytes: 0, reason: '目录已不存在或被外部移除' })
+        continue
+      }
+      if (!info.isDirectory() || info.isSymbolicLink()
+        || (directory.dev !== undefined && info.dev !== directory.dev)
+        || (directory.ino !== undefined && info.ino !== directory.ino)) {
+        outcome.failed.push(directory.path)
+        outcome.children.push({ path: directory.path, kind: 'directory', status: 'changed', bytes: 0, reason: '目录身份与签发清单不一致' })
+        continue
+      }
+      try {
+        await rmdir(smartClearFsPath(directory.path))
+        outcome.children.push({ path: directory.path, kind: 'directory', status: 'directory-removed', bytes: 0 })
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (code === 'ENOTEMPTY' || code === 'EEXIST') {
+          // 目录里仍留有 busy/unknown 或签发后新增的子项：保留目录本身，
+          // 由调用方按 skipped/failed 明细决定整项状态；不能把“保留”误报成删除失败。
+          outcome.children.push({ path: directory.path, kind: 'directory', status: 'directory-not-empty', bytes: 0, reason: '目录仍包含被跳过的项目或签发后新建的内容' })
+        } else if (code !== 'ENOENT') {
+          outcome.failed.push(directory.path)
+          outcome.children.push({ path: directory.path, kind: 'directory', status: 'failed', bytes: 0, reason: describeDeleteError(error) })
+        }
+      }
+    }
+  }
+
+  // 对签发后新增的内容只做发现与审计，不扩展授权、不删除。
+  // 对于清单中的 busy/unknown 项仍按其原始状态保留，不重复标记。
+  if (options.manifest) {
+    for (const directory of directories) {
+      const dirInfo = await lstat(smartClearFsPath(directory.path)).catch(() => undefined)
+      if (!dirInfo?.isDirectory() || dirInfo.isSymbolicLink()) continue
+      const entries = await readdir(smartClearFsPath(directory.path), { withFileTypes: true }).catch(() => undefined)
+      if (!entries) continue
+      for (const entry of entries) {
+        const childPath = path.join(directory.path, entry.name)
+        if (authorizedPaths.has(pathKey(childPath))) continue
+        const info = await lstat(smartClearFsPath(childPath)).catch(() => undefined)
+        const kind: CleanItemChildResult['kind'] = info?.isSymbolicLink() ? 'link' : info?.isDirectory() ? 'directory' : info?.isFile() ? 'file' : 'unsupported'
+        outcome.failed.push(childPath)
+        outcome.children.push({ path: childPath, kind, status: 'not-attempted', bytes: 0, reason: '该项目未包含在签发时的子项授权清单中，已保留' })
+      }
+    }
+  }
+  if (outcome.cancelled) {
+    const recorded = new Set(outcome.children.map((child) => pathKey(child.path)))
+    for (const file of files) {
+      if (!recorded.has(pathKey(file.path))) outcome.children.push({ path: file.path, kind: 'file', status: 'not-attempted', bytes: 0, reason: '清理取消，尚未处理' })
+    }
+  }
+  return outcome
+}
 
 /**
  * 目录预检：只做「顶层目录能否读取」的快速检查，不递归、不逐文件试探。
@@ -150,24 +451,41 @@ export class ExecutorService extends Service {
     const plainQueue: CleanTicketItem[] = []
     const pending = new Map<string, CleanTicketItem>()
 
-    // 规则级占用快照：只在确有 skipIfInUse 项时查询，并在执行中按 TTL 刷新。
-    // 绝不能把 snapshotProcesses() 放进逐项循环——那样每项都会启动一次 PowerShell/WMI。
+    // 规则级进程与 Windows 文件句柄各取一次快照，执行中按 TTL 刷新。
+    // 绝不能把 snapshotFileOccupancy()/snapshotProcesses() 放进逐项循环：
+    // 每次 Restart Manager 调用都会启动 PowerShell 并 Add-Type 编译 C#。
     const needsProcessSnapshot = ticket.items.some((item) => item.skipIfInUse)
-    let processSnapshot: RunningProcInfo[] | null = null
+    const fileOccupancyPaths = ticket.items.filter((item) => item.kind === 'file').map((item) => item.path)
+    const needsFileOccupancy = process.platform === 'win32' && fileOccupancyPaths.length > 0
+    let processSnapshot: Awaited<ReturnType<CompensateLike['snapshotProcesses']>> = null
     let processSnapshotAt = 0
+    let fileOccupancy: Map<string, FileOccupancyResult> | null = null
+    let fileOccupancyAt = 0
     if (needsProcessSnapshot) {
       processSnapshot = await this.ctx.compensate.snapshotProcesses()
       processSnapshotAt = Date.now()
+    }
+    if (needsFileOccupancy) {
+      fileOccupancy = await this.ctx.compensate.snapshotFileOccupancy(fileOccupancyPaths)
+      fileOccupancyAt = Date.now()
     }
 
     // 第一遍：复核 + 分类（回收站批量处理效率最高）
     for (const item of ticket.items) {
       if (options.signal?.aborted) break
-      if (needsProcessSnapshot && Date.now() - processSnapshotAt > PROCESS_SNAPSHOT_TTL_MS) {
+      if (needsProcessSnapshot && Date.now() - processSnapshotAt > OCCUPANCY_SNAPSHOT_TTL_MS) {
         processSnapshot = await this.ctx.compensate.snapshotProcesses()
         processSnapshotAt = Date.now()
       }
-      const rejection = await this.ctx.compensate.recheck(item, needsProcessSnapshot ? processSnapshot : undefined)
+      if (needsFileOccupancy && Date.now() - fileOccupancyAt > OCCUPANCY_SNAPSHOT_TTL_MS) {
+        fileOccupancy = await this.ctx.compensate.snapshotFileOccupancy(fileOccupancyPaths)
+        fileOccupancyAt = Date.now()
+      }
+      const rejection = await this.ctx.compensate.recheck(
+        item,
+        needsProcessSnapshot ? processSnapshot : undefined,
+        needsFileOccupancy ? fileOccupancy : undefined,
+      )
       if (rejection) {
         if (rejection.reason === 'vanished') outcome.vanished++
         else outcome.skipped++
@@ -311,20 +629,35 @@ export class ExecutorService extends Service {
       if (options.signal?.aborted) return undefined
       // 清空语义：只删子项，保留目录；部分失败时如实返回已释放字节
       if (item.action === 'clear') {
-        const result = await clearDirectory(item.path, { retries, signal: options.signal })
+        const result = process.platform === 'win32'
+          ? await clearDirectoryWithRestartManager(item.path, { retries, signal: options.signal, manifest: item.children ?? [], rootIdentity: { dev: item.dev, ino: item.ino } })
+          : await clearDirectory(item.path, { retries, signal: options.signal })
+        const resultChildren = 'children' in result && Array.isArray(result.children)
+          ? result.children as CleanItemChildResult[]
+          : undefined
+        const skippedBusy = 'skippedBusy' in result ? result.skippedBusy : 0
+        const skippedUnknown = 'skippedUnknown' in result ? result.skippedUnknown : 0
+        const preservedLinks = process.platform === 'win32' ? result.skippedLinks : 0
         if (result.cancelled) {
-          return { itemId: item.itemId, path: item.path, ok: false, bytes: result.bytes, error: '清理已取消，当前目录可能已部分清空' }
+          return { itemId: item.itemId, path: item.path, ok: false, bytes: result.bytes, error: `清理已取消，已释放 ${result.bytes} 字节；当前目录可能仍有未处理项目`, children: resultChildren }
         }
-        if (result.failed.length) {
+        if (result.failed.length || skippedBusy || skippedUnknown || preservedLinks) {
+          const reasons = [
+            skippedBusy ? `${skippedBusy} 个文件被占用` : '',
+            skippedUnknown ? `${skippedUnknown} 个文件占用状态未知` : '',
+            preservedLinks ? `${preservedLinks} 个链接为安全起见保留` : '',
+            result.failed.length ? `${result.failed.length} 个子项删除失败或状态变化` : '',
+          ].filter(Boolean).join('；')
           return {
             itemId: item.itemId,
             path: item.path,
             ok: false,
             bytes: result.bytes,
-            error: `清空目录时有 ${result.failed.length} 个子项失败（可能被占用或无权限），其余已删除`,
+            error: `目录已部分清理，保留目录及未能安全处理的项目（${reasons}）`,
+            children: resultChildren,
           }
         }
-        return { itemId: item.itemId, path: item.path, ok: true, bytes: result.bytes || item.size }
+        return { itemId: item.itemId, path: item.path, ok: true, bytes: result.bytes, children: resultChildren }
       }
       if (item.kind === 'directory') return await this.deleteDirectory(item, options, retries)
       if (options.signal?.aborted) return undefined
@@ -344,6 +677,38 @@ export class ExecutorService extends Service {
    * 并如实返回已释放字节与失败子项数（部分结果不虚报成功）。
    */
   private async deleteDirectory(item: CleanTicketItem, options: ExecuteOptions, retries: number): Promise<CleanItemResult> {
+    if (process.platform === 'win32') {
+      const cleared = await clearDirectoryWithRestartManager(item.path, { retries, signal: options.signal, manifest: item.children ?? [], rootIdentity: { dev: item.dev, ino: item.ino } })
+      const reasons = [
+        cleared.skippedBusy ? `${cleared.skippedBusy} 个文件被占用` : '',
+        cleared.skippedUnknown ? `${cleared.skippedUnknown} 个文件占用状态未知` : '',
+        cleared.skippedLinks ? `${cleared.skippedLinks} 个链接为安全起见保留` : '',
+        cleared.failed.length ? `${cleared.failed.length} 个子项删除失败或状态变化` : '',
+      ].filter(Boolean).join('；')
+      if (cleared.cancelled || options.signal?.aborted) {
+        return { itemId: item.itemId, path: item.path, ok: false, bytes: cleared.bytes, error: `清理已取消，已释放 ${cleared.bytes} 字节；目录保留`, children: cleared.children }
+      }
+      if (reasons) {
+        return { itemId: item.itemId, path: item.path, ok: false, bytes: cleared.bytes, error: `目录已部分清理，保留目录及未能安全处理的项目（${reasons}）`, children: cleared.children }
+      }
+      try {
+        // 非递归移除：即使目录在最后一次检查后被写入，也只会失败，不会连带删除新内容。
+        const remaining = await readdir(smartClearFsPath(item.path))
+        if (remaining.length) {
+          return { itemId: item.itemId, path: item.path, ok: false, bytes: cleared.bytes, error: '目录清理后仍出现新内容，已保留目录以避免删除未审核文件', children: cleared.children }
+        }
+        const rootInfo = await lstat(smartClearFsPath(item.path))
+        if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()
+          || (item.dev !== undefined && rootInfo.dev !== item.dev)
+          || (item.ino !== undefined && rootInfo.ino !== item.ino)) {
+          return { itemId: item.itemId, path: item.path, ok: false, bytes: cleared.bytes, error: '目录在清理期间发生类型变化，已拒绝删除', children: cleared.children }
+        }
+        const removed = await deletePath(item.path, { recursive: false, retries })
+        return { itemId: item.itemId, path: item.path, ok: true, bytes: cleared.bytes + removed.bytes, children: cleared.children }
+      } catch (error) {
+        return { itemId: item.itemId, path: item.path, ok: false, bytes: cleared.bytes, error: `目录内容已部分清理，但目录本身删除失败：${describeDeleteError(error)}`, children: cleared.children }
+      }
+    }
     const cleared = await clearDirectory(item.path, { retries, signal: options.signal })
     const bytes = cleared.bytes
     if (cleared.cancelled) {

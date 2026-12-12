@@ -11,6 +11,7 @@ import type {
   AiPluginDraft,
   AiPluginFile,
   AiWorkshopStatus,
+  AiWorkshopProfile,
   AiProbeResult,
   AiRuntimeStatus,
   AppInfo,
@@ -566,9 +567,24 @@ export async function fetchAiWorkshopStatus(): Promise<AiWorkshopStatus> {
   return requireTransport().request('ai/workshop/status', undefined)
 }
 
+/** 将已安装的外部 v2 插件只读导入为工坊草稿副本。 */
+export async function importInstalledAiPlugin(pluginId: string): Promise<AiPluginDraft> {
+  return requireTransport().request('ai/workshop/import-installed', { pluginId })
+}
+
 /** 通过独立插件生成 v2 插件包草稿 */
-export async function draftAiWorkshopPlugin(requirement: string): Promise<AiPluginDraft> {
-  return requireTransport().request('ai/workshop/draft', { requirement })
+export async function draftAiWorkshopPlugin(requirement: string, profile: AiWorkshopProfile = 'auto'): Promise<AiPluginDraft> {
+  return requireTransport().request('ai/workshop/draft', { requirement, profile })
+}
+
+/** 基于当前插件草稿继续迭代，返回完整新版本供逐文件 Diff 审阅。 */
+export async function modifyAiWorkshopPlugin(requirement: string, draft: AiPluginDraft, profile: AiWorkshopProfile = 'auto'): Promise<AiPluginDraft> {
+  return requireTransport().request('ai/workshop/modify', { requirement, draft, profile })
+}
+
+/** 只修复工坊草稿中的单个文件；返回内容由 UI 审阅后再应用。 */
+export async function repairAiWorkshopFile(input: { requirement: string; filePath: string; content: string; errors: string[]; context?: string }): Promise<{ content: string }> {
+  return requireTransport().request('ai/workshop/repair-file', input)
 }
 
 /** 取消正在进行的工坊生成：真正中断宿主 HTTP 请求 */
