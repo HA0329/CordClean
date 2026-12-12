@@ -17,3 +17,6 @@ export * from './sqlite.ts'
 export * from './proc.ts'
 export * from './hash.ts'
 export * from './log-file.ts'
+
+export * from './restart-manager.ts'
+export * from './windows-native-fs.ts'

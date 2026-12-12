@@ -5,7 +5,7 @@ import { folderSize } from '@cordclean/utils'
 import { spawn } from 'node:child_process'
 import { execFile } from 'node:child_process'
 import os from 'node:os'
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 /**
  * RPC 方法实现。
  *
@@ -32,12 +32,14 @@ import {
   cleanupGeneratedPlugins,
   generatedPluginPath,
   installPluginDependencies,
+  importInstalledPluginDraft,
   isGeneratedPluginPath,
   saveGeneratedPlugin,
   validatePluginCode,
 } from './plugin-workshop.ts'
 import { RpcError } from '@cordclean/shared'
 import { validateAiPluginPackage, writeAiPluginPackage } from './ai-plugin-package.ts'
+import { applyJournalEvent, markAbandonedSessions, summarizeInterruptedSessions, reconcileJournalItem, type JournalSession } from './clean-session-journal.ts'
 
 /** 读取系统 PATH 中的 Node 版本；Electron 内置 Node 与系统 Node 可能不同 */
 let systemNodePromise: Promise<string | undefined> | null = null
@@ -105,10 +107,24 @@ export function createHandlers(api: ApiContext): HandlerMap {
     .filter((item): item is string => typeof item === 'string' && item.length > 0)
   cleanupGeneratedPlugins(api.dataDir, persistedExternalPaths)
   const UNDO_FILE = path.join(api.dataDir, '.undo', 'last-clean.json')
+  const CLEAN_AUDIT_FILE = path.join(api.dataDir, '.audit', 'clean-sessions.json')
+  const CLEAN_JOURNAL_FILE = path.join(api.dataDir, '.audit', 'clean-session-journal.jsonl')
   const saveUndo = (report: any): void => {
     if (report.dryRun || !Array.isArray(report.undo) || !report.undo.length) return
     mkdirSync(path.dirname(UNDO_FILE), { recursive: true })
     writeFileSync(UNDO_FILE, JSON.stringify({ at: Date.now(), sessionId: report.sessionId, items: report.undo }), 'utf8')
+  }
+  const readCleanAudits = (): any[] => {
+    try { const value = JSON.parse(readFileSync(CLEAN_AUDIT_FILE, 'utf8')); return Array.isArray(value) ? value : [] } catch { return [] }
+  }
+  const saveCleanAudit = (report: any): void => {
+    if (report.dryRun) return
+    const entries = [report, ...readCleanAudits().filter((item) => item?.sessionId !== report.sessionId)].slice(0, 20)
+    const dir = path.dirname(CLEAN_AUDIT_FILE)
+    mkdirSync(dir, { recursive: true })
+    const temp = CLEAN_AUDIT_FILE + '.tmp'
+    writeFileSync(temp, JSON.stringify(entries), 'utf8')
+    renameSync(temp, CLEAN_AUDIT_FILE)
   }
   const readUndo = (): any | null => {
     try {
@@ -119,6 +135,55 @@ export function createHandlers(api: ApiContext): HandlerMap {
   }
 
   const { ctx } = api
+  const readJournal = (): JournalSession[] => {
+    try {
+      const lines = readFileSync(CLEAN_JOURNAL_FILE, 'utf8').split(/\r?\n/).filter(Boolean)
+      let sessions: JournalSession[] = []
+      for (const line of lines) {
+        try { sessions = applyJournalEvent(sessions, JSON.parse(line)) } catch { /* 忽略单条损坏记录，保留其余可读会话 */ }
+      }
+      return sessions
+    } catch { return [] }
+  }
+  let journalCache = readJournal()
+  let journalEventCount = 0
+  try { if (existsSync(CLEAN_JOURNAL_FILE)) journalEventCount = readFileSync(CLEAN_JOURNAL_FILE, 'utf8').split(/\r?\n/).filter(Boolean).length } catch { /* next append recreates journal if needed */ }
+  const compactJournal = (): void => {
+    const lines: string[] = []
+    for (const session of journalCache) {
+      lines.push(JSON.stringify({ phase: 'start', sessionId: session.sessionId, startedAt: session.startedAt, taskIds: session.taskIds, items: session.items.map(({ itemId, taskId, snapshot }) => ({ itemId, taskId, ...(snapshot ? { snapshot } : {}) })) }))
+      for (const item of session.items) {
+        if (item.state !== 'pending') lines.push(JSON.stringify({ phase: 'item-start', sessionId: session.sessionId, itemId: item.itemId, taskId: item.taskId }))
+        if (item.state === 'success' || item.state === 'failed' || item.state === 'skipped' || item.state === 'vanished') lines.push(JSON.stringify({ phase: 'item-done', sessionId: session.sessionId, itemId: item.itemId, taskId: item.taskId, status: item.state, message: item.message }))
+      }
+      if (session.status !== 'running') lines.push(JSON.stringify({ phase: 'finish', sessionId: session.sessionId, outcome: session.status }))
+    }
+    const temp = CLEAN_JOURNAL_FILE + '.tmp'
+    writeFileSync(temp, lines.length ? lines.join('\n') + '\n' : '', 'utf8')
+    renameSync(temp, CLEAN_JOURNAL_FILE)
+    journalEventCount = lines.length
+  }
+  const persistJournalEvent = (event: Parameters<typeof applyJournalEvent>[1]): void => {
+    mkdirSync(path.dirname(CLEAN_JOURNAL_FILE), { recursive: true })
+    appendFileSync(CLEAN_JOURNAL_FILE, JSON.stringify(event) + '\n', 'utf8')
+    journalCache = applyJournalEvent(journalCache, event)
+    journalEventCount++
+    if (journalEventCount > 20_000) compactJournal()
+  }
+  // 上次进程遗留的 running 会话只标记为中断；绝不自动重放不确定项目。
+  const previouslyRunning = journalCache.filter((session) => session.status === 'running')
+  journalCache = markAbandonedSessions(journalCache)
+  try {
+    for (const session of previouslyRunning) persistJournalEvent({ phase: 'finish', sessionId: session.sessionId, outcome: 'interrupted' })
+  } catch (error) { dlog('error', 'clean-journal', '启动时无法核对清理会话', { error: String(error) }) }
+  ctx.on('cleaner/session-journal', (event) => {
+    try { persistJournalEvent(event) }
+    catch (error) {
+      dlog('error', 'clean-journal', '清理会话日志写入失败', { sessionId: event.sessionId, phase: event.phase, error: String(error) })
+      // 会话开始/项目开始的日志必须先落盘；失败时阻止后续破坏性操作继续。
+      if (event.phase === 'start' || event.phase === 'item-start') throw error
+    }
+  })
 
   const requireAi = (): AiLike => {
     const ai = (ctx as any).ai as AiLike | undefined
@@ -291,6 +356,36 @@ export function createHandlers(api: ApiContext): HandlerMap {
           deleteSource: (target) => ctx.executor.deleteInternal(target, 'mover-source'),
         },
       ),
+    'clean/audit-list': () => readCleanAudits().map((report) => ({ sessionId: report.sessionId, startedAt: report.startedAt, elapsedMs: report.elapsedMs, cleaned: report.cleaned, failed: report.failed, skipped: report.skipped, vanished: report.vanished, freedBytes: report.freedBytes, mode: report.mode, cancelled: report.cancelled, itemCount: Array.isArray(report.itemAudit) ? report.itemAudit.length : 0, truncated: report.itemAuditTruncated === true })),
+    'clean/audit-get': ({ sessionId }) => readCleanAudits().find((report) => report?.sessionId === sessionId) ?? null,
+    'clean/recovery-list': () => summarizeInterruptedSessions(journalCache),
+    'clean/recovery-inspect': async ({ sessionId }) => {
+      const session = journalCache.find((entry) => entry.sessionId === sessionId && entry.status === 'interrupted')
+      if (!session) throw new RpcError(-32004, '中断会话不存在或已完成')
+      const audit = readCleanAudits().find((entry) => entry?.sessionId === sessionId)
+      const auditById = new Map((audit?.itemAudit ?? []).map((item: any) => [item.itemId, item]))
+      const quarantine = await ctx.quarantine.list()
+      const quarantineIds = new Set(quarantine.filter((entry) => entry.sessionId === sessionId).map((entry) => entry.taskId + '\0' + entry.originalPath))
+      return { sessionId, startedAt: session.startedAt, items: session.items.map((item) => {
+        const entry: any = auditById.get(item.itemId)
+        let filesystemState: 'present' | 'unchanged' | 'changed' | 'missing' | 'inaccessible' | undefined
+        const snapshot = item.snapshot
+        if (snapshot?.path && entry?.mode !== 'recycle' && entry?.mode !== 'delete') {
+          try {
+            const current = lstatSync(snapshot.path)
+            const currentKind = current.isSymbolicLink() ? 'symlink' : current.isDirectory() ? 'directory' : current.isFile() ? 'file' : 'other'
+            const same = currentKind === snapshot.kind && current.size === snapshot.size && current.mtimeMs === snapshot.mtimeMs && current.ctimeMs === snapshot.ctimeMs && Number(current.dev) === snapshot.dev && Number(current.ino) === snapshot.ino && current.mode === snapshot.mode
+            filesystemState = same ? 'unchanged' : 'changed'
+          } catch (error: any) { filesystemState = error?.code === 'ENOENT' ? 'missing' : 'inaccessible' }
+        } else if (entry?.path && entry.mode !== 'recycle' && entry.mode !== 'delete') {
+          try { lstatSync(entry.path); filesystemState = 'present' }
+          catch (error: any) { filesystemState = error?.code === 'ENOENT' ? 'missing' : 'inaccessible' }
+        }
+        const result = reconcileJournalItem({ itemId: item.itemId, taskId: item.taskId, journalState: item.state, audit: entry ? { path: entry.path, status: entry.status, mode: entry.mode } : undefined, quarantineAvailable: Boolean(entry?.path && quarantineIds.has(item.taskId + '\0' + entry.path)), filesystemState })
+        const filesystemHint = filesystemState === 'unchanged' ? '原路径基础身份字段与快照一致（非内容哈希证明）' : filesystemState === 'changed' ? '原路径基础身份字段与快照不一致' : filesystemState === 'missing' ? '快照路径当前不存在，不能据此归因删除者' : filesystemState === 'inaccessible' ? '快照路径当前无法访问' : filesystemState === 'present' ? '原路径存在，但缺少可比较快照' : ''
+        return { ...result, recovery: filesystemHint && result.state === 'unknown' ? result.recovery + '；' + filesystemHint : result.recovery, journalState: item.state, auditStatus: entry?.status, path: entry?.path ?? snapshot?.path }
+      }) }
+    },
     'clean/undo-state': () => {
       const state = readUndo()
       if (!state?.items?.length) return { available: false, quarantine: 0, recycle: 0, permanent: 0 }
@@ -316,6 +411,10 @@ export function createHandlers(api: ApiContext): HandlerMap {
       // 只有全部隔离项都恢复成功才清空撤销凭据；部分失败时保留，允许用户重试
       if (result.failed.length === 0) rmSync(UNDO_FILE, { force: true })
       else dlog('warn', 'undo', '部分隔离项恢复失败，保留撤销凭据', { failed: result.failed.length })
+      try {
+        mkdirSync(path.dirname(CLEAN_JOURNAL_FILE), { recursive: true })
+        appendFileSync(path.join(path.dirname(CLEAN_JOURNAL_FILE), 'restore-audit.jsonl'), JSON.stringify({ at: Date.now(), source: 'clean/undo', requested: entries.map((entry) => entry.id), restored: result.restored, failed: result.failed }) + '\n', 'utf8')
+      } catch (error) { dlog('error', 'restore-audit', '恢复已执行，但恢复审计写入失败', { error: String(error) }) }
       return {
         restored: result.restored,
         recyclePending,
@@ -333,6 +432,7 @@ export function createHandlers(api: ApiContext): HandlerMap {
     'clean/start': async ({ itemIds, dryRun, forceQuarantine }) => {
       const result = await ctx.cleaner.clean({ itemIds, dryRun, forceQuarantine })
       saveUndo(result)
+      try { saveCleanAudit(result) } catch (error) { dlog('error', 'clean-audit', '清理已执行，但审计报告持久化失败', { sessionId: result.sessionId, error: String(error) }) }
       dlog('info', 'clean', '清理完成', { mode: result.mode, cleaned: result.cleaned, freed: result.freedBytes, recycled: result.recycledBytes, failed: result.failed })
       return result
     },
@@ -421,7 +521,14 @@ export function createHandlers(api: ApiContext): HandlerMap {
     },
 
     'quarantine/list': () => ctx.quarantine.list(),
-    'quarantine/restore': ({ ids }) => ctx.quarantine.restore(ids),
+    'quarantine/restore': async ({ ids }) => {
+      const result = await ctx.quarantine.restore(ids)
+      try {
+        mkdirSync(path.dirname(CLEAN_JOURNAL_FILE), { recursive: true })
+        appendFileSync(path.join(path.dirname(CLEAN_JOURNAL_FILE), 'restore-audit.jsonl'), JSON.stringify({ at: Date.now(), source: 'quarantine/restore', requested: ids, restored: result.restored, failed: result.failed }) + '\n', 'utf8')
+      } catch (error) { dlog('error', 'restore-audit', '隔离区恢复已执行，但恢复审计写入失败', { error: String(error) }) }
+      return result
+    },
     'quarantine/purge': ({ ids }) => ctx.quarantine.purge(ids),
     'quarantine/stats': () => ctx.quarantine.stats(),
 
@@ -469,7 +576,10 @@ export function createHandlers(api: ApiContext): HandlerMap {
           inheritsModel: false,
           shape: '',
           baseUrl: '',
-          maxTokens: 65_536,
+          maxTokens: 60_000,
+          maxInputTokens: 60_000,
+          contextWindow: 0,
+          maxOutputTokens: 0,
           retries: 1,
           timeoutMs: 180_000,
           systemPromptExtra: '',
@@ -480,12 +590,30 @@ export function createHandlers(api: ApiContext): HandlerMap {
       }
       return workshop.status()
     },
-    'ai/workshop/draft': async ({ requirement }) => {
-      const workshop = (ctx as unknown as { aiWorkshop?: { draftPlugin?(text: string): Promise<any> } }).aiWorkshop
-      if (!workshop?.draftPlugin) {
-        throw new Error('「AI 插件工坊」插件未启用：请在插件页启用它')
-      }
-      return workshop.draftPlugin(String(requirement ?? ''))
+    'ai/workshop/import-installed': async ({ pluginId }) => {
+      const source = ctx.plugins.sourcePath(pluginId)
+      if (!source) throw new Error('找不到该插件的源码目录；仅支持已安装且保留源码的外部 v2 插件')
+      return importInstalledPluginDraft(api.dataDir, source, pluginId)
+    },
+    'ai/workshop/plan': async ({ requirement, profile }) => {
+      const workshop = (ctx as unknown as { aiWorkshop?: { planPlugin?(text: string, profile?: string): Promise<any> } }).aiWorkshop
+      if (!workshop?.planPlugin) throw new Error('「AI 插件工坊」插件未启用或版本过旧')
+      return workshop.planPlugin(String(requirement ?? ''), String(profile ?? 'auto') as any)
+    },
+    'ai/workshop/draft': async ({ requirement, profile, plan }) => {
+      const workshop = (ctx as unknown as { aiWorkshop?: { draftPlugin?(text: string, profile?: string, plan?: unknown): Promise<any> } }).aiWorkshop
+      if (!workshop?.draftPlugin) throw new Error('「AI 插件工坊」插件未启用：请在插件页启用它')
+      return workshop.draftPlugin(String(requirement ?? ''), String(profile ?? 'auto') as any, plan)
+    },
+    'ai/workshop/modify': async ({ requirement, profile, draft }) => {
+      const workshop = (ctx as unknown as { aiWorkshop?: { modifyPlugin?(text: string, draft: any, profile?: string): Promise<any> } }).aiWorkshop
+      if (!workshop?.modifyPlugin) throw new Error('AI 插件工坊未启用或版本过旧')
+      return workshop.modifyPlugin(requirement, draft, String(profile ?? draft.kind ?? 'auto'))
+    },
+    'ai/workshop/repair-file': async ({ requirement, filePath, content, errors, context }) => {
+      const workshop = (ctx as unknown as { aiWorkshop?: { repairFile?(input: any): Promise<string> } }).aiWorkshop
+      if (!workshop?.repairFile) throw new Error('AI 插件工坊未启用或版本过旧')
+      return { content: await workshop.repairFile({ requirement, filePath, content, errors, context }) }
     },
     'ai/workshop/cancel': () => {
       const workshop = (ctx as unknown as { aiWorkshop?: { cancelDraft?(): boolean } }).aiWorkshop

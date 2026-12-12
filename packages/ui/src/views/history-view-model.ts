@@ -10,7 +10,7 @@
  * 这里把规范化、筛选排序、摘要、确认文案、禁用原因、结果文案全部抽成纯函数，
  * 页面只负责渲染和调用 store 既有 API（不在这里发请求、不碰 DOM）。
  */
-import { formatBytes } from '@cordclean/shared'
+import { formatBytes, type CleanChildAuditEntry } from '@cordclean/shared'
 
 /* ------------------------------------------------------------------ */
 /* 通用                                                                */
@@ -75,6 +75,34 @@ export interface HistoryRow {
   skipped: number
   failed: number
   dryRun: boolean
+  childAudit?: CleanChildAuditEntry[]
+  childAuditTruncated?: boolean
+}
+
+const CHILD_AUDIT_KINDS = new Set(['file', 'directory', 'link', 'unsupported'])
+const CHILD_AUDIT_STATUSES = new Set(['deleted', 'busy', 'unknown', 'changed', 'failed', 'preserved-link', 'directory-removed', 'directory-not-empty', 'not-attempted'])
+
+function normalizeChildAudit(value: unknown): CleanChildAuditEntry[] {
+  if (!Array.isArray(value)) return []
+  const rows: CleanChildAuditEntry[] = []
+  for (const item of value.slice(0, 10_000)) {
+    if (!item || typeof item !== 'object') continue
+    const row = item as Record<string, unknown>
+    const path = textOf(row.path, 32_768)
+    const itemId = textOf(row.itemId, 160)
+    if (!path || !itemId || !CHILD_AUDIT_KINDS.has(String(row.kind)) || !CHILD_AUDIT_STATUSES.has(String(row.status))) continue
+    const processNames = stringListOf(row.processNames, 8)
+    rows.push({
+      itemId,
+      path,
+      kind: row.kind as CleanChildAuditEntry['kind'],
+      status: row.status as CleanChildAuditEntry['status'],
+      bytes: nonNegative(row.bytes, true),
+      ...(typeof row.reason === 'string' && row.reason.trim() ? { reason: textOf(row.reason, 1000) } : {}),
+      ...(processNames.length ? { processNames } : {}),
+    })
+  }
+  return rows
 }
 
 /** 规范化单条历史：结构完整可辨认才保留，字段缺失回安全默认值 */
@@ -88,6 +116,7 @@ export function normalizeHistoryRow(raw: unknown): HistoryRow | undefined {
       : 0
   // 既没有会话 id 也没有可用时间的记录无法定位，直接丢弃（例如损坏行残留）
   if (!sessionId && !startedAt) return undefined
+  const childAudit = normalizeChildAudit(value.childAudit)
   return {
     sessionId,
     startedAt,
@@ -103,6 +132,8 @@ export function normalizeHistoryRow(raw: unknown): HistoryRow | undefined {
     skipped: nonNegative(value.skipped, true),
     failed: nonNegative(value.failed, true),
     dryRun: value.dryRun === true,
+    ...(childAudit.length ? { childAudit } : {}),
+    ...(value.childAuditTruncated === true ? { childAuditTruncated: true } : {}),
   }
 }
 

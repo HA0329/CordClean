@@ -96,18 +96,31 @@ function normalizeRisk(value: unknown): RiskLevel {
   return value === 'safe' || value === 'caution' || value === 'risky' ? value : 'caution'
 }
 
+/** 清理模型回显文本中的凭据与本地绝对路径，避免意外回显进入用户可见分析结果。 */
+export function sanitizeAiDisplayText(value: unknown, maxLength: number): string {
+  const limit = Math.max(0, Math.min(20_000, Math.floor(Number(maxLength) || 0)))
+  return String(value ?? '')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{6,}/gi, 'Bearer <已隐藏>')
+    .replace(/\b(?:sk|rk|pk)-[A-Za-z0-9_-]{8,}\b/gi, '<已隐藏凭据>')
+    .replace(/\b((?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|secret)[\"'\s:=]+)[^\s\"',;，；]+/gi, '$1<已隐藏>')
+    .replace(/([?&](?:api[_-]?key|key|token|access_token)=)[^&\s]+/gi, '$1<已隐藏>')
+    .replace(/(?:[A-Za-z]:\\|\\\\)[^\"'<>\r\n,，。；;]+/g, '<本地路径>')
+    .replace(/\/(?:home|Users)\/[^\"'<>\r\n,，。；;]+/g, '<本地路径>')
+    .slice(0, limit)
+}
+
 /** 把模型输出规范化为 AiSuggestion[]（任何字段异常都不抛错） */
 export function normalizeSuggestions(raw: unknown): AiSuggestion[] {
   if (!Array.isArray(raw)) return []
   return raw.slice(0, 6).map((item: any, index: number) => ({
     id: `ai-${Date.now().toString(36)}-${index}`,
-    title: String(item?.title ?? '清理建议').slice(0, 40),
-    reason: String(item?.reason ?? '').slice(0, 400),
-    taskId: typeof item?.taskId === 'string' && item.taskId ? item.taskId : undefined,
+    title: sanitizeAiDisplayText(item?.title ?? '清理建议', 40),
+    reason: sanitizeAiDisplayText(item?.reason ?? '', 400),
+    taskId: typeof item?.taskId === 'string' && item.taskId ? sanitizeAiDisplayText(item.taskId, 100) : undefined,
     targets: Array.isArray(item?.targets)
-      ? item.targets.slice(0, 6).map((target: unknown) => String(target).slice(0, 60))
+      ? item.targets.slice(0, 6).map((target: unknown) => sanitizeAiDisplayText(target, 60)).filter((target: string) => target && target !== '<本地路径>')
       : [],
-    estimatedBytes: Math.max(0, Math.trunc(Number(item?.estimatedBytes) || 0)),
+    estimatedBytes: Math.trunc(clampNumber(item?.estimatedBytes, 0, Number.MAX_SAFE_INTEGER, 0)),
     confidence: clampNumber(item?.confidence, 0, 1, 0.5),
     risk: normalizeRisk(item?.risk),
   }))
@@ -144,8 +157,136 @@ export interface RuleEvalResult {
   reason: string
 }
 
+/**
+ * 将 AI 评估映射为宿主评估结果。
+ * 模型漏项、受保护候选或非 safe 规则一律不建议默认清理；
+ * 不允许把「模型没回答」解释成「沿用启发式并默认勾选」。
+ */
+export function toAiEvaluatorResult(
+  input: { risk: RiskLevel; protected?: boolean },
+  result?: RuleEvalResult,
+): RuleEvalResult {
+  if (input.protected) {
+    return { suggest: false, risk: input.risk, reason: '位于受保护范围，AI 不得建议默认清理' }
+  }
+  if (!result) {
+    return { suggest: false, risk: input.risk, reason: 'AI 未给出该规则的结论，已关闭默认建议' }
+  }
+  const rank: Record<RiskLevel, number> = { safe: 0, caution: 1, risky: 2 }
+  const risk = rank[result.risk] < rank[input.risk] ? input.risk : result.risk
+  return {
+    suggest: result.suggest === true && input.risk === 'safe' && risk === 'safe',
+    risk,
+    reason: result.reason,
+  }
+}
+
+/**
+ * AI 只能收紧规则风险，不能降低规则作者声明的风险等级。
+ * 未知/重复/缺失的模型结论一律不产生默认清理建议。
+ */
+export function normalizeRuleEvalResults(
+  inputs: readonly RuleEvalInput[],
+  raw: unknown,
+): Map<string, RuleEvalResult> {
+  const expected = new Map(inputs.map((item) => [item.ruleId, item]))
+  const rows = Array.isArray((raw as any)?.items) ? (raw as any).items : []
+  const grouped = new Map<string, any[]>()
+  for (const row of rows) {
+    const id = typeof row?.ruleId === 'string' ? row.ruleId : ''
+    if (!expected.has(id)) continue
+    const bucket = grouped.get(id) ?? []
+    bucket.push(row)
+    grouped.set(id, bucket)
+  }
+
+  const rank: Record<RiskLevel, number> = { safe: 0, caution: 1, risky: 2 }
+  const result = new Map<string, RuleEvalResult>()
+  for (const [id, input] of expected) {
+    const matches = grouped.get(id) ?? []
+    if (matches.length !== 1) {
+      result.set(id, {
+        suggest: false,
+        risk: input.risk,
+        reason: matches.length ? 'AI 返回重复结论，已拒绝默认建议' : 'AI 未返回结论，已保留原始规则风险',
+      })
+      continue
+    }
+    const row = matches[0]
+    const proposed: RiskLevel = row.risk === 'safe' || row.risk === 'caution' || row.risk === 'risky'
+      ? row.risk
+      : 'caution'
+    const risk = rank[proposed] < rank[input.risk] ? input.risk : proposed
+    result.set(id, {
+      suggest: row.suggest === true && input.risk === 'safe' && risk === 'safe',
+      risk,
+      reason: String(row.reason ?? '').slice(0, 120) || 'AI 未提供充分理由',
+    })
+  }
+  return result
+}
+
+/**
+ * 保守的本地 token 估算：ASCII 文本按约 3.5 字符/token，CJK 字符按 1.5 token/字。
+ * 这不是厂商 tokenizer，但比把中文也按 3.5 字符折算更不容易低估上下文。
+ */
 export function estimateTokens(text: string): number {
-  return Math.ceil(String(text).length / 3.5)
+  const value = String(text ?? '')
+  if (!value) return 0
+  const cjk = value.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/g)?.length ?? 0
+  const other = value.length - cjk
+  return Math.ceil(cjk * 1.5 + other / 3.5)
+}
+
+export interface AiContextBudgetResult {
+  text: string
+  usedProviderIds: string[]
+  estimatedTokens: number
+  omittedLines: number
+}
+
+/** 在固定提示词之外按采集器顺序填充可选上下文；超预算时只裁剪补充上下文，不动安全约束和候选白名单。 */
+export function fitContextSectionsToBudget(
+  sections: readonly { id: string; title: string; lines: string[] }[],
+  fixedPrompt: string,
+  maxPromptTokens: number,
+): AiContextBudgetResult {
+  const budget = Math.max(0, Math.floor(maxPromptTokens))
+  const fixedTokens = estimateTokens(fixedPrompt)
+  const intro = '\n\n补充上下文（脱敏摘要；已按模型上下文预算裁剪）：\n'
+  let remaining = Math.max(0, budget - fixedTokens - estimateTokens(intro))
+  const included: string[] = []
+  const output: string[] = []
+  let omittedLines = 0
+
+  for (const section of sections) {
+    const heading = `【${String(section.title ?? section.id).slice(0, 80)}】`
+    const accepted: string[] = []
+    const headingCost = estimateTokens((output.length ? '\n\n' : '') + heading + '\n')
+    if (remaining <= headingCost) {
+      omittedLines += section.lines.length
+      continue
+    }
+    remaining -= headingCost
+    for (const rawLine of section.lines.slice(0, 40)) {
+      const line = String(rawLine ?? '').trim().slice(0, 500)
+      if (!line) continue
+      const cost = estimateTokens(line + '\n')
+      if (cost <= remaining) {
+        accepted.push(line)
+        remaining -= cost
+        continue
+      }
+      omittedLines++
+    }
+    omittedLines += Math.max(0, section.lines.length - 40)
+    if (accepted.length) {
+      included.push(section.id)
+      output.push(heading + '\n' + accepted.join('\n'))
+    }
+  }
+  const text = output.length ? intro + output.join('\n\n') : ''
+  return { text, usedProviderIds: included, estimatedTokens: estimateTokens(fixedPrompt + text), omittedLines }
 }
 
 export class AiService extends Service implements AiLike {
@@ -183,7 +324,7 @@ export class AiService extends Service implements AiLike {
       this.throwIfAborted(signal)
       const dir = path.join(home, name)
       try {
-        const stat = await folderSize(dir, { maxEntries: 3000 })
+        const stat = await folderSize(dir, { maxEntries: 3000, signal })
         if (stat.bytes > 200 * 1024 * 1024) items.push({ id: name, path: dir, size: stat.bytes })
       } catch {
         /* 忽略不可读目录 */
@@ -277,7 +418,7 @@ export class AiService extends Service implements AiLike {
     }
     return [
       '【CordClean 项目上下文】',
-      '定位：Windows 模块化清理工具的 Cordis 插件系统；插件只能生成一个自包含 ESM 文件。',
+      '定位：Windows 模块化清理工具的 Cordis 插件系统；默认生成原生 Cordis v2 多文件插件包（index.mjs + 可选 lib/ 与 client/），不是独立脚本或旧式 worker。',
       '目录结构（仅用于理解分层，不要 import 这些包）：',
       '  apps/web、apps/desktop：Web/Electron 外壳',
       '  packages/core/domains：cleaner/engine、safety（path-policy/quarantine/executor）、kernel（plugins/settings/ui/window）',
@@ -302,22 +443,27 @@ export class AiService extends Service implements AiLike {
     const key = this.requireKey()
     const base = { ...this.rawConfig }
     if (overrides.model) base.model = overrides.model
-    if (overrides.maxTokens && overrides.maxTokens > 0) base.maxTokens = Math.trunc(overrides.maxTokens)
+    if (overrides.maxTokens && overrides.maxTokens > 0) base.maxTokens = Math.min(320_000, Math.max(60_000, Math.trunc(overrides.maxTokens)))
     const attempts = Math.max(1, Math.min(5, Math.trunc(overrides.retries ?? 2) + 1))
     let lastError = '生成失败'
     let feedback = ''
 
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const maxTokens = Math.min(131_072, Math.max(32_768, base.maxTokens) * (attempt ? 2 : 1))
+      const limits = this.modelLimits()
+      const maxTokens = Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, base.maxTokens) * (attempt ? 2 : 1))
       const config = { ...base, maxTokens }
+      const systemPrompt = PLUGIN_SYSTEM_PROMPT + '\n\n' + this.pluginProjectBrief() +
+        (overrides.systemPromptExtra ? '\n\n' + overrides.systemPromptExtra : '')
+      const userPrompt = PLUGIN_USER_PREFIX + requirement + feedback
+      const inputBudget = Math.min(base.maxInputTokens, Math.max(2_048, limits.contextWindow - maxTokens - 4_096))
+      if (estimateTokens(systemPrompt + userPrompt) > inputBudget) {
+        throw new AiError(`插件生成输入超过预算 ${inputBudget.toLocaleString()} tokens；请缩短需求或选择更大上下文模型。`, 'BAD_REQUEST')
+      }
       const request = buildRequest(
         config,
         key,
-        PLUGIN_SYSTEM_PROMPT +
-          '\n\n' +
-          this.pluginProjectBrief() +
-          (overrides.systemPromptExtra ? '\n\n' + overrides.systemPromptExtra : ''),
-        PLUGIN_USER_PREFIX + requirement + feedback,
+        systemPrompt,
+        userPrompt,
         [PLUGIN_TOOL],
       )
       this.gate('plugin-draft', request.url, request.body)
@@ -326,8 +472,10 @@ export class AiService extends Service implements AiLike {
         body: request.body,
         timeoutMs: config.timeoutMs,
         retries: config.retries,
+        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
       })
       const parsed = parseResponse(config, result.payload)
+      if (estimateTokens(String(parsed.text ?? '') + JSON.stringify(parsed.toolCalls ?? [])) > maxTokens) parsed.truncated = true
       if (parsed.truncated) {
         lastError = `输出被截断（${parsed.finish ?? 'length'}）`
         feedback = '\n\n上一次输出被截断。请直接输出完整、可运行的代码，不要省略、不要 JSON 包装。'
@@ -388,7 +536,7 @@ export class AiService extends Service implements AiLike {
     const model = this.modelCache?.models?.find((item) => item.id === this.rawConfig.model)
     return {
       contextWindow: model?.contextWindow ?? 128_000,
-      maxOutputTokens: model?.maxOutputTokens ?? 393_216,
+      maxOutputTokens: model?.maxOutputTokens ?? 320_000,
     }
   }
 
@@ -407,6 +555,7 @@ export class AiService extends Service implements AiLike {
       contextUsed: this.lastContextUsed,
       contextWindow: this.modelLimits().contextWindow,
       maxOutputTokens: this.modelLimits().maxOutputTokens,
+      maxInputTokens: this.rawConfig.maxInputTokens,
     }
   }
 
@@ -428,6 +577,7 @@ export class AiService extends Service implements AiLike {
         body: request.body,
         timeoutMs: Math.min(this.rawConfig.timeoutMs, 60_000),
         retries: 0,
+        maxResponseBytes: 128 * 1024,
       })
       const parsed = parseResponse(this.rawConfig, result.payload)
       const probe: AiProbeResult = {
@@ -466,7 +616,7 @@ export class AiService extends Service implements AiLike {
     this.throwIfAborted(signal)
     const info = await this.ctx.system.info()
     this.throwIfAborted(signal)
-    const hotspots = await this.ctx.system.hotspots()
+    const hotspots = (await this.ctx.system.hotspots(signal)).filter((item) => item.label !== '下载目录')
     this.throwIfAborted(signal)
     let scan = this.ctx.cleaner.lastScan()
     if (!scan) {
@@ -543,10 +693,11 @@ export class AiService extends Service implements AiLike {
    * 不含任何路径；输出是逐条规则的结构化评估。结果按输入签名缓存，避免同一扫描内重复调用。
    */
   async evaluateRules(inputs: RuleEvalInput[]): Promise<Map<string, RuleEvalResult>> {
+    if (!inputs.length) return new Map()
     const key = this.requireKey()
     const limits = this.modelLimits()
-    const config = { ...this.rawConfig, maxTokens: Math.min(limits.maxOutputTokens, Math.max(32_768, this.rawConfig.maxTokens)) }
-    const signature = JSON.stringify(inputs.map((item) => [item.ruleId, item.count, Math.round(item.bytes / 1024), item.risk]))
+    const config = { ...this.rawConfig, maxTokens: Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, this.rawConfig.maxTokens)) }
+    const signature = JSON.stringify(inputs.map((item) => [item.ruleId, item.name, item.category, item.count, Math.round(item.bytes / 1024), item.risk]))
     const cached = this.evalCache.get(signature)
     if (cached && Date.now() - cached.at < 5 * 60_000) return cached.result
 
@@ -578,8 +729,12 @@ export class AiService extends Service implements AiLike {
       body: request.body,
       timeoutMs: config.timeoutMs,
       retries: config.retries,
+      maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
     })
     const parsed = parseResponse(config, result.payload)
+    if (estimateTokens(parsed.text + String(parsed.reasoning ?? '')) > config.maxTokens) {
+      throw new AiError(`规则评估响应超过接收上限 ${config.maxTokens.toLocaleString()} tokens`, 'INVALID_RESPONSE', result.status)
+    }
     let data: any
     try {
       data = extractJsonObject(parsed.text)
@@ -588,18 +743,7 @@ export class AiService extends Service implements AiLike {
         text: parsed.text.slice(0, 300),
       })
     }
-    const items = Array.isArray(data?.items) ? data.items : []
-    const map = new Map<string, RuleEvalResult>()
-    for (const item of items) {
-      const ruleId = String(item?.ruleId ?? '')
-      if (!ruleId) continue
-      const risk = item?.risk === 'risky' || item?.risk === 'caution' ? item.risk : 'safe'
-      map.set(ruleId, {
-        suggest: item?.suggest === true,
-        risk,
-        reason: String(item?.reason ?? '').slice(0, 120),
-      })
-    }
+    const map = normalizeRuleEvalResults(inputs, data)
     if (!map.size) throw new AiError('评估器没有返回任何规则结论', 'INVALID_RESPONSE', result.status, data)
     this.evalCache.set(signature, { at: Date.now(), result: map })
     return map
@@ -626,8 +770,8 @@ export class AiService extends Service implements AiLike {
           error.code === 'INVALID_RESPONSE' &&
           !this.analyzeController?.signal.aborted
         if (!retryable || attempt === 1) throw error
-        const baseTokens = Number(this.rawConfig.maxTokens) || 4096
-        overrideTokens = Math.min(this.modelLimits().maxOutputTokens, Math.max(16_384, baseTokens * 2))
+        const baseTokens = Number(this.rawConfig.maxTokens) || 60_000
+        overrideTokens = Math.min(320_000, this.modelLimits().maxOutputTokens, Math.max(60_000, baseTokens * 2))
         this.ctx.logger.info('AI 输出无效/截断，自动提高 max_tokens 到 %d 重试一次：%s', overrideTokens, errorMessage(error))
       }
     }
@@ -658,11 +802,11 @@ export class AiService extends Service implements AiLike {
       if (options.image.data.length > 4_000_000) throw new Error('图片过大（base64 超过 4MB），请压缩后再试')
     }
     const limits = this.modelLimits()
-    // 尊重用户配置的 max_tokens：只按模型能力上限收敛，不再偷偷抬到 32768
+    // 尊重用户配置的 max_tokens：按模型输出上限与上下文窗口收敛
     const requestedTokens = Number(maxTokensOverride ?? this.rawConfig.maxTokens)
     const config = {
       ...this.rawConfig,
-      maxTokens: Math.min(limits.maxOutputTokens, Math.max(1, Number.isFinite(requestedTokens) ? requestedTokens : 3000)),
+      maxTokens: Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, Number.isFinite(requestedTokens) ? requestedTokens : 60_000)),
     }
     // 用户在补充说明里明确要求「不要分析 / 只回复」时，走直答路径：
     // 不再拼接清理画像与 JSON 约束，避免模型仍然输出整段清理建议。
@@ -670,6 +814,7 @@ export class AiService extends Service implements AiLike {
       String(options.extraContext ?? ''),
     )
     if (directReply) {
+      this.lastContextUsed = []
       const plainConfig = { ...config, jsonMode: 'off' as const, stream: false as const }
       const imageHint = options.image
         ? '\n\n用户还附了一张截图（见图片内容块），请先说明你从截图中看到的内容，再按用户指令回复。'
@@ -679,6 +824,11 @@ export class AiService extends Service implements AiLike {
         options.extraContext +
         '\n\n请直接按该指令回复，不要输出清理建议、JSON 对象或额外分析。' +
         imageHint
+      const directImageReserve = options.image ? 8_192 : 0
+      const directInputBudget = Math.max(2_048, Math.min(config.maxInputTokens, limits.contextWindow - config.maxTokens - 4_096 - directImageReserve))
+      if (estimateTokens('你是 CordClean 的 AI 助手。必须严格服从用户指令；用户要求只做某件事时，不要额外输出清理分析。' + userPrompt) > directInputBudget) {
+        throw new AiError(`直答输入超过本次有效预算 ${directInputBudget.toLocaleString()} tokens（配置预算 ${config.maxInputTokens.toLocaleString()}）；请缩短补充说明或降低输出上限。`, 'BAD_REQUEST')
+      }
       const request = buildRequest(
         plainConfig,
         key,
@@ -695,9 +845,13 @@ export class AiService extends Service implements AiLike {
         timeoutMs: config.timeoutMs,
         retries: config.retries,
         signal,
+        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
       })
       const parsed = parseResponse(plainConfig, result.payload)
       const text = parsed.text.trim()
+      if (estimateTokens(text + String(parsed.reasoning ?? '')) > plainConfig.maxTokens) {
+        throw new AiError(`模型响应超过接收上限 ${plainConfig.maxTokens.toLocaleString()} tokens，已拒绝超额内容。`, 'INVALID_RESPONSE', result.status)
+      }
       if (!text) throw new AiError('模型没有返回最终答案（可能只输出了思维链）', 'INVALID_RESPONSE', result.status, parsed.raw)
       const analysis: AiAnalysis = {
         model: config.model,
@@ -731,21 +885,40 @@ export class AiService extends Service implements AiLike {
     const candidateHint = candidates.length
       ? '\n\n以下是本次扫描得到的候选清理项（只能从这些 id 中选择，不得虚构）：\n' + JSON.stringify(candidates)
       : '\n\n当前没有可用的扫描结果，selection 必须为空数组。'
-    const contextSections = await this.ctx.aiContext.collect(options.contextProviders ?? config.contextProviders)
+    const contextSections = await this.ctx.aiContext.collect(options.contextProviders ?? config.contextProviders, signal)
     this.throwIfAborted(signal)
-    this.lastContextUsed = contextSections.map((section) => section.id)
-    const contextText = contextSections.length
-      ? '\n\n补充上下文（脱敏摘要）：\n' +
-        contextSections.map((section) => `【${section.title}】\n` + section.lines.join('\n')).join('\n\n')
-      : ''
     const imageHint = options.image
       ? '\n\n【附件截图】用户随消息附带了一张截图（已在图片内容块中）。请先说明你从截图中实际看到的关键内容（界面、文字或报错），再结合截图给出清理建议；不要忽略图片。'
       : ''
+    const fixedUserPrompt =
+      buildUserPrompt(profile, options.extraContext) + candidateHint + rootHint + SELECTION_HINT + ROOT_HINT + RULE_HINT + imageHint
+    // 输出 token 不能挤占整个上下文窗口；为系统提示词/用户画像至少留出 12K 输入空间。
+    const maxOutputForWindow = Math.max(1_024, limits.contextWindow - 12_288)
+    config.maxTokens = Math.min(config.maxTokens, maxOutputForWindow)
+    const imageReserveTokens = options.image ? 8_192 : 0
+    const promptBudget = Math.max(2_048, Math.min(config.maxInputTokens, limits.contextWindow - config.maxTokens - 4_096 - imageReserveTokens))
+    const budgeted = fitContextSectionsToBudget(
+      contextSections,
+      buildSystemPrompt(config) + fixedUserPrompt,
+      promptBudget,
+    )
+    const fixedTokens = estimateTokens(buildSystemPrompt(config) + fixedUserPrompt)
+    if (fixedTokens > promptBudget) {
+      throw new AiError(
+        `本次画像与必要提示词约 ${fixedTokens.toLocaleString()} tokens，超过输入预算 ${promptBudget.toLocaleString()}。请减少补充说明或扫描候选后重试。`,
+        'BAD_REQUEST',
+      )
+    }
+    this.lastContextUsed = budgeted.usedProviderIds
+    if (budgeted.omittedLines > 0) {
+      this.ctx.logger.info('AI 上下文预算：保留 %d 个采集器，裁剪 %d 行可选上下文，估算输入 %d tokens / %d tokens',
+        budgeted.usedProviderIds.length, budgeted.omittedLines, budgeted.estimatedTokens, promptBudget)
+    }
     const request = buildRequest(
       config,
       key,
       buildSystemPrompt(config),
-      buildUserPrompt(profile, options.extraContext) + contextText + candidateHint + rootHint + SELECTION_HINT + ROOT_HINT + RULE_HINT + imageHint,
+      fixedUserPrompt + budgeted.text,
       undefined,
       options.image,
     )
@@ -767,6 +940,7 @@ export class AiService extends Service implements AiLike {
           body: JSON.stringify({ ...request.body, stream: true }),
           timeoutMs: config.timeoutMs,
           signal,
+          maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
           // 已识别到 finish_reason=length 时立刻停止读取：真实服务端/测试 mock 可能保持连接，
           // 不能依赖「响应自然结束」才发现截断。
           stopWhen: () => truncatedInStream,
@@ -774,10 +948,12 @@ export class AiService extends Service implements AiLike {
           const delta = parseSseDelta(config.apiShape, payload)
           if (delta.text) {
             text += delta.text
+            if (estimateTokens(text + reasoning) > config.maxTokens) truncatedInStream = true
             ;(this.ctx.emit as any)('ai/stream', { kind: 'delta', text: delta.text })
           }
           if (delta.reasoning) {
             reasoning += delta.reasoning
+            if (estimateTokens(text + reasoning) > config.maxTokens) truncatedInStream = true
             ;(this.ctx.emit as any)('ai/stream', { kind: 'delta', reasoning: delta.reasoning })
           }
           // 结束原因只在最后一个增量里，必须单独记录：否则被 max_tokens 截断的流式输出
@@ -817,8 +993,14 @@ export class AiService extends Service implements AiLike {
         timeoutMs: config.timeoutMs,
         retries: config.retries,
         signal,
+        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
       })
       parsed = parseResponse(config, result.payload)
+    }
+    // 即使兼容接口忽略 max_tokens，也不能让超额响应进入后续 JSON 解析与业务流程。
+    if (estimateTokens(String(parsed.text ?? '') + String(parsed.reasoning ?? '')) > config.maxTokens) {
+      parsed.truncated = true
+      parsed.finish = parsed.finish ?? 'client_token_limit'
     }
     if (!parsed.text.trim()) {
       throw new AiError('模型没有返回最终答案（可能只输出了思维链）', 'INVALID_RESPONSE', result.status, parsed.raw)
@@ -845,7 +1027,7 @@ export class AiService extends Service implements AiLike {
     const rootMap = new Map(rootCandidates.map((item) => [item.id, item]))
     const configuredRoots = new Set((this.ctx.settings.get().analysis.roots ?? []).map((item) => String(item).toLowerCase()))
     const rootSuggestions = (Array.isArray(data?.roots) ? data.roots : [])
-      .map((entry: any) => ({ rootId: String(entry?.rootId ?? ''), reason: String(entry?.reason ?? '').slice(0, 160) }))
+      .map((entry: any) => ({ rootId: String(entry?.rootId ?? ''), reason: sanitizeAiDisplayText(entry?.reason ?? '', 160) }))
       .map((entry: any) => ({ ...entry, candidate: rootMap.get(entry.rootId) }))
       .filter((entry: any) => entry.candidate && entry.reason && !configuredRoots.has(entry.candidate.path.toLowerCase()))
       .slice(0, 3)
@@ -853,7 +1035,7 @@ export class AiService extends Service implements AiLike {
     const allowed = new Map(candidates.map((item) => [item.id, item]))
     const rawSelection: unknown[] = Array.isArray(data?.selection) ? data.selection : []
     const selection = rawSelection
-      .map((entry: any) => ({ itemId: String(entry?.itemId ?? ''), reason: String(entry?.reason ?? '').slice(0, 160) }))
+      .map((entry: any) => ({ itemId: String(entry?.itemId ?? ''), reason: sanitizeAiDisplayText(entry?.reason ?? '', 160) }))
       .filter((entry) => allowed.has(entry.itemId) && entry.reason)
       .slice(0, 50)
     const selectionBytes = selection.reduce((sum, entry) => {
@@ -864,21 +1046,21 @@ export class AiService extends Service implements AiLike {
     const suggestions = sanitizeSuggestionTasks(normalizeSuggestions(data?.suggestions), knownTaskIds)
     const ruleSuggestions = normalizeRuleSuggestions(data?.rules)
     // 模型漏写 summary 时给一个中性说明，避免结果区出现空白摘要（不冒充模型生成的内容）
-    const summaryText = String(data?.summary ?? '').trim().slice(0, 800)
+    const summaryText = sanitizeAiDisplayText(data?.summary ?? '', 800).trim()
     const summary = summaryText || (suggestions.length ? `模型未返回摘要，本次共生成 ${suggestions.length} 条清理建议。` : '模型未返回摘要。')
     const analysis: AiAnalysis = {
       model: config.model,
       createdAt: Date.now(),
       summary,
       observations: config.includeObservations && Array.isArray(data?.observations)
-        ? data.observations.slice(0, 5).map((item: unknown) => String(item).slice(0, 200))
+        ? data.observations.slice(0, 5).map((item: unknown) => sanitizeAiDisplayText(item, 200))
         : [],
       suggestions,
       selection,
       rootSuggestions,
       selectionSummary: { count: selection.length, bytes: selectionBytes },
       ruleSuggestions,
-      reasoning: parsed.reasoning ? parsed.reasoning.slice(0, REASONING_LIMIT) : undefined,
+      reasoning: parsed.reasoning ? sanitizeAiDisplayText(parsed.reasoning, REASONING_LIMIT) : undefined,
       usage: parsed.usage,
       latencyMs: result.latencyMs,
       shape: config.apiShape,
@@ -1285,7 +1467,7 @@ export const PLUGIN_TOOL = {
       description: { type: 'string', description: '一句话说明插件功能，会显示在插件页' },
       kind: {
         type: 'string',
-        enum: ['cleaner', 'widget', 'active', 'desktop'],
+        enum: ['cleaner', 'widget', 'active', 'desktop', 'integration'],
         description: '插件类型：cleaner 清理任务 / widget 声明式 UI 卡片 / active 后台生命周期',
       },
       code: {
@@ -1321,11 +1503,11 @@ export const PLUGIN_TOOL = {
 }
 
 export const PLUGIN_SYSTEM_PROMPT = [
-  '你是 Cordis 通用插件工程师。必须调用 emit_plugin 工具，输出 JSON 对象：{ "name": "kebab-case", "description": "一句话说明插件功能", "kind": "cleaner|widget|active|desktop", "manifest": {...v2 清单...}, "files": [{"path":"index.mjs","content":"完整 ESM 源码"}, ...], "dependencies": {"包名":"版本"}, "notes": "简要说明" }。',
+  '你是 Cordis 通用插件工程师。必须调用 emit_plugin 工具，输出 JSON 对象：{ "name": "kebab-case", "description": "一句话说明插件功能", "kind": "cleaner|widget|active|desktop|integration", "manifest": {...v2 清单...}, "files": [{"path":"index.mjs","content":"完整 ESM 源码"}, ...], "dependencies": {"包名":"版本"}, "notes": "简要说明" }。',
   '【JSON 必须能被严格解析】输出必须是单个合法 JSON 对象：代码/HTML 字符串里的双引号写成 \\"，换行写成 \\n，不要输出裸换行、注释或 Markdown 围栏。JSON 解析失败会导致整次生成作废。',
   '【代码必须完整】files 里每个 content 都是可直接运行/安装的完整文件，禁止 TODO、省略号（...）、「此处省略」「同上」等占位内容；入口文件必须包含完整的 apply(ctx)，括号必须闭合。',
   '【示例骨架，只需结构正确，内容按需求填写】{"name":"demo-plugin","description":"清理演示缓存","kind":"cleaner","manifest":{"apiVersion":2,"engines":{"cordclean":"^0.6.0"},"kind":"cleaner","entry":"index.mjs","permissions":{"services":["cleaner","system"],"fsRoots":[],"network":false,"subprocess":false}},"files":[{"path":"index.mjs","content":"export const name = \'demo-plugin\'\\nexport const description = \'清理演示缓存\'\\nexport const kind = \'cleaner\'\\nexport const inject = [\'cleaner\', \'system\']\\nexport function apply(ctx) { ctx.cleaner.define({ id: \'demo-cache\', name: \'演示缓存\', category: \'apps\', risk: \'safe\', defaultSelected: false, targets: [], scan(scan) { /* 只 emit 候选，不要删除文件 */ } }) }"}],"dependencies":{},"notes":"演示"}',
-  'code 是原生 Cordis 插件，必须是完整单文件 ESM：export const name = "kebab-case"; export const description = "一句话"; export const kind = "cleaner|widget|active|desktop"; 按需 export const inject = ["ui"] / ["cleaner"] / ["window"]; export function apply(ctx) { ... }。不要使用 export default 普通对象，也不要使用 setup()。',
+  '入口 code 是原生 Cordis ESM 模块（插件包可包含多个辅助模块）：export const name = "kebab-case"; export const description = "一句话"; export const kind = "cleaner|widget|active|desktop|integration"; 按需 export const inject = ["ui"] / ["cleaner"] / ["window"]; export function apply(ctx) { ... }。不要使用 export default 普通对象，也不要使用 setup()。',
   'widget/active/desktop 必须提供至少一个 commands 项（例如“刷新数据”“运行自检”），并在 apply 中用 ctx.ui.command(name, rpcID, handler) 注册；插件页没有手动命令时用户无法触发插件功能。cleaner 可不提供命令。',
   '插件按需声明 inject：用 ctx.ui 必须 inject 包含 "ui"；注册清理任务必须 inject 包含 "cleaner"；桌面窗口/托盘必须 inject 包含 "window"；使用 ctx.settings/system/pathPolicy 也必须分别 inject。Cordis 在未声明 inject 时读取 ctx 属性会直接抛错，禁止用 if (ctx.cleaner) / if (ctx.system) 这种方式探测能力；只使用 inject 中声明的服务。',
   'cleaner 类型：在 apply 中 ctx.cleaner.define({ id, name, category, risk, defaultSelected:false, targets:[...], scan(scan){ ... } })。scan 只读取目录并 scan.emit({ path, kind:"file"|"folder", size })，不要删除/修改文件。',
@@ -1363,8 +1545,14 @@ const RULE_HINT =
   '[{"name":"名称","category":"分类key","risk":"safe|caution|risky","target":{"type":"clear_dir","path":"%LOCALAPPDATA%/某软件/Cache"},"reason":"依据"}]；没有则输出 "rules": []。' +
   '只建议可重建的缓存，不得建议删除用户数据。'
 
+function positiveRuleNumber(value: unknown, max: number): number | undefined {
+  const number = Number(value)
+  if (!Number.isFinite(number) || number <= 0) return undefined
+  return Math.min(max, Math.max(1, Math.trunc(number)))
+}
+
 /** 把 AI 给出的 rules 规范化成可校验的建议（最多 5 条） */
-function normalizeRuleSuggestions(input: unknown): AiRuleSuggestion[] {
+export function normalizeRuleSuggestions(input: unknown): AiRuleSuggestion[] {
   if (!Array.isArray(input)) return []
   const output: AiRuleSuggestion[] = []
   for (const item of input.slice(0, 5)) {
@@ -1373,26 +1561,27 @@ function normalizeRuleSuggestions(input: unknown): AiRuleSuggestion[] {
     if (!target || typeof target !== 'object') continue
     if (!RULE_TARGET_TYPES.includes(target.type) || !SUPPORTED_RULE_TYPES.includes(target.type)) continue
     if (!target.path && !target.paths?.length && !target.base && !target.bases?.length) continue
-    const risk = (item as any).risk === 'risky' || (item as any).risk === 'caution' ? (item as any).risk : 'safe'
+    const rawRisk = (item as any).risk
+    const risk: RiskLevel = rawRisk === 'safe' || rawRisk === 'caution' || rawRisk === 'risky' ? rawRisk : 'caution'
     output.push({
-      name: String((item as any).name ?? 'AI 建议规则').slice(0, 60),
-      category: String((item as any).category ?? 'ai-custom').slice(0, 40),
-      categoryLabel: String((item as any).categoryLabel ?? (item as any).category ?? 'AI 建议').slice(0, 40),
+      name: sanitizeAiDisplayText((item as any).name ?? 'AI 建议规则', 60),
+      category: sanitizeAiDisplayText((item as any).category ?? 'ai-custom', 40),
+      categoryLabel: sanitizeAiDisplayText((item as any).categoryLabel ?? (item as any).category ?? 'AI 建议', 40),
       risk,
       target: {
         type: target.type,
-        ...(target.path ? { path: String(target.path) } : {}),
-        ...(Array.isArray(target.paths) ? { paths: target.paths.map(String) } : {}),
-        ...(target.base ? { base: String(target.base) } : {}),
-        ...(Array.isArray(target.bases) ? { bases: target.bases.map(String) } : {}),
-        ...(target.pattern ? { pattern: String(target.pattern) } : {}),
-        ...(Array.isArray(target.names) ? { names: target.names.map(String) } : {}),
+        ...(target.path ? { path: String(target.path).slice(0, 1024) } : {}),
+        ...(Array.isArray(target.paths) ? { paths: target.paths.map(String).filter((value: string) => value.trim()).slice(0, 20) } : {}),
+        ...(target.base ? { base: String(target.base).slice(0, 1024) } : {}),
+        ...(Array.isArray(target.bases) ? { bases: target.bases.map(String).filter((value: string) => value.trim()).slice(0, 20) } : {}),
+        ...(target.pattern ? { pattern: String(target.pattern).slice(0, 256) } : {}),
+        ...(Array.isArray(target.names) ? { names: target.names.map(String).filter((value: string) => value.trim()).slice(0, 100) } : {}),
         ...(target.action === 'clear' || target.action === 'delete' ? { action: target.action } : {}),
-        ...(target.olderThanDays ? { olderThanDays: Number(target.olderThanDays) } : {}),
-        ...(target.minSizeMb ? { minSizeMb: Number(target.minSizeMb) } : {}),
-        ...(target.maxDepth ? { maxDepth: Number(target.maxDepth) } : {}),
+        ...(positiveRuleNumber(target.olderThanDays, 36500) !== undefined ? { olderThanDays: positiveRuleNumber(target.olderThanDays, 36500) } : {}),
+        ...(positiveRuleNumber(target.minSizeMb, 1_048_576) !== undefined ? { minSizeMb: positiveRuleNumber(target.minSizeMb, 1_048_576) } : {}),
+        ...(positiveRuleNumber(target.maxDepth, 64) !== undefined ? { maxDepth: positiveRuleNumber(target.maxDepth, 64) } : {}),
       },
-      reason: String((item as any).reason ?? '').slice(0, 160),
+      reason: sanitizeAiDisplayText((item as any).reason ?? '', 160),
     })
   }
   return output

@@ -21,6 +21,7 @@ export interface CommandOptions {
   timeout?: number
   maxBuffer?: number
   cwd?: string
+  signal?: AbortSignal
 }
 
 /** 执行任意可执行文件 */
@@ -30,6 +31,7 @@ export async function runCommand(file: string, args: string[], options: CommandO
       timeout: options.timeout ?? 30_000,
       maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
       cwd: options.cwd,
+      signal: options.signal,
       windowsHide: true,
       encoding: 'utf8',
     })
@@ -51,7 +53,7 @@ export async function powershell(script: string, options: CommandOptions = {}): 
   return runCommand(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', wrapped],
-    { timeout: options.timeout ?? 60_000, maxBuffer: options.maxBuffer, cwd: options.cwd },
+    { timeout: options.timeout ?? 60_000, maxBuffer: options.maxBuffer, cwd: options.cwd, signal: options.signal },
   )
 }
 

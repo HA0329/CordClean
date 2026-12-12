@@ -171,6 +171,8 @@ describe('AI 插件工坊独立插件 + 独立接口配置', () => {
       expect(draft.format).toBe('package')
       expect(captured).toContain('"model":"mock-model"')
       expect(captured).toContain('遵循团队插件规范')
+      expect(captured).toContain('Cordis 工程架构')
+      expect(captured).toContain('原生 Cordis v2 多文件插件包')
       expect(captured).toContain('"max_tokens":65536')
     } finally {
       await app.dispose()
@@ -227,11 +229,23 @@ describe('AI 插件工坊独立插件 + 独立接口配置', () => {
       const models = await handlers['ai/workshop/models']({ refresh: true })
       expect(models.source).toBe('remote')
       expect(models.models.some((item: any) => item.id === 'mock-model')).toBe(true)
-      const draft = await handlers['ai/workshop/draft']({ requirement: '写一个清理临时文件的插件' })
+      const draft = await handlers['ai/workshop/draft']({ requirement: '写一个清理临时文件的插件', profile: 'cleaner' })
+      expect(captured).toContain('本次生成目标')
+      expect(captured).toContain('kind 固定为 cleaner')
       expect(draft.format).toBe('package')
       expect(draft.code).toContain('export function apply(')
     } finally {
       await app.dispose()
     }
   })
+  it('用户明确选择插件类型时，不接受模型返回的其他 kind', async () => {
+    const app = await boot({ retries: 0 })
+    try {
+      const service = (app.ctx as any).aiWorkshop
+      await expect(service.draftPlugin('生成一个后台组件', 'widget')).rejects.toThrow(/kind=widget|所选插件类型为 widget/)
+    } finally {
+      await app.dispose()
+    }
+  })
+
 })

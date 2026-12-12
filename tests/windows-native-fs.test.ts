@@ -1,0 +1,98 @@
+import { mkdtemp, lstat, readFile, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { createWindowsFileSafetyProvider, windowsNativeFsStatus, windowsDeleteFileByHandle, WINDOWS_FILE_SAFETY_CONTRACT_VERSION } from '@cordclean/utils'
+
+describe('optional Windows native filesystem adapter', () => {
+  it('exposes a stable provider contract independent of the addon ABI', () => {
+    const provider = createWindowsFileSafetyProvider()
+    expect(provider.id).toBe('windows-native')
+    expect(provider.status()).toMatchObject({ operation: 'handle-verified-file-delete' })
+    expect(provider.deleteFileIfIdentityMatches).toBe(windowsDeleteFileByHandle)
+    expect(WINDOWS_FILE_SAFETY_CONTRACT_VERSION).toBe(1)
+  })
+
+  it('reports the handle-delete capability without claiming it is available', () => {
+    const status = windowsNativeFsStatus()
+    expect(status.operation).toBe('handle-verified-file-delete')
+    expect(typeof status.available).toBe('boolean')
+    if (status.available) {
+      expect(status.capabilities?.apiVersion).toBe(1)
+      expect(status.capabilities?.fileIdCheck).toBe(true)
+      expect(status.capabilities?.parentChainCheck).toBe(true)
+      expect(status.capabilities?.hardlinkPolicy).toBe(true)
+      expect(status.capabilities?.directoryDelete).toBe(false)
+    } else {
+      expect(status.error).toMatch(/unsupported-platform|native-addon-unavailable/)
+    }
+  })
+
+  it('does not attempt native deletion on non-Windows platforms', () => {
+    if (process.platform !== 'win32') {
+      expect(windowsDeleteFileByHandle('/tmp/not-a-real-file', { size: 1, mtimeMs: 1 })).toBeUndefined()
+    }
+  })
+
+  it.skipIf(process.platform !== 'win32' || !windowsNativeFsStatus().available)('deletes only the exact volume/file identity through a handle', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'cordclean-native-fs-'))
+    try {
+      const target = path.join(root, 'identity-check.tmp')
+      await writeFile(target, 'cordclean-native-identity')
+      const info = await lstat(target, { bigint: true })
+      const result = windowsDeleteFileByHandle(target, {
+        size: Number(info.size),
+        mtimeMs: Number(info.mtimeMs),
+        volumeSerial: info.dev.toString(),
+        fileId: info.ino.toString(),
+      })
+      expect(result?.status).toBe('deleted')
+      await expect(readFile(target)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it.skipIf(process.platform !== 'win32' || !windowsNativeFsStatus().available)('rejects a mismatched file ID without deleting the target', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'cordclean-native-fs-'))
+    try {
+      const target = path.join(root, 'identity-mismatch.tmp')
+      await writeFile(target, 'keep-this-file')
+      const info = await lstat(target, { bigint: true })
+      const result = windowsDeleteFileByHandle(target, {
+        size: Number(info.size),
+        mtimeMs: Number(info.mtimeMs),
+        volumeSerial: info.dev.toString(),
+        fileId: (info.ino + 1n).toString(),
+      })
+      expect(result?.status).toBe('changed')
+      await expect(readFile(target, 'utf8')).resolves.toBe('keep-this-file')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it.skipIf(process.platform !== 'win32' || !windowsNativeFsStatus().available)('refuses destructive handling of files with multiple hard links', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'cordclean-native-hardlink-'))
+    try {
+      const target = path.join(root, 'hardlink-source.tmp')
+      const alias = path.join(root, 'hardlink-alias.tmp')
+      await writeFile(target, 'shared-file-object')
+      const { link } = await import('node:fs/promises')
+      await link(target, alias)
+      const info = await lstat(target, { bigint: true })
+      const result = windowsDeleteFileByHandle(target, {
+        size: Number(info.size),
+        mtimeMs: Number(info.mtimeMs),
+        volumeSerial: info.dev.toString(),
+        fileId: info.ino.toString(),
+      })
+      expect(result?.status).toBe('hardlink-refused')
+      await expect(readFile(target, 'utf8')).resolves.toBe('shared-file-object')
+      await expect(readFile(alias, 'utf8')).resolves.toBe('shared-file-object')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+})

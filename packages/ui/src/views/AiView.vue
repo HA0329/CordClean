@@ -33,6 +33,7 @@ import {
   classifyAiError,
   describeStreamActivity,
   redactSensitiveText,
+  aiModelCapabilityAdvisories,
 } from './ai-view-model.ts'
 import type { AiErrorActionId, AiErrorInfo, AiSetupActionId } from './ai-view-model.ts'
 
@@ -78,7 +79,8 @@ const form = reactive({
   effort: 'auto',
   stream: true,
   jsonMode: 'auto',
-  maxTokens: 3000,
+  maxInputTokens: 60_000,
+  maxTokens: 60_000,
   timeoutMs: 90000,
   apiKey: '',
   asEvaluator: false,
@@ -112,6 +114,13 @@ const analysis = computed(() => state.ai)
 const probe = computed(() => state.aiProbe ?? state.aiStatus.lastProbe)
 const modelOptions = computed(() => state.aiModels)
 const currentModel = computed(() => modelOptions.value.find((model) => model.id === form.model))
+const modelCapabilityHints = computed(() => aiModelCapabilityAdvisories({
+  model: currentModel.value,
+  requestedEffort: form.effort,
+  requestedMaxTokens: Number(form.maxTokens),
+  requestedMaxInputTokens: Number(form.maxInputTokens),
+  hasImage: Boolean(visionImage.value),
+}))
 /** 模型名手动输入模式：候选列表不可用/想用任意模型名时切换成普通输入框 */
 const manualModel = ref(false)
 
@@ -265,9 +274,11 @@ function syncFromConfig() {
     form.effort = String(config.reasoningEffort ?? status.effort ?? 'auto')
     form.stream = config.stream !== false
     form.jsonMode = String(config.jsonMode ?? status.jsonMode ?? 'auto')
-    // 旧默认 1200 / 2048 统一提升到 3000：未设置（0/NaN）用 3000，已保存的更小值在界面上显示 3000（保存后生效）
+    // 旧版低 token 配置统一迁移到 60000；输入与输出分别预算
+    const savedInputTokens = Number(config.maxInputTokens)
+    form.maxInputTokens = Number.isFinite(savedInputTokens) ? Math.min(320_000, Math.max(60_000, savedInputTokens)) : 60_000
     const savedMaxTokens = Number(config.maxTokens)
-    form.maxTokens = savedMaxTokens > 0 ? (savedMaxTokens < 3000 ? 3000 : savedMaxTokens) : 3000
+    form.maxTokens = Number.isFinite(savedMaxTokens) && savedMaxTokens > 0 ? Math.min(320_000, Math.max(60_000, savedMaxTokens)) : 60_000
     form.timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : 90000
     form.apiKey = String(config.apiKey ?? '')
     form.asEvaluator = config.asEvaluator === true
@@ -360,6 +371,7 @@ async function saveForm(silent = false): Promise<boolean> {
       reasoningEffort: form.effort,
       stream: form.stream,
       jsonMode: form.jsonMode,
+      maxInputTokens: Number(form.maxInputTokens),
       maxTokens: Number(form.maxTokens),
       timeoutMs: Number(form.timeoutMs),
       apiKey: form.apiKey.trim(),
@@ -896,11 +908,11 @@ function focusTimeout(): void {
 
 /** 截断/长度不足时一键翻倍最大输出 token（重新分析时会自动保存） */
 function increaseMaxTokens(): void {
-  const current = Number(form.maxTokens) || 3000
-  const next = Math.min(65536, Math.max(128, Math.round(current) * 2))
+  const current = Number(form.maxTokens) || 60_000
+  const next = Math.min(320_000, Math.max(60_000, Math.round(current) * 2))
   focusMaxTokens()
   if (next === current) {
-    ElMessage.info('最大输出 token 已是上限 65536')
+    ElMessage.info('最大输出 token 已是上限 320000')
     return
   }
   form.maxTokens = next
@@ -1027,7 +1039,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         <span class="cc-pill">将使用：{{ form.apiShape }} · {{ form.model || '—' }}</span>
         <span class="cc-pill">推理：{{ form.effort }}</span>
         <span class="cc-pill">JSON：{{ form.jsonMode }}</span>
-        <span class="cc-pill">最大输出：{{ form.maxTokens }} tokens</span>
+        <span class="cc-pill">输入预算：{{ form.maxInputTokens.toLocaleString() }} · 输出上限：{{ form.maxTokens.toLocaleString() }} tokens</span>
         <span v-if="probe" class="cc-pill" :class="{ 'status-active': probe.ok, 'status-error': !probe.ok }" :title="probe.ok ? '' : redactSensitiveText(probe.error)">
           探测：{{ probe.ok ? `${probe.latencyMs} ms` : '失败' }}
         </span>
@@ -1136,6 +1148,15 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
               </template>
               <template v-else>自定义模型名（官方 /models 未返回该 ID），会原样发送给接口。</template>
             </div>
+            <el-alert
+              v-for="(hint, index) in modelCapabilityHints"
+              :key="`${form.model}:${index}`"
+              :type="hint.tone"
+              :closable="false"
+              show-icon
+              class="model-capability-hint"
+              :title="hint.message"
+            />
           </el-form-item>
 
           <el-form-item label="推理等级">
@@ -1150,8 +1171,13 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
             </el-select>
           </el-form-item>
 
-          <el-form-item label="最大输出 token" id="ai-max-tokens">
-            <el-input-number v-model="form.maxTokens" :min="128" :max="65536" :step="512" style="width: 100%" />
+          <el-form-item label="最大输入 token 预算" id="ai-max-input-tokens">
+            <el-input-number v-model="form.maxInputTokens" :min="60000" :max="320000" :step="10000" :step-strictly="false" style="width: 100%" />
+            <div class="cc-hint">控制发送给模型的文本提示词与上下文预算；截图按图片输入处理，视觉 token 由模型侧计算。</div>
+          </el-form-item>
+          <el-form-item label="最大输出 token（含推理 token）" id="ai-max-tokens">
+            <el-input-number v-model="form.maxTokens" :min="60000" :max="320000" :step="10000" :step-strictly="false" style="width: 100%" />
+            <div class="cc-hint">建议 60000 起步，最高 320000；模型实际输出上限较低时会自动按模型能力收敛。</div>
           </el-form-item>
 
           <el-form-item label="超时（毫秒）" id="ai-timeout">
@@ -1160,7 +1186,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
           <el-form-item label="作为规则评估器">
             <el-switch v-model="form.asEvaluator" />
-            <div class="cc-hint">开启后扫描时用 AI 判断每类规则的风险与默认勾选；关闭则用内置启发式</div>
+            <div class="cc-hint">开启后扫描时用 AI 判断规则风险与默认勾选；AI 漏答的规则不会默认勾选，整体请求失败时回退内置启发式。关闭则始终使用内置启发式</div>
           </el-form-item>
           <el-form-item label="API Key" id="ai-api-key">
             <el-input
@@ -1746,4 +1772,23 @@ code {
 .root-suggestion > div { flex: 1; min-width: 0; }
 .root-suggestion .cc-pill { margin-left: auto; flex: none; }
 .root-path { word-break: break-all; font-family: Consolas, monospace; font-size: 12px; }
+
+.model-capability-hint { margin-top: 8px; }
+</style>
+
+
+<style scoped>
+/* AI 配置字段在窄窗口下改为单列，避免标签/控件互相挤压 */
+@media (max-width: 900px) {
+  .setting-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+  .advanced { grid-template-columns: minmax(0, 1fr); }
+  .meta-chips { justify-content: flex-start; }
+  .rule-suggestion { align-items: flex-start; flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  .setting-form { grid-template-columns: minmax(0, 1fr); }
+  .status-bar, .alert-body { align-items: stretch; }
+  .status-bar :deep(.el-button), .alert-body :deep(.el-button) { margin-left: 0; }
+  .suggestion-foot { flex-wrap: wrap; }
+}
 </style>

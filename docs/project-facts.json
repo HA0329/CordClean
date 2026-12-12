@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-24T12:01:32.788Z",
-  "commit": "80cc207",
+  "generatedAt": "2026-11-30T15:55:40.388Z",
+  "commit": "a6c7bad",
   "version": "0.6.15",
   "plugins": {
     "total": 12,
@@ -26,7 +26,7 @@
   "rpcMethods": 73,
   "tests": {
     "files": 107,
-    "cases": 939
+    "cases": 946
   },
   "rules": {
     "catalogCategories": 28,

@@ -10,6 +10,7 @@
  * 同时也保证了「所有删除动作都必须经过同一道安全阀」。
  */
 import { Service, type Context } from 'cordis'
+import { lstatSync } from 'node:fs'
 import { basename, formatBytes, itemId } from '@cordclean/shared'
 import type {
   CleanItem,
@@ -397,6 +398,15 @@ export class CleanerService extends Service implements CleanerLike {
     }
 
     const failures: CleanReport['failures'] = []
+    const itemAudit: NonNullable<CleanReport['itemAudit']> = []
+    let itemAuditTruncated = false
+    const auditItem = (entry: NonNullable<CleanReport['itemAudit']>[number]) => {
+      if (!dryRun) this.ctx.emit('cleaner/session-journal', { phase: 'item-done', sessionId, itemId: entry.itemId, taskId: entry.taskId, status: entry.status, message: entry.message })
+      if (itemAudit.length >= 10_000) { itemAuditTruncated = true; return }
+      itemAudit.push(entry)
+    }
+    const childAudit: NonNullable<CleanReport['childAudit']> = []
+    let childAuditTruncated = false
     const perTask: CleanReport['perTask'] = []
     let cleaned = 0
     let quarantined = 0
@@ -405,7 +415,17 @@ export class CleanerService extends Service implements CleanerLike {
     let quarantinedBytes = 0
     let vanished = 0
     let skipped = 0
-    const undoAll: Array<{ path: string; mode: string }> = []
+    const undoAll: Array<{ path: string; mode: string; itemId: string; taskId: string }> = []
+    let sessionReported = false
+    if (!dryRun) this.ctx.emit('cleaner/session-journal', { phase: 'start', sessionId, startedAt, taskIds: [...groups.keys()], items: items.map((item) => {
+      if (item.kind !== 'file' && item.kind !== 'directory') return { itemId: item.id, taskId: item.taskId }
+      try {
+        const info = lstatSync(item.path)
+        const kind = info.isSymbolicLink() ? 'symlink' : info.isDirectory() ? 'directory' : info.isFile() ? 'file' : 'other'
+        return { itemId: item.id, taskId: item.taskId, snapshot: { path: item.path, kind, size: info.size, mtimeMs: info.mtimeMs, ctimeMs: info.ctimeMs, dev: Number(info.dev), ino: Number(info.ino), mode: info.mode } }
+      } catch { return { itemId: item.id, taskId: item.taskId } }
+    }) })
+    const markRunning = (item: CleanItem) => { if (!dryRun) this.ctx.emit('cleaner/session-journal', { phase: 'item-start', sessionId, itemId: item.id, taskId: item.taskId }) }
     // 历史会话只登记一次：之前误放在任务循环的文件分支里，多任务会重复登记、纯注册表清理反而丢失
     this.ctx.history.beginSession(sessionId, [...groups.keys()])
     try {
@@ -413,7 +433,7 @@ export class CleanerService extends Service implements CleanerLike {
       if (controller.signal.aborted) break
       const registered = this.tasks.get(taskId)
       if (!registered) {
-        for (const item of groupItems) failures.push({ itemId: item.id, path: item.path, message: '任务未加载' })
+        for (const item of groupItems) { failures.push({ itemId: item.id, path: item.path, message: '任务未加载' }); auditItem({ itemId: item.id, taskId, path: item.path, status: 'failed', bytes: 0, message: '任务未加载' }) }
         perTask.push({ taskId, cleaned: 0, bytes: 0, failed: groupItems.length })
         continue
       }
@@ -464,13 +484,17 @@ export class CleanerService extends Service implements CleanerLike {
           },
         }
         try {
+          for (const item of groupItems) markRunning(item)
           const output = await registered.task.clean(groupItems, cleanCtx)
           results.push(...output)
+          for (const result of output) auditItem({ itemId: result.itemId, taskId, path: result.path, status: result.ok ? 'success' : (String(result.error ?? '').includes('已不存在') ? 'vanished' : 'failed'), ...(result.quarantined ? { mode: 'quarantine' as const } : {}), bytes: result.bytes, ...(result.error ? { message: result.error } : {}) })
           done = groupItems.length
           reportProgress(undefined, true)
         } catch (error) {
           for (const item of groupItems) {
-            results.push({ itemId: item.id, path: item.path, ok: false, bytes: 0, error: errorMessage(error) })
+            const message = errorMessage(error)
+            results.push({ itemId: item.id, path: item.path, ok: false, bytes: 0, error: message })
+            auditItem({ itemId: item.id, taskId, path: item.path, status: 'failed', bytes: 0, message })
           }
           done = groupItems.length
           reportProgress(undefined, true)
@@ -492,6 +516,7 @@ export class CleanerService extends Service implements CleanerLike {
 
         for (const batch of batches) {
           if (controller.signal.aborted) break
+          for (const item of batch.items) markRunning(item)
           let issued
           try {
             issued = await this.ctx.compensate.issue({
@@ -508,6 +533,7 @@ export class CleanerService extends Service implements CleanerLike {
             if (rejection.reason === 'vanished') vanished++
             else skipped++
             failures.push({ itemId: rejection.itemId, path: rejection.path, message: rejection.message })
+            auditItem({ itemId: rejection.itemId, taskId, path: rejection.path, status: rejection.reason === 'vanished' ? 'vanished' : 'skipped', bytes: 0, message: rejection.message })
             done++
             reportProgress(rejection.path, done === total)
           }
@@ -522,6 +548,14 @@ export class CleanerService extends Service implements CleanerLike {
             },
           })
           results.push(...executed.results)
+          for (const result of executed.results) auditItem({ itemId: result.itemId, taskId, path: result.path, status: result.ok ? 'success' : (String(result.error ?? '').includes('已不存在') ? 'vanished' : 'failed'), mode: result.quarantined ? 'quarantine' : batch.mode, bytes: result.bytes, ...(result.error ? { message: result.error } : {}) })
+          for (const parentResult of executed.results) {
+            for (const child of parentResult.children ?? []) {
+              if (childAudit.length >= 10_000) { childAuditTruncated = true; break }
+              childAudit.push({ itemId: parentResult.itemId, path: child.path, kind: child.kind, status: child.status, bytes: child.bytes, ...(child.reason ? { reason: child.reason } : {}), ...(child.processNames?.length ? { processNames: child.processNames } : {}) })
+            }
+            if (childAuditTruncated) break
+          }
           recycledBytes += executed.recycledBytes
           quarantinedBytes += executed.quarantinedBytes
           vanished += executed.vanished
@@ -551,8 +585,9 @@ export class CleanerService extends Service implements CleanerLike {
         cleaned++
       }
       for (const result of results) {
-        if (result.ok && undoAll.length < 5000) {
-          undoAll.push({ path: result.path, mode: result.quarantined ? 'quarantine' : effectiveMode })
+        if (result.ok && undoAll.length < 5000 && (!registered.task.clean || result.quarantined)) {
+          // 插件自定义清理没有宿主通用恢复协议；只有明确报告进入隔离区的项目才进入撤销凭据。
+          undoAll.push({ path: result.path, mode: result.quarantined ? 'quarantine' : effectiveMode, itemId: result.itemId, taskId })
         }
       }
       perTask.push({ taskId, cleaned: taskCleaned, bytes: taskBytes, failed: taskFailed })
@@ -578,10 +613,14 @@ export class CleanerService extends Service implements CleanerLike {
       cancelled: controller.signal.aborted,
       perTask,
       failures: failures.slice(0, 200),
+      ...(itemAudit.length ? { itemAudit } : {}),
+      ...(itemAuditTruncated ? { itemAuditTruncated: true } : {}),
+      ...(childAudit.length ? { childAudit } : {}),
+      ...(childAuditTruncated ? { childAuditTruncated: true } : {}),
       undo,
     }
 
-    if (!dryRun && cleaned > 0) {
+    if (!dryRun && (cleaned > 0 || childAudit.length > 0)) {
       const entry: HistoryEntry = {
         sessionId,
         startedAt,
@@ -596,11 +635,15 @@ export class CleanerService extends Service implements CleanerLike {
         skipped,
         failed: failures.length,
         dryRun: false,
+        ...(childAudit.length ? { childAudit: childAudit.slice(0, 10_000) } : {}),
+        ...(childAuditTruncated ? { childAuditTruncated: true } : {}),
       }
       this.ctx.history.append(entry)
     }
 
     this.ctx.emit('cleaner/clean-done', report)
+    if (!dryRun) this.ctx.emit('cleaner/session-journal', { phase: 'finish', sessionId, outcome: report.cancelled ? 'interrupted' : 'completed' })
+    sessionReported = true
     this.ctx.logger?.info?.(
       `清理完成：释放 %s，清理 ${cleaned} 项，失败 ${failures.length} 项`,
       formatBytes(freedBytes),
@@ -615,6 +658,7 @@ export class CleanerService extends Service implements CleanerLike {
       }
       if (this.cleanController === controller) this.cleanController = undefined
       this.currentSessionId = undefined
+      if (!dryRun && !sessionReported) this.ctx.emit('cleaner/session-journal', { phase: 'finish', sessionId, outcome: 'interrupted' })
       this.ctx.history.finishSession(sessionId, cleaned, controller.signal.aborted ? 'interrupted' : 'done')
     }
   }

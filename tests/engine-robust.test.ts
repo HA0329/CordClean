@@ -165,6 +165,8 @@ describe('清理的幂等与失败处理', () => {
       expect(cleaned.cleaned).toBe(0)
       expect(cleaned.failed).toBe(1)
       expect(cleaned.failures[0].message).toContain('任务未加载')
+      expect(cleaned.itemAudit).toHaveLength(1)
+      expect(cleaned.itemAudit?.[0]).toMatchObject({ status: 'failed', taskId: 'temp2' })
       expect(existsSync(path.join(dir, 'a.tmp'))).toBe(true)
     } finally {
       await app.dispose()

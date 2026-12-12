@@ -18,6 +18,64 @@ import { aiErrorCodeOfRaw, stripAiErrorCodePrefix } from '../ai-error-codes.ts'
 
 export const RISK_LEVELS: readonly RiskLevel[] = ['safe', 'caution', 'risky']
 
+export interface AiModelCapabilityInput {
+  model?: {
+    id?: string
+    inputModalities?: string[]
+    effortLevels?: string[]
+    maxOutputTokens?: number
+    contextWindow?: number
+  } | null
+  requestedEffort?: string
+  requestedMaxTokens?: number
+  requestedMaxInputTokens?: number
+  hasImage?: boolean
+}
+
+export interface AiModelCapabilityAdvisory {
+  tone: 'warning' | 'info'
+  message: string
+}
+
+/**
+ * 根据模型目录中明确提供的能力字段给出配置提示。
+ * 未知能力不推断为支持；这里只提示，不擅自改写用户配置。
+ */
+export function aiModelCapabilityAdvisories(input: AiModelCapabilityInput): AiModelCapabilityAdvisory[] {
+  const model = input.model
+  if (!model) {
+    return [{ tone: 'info', message: '当前模型不在能力目录中，无法确认视觉、推理等级和输出上限；请以连接测试及实际接口响应为准。' }]
+  }
+
+  const hints: AiModelCapabilityAdvisory[] = []
+  const modalities = Array.isArray(model.inputModalities)
+    ? model.inputModalities.map((item) => String(item).toLowerCase())
+    : undefined
+  if (input.hasImage && modalities && !modalities.includes('image')) {
+    hints.push({ tone: 'warning', message: '当前模型目录未声明支持图片输入；移除截图或切换支持视觉的模型后再分析。' })
+  } else if (input.hasImage && !modalities) {
+    hints.push({ tone: 'info', message: '模型目录未提供视觉能力信息，无法确认截图输入是否受支持。' })
+  }
+
+  const effort = String(input.requestedEffort ?? 'auto').toLowerCase()
+  const normalizedEffort = effort === 'medium' ? 'high' : effort
+  if (['low', 'high', 'max'].includes(normalizedEffort) && Array.isArray(model.effortLevels) && model.effortLevels.length) {
+    if (!model.effortLevels.map((item) => item.toLowerCase()).includes(normalizedEffort)) {
+      hints.push({ tone: 'warning', message: `当前模型目录未声明支持「${effort}」推理等级；建议选择支持的等级或使用 auto。` })
+    }
+  }
+
+  const requestedTokens = Number(input.requestedMaxTokens)
+  if (Number.isFinite(requestedTokens) && requestedTokens > 0 && model.maxOutputTokens && requestedTokens > model.maxOutputTokens) {
+    hints.push({ tone: 'warning', message: `当前最大输出设置 ${requestedTokens.toLocaleString()} tokens 超过模型目录上限 ${model.maxOutputTokens.toLocaleString()}；服务端会按模型上限收敛。` })
+  }
+  const requestedInput = Number(input.requestedMaxInputTokens)
+  if (Number.isFinite(requestedInput) && requestedInput > 0 && model.contextWindow && requestedTokens > 0 && requestedInput + requestedTokens + 4_096 > model.contextWindow) {
+    hints.push({ tone: 'info', message: `输入预算与输出上限之和超过模型上下文窗口 ${model.contextWindow.toLocaleString()}；运行时会优先保留必要提示词，并裁剪可选上下文。` })
+  }
+  return hints
+}
+
 /** 没有关联清理任务的建议 / 清理项的统一分组 key（避免和真实 taskId 冲突） */
 export const UNASSIGNED_TASK_KEY = '__none__'
 

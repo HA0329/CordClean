@@ -3,12 +3,82 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from '@cordclean/core'
 import schedulerPlugin from '@cordclean/plugin-scheduler'
+import { pruneLastRuns } from '../packages/plugins/scheduler/src/schedule.ts'
+import { rulesHash } from '../packages/plugins/scheduler/src/index.ts'
 import { createSandbox, manifestOf } from './helpers.ts'
 
 const sandbox = createSandbox()
 afterAll(() => rmSync(sandbox.root, { recursive: true, force: true }))
 
 describe('定时任务：授权与自动清理', () => {
+  it('自动清理授权指纹绑定插件配置、任务目标和规则内容', () => {
+    const makeContext = (config: Record<string, unknown>, target = 'C:\\Cache', ruleValue = 'safe') => ({
+      settings: { get: () => ({ rules: { includeRisky: false, includeDeep: false, includeCustom: true } }) },
+      rules: {
+        stats: () => ({ count: 1 }),
+        list: () => [{ id: 'rule-a', category: 'cache', risk: ruleValue, target: { path: 'C:\\Cache' } }],
+      },
+      cleaner: {
+        list: () => [{
+          id: 'task-a', pluginId: 'plugin-a', name: '缓存清理', description: '测试任务', category: 'system',
+          risk: 'safe', requiresAdmin: false, defaultSelected: true, targets: [target], tips: [],
+        }],
+      },
+      plugins: { list: () => [{ id: 'plugin-a', version: '1.0.0', config }] },
+    })
+    const scope = { id: 'plan-a', taskIds: ['task-a'], mode: 'clean', everyMinutes: 60 }
+    const baseline = rulesHash(makeContext({ roots: ['C:\\Cache'] }), scope)
+    expect(rulesHash(makeContext({ roots: ['D:\\Cache'] }), scope)).not.toBe(baseline)
+    expect(rulesHash(makeContext({ roots: ['C:\\Cache'] }, 'D:\\Cache'), scope)).not.toBe(baseline)
+    expect(rulesHash(makeContext({ roots: ['C:\\Cache'] }, 'C:\\Cache', 'caution'), scope)).not.toBe(baseline)
+  })
+
+  it('扫描存在错误或结果不完整时阻止已授权计划自动清理', async () => {
+    const app = await createApp({
+      dataDir: path.join(sandbox.dataDir, 'scheduler-incomplete'),
+      logger: false,
+      loadPlugins: true,
+      manifest: manifestOf([{ id: 'scheduler', plugin: schedulerPlugin }]),
+      settingsOverrides: { plugins: { scheduler: { enabled: true, config: { enabled: true, everyMinutes: 15, mode: 'scan', taskIds: [] } } } },
+    })
+    try {
+      const dir = path.join(sandbox.root, 'cache-incomplete')
+      mkdirSync(dir, { recursive: true })
+      const target = path.join(dir, 'must-remain.tmp')
+      writeFileSync(target, Buffer.alloc(1024, 1))
+      app.ctx.pathPolicy.addRoot(dir)
+      app.ctx.recycleBin.setRunnerForTests(async (items) => ({ ok: items.map((item) => item.path), failed: [] }))
+      app.ctx.cleaner.define({
+        id: 'scheduler-incomplete-task',
+        name: '不完整扫描测试',
+        category: 'system',
+        risk: 'safe',
+        icon: '🧪',
+        defaultSelected: true,
+        targets: [dir],
+        scan(scan) {
+          scan.emit({ path: target, kind: 'file', size: 1024 })
+          scan.addError({ path: target, message: '模拟权限不足，扫描结果不完整', code: 'EPERM' })
+        },
+      })
+      let next: any
+      ;(app.ctx as any).emit('scheduler/authorize', { taskIds: ['scheduler-incomplete-task'] }, (config: any) => { next = config })
+      await app.ctx.plugins.updateConfig('scheduler', next)
+      const events: any[] = []
+      ;(app.ctx as any).on('scheduler/scan', (payload: any) => events.push(payload))
+      ;(app.ctx as any).emit('scheduler/run')
+      for (let i = 0; i < 30; i++) {
+        if (events.some((event) => event.scanIncomplete)) break
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      expect(events.some((event) => event.blocked && event.scanIncomplete)).toBe(true)
+      expect(events.some((event) => event.autoCleaned)).toBe(false)
+      expect(existsSync(target)).toBe(true)
+    } finally {
+      await app.dispose()
+    }
+  })
+
   it('授权写入规则指纹；立即运行会清理 safe 项', async () => {
     const app = await createApp({
       dataDir: path.join(sandbox.dataDir, 'scheduler'),
@@ -108,6 +178,13 @@ describe('定时任务：授权与自动清理', () => {
   })
 
   it('授权指纹绑定计划范围：taskIds 变化会生成不同 hash', async () => {
+    const now = 1_800_000_000_000
+    expect(pruneLastRuns(
+      { oldPlan: now - 60_000, activePlan: now - 120_000, invalid: 'bad', future: now + 60 * 60_000 },
+      [{ id: 'activePlan' }],
+      now,
+    )).toEqual({ activePlan: now - 120_000 })
+    expect(pruneLastRuns({ oldPlan: now - 60_000 }, [], now)).toEqual({})
     const app = await createApp({
       dataDir: path.join(sandbox.dataDir, 'scheduler-scope'),
       logger: false,
