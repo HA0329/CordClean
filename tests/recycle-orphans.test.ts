@@ -732,7 +732,7 @@ describe('cleanRecycleItems：孤立残留清理', () => {
   })
 
   it('正常配对：先删 $R 数据、再删 $I 元数据（任何一步失败都还能靠 $I 重试）', async () => {
-    markExisting(ORPHAN_DATA_PATH)
+    markExisting(ORPHAN_DATA_PATH, ORPHAN_INFO_PATH)
     const pair: RecycleRecord = {
       infoPath: ORPHAN_INFO_PATH,
       dataPath: ORPHAN_DATA_PATH,
@@ -751,7 +751,7 @@ describe('cleanRecycleItems：孤立残留清理', () => {
   })
 
   it('配对 $I 回收失败只记警告：数据已删除时主结果仍成功', async () => {
-    markExisting(ORPHAN_DATA_PATH)
+    markExisting(ORPHAN_DATA_PATH, ORPHAN_INFO_PATH)
     const harness = createCleanHarness({
       remove: async (target) =>
         target === ORPHAN_INFO_PATH ? { ok: false, bytes: 0, error: '路径已不存在' } : { ok: true, bytes: 4096 },
@@ -807,6 +807,34 @@ describe('cleanRecycleItems：安全阀与失败路径', () => {
     )
     expect(results.every((result) => !result.ok)).toBe(true)
     expect(results[0].error).toContain('不是回收站目录内的 $I/$R 维护文件')
+    expect(harness.calls).toHaveLength(0)
+  })
+
+  it('扫描后孤立 $R 出现了配对 $I：拒绝删除，防止误删新形成的回收站项目', async () => {
+    markExisting(ORPHAN_DATA_PATH, ORPHAN_INFO_PATH)
+    const harness = createCleanHarness()
+    const results = await cleanRecycleItems([itemOf(recycleOrphanToDraft(orphanDataRecord))], harness.ctx)
+    expect(results[0].ok).toBe(false)
+    expect(results[0].error).toContain('配对的 $I 元数据已出现')
+    expect(harness.calls).toHaveLength(0)
+  })
+
+  it('正常配对的 $I 元数据在扫描后消失：拒绝按旧扫描结果删除 $R', async () => {
+    markExisting(ORPHAN_DATA_PATH)
+    const pair: RecycleRecord = {
+      infoPath: ORPHAN_INFO_PATH,
+      dataPath: ORPHAN_DATA_PATH,
+      size: 4096,
+      original: 'C:\\Users\\测试\\文档.txt',
+      deletedAt: DELETED_AT,
+      broken: false,
+      drive: 'R:',
+      sid: SID,
+    }
+    const harness = createCleanHarness()
+    const results = await cleanRecycleItems([itemOf(recyclePairToDraft(pair))], harness.ctx)
+    expect(results[0].ok).toBe(false)
+    expect(results[0].error).toContain('$I 配对元数据已消失')
     expect(harness.calls).toHaveLength(0)
   })
 

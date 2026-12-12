@@ -61,7 +61,11 @@ export function buildSystemPrompt(config: AiConfig): string {
 
 /** 组装用户消息 */
 export function buildUserPrompt(profile: SystemProfile, extraContext?: string): string {
-  const note = extraContext?.trim() || profile.userNote
+  const rawNote = extraContext?.trim() || profile.userNote
+  // 附加说明可能意外粘贴整份日志；保留开头并明确告知模型已截断，避免无限挤占画像预算。
+  const note = rawNote && rawNote.length > 4_000
+    ? rawNote.slice(0, 4_000) + '\n[补充说明超过 4000 字符，后续内容已截断；请勿假设已读取完整内容。]'
+    : rawNote
   const payload = { ...profile, userNote: note }
   const knownTaskIds = profile.tasks.map((task) => task.id).filter(Boolean)
   const taskHint = knownTaskIds.length

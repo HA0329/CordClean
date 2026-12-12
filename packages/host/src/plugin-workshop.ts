@@ -11,10 +11,10 @@
  *   让 Node 的 ESM 解析能正常工作。
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { checkPluginSource, validatePluginDependencies } from '@cordclean/shared'
+import { checkPluginSource, validatePluginDependencies, type AiPluginDraft, type PluginManifest } from '@cordclean/shared'
 
 export interface PluginValidation {
   ok: boolean
@@ -23,7 +23,7 @@ export interface PluginValidation {
 }
 
 /** 用与运行时同一个解析器做语法检查；异步执行，避免阻塞宿主主线程 */
-function checkSyntax(text: string): Promise<string | null> {
+export function checkPluginSyntax(text: string): Promise<string | null> {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'cordclean-plugin-'))
   const file = path.join(dir, 'check.mjs')
   writeFileSync(file, text, 'utf8')
@@ -54,6 +54,7 @@ function checkSyntax(text: string): Promise<string | null> {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      try { rmSync(dir, { recursive: true, force: true }) } catch {}
       resolve('语法检查无法执行：' + error.message)
     })
     child.on('close', (code) => {
@@ -72,6 +73,21 @@ function checkSyntax(text: string): Promise<string | null> {
   })
 }
 
+/** 并发受限地校验插件包内全部脚本，避免 50 个文件同时启动 Node 子进程。 */
+export async function checkPluginFilesSyntax(files: readonly { path: string; content: string }[]): Promise<string[]> {
+  const targets = files.filter((file) => /\.(?:mjs|js)$/i.test(file.path) && !file.path.startsWith('client/'))
+  const errors: string[] = []
+  for (let offset = 0; offset < targets.length; offset += 4) {
+    const batch = targets.slice(offset, offset + 4)
+    const results = await Promise.all(batch.map(async (file) => ({
+      path: file.path,
+      error: await checkPluginSyntax(file.content),
+    })))
+    for (const result of results) if (result.error) errors.push(`文件语法错误 ${result.path}：${result.error}`)
+  }
+  return errors
+}
+
 export async function validatePluginCode(
   code: string,
   dependencies: Record<string, string> = {},
@@ -84,7 +100,7 @@ export async function validatePluginCode(
   const warnings = [...base.warnings]
   if (!text.trim()) return { ok: false, errors: errors.length ? errors : ['代码为空'], warnings }
 
-  const syntaxError = await checkSyntax(text)
+  const syntaxError = await checkPluginSyntax(text)
   if (syntaxError) errors.push('语法错误：' + syntaxError)
 
   return { ok: errors.length === 0, errors, warnings }
@@ -264,4 +280,64 @@ export async function installPluginDependencies(pluginFile: string): Promise<Dep
     failures.push(`${attempt.manager}：${result.output.trim().slice(-800) || '未知错误'}`)
   }
   throw new Error('依赖安装失败（已禁用 lifecycle scripts）：' + failures.join(' | '))
+}
+
+
+/**
+ * 将已安装的外部 v2 插件导入为工坊草稿副本。
+ * 只允许 dataDir/plugins 下的真实目录；拒绝符号链接、越界路径和超限包。
+ * 不执行插件代码、不改动已安装目录，也不把 node_modules 带入草稿。
+ */
+export function importInstalledPluginDraft(dataDir: string, sourceDir: string, pluginId: string): AiPluginDraft {
+  if (!/^external:[a-zA-Z0-9._-]{1,120}$/.test(pluginId)) throw new Error('仅支持导入已安装的外部 Cordis 插件')
+  const pluginsRoot = realpathSync(path.join(dataDir, 'plugins'))
+  const root = realpathSync(sourceDir)
+  if (root !== pluginsRoot && !root.startsWith(pluginsRoot + path.sep)) throw new Error('插件源码目录不在受信任的安装目录内')
+  if (!lstatSync(sourceDir).isDirectory() || lstatSync(sourceDir).isSymbolicLink()) throw new Error('插件源码路径不是普通目录')
+
+  const manifestPath = path.join(root, 'plugin.json')
+  if (!existsSync(manifestPath) || lstatSync(manifestPath).isSymbolicLink()) throw new Error('该插件不是可导入的 v2 包（缺少 plugin.json）')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PluginManifest
+  if (!manifest || typeof manifest !== 'object' || manifest.id !== pluginId.slice('external:'.length) || typeof manifest.entry !== 'string') {
+    throw new Error('插件清单与已安装插件 ID 不匹配')
+  }
+
+  const allowed = /\.(?:mjs|js|cjs|ts|json|html|css|svg|txt)$/i
+  const files: Array<{ path: string; content: string }> = []
+  let totalBytes = 0
+  const maxFiles = 50
+  const maxTotalBytes = 1_500_000
+  const walk = (dir: string, prefix = ''): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.cache') continue
+      const absolute = path.join(dir, entry.name)
+      const relative = prefix ? `${prefix}/${entry.name}` : entry.name
+      const stat = lstatSync(absolute)
+      if (stat.isSymbolicLink()) throw new Error(`插件包包含符号链接，拒绝导入：${relative}`)
+      if (stat.isDirectory()) { walk(absolute, relative); continue }
+      if (!stat.isFile() || !allowed.test(entry.name) || relative === 'plugin.json') continue
+      if (files.length >= maxFiles) throw new Error(`插件文件超过 ${maxFiles} 个，无法安全导入`)
+      if (stat.size > 300_000) throw new Error(`单个插件文件超过 300 KB：${relative}`)
+      totalBytes += stat.size
+      if (totalBytes > maxTotalBytes) throw new Error('插件源码总量超过 1.5 MB，无法安全导入')
+      const real = realpathSync(absolute)
+      if (!real.startsWith(root + path.sep)) throw new Error(`插件文件越界：${relative}`)
+      files.push({ path: relative, content: readFileSync(real, 'utf8') })
+    }
+  }
+  walk(root)
+  const entry = manifest.entry.replace(/\\/g, '/')
+  const entryFile = files.find((file) => file.path === entry)
+  if (!entryFile) throw new Error(`未找到插件入口文件：${entry}`)
+  return {
+    name: String(manifest.name || manifest.id).slice(0, 80),
+    code: entryFile.content,
+    notes: `从已安装插件 ${pluginId} 导入的本地工作副本。编辑不会修改原插件；安装前仍需人工审阅。`,
+    dependencies: { ...(manifest.dependencies ?? {}) },
+    mode: 'native',
+    kind: manifest.kind,
+    format: 'package',
+    manifest: JSON.parse(JSON.stringify(manifest)),
+    files,
+  }
 }

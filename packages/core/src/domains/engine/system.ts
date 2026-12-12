@@ -82,7 +82,8 @@ export class SystemService extends Service implements SystemLike {
   }
 
   /** 关键目录占用（用于概览与 AI 分析） */
-  async hotspots(): Promise<Array<{ label: string; path: string; bytes: number }>> {
+  async hotspots(signal?: AbortSignal): Promise<Array<{ label: string; path: string; bytes: number }>> {
+    if (signal?.aborted) throw new Error('热点采集已取消')
     if (this.hotspotCache && Date.now() - this.hotspotCache.at < 60_000) return this.hotspotCache.value
     const env = this.env
     const targets: Array<{ label: string; path: string }> = [
@@ -95,10 +96,15 @@ export class SystemService extends Service implements SystemLike {
     ]
     const value = await Promise.all(
       targets.map(async (target) => {
-        const size = await folderSize(target.path, { maxEntries: 60_000 }).catch(() => ({ bytes: 0 }))
+        if (signal?.aborted) throw new Error('热点采集已取消')
+        const size = await folderSize(target.path, { maxEntries: 60_000, signal }).catch((error) => {
+          if (signal?.aborted) throw error
+          return { bytes: 0 }
+        })
         return { label: target.label, path: target.path, bytes: 'bytes' in size ? size.bytes : 0 }
       }),
     )
+    if (signal?.aborted) throw new Error('热点采集已取消')
     const filtered = value.filter((item) => item.bytes > 0)
     this.hotspotCache = { at: Date.now(), value: filtered }
     return filtered

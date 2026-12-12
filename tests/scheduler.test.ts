@@ -3,6 +3,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from '@cordclean/core'
 import schedulerPlugin from '@cordclean/plugin-scheduler'
+import { pruneLastRuns } from '../packages/plugins/scheduler/src/schedule.ts'
 import { createSandbox, manifestOf } from './helpers.ts'
 
 const sandbox = createSandbox()
@@ -108,6 +109,13 @@ describe('定时任务：授权与自动清理', () => {
   })
 
   it('授权指纹绑定计划范围：taskIds 变化会生成不同 hash', async () => {
+    const now = 1_800_000_000_000
+    expect(pruneLastRuns(
+      { oldPlan: now - 60_000, activePlan: now - 120_000, invalid: 'bad', future: now + 60 * 60_000 },
+      [{ id: 'activePlan' }],
+      now,
+    )).toEqual({ activePlan: now - 120_000 })
+    expect(pruneLastRuns({ oldPlan: now - 60_000 }, [], now)).toEqual({})
     const app = await createApp({
       dataDir: path.join(sandbox.dataDir, 'scheduler-scope'),
       logger: false,

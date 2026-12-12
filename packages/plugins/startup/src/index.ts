@@ -119,6 +119,16 @@ export function scheduledTaskFullName(ref: ScheduledTaskRef): string {
 }
 
 /**
+ * Windows 自身维护的计划任务不作为「启动优化项」暴露。
+ * 禁用这类任务可能破坏更新、安全防护、维护、恢复或设备管理流程；
+ * 这里按任务路径段精确匹配，避免把第三方任务中偶然包含 Microsoft/Windows 字样的名称误判。
+ */
+export function isProtectedScheduledTask(ref: ScheduledTaskRef): boolean {
+  const taskPath = normalizeTaskPath(ref.taskPath).toLowerCase()
+  return taskPath === '\\microsoft\\windows\\' || taskPath.startsWith('\\microsoft\\windows\\')
+}
+
+/**
  * 从清理项还原计划任务引用（兼容 meta 缺字段的旧扫描结果）：
  * 依次尝试 `meta.taskName + meta.taskPath`、`meta.taskFullName`，最后解析 `path: 'task:...'`。
  */
@@ -208,11 +218,13 @@ export async function disableScheduledTaskItem(
   cleanCtx: Pick<TaskCleanContext, 'dryRun' | 'env' | 'logger' | 'signal'>,
   runner: CommandRunner = defaultCommandRunner,
 ): Promise<CleanItemResult> {
-  // 预演模式：只统计，绝不调用 schtasks
-  if (cleanCtx.dryRun) return { itemId: item.id, path: item.path, ok: true, bytes: 0 }
   if (cleanCtx.signal?.aborted) return fail(item, '清理已取消')
   const ref = scheduledTaskRefFromItem(item)
   if (!ref) return fail(item, '无法解析计划任务名称')
+  // 执行阶段再次校验：不能依赖扫描阶段过滤，防止旧扫描结果/伪造 RPC 项绕过保护。
+  if (isProtectedScheduledTask(ref)) return fail(item, 'Windows 系统维护计划任务受保护，禁止通过启动项清理禁用')
+  // 预演模式：只统计，绝不调用 schtasks
+  if (cleanCtx.dryRun) return { itemId: item.id, path: item.path, ok: true, bytes: 0 }
   const change = await changeScheduledTaskState(runner, ref, 'disable')
   if (!change.ok) {
     cleanCtx.logger.warn(`禁用计划任务失败：${change.error ?? change.taskName}`)
@@ -579,19 +591,27 @@ async function scanScheduledTasks(scan: TaskScanContext): Promise<void> {
   // ConvertTo-Json 在只有一个任务时输出对象而不是数组
   const list = Array.isArray(parsed) ? parsed : [parsed]
   let emitted = 0
+  let protectedSkipped = 0
   for (const raw of list) {
     scan.throwIfAborted()
     const record = raw as Record<string, unknown>
     const name = typeof record?.TaskName === 'string' ? record.TaskName.trim() : ''
     if (!name) continue
+    const rawPath = typeof record?.TaskPath === 'string' ? record.TaskPath : '\\'
+    const taskPath = rawPath.endsWith('\\') ? rawPath : `${rawPath}\\`
+    if (isProtectedScheduledTask({ taskName: name, taskPath })) {
+      protectedSkipped++
+      continue
+    }
     if (emitted >= MAX_SCHEDULED_TASKS) {
       scan.addError({ path: 'task:', message: `计划任务超过上限（${MAX_SCHEDULED_TASKS}），已截断` })
       break
     }
-    const rawPath = typeof record?.TaskPath === 'string' ? record.TaskPath : '\\'
-    const taskPath = rawPath.endsWith('\\') ? rawPath : `${rawPath}\\`
     emitted++
     scan.emit(buildScheduledTaskDraft({ taskName: name, taskPath }, scheduledStateName(record?.State)))
+  }
+  if (protectedSkipped) {
+    scan.logger.info(`已跳过 ${protectedSkipped} 个 Windows 系统维护计划任务（更新/安全/维护等），避免误禁用系统组件`)
   }
 }
 
@@ -720,8 +740,8 @@ export function createStartupPlugin(options: StartupPluginOptions = {}) {
   const runner = options.runner ?? defaultCommandRunner
   return defineCleanerPlugin<StartupConfig>({
     name: 'startup',
-    version: '1.1.0',
-    description: '注册表 Run/RunOnce 与启动文件夹中的自启动项（备份后删除）；计划任务改为禁用（可恢复，不删除任务）',
+    version: '1.2.0',
+    description: '注册表 Run/RunOnce 与启动文件夹中的自启动项（备份后删除）；计划任务仅暴露第三方/用户任务供禁用（可恢复）；Windows 系统维护任务自动保护',
     inject: ['cleaner', 'pathPolicy', 'system'],
     Config,
     setup(ctx, config) {
@@ -739,7 +759,7 @@ export function createStartupPlugin(options: StartupPluginOptions = {}) {
         ctx.cleaner.define({
           id: 'startup',
           name: '启动项',
-          description: '注册表 Run/RunOnce 与启动文件夹中的自启动项；计划任务的清理动作是禁用（可恢复）',
+          description: '注册表 Run/RunOnce 与启动文件夹中的自启动项；计划任务的清理动作是禁用（可恢复）；Windows 系统维护任务自动跳过',
           category: 'startup',
           risk: 'caution',
           icon: '🚀',

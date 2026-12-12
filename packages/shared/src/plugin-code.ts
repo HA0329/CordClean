@@ -1,9 +1,8 @@
 /**
- * 外部清理插件源码与依赖声明的静态契约检查（纯函数，不依赖 Node API）。
+ * 外部插件源码与依赖声明的静态契约检查（纯函数，不依赖 Node API）。
  *
- * 背景：AI 插件工坊生成的插件运行在 worker 中，从
- * `<dataDir>/generated-plugins/<name>/plugin.mjs` 加载。
- * 它不能 import 项目内部包（`@cordclean/*`）或框架包（`@cordisjs/*`）；
+ * 当前 AI 工坊默认生成原生 Cordis v2 多文件插件包；旧式 worker cleaner 仅作兼容。
+ * 外部插件不能 import 项目内部包（`@cordclean/*`）或框架包（`@cordisjs/*`）；
  * 需要第三方能力时，必须在 `dependencies` 里声明，安装流程会把依赖装到插件目录，
  * 用户确认后才会下载。生成端、安装端、测试共用这套规则。
  */
@@ -239,4 +238,37 @@ export function checkPluginSource(code: string, options: PluginCodeOptions = {})
   }
 
   return { ok: errors.length === 0, errors, warnings }
+}
+
+/**
+ * 校验 v2 插件包中的包内相对模块引用是否能解析。
+ * 保持为 shared 纯函数，生成端、宿主安装端与测试使用同一规则。
+ */
+export function validatePluginRelativeImports(files: readonly { path: string; content: string }[]): string[] {
+  const paths = new Set(files.map((file) => file.path))
+  const errors: string[] = []
+  const importPattern = /\b(?:from\s*|import\s*(?:\(\s*)?)(['"])(\.{1,2}\/[^'"]+)\1/g
+  for (const file of files) {
+    if (!/\.(?:mjs|js)$/i.test(file.path) || file.path.startsWith('client/')) continue
+    for (const match of file.content.matchAll(importPattern)) {
+      const specifier = match[2]
+      const segments = file.path.split('/').slice(0, -1)
+      let escaped = false
+      for (const part of specifier.split('/')) {
+        if (!part || part === '.') continue
+        if (part === '..') {
+          if (!segments.length) { escaped = true; break }
+          segments.pop()
+        } else {
+          segments.push(part)
+        }
+      }
+      const resolved = segments.join('/')
+      // Node 原生 ESM 不会自动补 .mjs/.js 或 /index；必须与包内文件路径精确一致。
+      if (escaped || !paths.has(resolved)) {
+        errors.push(`文件 ${file.path} 的相对模块引用 ${specifier} 无法在插件包内解析`)
+      }
+    }
+  }
+  return [...new Set(errors)]
 }

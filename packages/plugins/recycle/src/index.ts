@@ -189,12 +189,29 @@ export async function cleanRecycleItems(items: CleanItem[], cleanCtx: TaskCleanC
         continue
       }
 
-      // 以下是 $R 数据文件（正常配对项或孤立数据项）
+      // 以下是 $R 数据文件（正常配对项或孤立数据项）。扫描与执行之间，
+      // $I/$R 可能被系统或其它进程补齐/替换；必须在删除前重新确认配对状态。
+      const pairedInfo = await safeLstat(entry.pairPath)
+      if (orphan === 'data' && pairedInfo) {
+        results.push(failResult(item, '配对的 $I 元数据已出现，为避免删除新形成的正常回收站项目，已跳过孤立 $R 清理'))
+        continue
+      }
+      if (orphan !== 'data' && (!pairedInfo || !pairedInfo.isFile() || pairedInfo.isSymbolicLink?.())) {
+        results.push(failResult(item, '扫描时存在的 $I 配对元数据已消失或类型异常，请重新扫描后再清理'))
+        continue
+      }
+
       const stat = await safeLstat(entry.path)
       if (!stat) {
-        // 数据文件已不存在（例如上次清理被打断）：顺手清掉配对 $I，按 0 字节计
-        await unlinkQuietly(entry.pairPath, cleanCtx)
+        // 数据文件已不存在（例如上次清理被打断）：只有确认配对元数据仍是普通文件时才尝试清理。
+        if (pairedInfo && pairedInfo.isFile() && !pairedInfo.isSymbolicLink?.()) {
+          await unlinkQuietly(entry.pairPath, cleanCtx)
+        }
         results.push({ itemId: item.id, path: item.path, ok: true, bytes: 0 })
+        continue
+      }
+      if (stat.isSymbolicLink?.() || (!stat.isFile() && !stat.isDirectory())) {
+        results.push(failResult(item, '$R 数据目标不是普通文件或目录（可能是符号链接/特殊文件），已跳过'))
         continue
       }
       if (!cleanCtx.deleteInternal) throw new Error('内核未提供统一删除入口')
@@ -227,7 +244,7 @@ export async function cleanRecycleItems(items: CleanItem[], cleanCtx: TaskCleanC
 
 export default defineCleanerPlugin<RecycleConfig>({
   name: 'recycle',
-  version: '1.1.0',
+  version: '1.2.0',
   description: '解析各磁盘回收站（$Recycle.Bin）中的 $I/$R 文件对，还原原始路径后清理，并检测孤立残留',
   inject: ['cleaner', 'pathPolicy', 'system'],
   Config,

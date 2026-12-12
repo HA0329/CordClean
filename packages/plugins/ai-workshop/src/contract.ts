@@ -26,6 +26,7 @@ import {
   parseVersion,
   validatePluginDependencies,
   validatePluginManifest,
+  validatePluginRelativeImports,
   type AiPluginDraft,
   type AiPluginFile,
   type PluginClientDeclaration,
@@ -69,15 +70,16 @@ const KNOWN_KINDS = new Set<string>(PLUGIN_KINDS)
 export const WORKSHOP_PACKAGE_CONTRACT = [
   '【工坊追加要求：输出必须能通过宿主安装前校验，否则会带错误自动重试】',
   '1. 必须调用 emit_plugin 输出完整 JSON：name（kebab-case）、kind、manifest、files、dependencies、notes；不要用 Markdown 围栏、不要输出解释文字。',
-  '2. files 必填且必须包含入口文件 index.mjs（manifest.entry 必须指向 files 内的 .mjs/.js 文件，默认 index.mjs）；files 内不能出现 plugin.json；路径用 / 分隔，不能以 / 开头、不能含 .. 或反斜杠。',
+  '2. files 必填且必须包含入口文件 index.mjs（manifest.entry 必须指向 files 内的 .mjs/.js 文件，默认 index.mjs）；files 内不能出现 plugin.json；路径用 / 分隔，不能以 / 开头、不能含 .. 或反斜杠。允许按职责拆分 lib/、services/、client/ 等目录，不能把复杂插件强行塞成一个超长入口文件。',
   '3. manifest 必须齐全且字段合法：id（2-40 位小写字母/数字/连字符）、name（≤64 字符）、version（严格 semver，如 1.0.0）、apiVersion: 2、engines.cordclean（合法 semver range，如 ">=0.6.0 <1.0.0"）、kind（cleaner/widget/active/desktop/integration）、entry、permissions{services,network:false,subprocess:false}。',
   '4. permissions.services 只能列出插件真正 inject 的宿主服务（cleaner/ui/window/settings/system/pathPolicy/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress）；不要声明没 inject 的服务，也不要注入不存在的服务。',
-  '5. inject 必须与 ctx 使用一致：用 ctx.cleaner 就 export const inject = ["cleaner"]；用 ctx.ui 就加 "ui"；禁止 if (ctx.xxx) 探测未声明的服务，禁止臆造宿主 API。',
+  '5. inject 必须与 ctx 使用一致：用 ctx.cleaner 就 export const inject = ["cleaner"]；用 ctx.ui 就加 "ui"；禁止 if (ctx.xxx) 探测未声明的服务，禁止臆造宿主 API。副作用注册（resolver、command、事件监听、定时器）必须由 ctx.effect 管理，并返回完整 dispose/clear 函数。',
   '6. 只允许 import node:fs、node:fs/promises、node:path、node:os、node:url、node:util、node:crypto，以及 dependencies 中声明的 npm 包；禁止 import @cordisjs/*、@cordclean/* 或未声明包，不要臆造包名。零依赖时 dependencies 输出 {}。',
   '7. 禁止 child_process、process.exit、fs.rm/rmSync/unlink/rmdir、直接删除文件、fetch/axios/XMLHttpRequest/任何网络请求、process.env 读取密钥、eval/new Function；删除一律交给内核（scan 只 emit 候选）。',
   '8. kind=cleaner 的插件必须在 apply 中用 ctx.effect(() => ctx.cleaner.define({...})) 注册任务，scan 只读取目录并 scan.emit({path, kind, size})。',
   '9. 需要独立页面时必须输出 client/index.html，并写 manifest.client = {"mode":"page","entry":"client/index.html"}；页面只能通过 {type:"cordclean/plugin-page",method:"resolve",id,resolverId,params} 取数、监听 cordclean/plugin-page-result 回包，禁止自定义字段；不需要页面时 client 写 {"mode":"declarative"}。',
-  '10. 代码必须完整、括号配对、没有省略号占位；任何校验失败都会把具体错误原因回喂给你，请逐条修正后重新输出完整插件包。',
+  '10. 所有 .mjs/.js 文件都会分别执行语法检查；所有相对 import 都必须能解析到包内文件（必须写出完整扩展名并与文件路径精确一致），禁止悬空引用。入口、helper、client 资源按职责拆分，避免循环依赖与重复实现。',
+  '11. 代码必须完整、括号配对、没有省略号占位；任何校验失败都会把具体错误原因回喂给你，请逐条修正后重新输出完整插件包。',
 ].join('\n')
 
 /** 模型一次 emit_plugin 的原始输出（未知结构，内部做防御式归一化） */
@@ -569,6 +571,7 @@ export function prepareWorkshopDraft(input: WorkshopDraftInput): WorkshopDraftPr
     errors.push('插件包缺少入口文件：请提供 index.mjs（或 manifest.entry 指向的 .mjs/.js 文件）')
     entry = 'index.mjs'
   }
+  errors.push(...validatePluginRelativeImports(files))
 
   // 4) inject 自动补全（只改入口，helper 相对 import 由宿主放行）
   const entryIndex = files.findIndex((file) => file.path === entry)
@@ -607,6 +610,10 @@ export function prepareWorkshopDraft(input: WorkshopDraftInput): WorkshopDraftPr
     }
   }
   const entryContent = files[entryIndex]?.content ?? ''
+  const sourceKind = /export\s+const\s+kind\s*=\s*['"]([a-zA-Z-]+)['"]/.exec(entryContent)?.[1]
+  if (sourceKind && sourceKind !== manifest.kind) {
+    errors.push(`入口源码 kind=${sourceKind} 与 manifest.kind=${manifest.kind} 不一致`)
+  }
 
   // 7) 清单契约校验（与宿主安装同一校验器）
   const manifestValidation = validatePluginManifest(manifest)

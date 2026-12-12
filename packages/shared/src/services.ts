@@ -260,7 +260,7 @@ export interface SystemLike {
   live(): Promise<SystemLiveInfo>
   disks(): Promise<DiskInfo[]>
   /** 关键目录占用 */
-  hotspots(): Promise<Array<{ label: string; path: string; bytes: number }>>
+  hotspots(signal?: AbortSignal): Promise<Array<{ label: string; path: string; bytes: number }>>
 }
 
 /** 插件运行时描述（内核记录） */
@@ -366,6 +366,12 @@ export interface AiWorkshopStatus {
   shape: string
   baseUrl: string
   maxTokens: number
+  /** 用户配置的最大输入 token 预算 */
+  maxInputTokens?: number
+  /** 模型声明的上下文窗口 */
+  contextWindow?: number
+  /** 模型声明的最大输出 token */
+  maxOutputTokens?: number
   retries: number
   timeoutMs: number
   /** 追加到工坊 system prompt 的额外要求（来自配置的 systemPrompt） */
@@ -424,10 +430,10 @@ export interface AiContextLike {
     name: string
     description?: string
     defaultEnabled?: boolean
-    collect(ctx: unknown): AiContextSection | Promise<AiContextSection>
+    collect(ctx: unknown, signal?: AbortSignal): AiContextSection | Promise<AiContextSection>
   }): () => void
   list(): AiContextProviderInfo[]
-  collect(enabled?: string[]): Promise<AiContextSection[]>
+  collect(enabled?: string[], signal?: AbortSignal): Promise<AiContextSection[]>
 }
 
 /** AI 上下文段落（脱敏摘要） */
@@ -485,6 +491,7 @@ declare module 'cordis' {
     'cleaner/scan-progress'(event: ScanProgressEvent): void
     'cleaner/scan-done'(report: ScanReport): void
     'cleaner/clean-progress'(event: CleanProgressEvent): void
+    'cleaner/session-journal'(event: { phase: 'start' | 'item-start' | 'item-done' | 'finish'; sessionId: string; startedAt?: number; taskIds?: string[]; items?: Array<{ itemId: string; taskId: string; snapshot?: { path: string; kind: 'file' | 'directory' | 'symlink' | 'other'; size: number; mtimeMs: number; ctimeMs: number; dev: number; ino: number; mode: number } }>; itemId?: string; taskId?: string; status?: 'success' | 'failed' | 'skipped' | 'vanished'; message?: string; outcome?: 'completed' | 'interrupted' }): void
     'cleaner/clean-done'(report: CleanReport): void
     'plugins/changed'(): void
     'history/changed'(): void

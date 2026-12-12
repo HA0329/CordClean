@@ -63,6 +63,9 @@ describe('清理引擎', () => {
     const report = await app.ctx.cleaner.clean({})
     expect(report.cleaned).toBe(3)
     expect(report.failed).toBe(0)
+    expect(report.itemAudit).toHaveLength(3)
+    expect(report.itemAudit?.every((item) => item.status === 'success')).toBe(true)
+    expect(report.itemAudit?.every((item) => item.taskId === 'fake-files')).toBe(true)
     expect(report.freedBytes).toBe(35)
     for (const target of [fileA, fileB, fileC]) expect(existsSync(target)).toBe(false)
     // 受保护文件保持不变

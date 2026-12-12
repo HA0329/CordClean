@@ -703,6 +703,27 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   padding-right: 0;
 }
 
+@media (max-width: 900px) {
+  .sidebar { --sidebar-width: 68px; }
+  .sidebar-inner { padding: 14px 8px; gap: 12px; align-items: center; }
+  .brand { justify-content: center; padding: 4px 0; }
+  .brand-text, .nav-search, .nav-label, .nav-badge, .nav-kbd,
+  .nav-group-label, .engine-text, .link-btn, .version,
+  .sidebar-toggle-label { display: none !important; }
+  .nav { width: 100%; align-items: center; }
+  .nav-item { width: 100%; justify-content: center; padding: 10px 0; gap: 0; }
+  .sidebar-footer { width: 100%; align-items: center; padding-inline: 0; }
+  .sidebar-bottom { justify-content: center; }
+  .sidebar-toggle { width: 34px; height: 30px; justify-content: center; padding: 0; }
+}
+
+@media (max-width: 560px) {
+  .sidebar { --sidebar-width: 58px; }
+  .sidebar-inner { padding: 10px 5px; gap: 10px; }
+  .brand-mark { width: 34px; height: 34px; flex-basis: 34px; }
+  .nav-item { min-height: 38px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sidebar,
   .nav-item,

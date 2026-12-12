@@ -115,6 +115,23 @@ export function sanitizeLastRuns(value: unknown, now = Date.now()): Record<strin
   return result
 }
 
+/**
+ * 只保留当前仍存在的计划运行记录。删除/重命名计划后，旧 lastRuns 不应无限积累，
+ * 也不能让后来复用相同 id 的新计划继承旧计划的运行时间。
+ */
+export function pruneLastRuns(
+  value: unknown,
+  plans: readonly (Pick<PlanLike, 'id'> | null | undefined)[] | null | undefined,
+  now = Date.now(),
+): Record<string, number> {
+  const safe = sanitizeLastRuns(value, now)
+  const activeIds = new Set<string>()
+  for (const plan of Array.isArray(plans) ? plans : []) {
+    if (plan && typeof plan.id === 'string' && plan.id.trim()) activeIds.add(plan.id.trim())
+  }
+  return Object.fromEntries(Object.entries(safe).filter(([id]) => activeIds.has(id)))
+}
+
 /** 计划是否处于启用状态（省略 enabled 视为启用，显式 false 才停用） */
 export function isPlanEnabled(plan: PlanLike | null | undefined): boolean {
   return !!plan && typeof plan === 'object' && plan.enabled !== false

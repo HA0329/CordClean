@@ -19,6 +19,7 @@
  *   防止在几万个同尺寸文件上跑出不可接受的时间。
  */
 import Schema from 'schemastery'
+import { promises as fs } from 'node:fs'
 import type { TaskScanContext } from '@cordclean/shared'
 import { basename, defineCleanerPlugin, formatBytes } from '@cordclean/shared'
 import { errorMessage, exists, hashFile, mapLimit, normalizePath, pathKey, walk } from '@cordclean/utils'
@@ -52,7 +53,7 @@ const EMIT_CHUNK = 200
 const FALLBACK_MIN_SIZE = 1024 ** 2
 
 /** 候选文件 */
-interface Candidate {
+export interface Candidate {
   path: string
   /** 去重键：规范化 + 小写后的路径，避免多个扫描根重叠时把同一文件当成自己的副本 */
   key: string
@@ -79,6 +80,37 @@ interface ScanStats {
 }
 
 /** 具有相同「体积 + 内容哈希」的一组文件 */
+export interface DuplicateFileSnapshot {
+  size: number
+  mtimeMs: number
+  ctimeMs: number
+  ino: number
+  dev: number
+  isFile: boolean
+  isSymbolicLink: boolean
+}
+
+/**
+ * 哈希前后快照校验：扫描枚举后文件可能被替换、修改或变成符号链接。
+ * 只有仍是普通文件、大小/枚举时间匹配且哈希期间身份与时间戳未变化，才接受哈希。
+ */
+export function isStableDuplicateSnapshot(
+  candidate: Pick<Candidate, 'size' | 'mtimeMs'>,
+  before: DuplicateFileSnapshot,
+  after: DuplicateFileSnapshot,
+): boolean {
+  if (!before.isFile || before.isSymbolicLink || !after.isFile || after.isSymbolicLink) return false
+  if (before.size !== candidate.size || after.size !== candidate.size) return false
+  if (Math.abs(before.mtimeMs - candidate.mtimeMs) > 1) return false
+  return (
+    before.size === after.size &&
+    before.mtimeMs === after.mtimeMs &&
+    before.ctimeMs === after.ctimeMs &&
+    before.ino === after.ino &&
+    before.dev === after.dev
+  )
+}
+
 interface HashGroup {
   /** 该组文件的内容哈希（第三级为完整 SHA-256） */
   hash: string
@@ -184,7 +216,34 @@ async function hashAndGroup(
   const hashes = await mapLimit(files, HASH_CONCURRENCY, async (file) => {
     scan.throwIfAborted()
     try {
-      return await hashFile(file.path, sampleBytes)
+      const beforeStat = await fs.lstat(file.path)
+      const before: DuplicateFileSnapshot = {
+        size: beforeStat.size,
+        mtimeMs: beforeStat.mtimeMs,
+        ctimeMs: beforeStat.ctimeMs,
+        ino: beforeStat.ino,
+        dev: beforeStat.dev,
+        isFile: beforeStat.isFile(),
+        isSymbolicLink: beforeStat.isSymbolicLink(),
+      }
+      if (!before.isFile || before.isSymbolicLink || before.size !== file.size || Math.abs(before.mtimeMs - file.mtimeMs) > 1) {
+        throw new Error('文件在枚举后发生变化或不再是普通文件，已跳过本次重复判定')
+      }
+      const hash = await hashFile(file.path, sampleBytes)
+      const afterStat = await fs.lstat(file.path)
+      const after: DuplicateFileSnapshot = {
+        size: afterStat.size,
+        mtimeMs: afterStat.mtimeMs,
+        ctimeMs: afterStat.ctimeMs,
+        ino: afterStat.ino,
+        dev: afterStat.dev,
+        isFile: afterStat.isFile(),
+        isSymbolicLink: afterStat.isSymbolicLink(),
+      }
+      if (!isStableDuplicateSnapshot(file, before, after)) {
+        throw new Error('文件在哈希期间被修改、替换或类型发生变化，已跳过本次重复判定')
+      }
+      return hash
     } catch (error) {
       stats.hashErrors++
       scan.addError({ path: file.path, message: errorMessage(error) })
@@ -210,8 +269,8 @@ async function hashAndGroup(
 
 export default defineCleanerPlugin<DuplicatesConfig>({
   name: 'duplicates',
-  version: '1.0.0',
-  description: '按「体积 → 头部哈希 → 全量 SHA-256」三级策略找出重复文件（只报告）',
+  version: '1.1.0',
+  description: '按「体积 → 头部哈希 → 全量 SHA-256」三级策略找出重复文件（只报告），并校验哈希期间文件稳定性',
   tasks: ['duplicates'],
   inject: ['cleaner', 'pathPolicy', 'system', 'settings'],
   Config,
