@@ -33,3 +33,14 @@
 - 若整批 `skipIfInUse` 项都被跳过，先检查 PowerShell/WMI 是否可用，再决定是否临时关闭对应规则。
 
 **限制**：当前只匹配进程 executable / command line，不做文件句柄级占用检测；Windows Restart Manager 仍未实现。
+
+## 2026-12-12：`pnpm facts` 的用例数在 Linux/Windows 上相差 2
+
+**现象**：Linux 上 `vitest list` 收集到 959 条，Windows 目标机/CI 为 961 条；Linux 全量运行的实际总数也是 961（2 条仅 Windows 执行的条件用例被跳过）。
+
+**当前口径**：
+- 论文、README 与项目事实表统一写 **961**（Windows 目标机口径）；
+- 本地 Linux 仅做代码与类型检查，不用 `vitest list` 的结果改写事实表；`pnpm facts` 在 Linux 上会生成 959，属预期平台差异，不要据此改文档；
+- `docs:check` 以提交的事实表为准，CI 在 Windows 上重新生成后校验。
+
+**影响**：无功能影响；仅涉及文档计数与本地生成脚本的平台差异。

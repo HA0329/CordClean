@@ -11,7 +11,7 @@
 | 默认清理任务 | 38 个 | 运行时 `ctx.cleaner.list()`（全部内置插件加载后） |
 | RPC 方法 | 73 个 | `packages/shared/src/rpc.ts` 的 `ApiMap` |
 | 测试文件 | 109 个 | `tests/*.test.ts` |
-| 测试用例 | 959 个 | `pnpm exec vitest list --json` |
+| 测试用例 | 961 个 | Windows 目标机 `pnpm facts`（含 2 个仅 Windows 执行的条件用例） |
 | 规则库 | 37 类 / 395 条（catalog 28 类/265 条 + extra 9 类/130 条） | `packages/plugins/rule-pack/rules/*.json` |
 | 性能快照 | 2026/11/23 16:58:41 · win32 10.0.26100 · 12 核 · Node 24.22.1 | [benchmark.md](benchmark.md)（`pnpm bench` 生成） |
 

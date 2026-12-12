@@ -77,7 +77,7 @@
 
 - `pnpm install --frozen-lockfile`；`pnpm typecheck` 通过；`pnpm typecheck:ui` 通过；
 - `pnpm exec vitest run tests/ai-rule-eval-normalization.test.ts tests/compensate-recheck.test.ts`：13/13 通过；
-- `pnpm facts`：12 插件 / 38 任务 / 73 RPC / **109 测试文件 / 959 用例** / 395 规则；
+- `pnpm facts`：12 插件 / 38 任务 / 73 RPC / **109 测试文件 / 961 用例** / 395 规则；
 - Linux 全量对照：本分支 107 个失败 / 852 通过 / 2 跳过，未改动 `main` 为 107 个失败 / 844 通过 / 2 跳过；失败集合一致（Windows 回收站/PowerShell 环境限制），新增 8 个用例全部通过。
 
 未完成：
