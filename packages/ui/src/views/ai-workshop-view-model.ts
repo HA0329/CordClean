@@ -162,7 +162,7 @@ const STAGE_PERCENTS: readonly number[] = [15, 55, 85, 100]
 
 export interface GenerationStageInput {
   busy: boolean
-  /** 宿主推送的 phase（request/streaming/received/validating/retry/done），未知值按耗时兜底 */
+  /** 宿主推送的 phase（planning/planned/request/streaming/received/validating/retry/done），未知值按耗时兜底 */
   phase?: string | null
   textLength?: number
   toolCalls?: number
@@ -200,9 +200,16 @@ export function generationStageView(input: GenerationStageInput): WorkshopGenera
   let index = -1
   let headline = ''
   let detail = ''
-  if (phase === 'request') {
+  if (phase === 'planning') {
     index = 0
-    headline = '正在连接模型并理解需求…'
+    headline = '正在分析需求并制定插件工程计划…'
+    detail = '先确定插件类型、宿主服务、文件结构、权限边界与测试计划。'
+  } else if (phase === 'planned') {
+    index = 0
+    headline = '工程计划已通过结构校验，准备生成代码…'
+  } else if (phase === 'request') {
+    index = 1
+    headline = '工程计划已确认，正在请求模型生成插件…'
   } else if (phase === 'streaming') {
     index = 1
     headline = `模型流式输出中：已接收 ${textLength.toLocaleString('zh-CN')} 字符 · ${toolCalls} 个工具调用`
@@ -975,4 +982,32 @@ export function draftHistoryItems(items: readonly WorkshopDraftSnapshot[]): Draf
     })
   }
   return result
+}
+
+/** 生成逐行 unified-style diff；大文件使用有界前后缀差异，避免 O(n*m) 卡住界面。 */
+export function buildLineDiff(before: string, after: string): Array<{ kind: 'same' | 'add' | 'remove'; line: string; oldLine?: number; newLine?: number }> {
+  const a = String(before ?? '').replace(/\r\n/g, '\n').split('\n')
+  const b = String(after ?? '').replace(/\r\n/g, '\n').split('\n')
+  if (a.length * b.length > 250_000) {
+    let prefix = 0
+    while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) prefix++
+    let suffix = 0
+    while (suffix < a.length - prefix && suffix < b.length - prefix && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++
+    const rows: Array<{ kind: 'same' | 'add' | 'remove'; line: string; oldLine?: number; newLine?: number }> = []
+    for (let i = 0; i < prefix; i++) rows.push({ kind: 'same', line: a[i]!, oldLine: i + 1, newLine: i + 1 })
+    for (let i = prefix; i < a.length - suffix; i++) rows.push({ kind: 'remove', line: a[i]!, oldLine: i + 1 })
+    for (let i = prefix; i < b.length - suffix; i++) rows.push({ kind: 'add', line: b[i]!, newLine: i + 1 })
+    for (let i = suffix; i > 0; i--) rows.push({ kind: 'same', line: a[a.length - i]!, oldLine: a.length - i + 1, newLine: b.length - i + 1 })
+    return rows
+  }
+  const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1))
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) dp[i]![j] = a[i] === b[j] ? dp[i + 1]![j + 1]! + 1 : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!)
+  const rows: Array<{ kind: 'same' | 'add' | 'remove'; line: string; oldLine?: number; newLine?: number }> = []
+  let i = 0, j = 0
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) { rows.push({ kind: 'same', line: a[i]!, oldLine: i + 1, newLine: j + 1 }); i++; j++ }
+    else if (j < b.length && (i >= a.length || dp[i]![j + 1]! >= dp[i + 1]![j]!)) { rows.push({ kind: 'add', line: b[j]!, newLine: j + 1 }); j++ }
+    else { rows.push({ kind: 'remove', line: a[i]!, oldLine: i + 1 }); i++ }
+  }
+  return rows
 }

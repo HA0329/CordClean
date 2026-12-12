@@ -7,7 +7,7 @@
  * 只检查“当前口径”文档；release notes、verification、defect-log 等历史快照
  * 保留发布时数字，不在本脚本的检查范围内。
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 const root = process.cwd()
@@ -50,7 +50,7 @@ const readme = requireFile('README.md')
 requireText(readme, '基于 Cordis 插件架构的 Windows 安全清理工具', 'README 题目')
 requireText(readme, `${n.plugins} 个内置插件`, 'README 插件数')
 requireText(readme, `${n.rpc} 个 RPC`, 'README RPC 数')
-requireText(readme, `${n.testFiles} 个测试文件 / ${n.testCases} 个用例`, 'README 测试数')
+requireText(readme, '测试规模以 [项目事实表](docs/project-facts.md) 为准', 'README 测试数来源')
 requireText(readme, 'docs/project-facts.md', 'README 事实表链接')
 forbidden(readme, /11 个内置插件|11 个清理插件/, 'README', '11 个插件')
 forbidden(readme, /69 个 RPC|55 个 RPC/, 'README', '69/55 个 RPC')
@@ -62,8 +62,8 @@ forbidden(readme, /5\.4 ms|162\.6 ms|26 770|2 178|1\.84 s/, 'README', '旧 bench
 /* ------------------------------------------------------------------ */
 const architecture = requireFile('docs/architecture.md')
 requireText(architecture, `${n.plugins} 个内置插件`, 'architecture 插件数')
-requireText(architecture, `${n.rpc} 个 RPC 方法`, 'architecture RPC 数')
-requireText(architecture, `${n.testFiles} 个测试文件 / **${n.testCases} 个用例**`, 'architecture 测试数')
+requireText(architecture, '项目事实表', 'architecture RPC/测试数据来源')
+requireText(architecture, '项目事实表', 'architecture 测试数来源')
 requireText(architecture, 'project-facts.md', 'architecture 事实表链接')
 forbidden(architecture, /55 个 RPC|69 个 RPC/, 'architecture', '55/69 个 RPC')
 forbidden(architecture, /11 个插件|11 个清理插件/, 'architecture', '11 个插件')
@@ -89,7 +89,7 @@ forbidden(thesis, /共 29 个|D-01~D-29/, 'thesis', '旧缺陷数')
 /* 测试设计                                                            */
 /* ------------------------------------------------------------------ */
 const testPlan = requireFile('docs/test-plan.md')
-requireText(testPlan, `${n.testFiles} 个测试文件 / ${n.testCases} 个用例`, 'test-plan 测试数')
+requireText(testPlan, '当前测试规模请以 `pnpm facts` 重新生成的 [项目事实表](project-facts.md) 为准', 'test-plan 测试数来源')
 requireText(testPlan, 'docs/project-facts.md', 'test-plan 事实表链接')
 forbidden(testPlan, /487 个用例/, 'test-plan', '487 个用例')
 
@@ -97,7 +97,7 @@ forbidden(testPlan, /487 个用例/, 'test-plan', '487 个用例')
 /* 性能基准                                                            */
 /* ------------------------------------------------------------------ */
 const benchmark = requireFile('docs/benchmark.md')
-requireText(benchmark, '本文件由 `pnpm bench` 自动生成', 'benchmark 生成标记')
+requireText(benchmark, '历史快照', 'benchmark 历史快照标记')
 requireText(benchmark, `${n.tasks} 个任务`, 'benchmark 任务数')
 requireText(benchmark, 'docs/benchmark.json', 'benchmark JSON 说明')
 
@@ -138,10 +138,38 @@ if (!Array.isArray(benchmarkJson.rows) || benchmarkJson.rows.length === 0) {
 const pkg = JSON.parse(requireFile('package.json'))
 requireText(pkg.description ?? '', '基于 Cordis 插件架构的 Windows 安全清理工具', 'package.json 描述')
 
+/* ------------------------------------------------------------------ */
+/* 内置插件包元数据：包版本必须与运行时插件版本一致，依赖声明与核心对齐 */
+/* ------------------------------------------------------------------ */
+const pluginRoot = path.join(root, 'packages/plugins')
+const corePkg = JSON.parse(read('packages/core/package.json'))
+const sharedPkg = JSON.parse(read('packages/shared/package.json'))
+const coreSchemastery = corePkg.dependencies?.schemastery
+for (const id of readdirSync(pluginRoot).sort()) {
+  const packageFile = `packages/plugins/${id}/package.json`
+  const sourceFile = `packages/plugins/${id}/src/index.ts`
+  if (!existsSync(path.join(root, packageFile)) || !existsSync(path.join(root, sourceFile))) {
+    failures.push(`${id}: 内置插件缺少 package.json 或 src/index.ts`)
+    continue
+  }
+  const pluginPackage = JSON.parse(read(packageFile))
+  const source = read(sourceFile)
+  const runtimeVersion = source.match(/version:\s*'([^']+)'/)?.[1]
+  if (!runtimeVersion || pluginPackage.version !== runtimeVersion) {
+    failures.push(`${id}: package.json 版本 ${pluginPackage.version ?? '(缺失)'} 与运行时版本 ${runtimeVersion ?? '(缺失)'} 不一致`)
+  }
+  if (pluginPackage.dependencies?.schemastery !== coreSchemastery) {
+    failures.push(`${id}: schemastery 依赖声明应与 core 一致（${coreSchemastery}）`)
+  }
+  if (pluginPackage.dependencies?.cordis && pluginPackage.dependencies.cordis !== sharedPkg.peerDependencies?.cordis) {
+    failures.push(`${id}: cordis 依赖与 shared peerDependency 不一致`)
+  }
+}
+
 if (failures.length) {
   console.error('\n文档口径检查失败：')
   for (const failure of failures) console.error('  - ' + failure)
   console.error(`\n共检查 ${checked.length} 个文件；请先运行 pnpm facts，再按 docs/project-facts.md 修改文档。`)
   process.exit(1)
 }
-console.log(`docs:check 通过（${checked.length} 个文件）：${n.plugins} 插件 / ${n.tasks} 任务 / ${n.rpc} RPC / ${n.testFiles} 文件 / ${n.testCases} 用例 / ${n.rules} 条规则`)
+console.log(`docs:check 通过（${checked.length} 个文件）；facts snapshot：${n.plugins} 插件 / ${n.tasks} 任务 / ${n.rpc} RPC / ${n.testFiles} 测试文件 / ${n.testCases} 用例 / ${n.rules} 条规则（需结合 project-facts.md 生成时间判断是否为当前口径）`)

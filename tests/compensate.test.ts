@@ -1,7 +1,7 @@
 /**
  * 补偿链与执行器测试：七步链、令牌、诚实计量、回收站回落。
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp, type App } from '@cordclean/core'
@@ -111,6 +111,30 @@ describe('补偿链七步', () => {
     expect(isCleanTicket(ok.ticket)).toBe(true)
   })
 
+  it('目录票据冻结逐子项授权，且签发后新增文件不进入授权清单', async () => {
+    const app = await boot('compensate-directory-manifest')
+    const dir = path.join(sandbox.root, 'directory-manifest')
+    mkdirSync(dir, { recursive: true })
+    const first = path.join(dir, 'first.tmp')
+    writeFileSync(first, 'first')
+    app.ctx.pathPolicy.addRoot(dir)
+
+    const issued = await app.ctx.compensate.issue({
+      mode: 'delete',
+      items: [makeItem(dir, 0, { kind: 'directory' })],
+    })
+    expect(issued.ticket).toBeDefined()
+    const ticket = issued.ticket as any
+    expect(ticket.items[0].children.map((child: any) => child.path)).toContain(first)
+    expect(Object.isFrozen(ticket)).toBe(true)
+    expect(Object.isFrozen(ticket.items)).toBe(true)
+    expect(Object.isFrozen(ticket.items[0].children)).toBe(true)
+
+    const late = path.join(dir, 'late.tmp')
+    writeFileSync(late, 'late')
+    expect(ticket.items[0].children.map((child: any) => child.path)).not.toContain(late)
+  })
+
   it('扫描后被删除的目标标记为 vanished', async () => {
     const app = await boot('compensate-vanish')
     app.ctx.pathPolicy.addRoot(sandbox.root)
@@ -157,6 +181,31 @@ describe('执行器与诚实计量', () => {
     expect(outcome.results[0].error).toContain('拒绝访问')
   })
 
+  it('目录票据执行时只删除冻结清单，不删除签发后新增的文件', async () => {
+    const app = await boot('executor-directory-manifest-race')
+    const dir = path.join(sandbox.root, 'executor-directory-manifest-race')
+    mkdirSync(dir, { recursive: true })
+    const authorized = path.join(dir, 'authorized.tmp')
+    writeFileSync(authorized, 'authorized')
+    app.ctx.pathPolicy.addRoot(dir)
+    const issued = await app.ctx.compensate.issue({ mode: 'delete', items: [makeItem(dir, 0, { kind: 'directory' })] })
+    expect(issued.ticket).toBeDefined()
+    const ticket = issued.ticket as any
+    expect(ticket.items[0].ctimeMs).toBeGreaterThan(0)
+    expect(ticket.items[0].modeBits).toBeGreaterThan(0)
+    const signedMtime = ticket.items[0].mtimeMs
+    const late = path.join(dir, 'late.tmp')
+    writeFileSync(late, 'not authorized')
+    // 模拟目录在最终复核前发生了内容变化、但目录时间戳恢复到签发值的竞态窗口。
+    const signedDate = new Date(signedMtime)
+    utimesSync(dir, signedDate, signedDate)
+    const outcome = await app.ctx.executor.execute(ticket)
+    expect(existsSync(authorized)).toBe(false)
+    expect(existsSync(late)).toBe(true)
+    expect(existsSync(dir)).toBe(true)
+    expect(outcome.results[0].ok).toBe(false)
+  })
+
   it('永久删除：freedBytes 按实际体积计量', async () => {
     const app = await boot('executor-delete')
     app.ctx.pathPolicy.addRoot(sandbox.root)
@@ -166,6 +215,20 @@ describe('执行器与诚实计量', () => {
     expect(outcome.freedBytes).toBe(8192)
     expect(outcome.recycledBytes).toBe(0)
     expect(existsSync(target)).toBe(false)
+  })
+
+  it('签发后文件元数据变化会在执行器最后复核时被拒绝', async () => {
+    const app = await boot('executor-last-moment-recheck')
+    app.ctx.pathPolicy.addRoot(sandbox.root)
+    const target = file('last-moment/a.bin', 128)
+    const issued = await app.ctx.compensate.issue({ mode: 'delete', items: [makeItem(target, 128)] })
+    expect(issued.ticket).toBeDefined()
+    // 在签发后、执行前改变内容；即使路径仍存在，也不能沿用旧票据删除。
+    writeFileSync(target, Buffer.alloc(256, 9))
+    const outcome = await app.ctx.executor.execute(issued.ticket)
+    expect(outcome.results[0]?.ok).toBe(false)
+    expect(outcome.results[0]?.error).toMatch(/变化/)
+    expect(existsSync(target)).toBe(true)
   })
 
   it('执行前已取消：返回 cancelled，不执行任何删除', async () => {

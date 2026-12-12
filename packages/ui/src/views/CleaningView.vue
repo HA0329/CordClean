@@ -90,6 +90,21 @@ function openHistory(): void {
 }
 
 /** 回收站回执解析失败时后端可能把整段 JSON 当 message；优先展示内部真实 message */
+function childStatusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    deleted: '已删除',
+    busy: '正在占用',
+    unknown: '状态未知',
+    changed: '签发后发生变化',
+    failed: '处理失败',
+    'preserved-link': '链接已保留',
+    'directory-removed': '空目录已移除',
+    'directory-not-empty': '目录非空，已保留',
+    'not-attempted': '未执行',
+  }
+  return labels[status] ?? status
+}
+
 function failureMessage(message: string): string {
   const text = String(message ?? '')
   // Windows 回收站对正在被系统占用的缓存文件常返回 ERROR_INVALID_LEVEL；
@@ -182,6 +197,21 @@ function failureMessage(message: string): string {
           <code>{{ failure.path }}</code>
           <span class="error-text">{{ failureMessage(failure.message) }}</span>
         </div>
+      </div>
+
+      <div v-if="report.childAudit?.length" class="result-child-audit">
+        <h3>目录逐项审计（{{ report.childAudit.length }} 条{{ report.childAuditTruncated ? '，已达到展示上限' : '' }}）</h3>
+        <p class="cc-faint result-child-hint">只列出本次票据明确授权的目录子项；签发后新增的文件不会被纳入删除范围。</p>
+        <div v-for="child in report.childAudit.slice(0, 80)" :key="`${child.itemId}:${child.path}`" class="result-child-row">
+          <div class="result-child-main">
+            <code>{{ child.path }}</code>
+            <span>{{ childStatusLabel(child.status) }}</span>
+          </div>
+          <small v-if="child.reason || child.processNames?.length" class="cc-faint">
+            {{ child.reason }}<template v-if="child.processNames?.length"> · 占用进程：{{ child.processNames.join('、') }}</template>
+          </small>
+        </div>
+        <p v-if="report.childAudit.length > 80" class="cc-faint">页面仅展示前 80 条，完整明细保留在本次清理报告中。</p>
       </div>
 
       <div v-if="!report.cancelled" class="result-actions">
@@ -333,12 +363,14 @@ function failureMessage(message: string): string {
 }
 
 .result-tasks,
-.result-failures {
+.result-failures,
+.result-child-audit {
   margin-top: 20px;
 }
 
 .result-tasks h3,
-.result-failures h3 {
+.result-failures h3,
+.result-child-audit h3 {
   margin: 0 0 8px;
   font-size: 14px;
 }
@@ -376,6 +408,43 @@ function failureMessage(message: string): string {
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: normal;
+}
+
+
+.result-child-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.result-child-row {
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--cc-border);
+  font-size: 12px;
+}
+
+.result-child-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.result-child-main code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+.result-child-main > span {
+  flex: 0 0 auto;
+  color: var(--cc-text-secondary);
+}
+
+.result-child-row small {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
 }
 
 .result-actions {

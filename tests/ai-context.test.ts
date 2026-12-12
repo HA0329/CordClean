@@ -26,6 +26,7 @@ describe('AI 上下文采集器', () => {
     const sections = await app.ctx.aiContext.collect()
     expect(sections.length).toBeGreaterThan(0)
     expect(sections.map((section) => section.id)).toContain('hotspots')
+    expect(sections.flatMap((section) => section.lines).join('\n')).not.toContain('下载目录')
   })
 
   it('只采集显式启用的采集器，且输出不含绝对路径', async () => {
@@ -36,6 +37,24 @@ describe('AI 上下文采集器', () => {
     expect(text).not.toMatch(/[A-Za-z]:\\/)
     expect(text).not.toContain('\\\\')
     expect(text.length).toBeGreaterThan(0)
+  })
+
+  it('采集器收到取消信号，取消后不会伪装成空结果', async () => {
+    const app = await boot('ai-context-abort')
+    const controller = new AbortController()
+    let received: AbortSignal | undefined
+    app.ctx.aiContext.addProvider({
+      id: 'abort-demo',
+      name: '取消测试',
+      collect: (_ctx, signal) => {
+        received = signal
+        return { id: 'abort-demo', title: '取消测试', lines: ['已收到信号'] }
+      },
+    })
+    await app.ctx.aiContext.collect(['abort-demo'], controller.signal)
+    expect(received).toBe(controller.signal)
+    controller.abort()
+    await expect(app.ctx.aiContext.collect(['abort-demo'], controller.signal)).rejects.toThrow('已取消')
   })
 
   it('插件可注册自定义采集器，并随注销移除', async () => {

@@ -31,7 +31,9 @@
     "typecheck:ui": "vue-tsc -p tsconfig.ui.json --noEmit",
     "bench:logging": "tsx bench/logging.bench.ts",
     "facts": "tsx scripts/collect-facts.ts",
-    "docs:check": "node scripts/check-docs.mjs"
+    "docs:check": "node scripts/check-docs.mjs",
+    "ui:layout:check": "node scripts/check-ui-layout.mjs",
+    "product:baseline:check": "node scripts/check-product-baseline.mjs"
   },
   "devDependencies": {
     "@cordclean/core": "workspace:*",

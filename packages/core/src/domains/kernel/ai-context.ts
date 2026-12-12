@@ -19,7 +19,7 @@ export interface AiContextProvider {
   name: string
   description?: string
   defaultEnabled?: boolean
-  collect(ctx: Context): Promise<AiContextSection> | AiContextSection
+  collect(ctx: Context, signal?: AbortSignal): Promise<AiContextSection> | AiContextSection
 }
 
 /** 常见系统缓存目录的体积（只报标签和体积，不报路径） */
@@ -43,9 +43,10 @@ export class AiContextService extends Service implements AiContextLike {
       name: '磁盘热点',
       description: '最占空间的缓存/临时目录（只报标签与体积）',
       defaultEnabled: true,
-      async collect(serviceCtx: Context) {
-        const hotspots = await serviceCtx.system.hotspots()
-        const top = [...hotspots].sort((a, b) => b.bytes - a.bytes).slice(0, HOTSPOT_MAX)
+      async collect(serviceCtx: Context, signal?: AbortSignal) {
+        const hotspots = await serviceCtx.system.hotspots(signal)
+        // 下载目录属于个人文件区，不作为 AI 清理建议的上下文来源。
+        const top = [...hotspots].filter((item) => item.label !== '下载目录').sort((a, b) => b.bytes - a.bytes).slice(0, HOTSPOT_MAX)
         return {
           id: 'hotspots',
           title: '磁盘热点（可清理候选）',
@@ -58,7 +59,7 @@ export class AiContextService extends Service implements AiContextLike {
       name: '已安装软件',
       description: '从常见安装目录统计软件名与体积（不含路径、不含用户数据）',
       defaultEnabled: true,
-      collect: async (serviceCtx: Context) => {
+      collect: async (serviceCtx: Context, signal?: AbortSignal) => {
         const now = Date.now()
         if (this.appsCache && now - this.appsCache.at < 10 * 60_000) {
           return { id: 'installed-apps', title: '已安装软件（部分，按体积）', lines: this.appsCache.lines }
@@ -73,6 +74,7 @@ export class AiContextService extends Service implements AiContextLike {
         const entries: Array<{ name: string; dir: string }> = []
         const seen = new Set<string>()
         for (const root of roots) {
+          if (signal?.aborted) throw new Error('AI 上下文采集已取消')
           try {
             for (const entry of await readdir(root, { withFileTypes: true })) {
               if (!entry.isDirectory()) continue
@@ -86,7 +88,11 @@ export class AiContextService extends Service implements AiContextLike {
           }
         }
         const measured = await mapLimit(entries.slice(0, 40), 4, async (entry) => {
-          const size = await folderSize(entry.dir, { maxEntries: 4000 }).catch(() => ({ bytes: 0 }))
+          if (signal?.aborted) throw new Error('AI 上下文采集已取消')
+          const size = await folderSize(entry.dir, { maxEntries: 4000, signal }).catch((error) => {
+            if (signal?.aborted) throw error
+            return { bytes: 0 }
+          })
           return { name: entry.name, bytes: size.bytes ?? 0 }
         })
         const lines = measured
@@ -120,17 +126,21 @@ export class AiContextService extends Service implements AiContextLike {
   }
 
   /** 采集；enabled 为空时使用各采集器的默认开关 */
-  async collect(enabled?: string[]): Promise<AiContextSection[]> {
+  async collect(enabled?: string[], signal?: AbortSignal): Promise<AiContextSection[]> {
+    if (signal?.aborted) throw new Error('AI 上下文采集已取消')
     const selected = enabled?.length ? new Set(enabled) : undefined
     const sections: AiContextSection[] = []
     for (const provider of this.providers.values()) {
+      if (signal?.aborted) throw new Error('AI 上下文采集已取消')
       if (selected && !selected.has(provider.id)) continue
       if (!selected && provider.defaultEnabled === false) continue
       try {
-        const section = await provider.collect(this.ctx)
+        const section = await provider.collect(this.ctx, signal)
+        if (signal?.aborted) throw new Error('AI 上下文采集已取消')
         const lines = cleanLines(section.lines ?? [])
         if (lines.length) sections.push({ ...section, lines })
       } catch (error) {
+        if (signal?.aborted) throw error
         this.ctx.logger.warn('采集器 %s 失败：%s', provider.id, String(error))
       }
     }

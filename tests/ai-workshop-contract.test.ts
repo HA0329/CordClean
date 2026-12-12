@@ -18,12 +18,18 @@ import { validateAiPluginPackage } from '@cordclean/host'
 import {
   checkPluginSource,
   validatePluginManifest,
+  validatePluginRelativeImports,
   type AiPluginDraft,
 } from '@cordclean/shared'
 import { AiError } from '@cordclean/plugin-ai'
 import aiWorkshopPlugin from '@cordclean/plugin-ai-workshop'
 import {
   WORKSHOP_PACKAGE_CONTRACT,
+  WORKSHOP_CONTEXT_SCHEMA_VERSION,
+  buildWorkshopContextSnapshot,
+  buildWorkshopKnowledgeSnapshot,
+  validateWorkshopEngineeringPlan,
+  validateDraftAgainstWorkshopPlan,
   normalizeWorkshopPluginId,
   prepareWorkshopDraft,
   repairInjectDeclarations,
@@ -67,6 +73,19 @@ function assertInstallable(draft: AiPluginDraft, appVersion = '0.6.11'): void {
 }
 
 describe('输出契约（提示词）', () => {
+  it('多文件包的相对 import 必须能解析到包内模块', () => {
+    const files = [
+      { path: 'index.mjs', content: "import { helper } from './lib/helper.mjs'\nexport const name='x'" },
+      { path: 'lib/helper.mjs', content: 'export const helper = 1' },
+    ]
+    expect(validatePluginRelativeImports(files)).toEqual([])
+    expect(validatePluginRelativeImports([{ path: 'index.mjs', content: "import './lib/missing.mjs'" }]).join(' ')).toContain('无法在插件包内解析')
+    expect(validatePluginRelativeImports([
+      { path: 'index.mjs', content: "import './lib/helper'" },
+      { path: 'lib/helper.mjs', content: 'export const helper = 1' },
+    ]).join(' ')).toContain('无法在插件包内解析')
+  })
+
   it('覆盖安装前关键约束，提醒模型输出可安装的 v2 包', () => {
     for (const keyword of [
       'emit_plugin',
@@ -85,6 +104,82 @@ describe('输出契约（提示词）', () => {
       expect(WORKSHOP_PACKAGE_CONTRACT).toContain(keyword)
     }
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('安装前校验')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('面向未来模型的稳定契约')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('不可信输入')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('静态检查不等于沙箱')
+  })
+
+  it('工程上下文快照只包含白名单服务与脱敏任务事实，并显式标记未知能力', () => {
+    const snapshot = buildWorkshopContextSnapshot({
+      services: ['cleaner', 'not-a-real-service', 'ai'],
+      tasks: [
+        { id: 'browser-cache', name: '浏览器缓存', category: 'apps', risk: 'safe' },
+        { id: '../bad', name: '不合法任务', category: 'x', risk: 'risky' },
+      ],
+    })
+    expect(snapshot.schemaVersion).toBe(WORKSHOP_CONTEXT_SCHEMA_VERSION)
+    expect(snapshot.pluginApiVersion).toBe(2)
+    expect(snapshot.sdkContract.pluginKinds).toEqual(['cleaner', 'widget', 'active', 'desktop', 'integration'])
+    expect(snapshot.sdkContract.clientModes).toEqual(['none', 'declarative', 'page'])
+    expect(snapshot.sdkContract.manifestRequired).toContain('permissions.services')
+    expect(snapshot.sdkContract.lifecycle.join(' ')).toContain('ctx.effect')
+    expect(snapshot.sdkContract.lifecycle.join(' ')).toContain('不执行删除或移动')
+    expect(snapshot.sdkContract.packageLimits.maxFiles).toBe(50)
+    expect(snapshot.services).toEqual(['ai', 'cleaner'])
+    expect(snapshot.taskFacts.map((task) => task.id)).toEqual(['browser-cache'])
+    expect(JSON.stringify(snapshot)).not.toContain('not-a-real-service')
+    expect(snapshot.boundaries.join(' ')).toContain('不得臆造')
+    expect(snapshot.boundaries.join(' ')).toContain('不构成删除授权')
+    expect(snapshot.knowledge.length).toBeGreaterThan(0)
+    expect(snapshot.knowledge.every((item) => item.source.startsWith('packages/shared/src/'))).toBe(true)
+  })
+
+  it('工程计划必须通过类型、服务、权限、文件树和清理范围校验', () => {
+    const valid = validateWorkshopEngineeringPlan({
+      schemaVersion: 1,
+      summary: '只读扫描浏览器缓存并交给内核清理',
+      kind: 'cleaner',
+      services: ['cleaner'],
+      permissions: { network: false, subprocess: false },
+      dependencies: [],
+      files: [{ path: 'index.mjs', purpose: '插件入口' }, { path: 'lib/scan.mjs', purpose: '扫描逻辑' }],
+      scanScope: ['用户配置目录下已知缓存目录'],
+      ui: 'declarative',
+      risks: ['扫描结果需由用户确认'],
+      tests: ['验证扫描只 emit 不删除'],
+    })
+    expect(valid.errors).toEqual([])
+    expect(valid.plan?.kind).toBe('cleaner')
+    expect(valid.plan?.permissions).toEqual({ network: false, subprocess: false })
+    expect(validateWorkshopEngineeringPlan({ schemaVersion: 1, summary: '集成插件', kind: 'integration', services: [], permissions: { network: false, subprocess: false }, dependencies: [], files: [{ path: 'index.mjs', purpose: '入口' }], scanScope: [], ui: 'none', risks: [], tests: [] }).plan?.kind).toBe('integration')
+
+    const invalid = validateWorkshopEngineeringPlan({
+      summary: 'bad', kind: 'cleaner', services: ['cleaner', 'unknown-service'],
+      permissions: { network: true, subprocess: false }, dependencies: [],
+      files: [{ path: '../escape.mjs', purpose: '越界' }], scanScope: [], ui: 'page',
+    })
+    expect(invalid.plan).toBeUndefined()
+    expect(invalid.errors.join(' ')).toContain('未知或重复服务')
+    expect(invalid.errors.join(' ')).toContain('不允许网络或子进程权限')
+    expect(invalid.errors.join(' ')).toContain('index.mjs')
+    expect(invalid.errors.join(' ')).toContain('明确扫描范围')
+
+    const plan = valid.plan!
+    const aligned = prepareWorkshopDraft({ name: 'contract-demo', code: GOOD_CODE })
+    expect(validateDraftAgainstWorkshopPlan(aligned.draft, plan)).toContain('文件树与计划不一致')
+    const alignedPlan = { ...plan, files: [{ path: 'index.mjs', purpose: '入口' }] }
+    expect(validateDraftAgainstWorkshopPlan(aligned.draft, alignedPlan)).toEqual([])
+  })
+
+  it('按需求检索真实共享契约片段，并限制知识片段数量', () => {
+    const cleaner = buildWorkshopKnowledgeSnapshot('cleaner scan define 清理扫描', 3)
+    expect(cleaner.chunks.length).toBeLessThanOrEqual(3)
+    expect(cleaner.chunks.some((item) => item.id === 'cleaner-service')).toBe(true)
+    expect(cleaner.chunks.find((item) => item.id === 'cleaner-service')?.symbols).toContain('CleanerLike')
+    expect(cleaner.chunks.every((item) => item.trust === 'shared-contract')).toBe(true)
+    const rpc = buildWorkshopKnowledgeSnapshot('jsonrpc ApiMap protocol', 2)
+    expect(rpc.chunks.some((item) => item.id === 'rpc-protocol')).toBe(true)
+    expect(rpc.omittedCount).toBeGreaterThan(0)
   })
 })
 
@@ -204,6 +299,27 @@ export function apply(ctx) {
     expect(prep.draft.manifest?.kind).toBe('active')
     expect(prep.draft.manifest?.contributes?.commands).toEqual(['run-selfcheck'])
     assertInstallable(prep.draft)
+  })
+})
+
+describe('安装前自检：Cordis 插件类型一致性', () => {
+  it('拒绝入口 kind 与 manifest.kind 不一致的插件包', () => {
+    const result = prepareWorkshopDraft({
+      name: 'kind-mismatch',
+      kind: 'cleaner',
+      code: GOOD_CODE,
+      manifest: {
+        id: 'kind-mismatch',
+        name: 'kind mismatch',
+        version: '1.0.0',
+        apiVersion: 2,
+        engines: { cordclean: '>=0.6.0 <1.0.0' },
+        kind: 'widget',
+        entry: 'index.mjs',
+        permissions: { services: ['cleaner'], fsRoots: [], network: false, subprocess: false },
+      },
+    })
+    expect(result.errors.join(' ')).toContain('与 manifest.kind=widget 不一致')
   })
 })
 

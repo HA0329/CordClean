@@ -88,6 +88,8 @@ describe('生成失败归因', () => {
 
 describe('生成阶段', () => {
   it('按宿主 phase 映射阶段，done 时全部完成', () => {
+    expect(generationStageView({ busy: true, phase: 'planning' }).headline).toContain('制定插件工程计划')
+    expect(generationStageView({ busy: true, phase: 'planned' }).headline).toContain('工程计划已通过')
     const streaming = generationStageView({ busy: true, phase: 'streaming', textLength: 1_234, toolCalls: 2, elapsedSeconds: 12 })
     expect(streaming.activeIndex).toBe(1)
     expect(streaming.headline).toContain('1,234')

@@ -9,6 +9,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from '@cordclean/core'
 import { preflightDirectory } from '../packages/core/src/domains/safety/executor.ts'
+import { parseRunningProcessesResult } from '../packages/core/src/domains/safety/compensate.ts'
 import { createSandbox, manifestOf } from './helpers.ts'
 
 const sandbox = createSandbox()
@@ -27,6 +28,21 @@ function chmodRecursive(dir: string) {
     }
   } catch {}
 }
+
+describe('进程占用探测结果解析', () => {
+  it('命令失败、空输出和损坏 JSON 均返回 unknown（null），不误判为无占用', () => {
+    expect(parseRunningProcessesResult({ ok: false, stdout: '' })).toBeNull()
+    expect(parseRunningProcessesResult({ ok: true, stdout: '' })).toBeNull()
+    expect(parseRunningProcessesResult({ ok: true, stdout: '{broken' })).toBeNull()
+    expect(parseRunningProcessesResult({ ok: true, stdout: 'null' })).toBeNull()
+    expect(parseRunningProcessesResult({ ok: true, stdout: '{}' })).toBeNull()
+  })
+
+  it('有效的单对象和数组输出均可解析', () => {
+    expect(parseRunningProcessesResult({ ok: true, stdout: '{"ExecutablePath":"C:\\\\app.exe","CommandLine":"app.exe"}' })).toEqual([{ exe: 'C:\\app.exe', cmd: 'app.exe' }])
+    expect(parseRunningProcessesResult({ ok: true, stdout: '[{"ExecutablePath":"a.exe"},{"CommandLine":"b"}]' })).toEqual([{ exe: 'a.exe', cmd: '' }, { exe: '', cmd: 'b' }])
+  })
+})
 
 describe('删除保护：目录预检与只读子项', () => {
   it('预检只检查顶层可读性：可读目录通过，缺失目录返回不可读', async () => {
@@ -63,7 +79,8 @@ describe('删除保护：目录预检与只读子项', () => {
       const report = await app.ctx.cleaner.scan({ taskIds: ['skip-in-use-task'] })
       const first = await app.ctx.cleaner.clean({ items: report.items })
       expect(first.failed).toBe(1)
-      expect(first.failures?.[0]?.message ?? '').toContain('skipIfInUse')
+      // 进程探测可用时按 skipIfInUse 跳过；不可用时执行器 EBUSY 兜底也属安全拒绝
+      expect(first.failures?.[0]?.message ?? '').toMatch(/skipIfInUse|占用/)
       expect(existsSync(dir)).toBe(true)
       // 结束占用进程后重试应成功（等进程探测缓存过期）
       child.kill()

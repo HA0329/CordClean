@@ -23,6 +23,9 @@ const aiPluginManifest = z.record(z.string(), z.unknown()).optional()
 const schemas: Record<string, z.ZodTypeAny> = {
   'settings/patch': z.object({ patch: z.record(z.string(), z.unknown()) }).strict(),
   'settings/set': z.object({ path: z.string().min(1).max(200), value: z.unknown() }).strict(),
+  'clean/audit-get': z.object({ sessionId: z.string().min(1).max(128) }).strict(),
+  'clean/recovery-list': z.object({}).strict().optional(),
+  'clean/recovery-inspect': z.object({ sessionId: z.string().min(1).max(128) }).strict(),
   'clean/start': z
     .object({
       itemIds: z.array(z.string()).optional(),
@@ -93,7 +96,10 @@ const schemas: Record<string, z.ZodTypeAny> = {
   'ai/rules/dry-run': z.object({ suggestion: z.record(z.string(), z.unknown()) }).strict(),
   'ai/plugin/draft': z.object({ requirement: z.string().min(1).max(2000) }).strict(),
   'ai/workshop/status': z.object({}).strict().optional(),
-  'ai/workshop/draft': z.object({ requirement: z.string().min(1).max(2000) }).strict(),
+  'ai/workshop/import-installed': z.object({ pluginId: z.string().min(1).max(140) }).strict(),
+  'ai/workshop/draft': z.object({ requirement: z.string().min(1).max(2000), profile: z.enum(['auto', 'cleaner', 'widget', 'active', 'desktop', 'integration']).optional() }).strict(),
+  'ai/workshop/repair-file': z.object({ requirement: z.string().max(4000), filePath: z.string().min(1).max(240), content: z.string().max(300000), errors: z.array(z.string().max(500)).max(30), context: z.string().max(12000).optional() }).strict(),
+  'ai/workshop/modify': z.object({ requirement: z.string().min(1).max(4000), profile: z.enum(['auto', 'cleaner', 'widget', 'active', 'desktop', 'integration']).optional(), draft: z.object({ name: z.string().max(80), code: z.string().max(300000), notes: z.string().max(2000).optional(), dependencies: pluginDependencies, mode: z.enum(['native', 'worker']), kind: z.string().optional(), format: z.enum(['single-file', 'package']).optional(), manifest: aiPluginManifest, files: aiPluginFiles }).strict() }).strict(),
 'ai/workshop/cancel': z.object({}).strict().optional(),
   'ai/workshop/models': z.object({ refresh: z.boolean().optional() }).strict().optional(),
   'ai/plugin/validate': z

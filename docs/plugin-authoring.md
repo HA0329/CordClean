@@ -1,6 +1,6 @@
 # CordClean 插件开发规范
 
-> 本文档定义「清理插件」的标准写法。新增一个清理能力 = 新增一个插件包，**不需要修改内核任何代码**。
+> 本文档定义「清理插件」的标准写法。新增一个清理能力 = 新增一个插件包；清理业务实现保持独立，但当前版本仍需在 `packages/core/src/manifest.ts` 登记懒加载入口与元数据。该清单装配耦合是后续动态发现改造的目标，不应误称为完全零内核改动。
 >
 > 外部插件（用户/AI 生成、以目录形式安装）的包结构与 `plugin.json` 清单见 [插件包规范 v2](./plugin-package-v2.md)。本文档描述的是仓库内置的 workspace 清理插件。
 
@@ -24,7 +24,7 @@ packages/plugins/<id>/
   "dependencies": {
     "@cordclean/shared": "workspace:*",
     "@cordclean/utils": "workspace:*",
-    "schemastery": "^3.17.2"
+    "schemastery": "^3.18.0"
   }
 }
 ```
@@ -198,6 +198,9 @@ AI 工坊默认生成**原生 Cordis 通用插件**（P1 起），由 `PluginMan
 - 静态检查不通过时工坊会带着错误自动重试；安装前会再次校验并真实加载。
 
 旧式零依赖 worker cleaner 契约仍兼容：`export default { name, version, capabilities, Config, setup }`，但新生成默认走原生契约。
+
+
+AI 工坊生成的 v2 插件包可以包含多个入口/辅助模块。包内相对 `import` 必须写出完整扩展名并与包内文件路径精确一致（例如 `import { x } from './lib/x.mjs'`）；Node ESM 不会自动补 `.mjs`、`.js` 或 `/index`。入口和所有 helper 脚本都会在生成阶段及宿主安装前分别执行语法检查。所有注册、事件监听和定时器都应使用 `ctx.effect()` 管理生命周期。
 
 > 安全提醒：原生插件拥有完整 Cordis/Node 权限；插件 iframe 页面与独立 BrowserWindow 只是 UI 隔离，不是插件沙箱。第三方 npm 包与插件拥有相同权限；禁用安装脚本只能阻止安装期脚本，不能阻止包代码在 import 时执行。请只安装你信任的依赖，见 [威胁模型](threat-model.md) §3.2。
 

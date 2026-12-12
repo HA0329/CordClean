@@ -107,6 +107,22 @@ describe('历史行规范化', () => {
     })
     expect(rows[1]).toMatchObject({ sessionId: 's2', startedAt: 0, startedAtValid: false, recycledBytes: 10 })
   })
+
+  it('保留合法的逐子项审计并过滤损坏字段', () => {
+    const rows = normalizeHistoryEntries([{
+      sessionId: 'audit-session',
+      startedAt: NOW,
+      childAudit: [
+        { itemId: 'parent-1', path: 'C:\\Temp\\busy.tmp', kind: 'file', status: 'busy', bytes: 0, processNames: ['notepad.exe'] },
+        { itemId: '', path: 'bad', kind: 'file', status: 'busy', bytes: 0 },
+        { itemId: 'parent-1', path: 'C:\\Temp\\unknown.tmp', kind: 'file', status: 'invented', bytes: 0 },
+      ],
+      childAuditTruncated: true,
+    }])
+    expect(rows[0].childAudit).toHaveLength(1)
+    expect(rows[0].childAudit?.[0]).toMatchObject({ status: 'busy', processNames: ['notepad.exe'] })
+    expect(rows[0].childAuditTruncated).toBe(true)
+  })
 })
 
 describe('历史筛选', () => {

@@ -146,6 +146,19 @@ function normalizeKeyPath(key: string): string {
   return key.trim().replace(/[\\/]+$/, '').replace(/^HKLM\\/i, 'HKEY_LOCAL_MACHINE\\').replace(/^HKCU\\/i, 'HKEY_CURRENT_USER\\')
 }
 
+/** 只允许清理受支持根目录下的直接子键，拒绝根键本身、深层路径和路径注入。 */
+export function isSupportedRegistryCleanupKey(input: string): boolean {
+  const key = normalizeKeyPath(input)
+  if (!key || /[\\/]/.test(key.slice(key.lastIndexOf('\\') + 1))) return false
+  const roots = [...UNINSTALL_ROOTS, ...APP_PATH_ROOTS].map(normalizeKeyPath)
+  return roots.some((root) => {
+    const prefix = `${root}\\`
+    if (!key.toLowerCase().startsWith(prefix.toLowerCase())) return false
+    const child = key.slice(prefix.length)
+    return !!child && !/[\\/]/.test(child) && child !== '.' && child !== '..'
+  })
+}
+
 /** 展开 %VAR%（插件不直接读 process.env，统一走 TaskEnv.get） */
 function expandEnvVars(input: string, env: TaskEnv): string {
   return (input ?? '').replace(/%([^%]+)%/g, (_all, name) => env.get(String(name)) ?? '')
@@ -565,7 +578,7 @@ function resolveBackupDir(env: TaskEnv, configured: string): string {
 
 export default defineCleanerPlugin<RegistryConfig>({
   name: 'registry',
-  version: '1.0.0',
+  version: '1.1.0',
   description: '清理无效/孤儿卸载项与失效的 App Paths（删除前自动导出 .reg 备份）',
   tasks: ['registry'],
   inject: ['cleaner', 'system'],
@@ -678,11 +691,32 @@ export default defineCleanerPlugin<RegistryConfig>({
           const backupDir = resolveBackupDir(cleanCtx.env, config?.backupDir)
           const stamp = Date.now()
           let index = 0
+          // 清理前重新扫描一次，避免用户确认后注册表状态变化，仍按过期结果删除。
+          // 仅把当前仍符合原分类的候选键放行；扫描失败/无法确认时 fail closed。
+          const fresh = await probeRegistryProblems(cleanCtx.env, {
+            includeHklm: cleanCtx.env.elevated,
+            checkUninstall: true,
+            checkAppPaths: true,
+          })
+          const freshCandidates = new Map<string, string>()
+          for (const candidate of fresh.junkUninstall) freshCandidates.set(normalizeKeyPath(candidate.key).toLowerCase(), 'uninstall')
+          for (const candidate of fresh.orphanUninstall) freshCandidates.set(normalizeKeyPath(candidate.key).toLowerCase(), 'uninstall-orphan')
+          for (const candidate of fresh.brokenAppPaths) freshCandidates.set(normalizeKeyPath(candidate.key).toLowerCase(), 'app-path')
 
           for (const item of items) {
             if (cleanCtx.signal.aborted) break
             if (item.kind !== 'registry') {
               results.push({ itemId: item.id, path: item.path, ok: false, bytes: 0, error: '仅支持注册表项清理' })
+              continue
+            }
+            if (!isSupportedRegistryCleanupKey(item.path)) {
+              results.push({ itemId: item.id, path: item.path, ok: false, bytes: 0, error: '目标不在允许清理的注册表根目录直接子项范围内，已拒绝' })
+              continue
+            }
+            const expectedKind = typeof item.meta?.kind === 'string' ? item.meta.kind : ''
+            const currentKind = freshCandidates.get(normalizeKeyPath(item.path).toLowerCase())
+            if (!currentKind || currentKind !== expectedKind) {
+              results.push({ itemId: item.id, path: item.path, ok: false, bytes: 0, error: '注册表项已变化或不再符合原扫描分类，已跳过；请重新扫描确认' })
               continue
             }
             if (cleanCtx.dryRun) {

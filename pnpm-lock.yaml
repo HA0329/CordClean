@@ -315,7 +315,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/ai-workshop:
@@ -330,7 +330,7 @@ importers:
         specifier: 4.0.0-rc.12
         version: 4.0.0-rc.12
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/duplicates:
@@ -342,7 +342,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/empty-dirs:
@@ -354,7 +354,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/large-files:
@@ -366,7 +366,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/leftovers:
@@ -378,7 +378,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/recycle:
@@ -390,7 +390,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/registry:
@@ -402,7 +402,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/rule-pack:
@@ -414,7 +414,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/scheduler:
@@ -426,7 +426,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/shortcuts:
@@ -438,7 +438,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/plugins/startup:
@@ -450,7 +450,7 @@ importers:
         specifier: workspace:*
         version: link:../../utils
       schemastery:
-        specifier: ^3.17.2
+        specifier: ^3.18.0
         version: 3.18.0
 
   packages/shared:

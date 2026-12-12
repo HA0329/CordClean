@@ -5,16 +5,18 @@
  * 本模块负责把两种形态都归一成「可安装的 v2 插件包」：
  *   - 合成/校验 plugin.json
  *   - 检查文件清单（路径安全、体积/数量上限、入口与客户端页面存在）
- *   - 入口源码静态契约 + 依赖约束（v2 包当前要求零第三方依赖）
+ *   - 入口与辅助源码静态契约 + 可选第三方依赖声明校验（依赖需用户确认）
  * 落盘后的安装复用 `PluginManager.installPackage()`（staging → commit → 登记 → 启用）。
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { checkPluginFilesSyntax } from './plugin-workshop.ts'
 import {
   checkPluginSource,
   isSafePluginFsRoot,
   isSafeRelativePath,
   validatePluginManifest,
+  validatePluginRelativeImports,
   type AiPluginDraft,
   type AiPluginFile,
   type PluginKind,
@@ -148,6 +150,7 @@ export async function validateAiPluginPackage(
 
   const entries = Object.entries(files)
   if (entries.length === 0) errors.push('插件包没有任何文件')
+  errors.push(...validatePluginRelativeImports(entries.map(([filePath, content]) => ({ path: filePath, content }))))
   if (entries.length > MAX_FILES) errors.push(`插件包文件数超过上限（${MAX_FILES}）`)
   let totalBytes = 0
   for (const [filePath, content] of entries) {
@@ -161,6 +164,10 @@ export async function validateAiPluginPackage(
     if (bytes > MAX_FILE_BYTES) errors.push(`文件过大（>${MAX_FILE_BYTES} 字节）：${filePath}`)
   }
   if (totalBytes > MAX_TOTAL_BYTES) errors.push(`插件包总体积超过上限（${MAX_TOTAL_BYTES} 字节）`)
+  // 先完成文件数量/路径/体积检查，再启动 Node 语法子进程，避免对超限包做昂贵解析。
+  if (errors.length === 0) {
+    errors.push(...await checkPluginFilesSyntax(entries.map(([filePath, content]) => ({ path: filePath, content }))))
+  }
 
   let rawManifest = draft.manifest ?? synthesizePluginManifest(draft, appVersion, files)
   if (draft.manifest) {

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import WorkflowSteps from '../components/WorkflowSteps.vue'
 import SectionIcon from '../components/SectionIcon.vue'
+import { buildCleanPreflight } from './clean-preflight.ts'
 import {
   MAX_PERSISTED_SELECTION,
   emptyResultKind,
@@ -371,6 +372,15 @@ const selectedItems = computed(() => allItems.value.filter((item) => selected.va
 const selectedBytes = computed(() => selectedItems.value.reduce((sum, item) => sum + item.size, 0))
 const selectedRisky = computed(() => selectedItems.value.filter((item) => item.risk === 'risky').length)
 const selectedCaution = computed(() => selectedItems.value.filter((item) => item.risk === 'caution').length)
+const cleanPreflight = computed(() => buildCleanPreflight({
+  selectedIds: [...selected.value],
+  currentItems: allItems.value,
+  scan: state.scan,
+  configuredMode: state.settings?.clean.mode,
+  quarantineEnabled: state.settings?.quarantine.enabled,
+  highRiskQuarantine: state.settings?.clean.highRiskQuarantine,
+  recycleFallback: state.settings?.clean.quarantineFallback,
+}))
 const summary = computed(() => summarizeSelection(allItems.value, selected.value, state.tasks))
 
 function toggleItem(item: CleanItem, value: boolean) {
@@ -698,7 +708,7 @@ watch(
 onBeforeUnmount(saveCleanSession)
 
 function askClean() {
-  if (!selected.value.size) {
+  if (!selected.value.size || !cleanPreflight.value.actionable) {
     ElMessage.warning('请先勾选要清理的项目')
     return
   }
@@ -706,6 +716,13 @@ function askClean() {
 }
 
 async function confirmClean() {
+  const preflight = cleanPreflight.value
+  if (!preflight.actionable || preflight.staleSelection > 0) {
+    const valid = new Set(allItems.value.filter((item) => !item.protected).map((item) => item.id))
+    selected.value = new Set([...selected.value].filter((id) => valid.has(id)))
+    ElMessage.warning('选择内容已与当前扫描结果不一致，已移除无效项目。请重新核对后再确认。')
+    return
+  }
   showConfirm.value = false
   // 立即切到独立进度页：实时状态 + 避免用户在结果列表上继续误点。
   // 先清掉旧报告并把 cleaning 置为 true，确保进度页首帧不会闪现上一次结果。
@@ -1307,8 +1324,16 @@ async function handleBulkCommand(command: string) {
     <el-dialog v-model="showConfirm" title="确认清理" width="520px">
       <div class="confirm-dialog">
         <p>
-          即将{{ dryRun ? '预演' : '' }}清理 <b>{{ selected.size }}</b> 项，合计 <b>{{ formatBytes(selectedBytes) }}</b>。
+          即将{{ dryRun ? '预演' : '' }}处理 <b>{{ cleanPreflight.actionable }}</b> 项，扫描时记录大小合计 <b>{{ formatBytes(cleanPreflight.bytes) }}</b>。
         </p>
+        <div class="confirm-mode">
+          <b>默认处理方式：{{ cleanPreflight.modeLabel }}</b>
+          <span v-if="cleanPreflight.recoverability === 'permanent'" class="warn-text">普通项目按永久删除处理，通常无法恢复。</span>
+          <span v-else-if="cleanPreflight.recoverability === 'recycle'" class="cc-faint">普通项目进入 Windows 回收站；空间不会立即释放，可在 Windows 中还原。</span>
+          <span v-else class="cc-faint">进入 CordClean 隔离区，可在隔离区管理中恢复。</span>
+          <span v-if="cleanPreflight.highRiskForcedToQuarantine" class="cc-faint">高风险项目另受强制隔离策略处理，不一定采用上方默认方式。</span>
+          <span v-if="cleanPreflight.recycleFallbackToQuarantine && cleanPreflight.mode === 'recycle'" class="cc-faint">若回收站不可用，系统可能按设置回退到隔离区。</span>
+        </div>
         <div class="confirm-risk">
           <span v-if="summary.byRisk.safe.count" class="cc-pill risk-safe">安全 {{ summary.byRisk.safe.count }}</span>
           <span v-if="summary.byRisk.caution.count" class="cc-pill risk-caution">谨慎 {{ summary.byRisk.caution.count }}</span>
@@ -1321,11 +1346,14 @@ async function handleBulkCommand(command: string) {
           </div>
           <div v-if="summary.byTask.length > 8" class="cc-faint">还有 {{ summary.byTask.length - 8 }} 个任务未列出</div>
         </div>
-        <p v-if="summary.byRisk.risky.count" class="warn-text">
-          其中 {{ summary.byRisk.risky.count }} 项为高风险项，将先放入隔离区，可随时恢复。
+        <p v-if="cleanPreflight.byRisk.risky" class="warn-text">
+          其中 {{ cleanPreflight.byRisk.risky }} 项为高风险项。请逐项核对；高风险项的实际处理方式可能受强制隔离策略影响。
         </p>
+        <el-alert v-for="warning in cleanPreflight.scanWarnings" :key="warning" type="warning" :closable="false" show-icon>{{ warning }}</el-alert>
+        <p v-if="cleanPreflight.staleSelection" class="warn-text">有 {{ cleanPreflight.staleSelection }} 项不属于当前可执行选择，确认时将阻止执行。</p>
         <p v-if="dryRun" class="warn-text">本次为预演：只统计将释放的空间，不会真正删除或移动任何文件。</p>
-        <p class="cc-faint">所有删除都会经过路径策略校验与删除前复核，系统关键目录与用户重要目录不会被动到。</p>
+        <p class="cc-faint">以上体积是扫描时估算值，不等于实际释放空间。执行时仍会重新校验路径、对象状态和安全策略；文件变化、占用或权限不足可能导致跳过或失败。</p>
+        <p class="cc-faint">最终处理结果、实际释放空间、回收站与隔离区数量，以清理完成报告为准。</p>
         <p class="cc-faint">取消不会丢失当前选择，可继续调整后再清理。</p>
       </div>
       <template #footer>
@@ -1337,6 +1365,16 @@ async function handleBulkCommand(command: string) {
 </template>
 
 <style scoped>
+.confirm-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+}
+
 .cleaning-banner {
   margin-bottom: 14px;
 }
@@ -2124,5 +2162,24 @@ async function handleBulkCommand(command: string) {
     grid-column: 1 / -1;
     justify-content: flex-start;
   }
+}
+</style>
+
+
+<style scoped>
+/* 清理结果筛选工具条在小窗口下换行，保留搜索与筛选控件可操作宽度 */
+.result-actions, .risk-filters, .banner-actions, .detail-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.result-actions :deep(.el-input), .result-actions :deep(.el-select) { max-width: 100%; }
+@media (max-width: 900px) {
+  .result-actions { align-items: stretch; }
+  .result-actions :deep(.el-input), .result-actions :deep(.el-select) { flex: 1 1 160px; width: auto !important; }
+  .group-row { min-width: 0; }
+  .failure-row { flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  .result-actions :deep(.el-input), .result-actions :deep(.el-select) { flex-basis: 100%; }
+  .sample-row, .protected-row { grid-template-columns: minmax(0, 1fr); }
+  .group-row { grid-template-columns: 26px minmax(0, 1fr); }
+  .group-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 </style>

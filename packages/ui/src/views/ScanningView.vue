@@ -303,3 +303,17 @@ function back(): void {
   }
 }
 </style>
+
+
+<style scoped>
+/* 扫描状态卡片适配短窗口与窄屏，操作按钮允许自然换行 */
+.scan-head { flex-wrap: wrap; }
+.scan-stats > div { min-width: 0; }
+.scan-stats b { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .scan-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scan-actions { align-items: stretch; }
+  .scan-actions :deep(.el-button) { margin-left: 0; }
+  .scan-result, .scan-running { width: 100%; }
+}
+</style>
