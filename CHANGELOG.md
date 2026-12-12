@@ -4,15 +4,23 @@
 > 具体做法：新增 `docs/release-notes-vX.Y.Z.md`、在本文件追加对应条目、在 annotated tag 消息中写摘要，并在推送后创建 GitHub Release。
 > 版本号遵循语义化版本；详细设计见对应文档。
 
-## 未发布 — 规则库参考 PC-Cleaner v0.9.19 扩展（2026-11-24）
+## v0.6.16 — 2026-12-12
 
-- 新增 10 条安全规则：NVIDIA ComputeCache；QQ 浏览器 Cache/Code Cache；搜狗 WebCache；
-  Slack/Teams/飞书-Lark 缓存；传递优化跟踪日志；系统级 WER Temp；设备元数据缓存；
-- 校正迁移时弱化的风险等级：system_logs/database_compact safe→caution（对齐 PC-Cleaner v0.9.19）；
-- 当前规模：37 分类 / **395 条规则**（默认装载 31 类 / 306 条）；测试 **107 文件 / 939 用例**；
-- 真实扫描：入库规则 296→306，项 462→463（+1 设备元数据缓存 713,480B），错误 0；
-- 安全：初始化 0 条规则被安全门拒绝；`audit-plugin rule-pack` 0 错误 0 契约违例；
-- 详细差异/新增规则表/未采纳项：[docs/verification/rule-pack-pc-v0919.md](docs/verification/rule-pack-pc-v0919.md)。
+### 规则库 395 + 删除安全链 + AI 规则评估加固
+
+- 规则库参考 PC-Cleaner v0.9.19 扩充 10 条安全规则，校正 system_logs/database_compact 为 caution；
+  规则库达到 **37 类 / 395 条**（catalog 28 类/265 条 + extra 9 类/130 条）；
+- 隔离区清单损坏/截断时 fail-closed，恢复与彻底删除不再删除清单外文件；
+- `skipIfInUse` 令牌透传 + 执行前复核：执行器一次进程快照（2s TTL），不再逐项拉起 PowerShell；
+  占用探测改为 free/busy/unknown 三态，探测失败保守跳过并明确提示“无法确认占用”；
+- AI 规则评估：风险只升不降、未知/缺失/重复结论不默认建议；空输出继续抛 `INVALID_RESPONSE`
+  回退启发式，不再静默变成“0 条建议”；数值/路径/数组字段增加边界；
+- AI 工坊修正流式进度 `elapsedMs`（原实现误用 Unix 时间戳），取消/新生成不再多发 cancelled；
+- 设置数值上限与 scheduler NaN 计划收敛；v2 插件失败安装清理 staging；
+- 规模：12 插件 / 38 任务 / 73 RPC / **109 测试文件 / 959 用例** / 395 规则；
+- 验证：`pnpm typecheck`、`pnpm typecheck:ui`、定向单测通过；Windows 全量与实机由 CI/目标机执行；
+- 详细说明：[docs/release-notes-v0.6.16.md](docs/release-notes-v0.6.16.md)。
+
 ## v0.6.15 — 2026-11-24
 
 ### AI 两插件真实模型深度测试与修复

@@ -89,6 +89,8 @@ export interface CleanTicketItem {
   /** 该项实际采用的删除方式（回收站不可用时逐项回落隔离区） */
   mode: CleanMode
   taskId: string
+  /** 规则要求跳过被运行中进程使用的目标；执行前复核时再次检查 */
+  skipIfInUse?: boolean
 }
 
 /** 运行期身份校验：类型标注挡不住 any，必须用私有 brand */
@@ -207,10 +209,20 @@ export class CompensateService extends Service {
         }
       }
 
-      // ④b 规则级 skipIfInUse：目标目录/缓存被运行中进程使用（可执行文件/命令行位于目标内）时跳过
-      if (item.meta?.skipIfInUse === true && (await isProcessUsing(canonical))) {
-        reject(item, 'in-use', '目标正被运行中的程序使用，已跳过（规则要求 skipIfInUse）')
-        continue
+      // ④b 规则级 skipIfInUse：目标目录/缓存被运行中进程使用（可执行文件/命令行位于目标内）时跳过。
+      // 探测失败是 unknown，不是 busy；两者都跳过，但文案必须区分，不能把“探测不了”说成“正在使用”。
+      if (item.meta?.skipIfInUse === true) {
+        const usage = await processUsageOf(canonical)
+        if (usage !== 'free') {
+          reject(
+            item,
+            'in-use',
+            usage === 'unknown'
+              ? '无法确认目标是否被运行中的程序占用，已保守跳过（规则要求 skipIfInUse）'
+              : '目标正被运行中的程序使用，已跳过（规则要求 skipIfInUse）',
+          )
+          continue
+        }
       }
 
       // ④ 条件：文件被占用时跳过（尽力探测，删除失败仍会单独归类）
@@ -265,6 +277,7 @@ export class CompensateService extends Service {
         action,
         mode,
         taskId: item.taskId,
+        ...(item.meta?.skipIfInUse === true ? { skipIfInUse: true } : {}),
       })
       stats.accepted++
     }
@@ -329,11 +342,22 @@ export class CompensateService extends Service {
   private readonly consumed = new Map<string, number>()
 
   /**
-   * 执行前的逐项复核（不信任令牌内容，论文 5.3 "令牌化入口"）。
-   * 检查：路径策略 + 清空链接 + 存在性 + 签发后的 size/mtime 一致性。
-   * 只做便宜且必须的检查；真正的删除仍由执行器完成。
+   * 取一次进程快照，供执行器在一轮清理中复用。
+   *
+   * 旧实现让 `recheck()` 对每个 `skipIfInUse` 项都强制刷新，等于每项启动一次
+   * `powershell.exe` 做 WMI 查询；几百项会把秒级清理拖成分钟级。执行器现在
+   * 在开始删除前取一次快照，并按 TTL 刷新，`recheck()` 只做纯匹配。
    */
-  async recheck(item: CleanTicketItem): Promise<CompensateRejection | undefined> {
+  async snapshotProcesses(): Promise<RunningProcInfo[] | null> {
+    return runningProcesses(true)
+  }
+
+  /**
+   * 执行前的逐项复核（不信任令牌内容，论文 5.3 "令牌化入口"）。
+   * 检查：路径策略 + 清空链接 + 规则级占用（可复用执行器快照）+ 存在性 +
+   * 签发后的 size/mtime 一致性。只做便宜且必须的检查；真正的删除仍由执行器完成。
+   */
+  async recheck(item: CleanTicketItem, processes?: RunningProcInfo[] | null): Promise<CompensateRejection | undefined> {
     const policy: PathPolicyLike = this.ctx.pathPolicy
     const clearCheck = item.action === 'clear' ? policy.checkClear(item.path) : undefined
     const check = clearCheck?.allowed ? clearCheck : policy.check(item.path)
@@ -343,6 +367,22 @@ export class CompensateService extends Service {
     // 清空目标在执行前被替换成链接：clearDirectory 会顺着链接删除，必须复核
     if (item.action === 'clear' && (await isLinkPath(item.path))) {
       return { itemId: item.itemId, path: item.path, reason: 'protected', message: '执行前复核：清空目标已变成联接点/符号链接' }
+    }
+    // 规则级占用保护必须在签发和执行前各检查一次，缩小扫描/签发与删除之间的竞态窗口。
+    // 执行器传入本轮快照，避免逐项拉起 PowerShell；未传时退回 1.5s 缓存。
+    if (item.skipIfInUse) {
+      const usage = processes === undefined ? await processUsageOf(item.path) : matchProcessUsage(item.path, processes)
+      if (usage !== 'free') {
+        return {
+          itemId: item.itemId,
+          path: item.path,
+          reason: 'in-use',
+          message:
+            usage === 'unknown'
+              ? '执行前复核：无法确认目标是否被运行中的程序占用，已保守跳过（skipIfInUse）'
+              : '执行前复核：目标正被运行中的程序使用，已跳过（skipIfInUse）',
+        }
+      }
     }
     let info
     try {
@@ -373,46 +413,70 @@ export class CompensateService extends Service {
   }
 }
 
-/** 运行中的进程（executable/commandline）；失败返回空数组，尽力探测不阻塞主流程 */
-interface RunningProcInfo { exe: string; cmd: string }
+/** 运行中的进程（executable/commandline）；失败返回 unknown，skipIfInUse 按占用处理。 */
+export interface RunningProcInfo { exe: string; cmd: string }
+
+/** 将 PowerShell/WMI 输出解析为进程列表；失败、空输出或结构异常均返回 null（未知），不能伪装成“无进程”。 */
+export function parseRunningProcessesResult(result: { ok: boolean; stdout: string }): RunningProcInfo[] | null {
+  if (!result.ok || !result.stdout.trim()) return null
+  try {
+    const parsed: unknown = JSON.parse(result.stdout)
+    const list = Array.isArray(parsed) ? parsed : [parsed]
+    if (!list.length || list.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) return null
+    const items = list.map((entry: any) => ({
+      exe: typeof entry?.ExecutablePath === 'string' ? entry.ExecutablePath : '',
+      cmd: typeof entry?.CommandLine === 'string' ? entry.CommandLine : '',
+    }))
+    // JSON 对象结构合法但完全没有可用字段，属于探测结果不完整而非“无进程”。
+    if (items.every((item) => !item.exe && !item.cmd)) return null
+    return items
+  } catch {
+    return null
+  }
+}
+
 let processCache: { at: number; items: RunningProcInfo[] | null } | undefined
-async function runningProcesses(): Promise<RunningProcInfo[] | null> {
+async function runningProcesses(forceRefresh = false): Promise<RunningProcInfo[] | null> {
   const now = Date.now()
-  if (processCache && now - processCache.at < 1500) return processCache.items
+  if (!forceRefresh && processCache && now - processCache.at < 1500) return processCache.items
   const result = await powershell(
     "Get-CimInstance Win32_Process | Select-Object ExecutablePath,CommandLine | ConvertTo-Json -Compress",
     { timeout: 4000, maxBuffer: 8 * 1024 * 1024 },
   )
-  if (!result.ok || !result.stdout.trim()) return (processCache = { at: now, items: null }).items
-  try {
-    const parsed = JSON.parse(result.stdout)
-    const list = Array.isArray(parsed) ? parsed : [parsed]
-    const items = list.map((entry: any) => ({ exe: String(entry?.ExecutablePath ?? ''), cmd: String(entry?.CommandLine ?? '') }))
-    processCache = { at: now, items }
-    return items
-  } catch {
-    return (processCache = { at: now, items: [] }).items
-  }
+  const items = parseRunningProcessesResult(result)
+  // 以查询完成时间作为缓存起点：WMI 本身可能耗时数百毫秒，不能用发起时间。
+  processCache = { at: Date.now(), items }
+  return items
 }
 
 function normalizeForMatch(value: string): string {
-  return value.replace(/\//g, '\\').toLowerCase().replace(/\\+$/, '')
+  return value
+    .replace(/^\\\\\?\\UNC\\/i, '\\\\')
+    .replace(/^\\\\\?\\/i, '')
+    .replace(/\//g, '\\')
+    .toLowerCase()
+    .replace(/\\+$/, '')
 }
 
-/** 是否有运行中进程的可执行文件或命令行位于目标路径内（目录/文件） */
-async function isProcessUsing(target: string): Promise<boolean> {
+export type ProcessUsage = 'free' | 'busy' | 'unknown'
+
+/** 纯匹配：进程列表为 null 表示探测失败，必须返回 unknown，不能当成 free。 */
+export function matchProcessUsage(target: string, processes: RunningProcInfo[] | null): ProcessUsage {
   const needle = normalizeForMatch(target)
-  if (!needle) return false
-  const processes = await runningProcesses()
-  // 进程探测不可用（PowerShell/WMI 失败、输出异常）时按“可能占用”处理：skipIfInUse 宁可漏清不可误删
-  if (!processes) return true
+  if (!needle) return 'free'
+  if (!processes) return 'unknown'
   for (const proc of processes) {
     const exe = normalizeForMatch(proc.exe)
-    if (exe && (exe === needle || exe.startsWith(needle + '\\'))) return true
+    if (exe && (exe === needle || exe.startsWith(needle + '\\'))) return 'busy'
     const cmd = normalizeForMatch(proc.cmd)
-    if (cmd && cmd.includes(needle)) return true
+    if (cmd && cmd.includes(needle)) return 'busy'
   }
-  return false
+  return 'free'
+}
+
+/** 查询并匹配一次；forceRefresh 只应在“取快照”时使用，逐项复核不要强刷。 */
+async function processUsageOf(target: string, forceRefresh = false): Promise<ProcessUsage> {
+  return matchProcessUsage(target, await runningProcesses(forceRefresh))
 }
 /** 路径本身是否为符号链接/联接点（不存在或权限不足时返回 false） */
 async function isLinkPath(target: string): Promise<boolean> {
