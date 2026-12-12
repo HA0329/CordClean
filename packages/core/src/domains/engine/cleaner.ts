@@ -397,6 +397,8 @@ export class CleanerService extends Service implements CleanerLike {
     }
 
     const failures: CleanReport['failures'] = []
+    const childAudit: NonNullable<CleanReport['childAudit']> = []
+    let childAuditTruncated = false
     const perTask: CleanReport['perTask'] = []
     let cleaned = 0
     let quarantined = 0
@@ -522,6 +524,13 @@ export class CleanerService extends Service implements CleanerLike {
             },
           })
           results.push(...executed.results)
+          for (const parentResult of executed.results) {
+            for (const child of parentResult.children ?? []) {
+              if (childAudit.length >= 10_000) { childAuditTruncated = true; break }
+              childAudit.push({ itemId: parentResult.itemId, path: child.path, kind: child.kind, status: child.status, bytes: child.bytes, ...(child.reason ? { reason: child.reason } : {}), ...(child.processNames?.length ? { processNames: child.processNames } : {}) })
+            }
+            if (childAuditTruncated) break
+          }
           recycledBytes += executed.recycledBytes
           quarantinedBytes += executed.quarantinedBytes
           vanished += executed.vanished
@@ -578,10 +587,12 @@ export class CleanerService extends Service implements CleanerLike {
       cancelled: controller.signal.aborted,
       perTask,
       failures: failures.slice(0, 200),
+      ...(childAudit.length ? { childAudit } : {}),
+      ...(childAuditTruncated ? { childAuditTruncated: true } : {}),
       undo,
     }
 
-    if (!dryRun && cleaned > 0) {
+    if (!dryRun && (cleaned > 0 || childAudit.length > 0)) {
       const entry: HistoryEntry = {
         sessionId,
         startedAt,
@@ -596,6 +607,8 @@ export class CleanerService extends Service implements CleanerLike {
         skipped,
         failed: failures.length,
         dryRun: false,
+        ...(childAudit.length ? { childAudit: childAudit.slice(0, 10_000) } : {}),
+        ...(childAuditTruncated ? { childAuditTruncated: true } : {}),
       }
       this.ctx.history.append(entry)
     }

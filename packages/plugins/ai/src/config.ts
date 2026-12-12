@@ -53,6 +53,9 @@ export interface AiConfig {
   model: string
   reasoningEffort: EffortLevel
   jsonMode: JsonMode
+  /** 输入 token 预算（提示词、画像与上下文；不含图片二进制） */
+  maxInputTokens: number
+  /** 最大输出 token（含推理 token） */
   maxTokens: number
   /** 温度；-1 表示不发送该字段 */
   temperature: number
@@ -89,7 +92,8 @@ const SchemaConfig = Schema.object({
   model: Schema.string().default('deepseek-flash').description('模型名，可任意填写；界面可从 /models 拉取候选'),
   reasoningEffort: Schema.union(EFFORT_LEVELS).default('auto').description('推理等级：auto=不干预，off=关闭思考，low/medium/high/max=开启并指定强度'),
   jsonMode: Schema.union(['auto', 'on', 'off']).default('auto').description('JSON 输出：auto=接口支持时启用'),
-  maxTokens: Schema.number().default(0).min(0).max(1000000).description('最大输出 token（含思维链）；0=使用默认值；小于等于 2048 的值会被自动提升为 65536，避免 JSON 输出被截断'),
+  maxInputTokens: Schema.number().default(60_000).min(0).max(1_000_000).description('最大输入 token 预算（提示词/上下文）；建议 60000 起步，最高 320000；实际还受模型上下文窗口限制'),
+  maxTokens: Schema.number().default(60_000).min(0).max(1_000_000).description('最大输出 token（含思维链）；建议 60000 起步，最高 320000；实际还受模型输出上限限制'),
   temperature: Schema.number().default(-1).min(-1).max(2).description('温度，-1 表示不发送（思考模式下该参数不生效）'),
   timeoutMs: Schema.number().default(0).min(0).max(600_000).description('单次请求超时（毫秒）；0=使用默认值 90000'),
   /** 以下两个字段仅为兼容 v1 配置，新配置请使用 timeoutMs / maxTokens */
@@ -155,10 +159,11 @@ export function normalizeConfig(raw: Partial<AiConfig> | undefined): AiConfig {
   const baseUrl = String(input.baseUrl ?? '').trim() || DEFAULT_BASE_URLS[shape]
   const chatPath = String(input.chatPath ?? '').trim() || DEFAULT_PATHS[shape]
   const model = resolveModelAlias(String(input.model ?? ''))
-  // timeoutMs/maxTokens 的 schema 默认值是 0（未设置），这里再回落到旧字段与内置默认值
+  // 兼容旧字段；新配置默认输入/输出均为 60000 tokens
   const timeoutMs = Number(input.timeoutMs ?? 0) || Number(input.timeout ?? 0) || 90_000
-  let maxTokens = Number(input.maxTokens ?? 0) || Number((input as any).max_tokens ?? 0) || 393216
-  if (maxTokens <= 2048) maxTokens = 65536
+  const rawInputTokens = Number(input.maxInputTokens ?? 60_000)
+  const maxInputTokens = Number.isFinite(rawInputTokens) ? Math.min(320_000, Math.max(60_000, Math.trunc(rawInputTokens))) : 60_000
+  const maxTokens = Number(input.maxTokens ?? 0) || Number((input as any).max_tokens ?? 0) || 60_000
 
   return {
     stream: input.stream !== false,
@@ -171,7 +176,8 @@ export function normalizeConfig(raw: Partial<AiConfig> | undefined): AiConfig {
     model,
     reasoningEffort: pickEffort(input.reasoningEffort),
     jsonMode: (['auto', 'on', 'off'] as const).includes(input.jsonMode as any) ? (input.jsonMode as JsonMode) : 'auto',
-  maxTokens: Number.isFinite(maxTokens) ? Math.min(1000000, Math.max(128, Math.trunc(maxTokens))) : 393216,
+    maxInputTokens,
+    maxTokens: Number.isFinite(maxTokens) ? Math.min(320_000, Math.max(60_000, Math.trunc(maxTokens))) : 60_000,
     temperature: Number.isFinite(Number(input.temperature)) ? Number(input.temperature) : -1,
     timeoutMs: Number.isFinite(timeoutMs) ? Math.min(600_000, Math.max(3_000, Math.trunc(timeoutMs))) : 90_000,
     retries: Number.isFinite(Number(input.retries)) ? Math.min(5, Math.max(0, Math.trunc(Number(input.retries)))) : 1,

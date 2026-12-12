@@ -1,0 +1,40 @@
+import type { PluginKind } from './plugin-api.ts'
+
+/** AI 插件工坊的生成目标；auto 允许模型根据需求选择插件类型。 */
+export type AiWorkshopProfile = 'auto' | PluginKind
+
+export interface AiWorkshopProfileInfo {
+  id: AiWorkshopProfile
+  label: string
+  description: string
+}
+
+export const AI_WORKSHOP_PROFILES: readonly AiWorkshopProfileInfo[] = [
+  { id: 'auto', label: '自动判断', description: '由模型根据需求选择最合适的 Cordis 插件类型。' },
+  { id: 'cleaner', label: '清理插件', description: '注册 cleaner 任务，只扫描并上报候选；删除由 CordClean 安全内核执行。' },
+  { id: 'widget', label: '界面组件', description: '使用 ctx.ui 提供概览卡片、状态项、页面和数据解析器。' },
+  { id: 'active', label: '后台服务', description: '使用 Cordis 生命周期、事件、命令和可清理的定时任务。' },
+  { id: 'desktop', label: '桌面扩展', description: '使用桌面窗口和托盘能力，同时处理 Web 壳不可用的情况。' },
+  { id: 'integration', label: '集成插件', description: '连接宿主已有服务与事件；网络和子进程默认关闭，需显式审阅。' },
+] as const
+
+const PROFILE_GUIDANCE: Record<AiWorkshopProfile, string> = {
+  auto: '根据用户需求选择唯一最合适的 kind；不要为了展示能力而混合多个插件类型。',
+  cleaner: '本次 kind 固定为 cleaner。只通过 ctx.cleaner.define 注册任务；扫描只读并 scan.emit 候选，绝不直接删除、移动或修改文件。风险默认 caution，默认不勾选；targets 与 pathPolicy 必须明确。',
+  widget: '本次 kind 固定为 widget。优先使用 contributes.overviewCards + ctx.ui.resolve；数据结构必须匹配 metric/text/list/progress。只有确实需要复杂交互时才创建 client/index.html。',
+  active: '本次 kind 固定为 active。后台逻辑必须放入 ctx.effect，并返回 clear 函数（清理函数）；提供至少一个可手动触发的 command；避免无界轮询、重复监听和常驻高频任务。',
+  desktop: '本次 kind 固定为 desktop。使用 ctx.window 前声明 inject；明确说明仅 Electron 可用，Web 壳必须优雅降级；窗口和托盘资源必须随插件停用而释放。',
+  integration: '本次 kind 固定为 integration。优先复用 CordClean 已注入服务和事件；网络/子进程默认不需要，若确实需要必须在 manifest 权限中声明并解释用途；不得收集或外传密钥。',
+}
+
+/** 返回可直接拼入 system prompt 的目标约束。 */
+export function buildWorkshopProfilePrompt(profile: AiWorkshopProfile): string {
+  const selected = AI_WORKSHOP_PROFILES.some((item) => item.id === profile) ? profile : 'auto'
+  const info = AI_WORKSHOP_PROFILES.find((item) => item.id === selected)!
+  return [
+    `【本次生成目标】${info.label}（${selected}）`,
+    info.description,
+    PROFILE_GUIDANCE[selected],
+    '输出必须遵循 Cordis 原生插件生命周期：export const name/kind/inject/contributes + export function apply(ctx)；注册、监听、定时器等副作用使用 ctx.effect 管理；不得使用旧式 defineCleanerPlugin/setup worker 契约。',
+  ].join('\n')
+}

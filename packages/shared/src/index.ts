@@ -138,6 +138,16 @@ export interface ScanReport {
   cancelled: boolean
 }
 
+/** 目录清理的逐子项审计结果 */
+export interface CleanItemChildResult {
+  path: string
+  kind: 'file' | 'directory' | 'link' | 'unsupported'
+  status: 'deleted' | 'busy' | 'unknown' | 'changed' | 'failed' | 'preserved-link' | 'directory-removed' | 'directory-not-empty' | 'not-attempted'
+  bytes: number
+  reason?: string
+  processNames?: string[]
+}
+
 /** 单个清理项的清理结果 */
 export interface CleanItemResult {
   itemId: string
@@ -147,11 +157,24 @@ export interface CleanItemResult {
   bytes: number
   /** 是否放入隔离区 */
   quarantined?: boolean
+  /** 目录逐子项执行明细；不含未授权的新建项目 */
+  children?: CleanItemChildResult[]
   error?: string
 }
 
 /** 一次清理动作的汇总报告 */
 export type CleanMode = 'recycle' | 'quarantine' | 'delete'
+
+/** 可持久化的目录子项审计条目 */
+export interface CleanChildAuditEntry {
+  itemId: string
+  path: string
+  kind: CleanItemChildResult['kind']
+  status: CleanItemChildResult['status']
+  bytes: number
+  reason?: string
+  processNames?: string[]
+}
 
 export interface CleanReport {
   sessionId: string
@@ -176,6 +199,9 @@ export interface CleanReport {
   cancelled: boolean
   perTask: Array<{ taskId: string; cleaned: number; bytes: number; failed: number }>
   failures: Array<{ itemId: string; path: string; message: string }>
+  /** 目录逐子项审计明细；最多保留 10000 条，超出时 childAuditTruncated=true。 */
+  childAudit?: CleanChildAuditEntry[]
+  childAuditTruncated?: boolean
   /** 可回滚清单（仅成功项；用于「撤销上次清理」） */
   undo?: Array<{ path: string; mode: string; action?: string }>
 }
@@ -213,6 +239,9 @@ export interface HistoryEntry {
   skipped: number
   failed: number
   dryRun: boolean
+  /** 目录逐子项审计，兼容旧 JSONL 记录（旧记录没有该字段）。 */
+  childAudit?: CleanChildAuditEntry[]
+  childAuditTruncated?: boolean
 }
 
 /** 插件在用户界面中的静态描述 */
@@ -375,6 +404,8 @@ export interface AiRuntimeStatus {
   contextUsed?: string[]
   contextWindow?: number
   maxOutputTokens?: number
+  /** 用户配置的最大输入 token 预算 */
+  maxInputTokens?: number
   available: boolean
   configured: boolean
   /** 接口形态：chat / messages / responses */
@@ -484,3 +515,4 @@ export * from './services.ts'
 export * from './rpc.ts'
 export * from './selection.ts'
 export * from './logging.ts'
+export * from './ai-workshop.ts'

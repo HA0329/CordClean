@@ -111,6 +111,46 @@ describe('补偿链七步', () => {
     expect(isCleanTicket(ok.ticket)).toBe(true)
   })
 
+  it('目录票据冻结逐子项授权，且签发后新增文件不进入授权清单', async () => {
+    const app = await boot('compensate-directory-manifest')
+    const dir = path.join(sandbox.root, 'directory-manifest')
+    mkdirSync(dir, { recursive: true })
+    const first = path.join(dir, 'first.tmp')
+    writeFileSync(first, 'first')
+    app.ctx.pathPolicy.addRoot(dir)
+
+    const issued = await app.ctx.compensate.issue({
+      mode: 'delete',
+      items: [makeItem(dir, 0, { kind: 'directory' })],
+    })
+    expect(issued.ticket).toBeDefined()
+    const ticket = issued.ticket as any
+    expect(ticket.items[0].children.map((child: any) => child.path)).toContain(first)
+    expect(Object.isFrozen(ticket)).toBe(true)
+    expect(Object.isFrozen(ticket.items)).toBe(true)
+    expect(Object.isFrozen(ticket.items[0].children)).toBe(true)
+
+    const late = path.join(dir, 'late.tmp')
+    writeFileSync(late, 'late')
+    expect(ticket.items[0].children.map((child: any) => child.path)).not.toContain(late)
+  })
+
+  it.skipIf(process.platform !== 'win32')('clear 目录票据同样冻结子项清单，避免空 manifest 静默跳过', async () => {
+    const app = await boot('compensate-clear-manifest')
+    const dir = path.join(sandbox.root, 'clear-manifest')
+    mkdirSync(dir, { recursive: true })
+    const child = path.join(dir, 'cache.tmp')
+    writeFileSync(child, 'cache')
+    app.ctx.pathPolicy.addRoot(dir)
+
+    const issued = await app.ctx.compensate.issue({
+      mode: 'delete',
+      items: [makeItem(dir, 0, { kind: 'directory', meta: { action: 'clear' } } as any)],
+    })
+    expect(issued.ticket).toBeDefined()
+    expect((issued.ticket as any).items[0].children.map((entry: any) => entry.path)).toContain(child)
+  })
+
   it('扫描后被删除的目标标记为 vanished', async () => {
     const app = await boot('compensate-vanish')
     app.ctx.pathPolicy.addRoot(sandbox.root)

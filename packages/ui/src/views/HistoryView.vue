@@ -130,6 +130,15 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+function childStatusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    deleted: '已删除', busy: '正在占用', unknown: '状态未知', changed: '签发后发生变化',
+    failed: '处理失败', 'preserved-link': '链接已保留', 'directory-removed': '空目录已移除',
+    'directory-not-empty': '目录非空，已保留', 'not-attempted': '未执行',
+  }
+  return labels[status] ?? status
+}
+
 /** 统一二次确认：返回 false = 用户取消/关闭（不当作错误） */
 async function askConfirm(copy: ConfirmCopy): Promise<boolean> {
   try {
@@ -857,6 +866,17 @@ onMounted(() => {
                     <span><b>耗时</b>{{ formatDuration(row.elapsedMs) }}</span>
                     <span class="history-detail-wide"><b>任务</b>{{ row.labels }}</span>
                   </div>
+                  <div v-if="row.childAudit?.length" class="history-child-audit">
+                    <b>目录逐项审计（{{ row.childAudit.length }} 条{{ row.childAuditTruncated ? '，已截断' : '' }}）</b>
+                    <div v-for="child in row.childAudit.slice(0, 40)" :key="`${child.itemId}:${child.path}`" class="history-child-row">
+                      <code>{{ child.path }}</code>
+                      <span>{{ childStatusLabel(child.status) }}</span>
+                      <small v-if="child.reason || child.processNames?.length">
+                        {{ child.reason }}<template v-if="child.processNames?.length"> · 占用进程：{{ child.processNames.join('、') }}</template>
+                      </small>
+                    </div>
+                    <small v-if="row.childAudit.length > 40" class="cc-faint">仅展示前 40 条，完整明细已保存在历史记录中。</small>
+                  </div>
                   <div v-if="row.quarantine" class="history-quarantine-link">
                     <span :class="{ 'text-warning': row.quarantine.available > 0 }">{{ row.quarantine.text }}</span>
                     <el-button
@@ -1095,6 +1115,41 @@ onMounted(() => {
 
 .history-detail-wide {
   flex-basis: 100%;
+}
+
+
+.history-child-audit {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--cc-border);
+  border-radius: 8px;
+}
+
+.history-child-audit > b {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.history-child-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--cc-border);
+  font-size: 12px;
+}
+
+.history-child-row code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+.history-child-row small {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
 }
 
 .history-quarantine-link {

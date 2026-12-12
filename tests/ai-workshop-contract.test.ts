@@ -18,6 +18,7 @@ import { validateAiPluginPackage } from '@cordclean/host'
 import {
   checkPluginSource,
   validatePluginManifest,
+  validatePluginRelativeImports,
   type AiPluginDraft,
 } from '@cordclean/shared'
 import { AiError } from '@cordclean/plugin-ai'
@@ -67,6 +68,19 @@ function assertInstallable(draft: AiPluginDraft, appVersion = '0.6.11'): void {
 }
 
 describe('输出契约（提示词）', () => {
+  it('多文件包的相对 import 必须能解析到包内模块', () => {
+    const files = [
+      { path: 'index.mjs', content: "import { helper } from './lib/helper.mjs'\nexport const name='x'" },
+      { path: 'lib/helper.mjs', content: 'export const helper = 1' },
+    ]
+    expect(validatePluginRelativeImports(files)).toEqual([])
+    expect(validatePluginRelativeImports([{ path: 'index.mjs', content: "import './lib/missing.mjs'" }]).join(' ')).toContain('无法在插件包内解析')
+    expect(validatePluginRelativeImports([
+      { path: 'index.mjs', content: "import './lib/helper'" },
+      { path: 'lib/helper.mjs', content: 'export const helper = 1' },
+    ]).join(' ')).toContain('无法在插件包内解析')
+  })
+
   it('覆盖安装前关键约束，提醒模型输出可安装的 v2 包', () => {
     for (const keyword of [
       'emit_plugin',
@@ -204,6 +218,27 @@ export function apply(ctx) {
     expect(prep.draft.manifest?.kind).toBe('active')
     expect(prep.draft.manifest?.contributes?.commands).toEqual(['run-selfcheck'])
     assertInstallable(prep.draft)
+  })
+})
+
+describe('安装前自检：Cordis 插件类型一致性', () => {
+  it('拒绝入口 kind 与 manifest.kind 不一致的插件包', () => {
+    const result = prepareWorkshopDraft({
+      name: 'kind-mismatch',
+      kind: 'cleaner',
+      code: GOOD_CODE,
+      manifest: {
+        id: 'kind-mismatch',
+        name: 'kind mismatch',
+        version: '1.0.0',
+        apiVersion: 2,
+        engines: { cordclean: '>=0.6.0 <1.0.0' },
+        kind: 'widget',
+        entry: 'index.mjs',
+        permissions: { services: ['cleaner'], fsRoots: [], network: false, subprocess: false },
+      },
+    })
+    expect(result.errors.join(' ')).toContain('与 manifest.kind=widget 不一致')
   })
 })
 

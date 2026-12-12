@@ -97,6 +97,33 @@ describe('AI 工坊 → v2 插件包', () => {
     expect(result.warnings.join(' ')).toContain('engines.cordclean')
   })
 
+  it('安装前会检查所有 helper 模块语法，而不只检查入口', async () => {
+    const result = await validateAiPluginPackage(
+      draft({
+        code: `import './lib/helper.mjs'\n${CODE}`,
+        files: [
+          { path: 'index.mjs', content: `import './lib/helper.mjs'\n${CODE}` },
+          { path: 'lib/helper.mjs', content: 'export const broken = (' },
+        ],
+      }),
+      '0.6.7',
+    )
+    expect(result.ok).toBe(false)
+    expect(result.errors.join(' ')).toContain('文件语法错误 lib/helper.mjs')
+  })
+
+  it('安装前拒绝无法解析的包内相对 import', async () => {
+    const result = await validateAiPluginPackage(
+      draft({
+        code: `import './lib/not-found.mjs'\n${CODE}`,
+        files: [{ path: 'index.mjs', content: `import './lib/not-found.mjs'\n${CODE}` }],
+      }),
+      '0.6.7',
+    )
+    expect(result.ok).toBe(false)
+    expect(result.errors.join(' ')).toContain('无法在插件包内解析')
+  })
+
   it('client 页面使用错误 bridge 协议时校验失败', async () => {
     const badHtml = `<script>parent.postMessage({type:'cordclean/plugin-page',action:'resolve',requestId:'1'},'*')</script>`
     const result = await validateAiPluginPackage(

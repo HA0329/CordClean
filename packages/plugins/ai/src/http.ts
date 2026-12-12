@@ -77,6 +77,8 @@ export interface RequestOptions {
   body?: unknown
   timeoutMs: number
   retries: number
+  /** 响应体字节上限，防止兼容接口忽略输出限制后返回超大内容 */
+  maxResponseBytes?: number
 }
 
 export interface RequestResult {
@@ -137,6 +139,33 @@ function classify(status: number): { code: AiErrorCode; retryable: boolean } {
   return { code: 'HTTP', retryable: false }
 }
 
+
+async function readResponseText(response: Response, maxBytes?: number): Promise<string> {
+  if (!maxBytes) return response.text()
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        throw new AiError(`AI 响应体超过接收上限 ${maxBytes.toLocaleString()} bytes`, 'INVALID_RESPONSE', response.status)
+      }
+      chunks.push(value)
+    }
+  } finally {
+    try { reader.releaseLock() } catch { /* 已释放 */ }
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  return new TextDecoder().decode(bytes)
+}
+
 /** 发起一次 JSON 请求（带重试与错误归类） */
 export async function requestJson(url: string, options: RequestOptions): Promise<RequestResult> {
   const attempts = Math.max(1, Math.min(6, options.retries + 1))
@@ -153,7 +182,11 @@ export async function requestJson(url: string, options: RequestOptions): Promise
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: options.signal ? AbortSignal.any([AbortSignal.timeout(options.timeoutMs), options.signal]) : AbortSignal.timeout(options.timeoutMs),
       })
-      const text = await response.text()
+      const declaredLength = Number(response.headers.get('content-length') ?? 0)
+      if (options.maxResponseBytes && declaredLength > options.maxResponseBytes) {
+        throw new AiError(`AI 响应体超过接收上限 ${options.maxResponseBytes.toLocaleString()} bytes`, 'INVALID_RESPONSE', response.status)
+      }
+      const text = await readResponseText(response, options.maxResponseBytes)
       // 注意：要在读完响应体之后再计时。非流式补全的响应头可能先到，
       // 只计到响应头会把 8 秒的生成过程显示成 0.2 秒。
       const latencyMs = Date.now() - startedAt
@@ -224,6 +257,8 @@ export async function requestSse(
     signal?: AbortSignal
     /** 每收完一个 chunk 后询问是否提前停止（例如已识别到 finish_reason=length） */
     stopWhen?: () => boolean
+    /** SSE 累计接收字节上限 */
+    maxResponseBytes?: number
   },
   onData: (payload: any) => void,
 ): Promise<void> {
@@ -265,9 +300,14 @@ export async function requestSse(
     reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    let receivedBytes = 0
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
+      receivedBytes += value.byteLength
+      if (options.maxResponseBytes && receivedBytes > options.maxResponseBytes) {
+        throw new AiError(`AI 流式响应超过接收上限 ${options.maxResponseBytes.toLocaleString()} bytes`, 'INVALID_RESPONSE')
+      }
       buffer += decoder.decode(value, { stream: true })
       const events = buffer.split('\n\n')
       buffer = events.pop() ?? ''

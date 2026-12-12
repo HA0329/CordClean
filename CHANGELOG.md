@@ -4,6 +4,25 @@
 > 具体做法：新增 `docs/release-notes-vX.Y.Z.md`、在本文件追加对应条目、在 annotated tag 消息中写摘要，并在推送后创建 GitHub Release。
 > 版本号遵循语义化版本；详细设计见对应文档。
 
+## v0.6.17 — 2026-12-12
+
+### 质量强化第二轮：Restart Manager、目录票据与 AI 工坊 v2
+
+- 新增 Windows Restart Manager 文件句柄级占用查询（`rstrtmgr.dll`），失败降级 `unknown` 并保守跳过；
+  执行器一次批量取快照、2 秒 TTL 复用，恢复 v0.6.16 的“不逐项拉起 PowerShell”约束；
+- 目录永久删除与 `clear` 签发冻结子项清单，执行时只处理清单内、身份未变化的文件；
+  签发后新增文件不获得删除授权，链接、父目录链变化一律拒绝；
+- AI 顾问增加输入/输出预算、上下文窗口、响应体字节上限与流式上限；规则评估恢复
+  `countUsableRuleEvalRows`，空输出/全未知/全重复继续抛 `INVALID_RESPONSE`；
+- AI 工坊支持 v2 多文件包、相对导入校验、导入已安装外部插件为草稿，并完善生成目标 profile；
+- scheduler 新增 `pruneLastRuns()`，清理已删除计划对应的历史运行时间；
+- 12 个内置插件包版本与运行时版本对齐，`docs:check` 增加插件包元数据检查；
+- 规模：12 插件 / 38 任务 / 76 RPC / **116 测试文件 / 998 用例** / 395 规则；
+- 验证：`pnpm typecheck`、`pnpm typecheck:ui`、`pnpm docs:check` 通过；Linux 全量 112 个失败中，
+  107 个为既有 Windows 路径/平台用例，5 个为新增的 Windows 路径/平台用例，均不能作为 Windows 运行结论；
+  Windows CI 与实机仍需在目标机执行；
+- 详细说明：[docs/release-notes-v0.6.17.md](docs/release-notes-v0.6.17.md)。
+
 ## v0.6.16 — 2026-12-12
 
 ### 规则库 395 + 删除安全链 + AI 规则评估加固

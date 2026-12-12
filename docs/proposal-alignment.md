@@ -11,10 +11,10 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.6.16（质量强化第一轮），自 2026-10 起持续迭代 | `package.json` 0.6.16；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.6.17（规则库扩展后），自 2026-10 起持续迭代 | `package.json` 0.6.17；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
-| 73 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
+| 76 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
 | 插件可注册任务、卡片、状态项、命令、页面 | `packages/shared/src/plugin-api.ts`、`packages/core/src/domains/kernel/ui.ts` | `pnpm test:platform` |
 | inject 声明依赖、effect 登记副作用、卸载回退 | `packages/core/src/domains/kernel/plugins.ts`；E7/E8 | `tests/e7-unload.test.ts`、`tests/e8-dependency.test.ts` |
 | 六层删除安全链（路径策略—链接祖先—补偿链—执行器—隔离恢复—审计） | `packages/core/src/domains/safety/{path-policy,compensate,executor,quarantine,recycle-bin}.ts`、`domains/engine/history.ts` | `pnpm test:security`、`pnpm test:engine` |
@@ -40,20 +40,23 @@
 
 ### ✅ D1. 一次性令牌与执行前复核（2026-11-23 已补齐）
 
-- 现状：CleanTicket 增加 nonce + 5 分钟 TTL；执行器在真正删除前同步 consume()，同一票据第二次执行、超时执行都直接拒绝。recheck() 现在按签发时记录的 size/mtimeMs 复核，签发后同路径文件被替换会被跳过（reason=changed）。dryRun 预览不消费票据。
-- 证据：tests/safety-hardening.test.ts（重放/过期/替换/mtime 变化/dryRun 不烧票）；功能探针复测：重放返回「令牌已被使用过（重放）」，替换后 reedBytes=0 且文件仍在。
+- 现状：CleanTicket 增加 
+once + 5 分钟 TTL；执行器在真正删除前同步 consume()，同一票据第二次执行、超时执行都直接拒绝。
+echeck() 现在按签发时记录的 size/mtimeMs 复核，签发后同路径文件被替换会被跳过（
+eason=changed）。dryRun 预览不消费票据。
+- 证据：	ests/safety-hardening.test.ts（重放/过期/替换/mtime 变化/dryRun 不烧票）；功能探针复测：重放返回「令牌已被使用过（重放）」，替换后 reedBytes=0 且文件仍在。
 - 残余：消费记录在进程内存，票据本身不落盘，因此没有跨进程重放窗口；若要跨重启审计，需要把票据/消费记录落盘（未做）。
 
 ### 🟡 D2. AI 根建议的扩权闸门（部分补齐）
 
 - 现状：AI 建议的宽目录（AppData/Desktop/Downloads 等）**默认不勾选**，必须由用户显式选择；pathPolicy.addRoot/addUserRoot 拒绝把驱动器根登记为清理辖区/用户扫描根（AI 建议、外部插件 targets、用户分析范围三条入口都经过这里）。仍未做：nalysis.roots 与「清理辖区」仍复用一套设置，AI roots 没有逐条走 pathPolicy.check（用户手动确认后仍可能把系统目录/用户根加进分析范围）。
-- 证据：packages/core/src/domains/safety/path-policy.ts 的盘符根拒绝；packages/ui/src/views/AiView.vue 的默认勾选逻辑；tests/safety-hardening.test.ts「驱动器根目录不能被登记为清理辖区」。
+- 证据：packages/core/src/domains/safety/path-policy.ts 的盘符根拒绝；packages/ui/src/views/AiView.vue 的默认勾选逻辑；	ests/safety-hardening.test.ts「驱动器根目录不能被登记为清理辖区」。
 - 建议：下一步把「分析范围」和「清理辖区」拆成两个概念，AI roots 只进分析范围。
 
 ### ✅ D3. preflightDirectory 不再让大目录整体跳过（2026-11-23 已修）
 
 - 现状：预检改为只检查顶层目录可读性，不再递归 open(file,'r+')；超过 5000 项、只读子项都不再阻塞，删除降级为逐项执行（先 clearDirectory 再删空目录），失败子项如实返回 ok:false，已释放字节照实计入，不再静默跳过。
-- 证据：tests/safety-hardening.test.ts（5001 项目录被完整删除、只读文件不再阻塞）、tests/in-use.test.ts（预检语义改为顶层可读性）；功能探针：5001 项目录 reedBytes=5001、目录已删除。
+- 证据：	ests/safety-hardening.test.ts（5001 项目录被完整删除、只读文件不再阻塞）、	ests/in-use.test.ts（预检语义改为顶层可读性）；功能探针：5001 项目录 reedBytes=5001、目录已删除。
 - 残余：逐项删除时若个别子项被占用，会留下部分内容并返回失败结果（不再保证「要么全删要么不动」）。
 ### 🟡 D4. “唯一删除入口”的内部维护例外（已收敛为受控通道）
 
@@ -74,13 +77,6 @@
 - 现状：`manifest.jsonl` 行结构校验；`storedName` 必须是单层文件名且解析后位于会话目录内，非法记录丢弃并告警；`restore()` 校验原路径必须是绝对路径且不在隔离区内。
 - 证据：`tests/quarantine.test.ts` 3 条篡改用例（相对路径穿越、绝对路径、非法恢复目标）。
 - 残余：恢复目标已加路径策略校验（D-75：系统目录/辖区外一律拒绝）；同用户仍可篡改清单把目标指向「当前允许清理范围内」的其他位置；清单 HMAC 签名仍未做（密钥与清单同目录同用户可读，收益有限，留作后续）。
-
-### ✅ D8. 规则级 `skipIfInUse` 执行前复核（2026-12-12 已补）
-
-- 现状：`CleanTicketItem` 保存 `skipIfInUse`；签发时与执行前各检查一次。执行器开始删除前取一次进程快照并按 2s TTL 刷新，`recheck()` 复用快照，不再逐项启动 PowerShell/WMI。探测失败返回 `unknown`，保守跳过并在文案中说明“无法确认占用”。
-- 证据：`tests/compensate-recheck.test.ts`（busy/unknown/free、无标志不拦截、`\\?\` 长路径）；`tests/in-use.test.ts`（真实进程占用→跳过→退出→可清理，Windows）。
-- 残余：只匹配进程 executable / command line，不做文件句柄级占用检测；命令行只是“提到路径”时可能偏保守。Restart Manager 仍未实现，论文应写“进程级占用复核”，不要写成“句柄级占用检测”。
-
 ## 4. 论文里建议怎么写
 
 - 已对齐的部分：直接引用 [project-facts.md](project-facts.md) 与 [benchmark.md](benchmark.md)，不要在各章手抄数字。
