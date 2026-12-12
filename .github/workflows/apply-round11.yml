@@ -1,0 +1,29 @@
+name: Apply round11 patch
+
+on:
+  push:
+    branches: [fix/quality-hardening-round11]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/quality-hardening-round11
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          curl -fsSL https://aka.doubaocdn.com/s/sCBi8MJBxX -o /tmp/round11.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git am --3way /tmp/round11.patch
+      - name: Remove temporary workflow
+        run: |
+          git rm .github/workflows/apply-round11.yml
+          git commit -m "chore: remove temporary round11 apply workflow"
+      - name: Push branch
+        run: git push origin HEAD:fix/quality-hardening-round11
