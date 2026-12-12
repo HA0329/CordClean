@@ -82,11 +82,11 @@
 
 未完成：
 
-- Windows 11 全量 `pnpm test` 与 Electron 构建需在 CI/目标机执行；
+- Windows CI 全量 `pnpm test` 已于 2026-12-12 通过；Electron 构建需在目标机执行；
 - `pnpm bench` 尚未在目标机重跑，全量清理耗时以 Windows 基准为准；
 - 未实现 Restart Manager / 文件句柄级占用检测，当前只匹配进程 executable / command line。
 
-因此本轮结论是“源码级修复 + 类型检查 + 定向单测通过”，不宣称 Windows 全量测试已通过。
+因此本轮结论是“源码级修复 + 类型检查 + 定向单测 + Windows CI 全量测试通过”；Electron 构建与目标机 bench 仍未验证。
 
 ## 下一步建议顺序
 

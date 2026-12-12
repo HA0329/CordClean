@@ -34,7 +34,7 @@
 
 - 已完成：源码静态核对；补丁落盘；`pnpm typecheck` 与 `pnpm typecheck:ui` 通过；`tests/compensate-recheck.test.ts` 5/5、`tests/ai-rule-eval-normalization.test.ts` 8/8 通过；`pnpm facts` 为 109 文件 / 961 用例。
 - Linux 上定向回归的 15 个失败与未改动 `main` 完全一致（Windows 回收站/PowerShell 环境限制），不是本轮引入。
-- 未完成：Windows 11 全量 `pnpm test`、Electron 构建、目标机 `pnpm bench` 与实机验证。
+- 已完成：Windows 11 CI 全量 `pnpm test`、类型检查与文档一致性检查（2026-12-12 通过）；未完成：Electron 构建、目标机 `pnpm bench` 与实机验证。
 - 上传的 ZIP 中 7 个 `.bat` 文件名被转义为 `#U...`，不能作为发布包；发布应从 git 工作区用 `git archive` 或保留 UTF-8 文件名的压缩工具重新打包。
 - 当前改动仅针对运行时占用保护链；尚未实现 Windows Restart Manager / 文件句柄级占用检测、崩溃恢复日志或 System Checkup。这些仍是后续阶段工作。
 
