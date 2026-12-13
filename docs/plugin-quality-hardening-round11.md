@@ -50,9 +50,7 @@
 
 ## 验证状态
 
-- `pnpm typecheck`、`pnpm typecheck:ui`：通过。
-- `pnpm docs:check`：通过（12 插件 / 38 任务 / 76 RPC / 116 测试文件 / 998 用例 / 395 规则）。
-- 定向测试：`compensate-recheck`、`ai-rule-eval-normalization`、`ai-token-limits`、`ai-workshop-profile`、`restart-manager` 全部通过。
+- `node scripts/check-docs.mjs`：通过；新增 12 个插件的包版本、Schemastery 依赖与 Cordis peer 兼容性检查。
 - 调度器纯函数测试断言已加入既有测试文件，不增加测试文件数量。
-- Linux 全量测试仍会命中既有的 Windows 路径/平台用例；新增的 `clearDirectoryWithRestartManager` 用例也依赖 Windows 路径语义。不能把 Linux 结果当作 Windows 全量结论。
-- 尚未在 Windows CI/目标机执行全量测试、UI/Electron 构建及真实清理回归；发布前必须在 Windows 环境补齐。
+- 当前运行环境没有项目 `node_modules`，因此未运行 Vitest、完整 `tsc` / `vue-tsc`、UI/Electron 构建及 Windows 实机测试。
+- 本轮验证不能表述为全量测试通过；需在安装依赖的 Node 22+ Windows/CI 环境执行全量测试与构建。

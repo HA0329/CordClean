@@ -1629,3 +1629,25 @@ async function doClearEgress() {
   }
 }
 </style>
+
+
+<style scoped>
+/* 设置页的定时计划、数据操作与日志筛选避免固定宽度挤压 */
+.schedule-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.plan-row { min-width: 0; flex-wrap: wrap; }
+.data-row { min-width: 0; flex-wrap: wrap; }
+.log-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 900px) {
+  .schedule-form { grid-template-columns: minmax(0, 1fr); }
+  .settings-toolbar-row { align-items: stretch; }
+  .settings-toolbar-row > * { max-width: 100%; }
+  .add-row { flex-wrap: wrap; }
+  .log-toolbar :deep(.el-input), .log-toolbar :deep(.el-select) { flex: 1 1 180px; width: auto !important; }
+}
+@media (max-width: 560px) {
+  .data-row { align-items: flex-start; }
+  .schedule-actions { align-items: stretch; }
+  .schedule-actions :deep(.el-button + .el-button) { margin-left: 0; }
+  .plan-row :deep(.el-select) { width: 100% !important; }
+}
+</style>

@@ -227,13 +227,13 @@ export default defineCleanerPlugin<LargeFilesConfig>({
 
           const shouldEnter = (dir: string): boolean => {
             if (skipNames.size) {
-              if (skipNames.has(basename(dir).toLowerCase())) return false
-              if (skipTrees.some((tree) => isSubPath(tree, dir))) return false
+              if (skipNames.has(basename(dir).toLowerCase())) { scan.markExcluded(dir, '系统/依赖噪声目录'); return false }
+              if (skipTrees.some((tree) => isSubPath(tree, dir))) { scan.markExcluded(dir, '临时目录排除规则'); return false }
             }
             if (excludes.length) {
               const haystack = '\\' + pathKey(dir) + '\\'
               for (const fragment of excludes) {
-                if (containsSegments(haystack, fragment)) return false
+                if (containsSegments(haystack, fragment)) { scan.markExcluded(dir, `用户排除规则：${fragment}`); return false }
               }
             }
             return true
@@ -256,16 +256,30 @@ export default defineCleanerPlugin<LargeFilesConfig>({
               truncated = true
               break
             }
-            if (!shouldEnter(root) || !(await exists(root))) {
-              scan.logger.warn(`扫描根不可用或已被排除，跳过：${root}`)
+            if (!shouldEnter(root)) {
+              scan.reportRoot(root, 'excluded', '扫描根命中排除规则')
               continue
             }
+            if (!(await exists(root))) {
+              scan.reportRoot(root, 'inaccessible', '扫描根不存在或无法访问')
+              scan.addError({ path: root, message: '扫描根不存在或无法访问' })
+              continue
+            }
+            scan.reportRoot(root, 'scanned')
             for await (const entry of walk(root, {
               signal: scan.signal,
               maxDepth,
               maxEntries: remaining,
               shouldEnter,
-              onError: (target, error) => scan.addError({ path: target, message: errorMessage(error) }),
+              onError: (target, error) => {
+                const message = errorMessage(error)
+                scan.addError({ path: target, message })
+                scan.markIncomplete(`目录或文件无法读取：${message}`, target)
+              },
+              onSkip: (target, reason) => {
+                if (reason === 'link') scan.markExcluded(target, '符号链接/联接点不跟随扫描')
+                else scan.markIncomplete(reason === 'max-depth' ? `达到最大扫描深度 ${maxDepth}` : '达到目录条目扫描上限', target)
+              },
             })) {
               traversed++
               remaining--

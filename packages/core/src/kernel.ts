@@ -29,7 +29,7 @@ import { PluginWindowService } from './domains/kernel/window.ts'
 import type { PluginWindowBackend } from './domains/kernel/window.ts'
 
 export const APP_NAME = 'CordClean'
-export const APP_VERSION = '0.6.17'
+export const APP_VERSION = '0.7.0'
 
 export interface AppOptions {
   /** 数据目录，默认 `%LOCALAPPDATA%\\CordClean` */
@@ -123,3 +123,4 @@ export async function createApp(options: AppOptions = {}): Promise<App> {
   ctx.logger.info('%s 内核启动完成，用时 %d ms，已加载 %d 个清理任务', APP_NAME, app.bootMs, ctx.cleaner.list().length)
   return app
 }
+

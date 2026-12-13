@@ -11,8 +11,8 @@
 import { lstat, readdir, rmdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { Service, type Context } from 'cordis'
-import type { CleanItemChildResult, CleanItemResult, CompensateLike, FileOccupancyResult } from '@cordclean/shared'
-import { clearDirectory, compactSqlite, deletePath, describeDeleteError, isSubPath, mapLimit, normalizePath, pathKey, queryRestartManagerFiles, toLongPath } from '@cordclean/utils'
+import type { CleanItemChildResult, CleanItemResult } from '@cordclean/shared'
+import { compactSqlite, deletePath, describeDeleteError, isSubPath, mapLimit, normalizePath, pathKey, queryRestartManagerFiles, toLongPath, windowsDeleteFileByHandle } from '@cordclean/utils'
 import type { RestartManagerResult } from '@cordclean/utils'
 import type { QuarantineSession } from './quarantine.ts'
 import { isCleanTicket, type CleanTicket, type CleanTicketChild, type CleanTicketItem } from './compensate.ts'
@@ -23,10 +23,9 @@ export interface ExecuteOptions {
   session?: QuarantineSession
   dryRun?: boolean
   onItem?(result: CleanItemResult): void
+  /** 执行器在开始时一次性批量查询的 Restart Manager 状态，供逐项复核复用。 */
+  restartManager?: Map<string, RestartManagerResult>
 }
-
-/** 进程/文件句柄快照的复用窗口；过短会频繁拉起 PowerShell，过长会放大竞态。 */
-const OCCUPANCY_SNAPSHOT_TTL_MS = 2_000
 
 /**
  * 内部维护路径的删除理由（受控通道，非用户数据辖区）。
@@ -87,6 +86,70 @@ function restartManagerKey(value: string): string {
 
 function smartClearFsPath(value: string): string {
   return process.platform === 'win32' ? toLongPath(value) : value
+}
+
+/**
+ * 非 Windows 平台同样严格执行票据冻结的子项清单。
+ * 不能使用 clearDirectory() 的实时递归枚举：签发票据后新出现的文件没有删除授权。
+ */
+async function clearDirectoryFromManifest(
+  target: string,
+  options: { manifest: readonly CleanTicketChild[]; rootIdentity?: { dev?: number; ino?: number }; signal?: AbortSignal },
+): Promise<SmartClearResult> {
+  const outcome: SmartClearResult = { bytes: 0, skippedLinks: 0, skippedBusy: 0, skippedUnknown: 0, failed: [], cancelled: false, children: [] }
+  const root = await lstat(target).catch(() => undefined)
+  if (!root?.isDirectory() || root.isSymbolicLink()
+    || (options.rootIdentity?.dev !== undefined && root.dev !== options.rootIdentity.dev)
+    || (options.rootIdentity?.ino !== undefined && root.ino !== options.rootIdentity.ino)) {
+    outcome.failed.push(target)
+    return outcome
+  }
+  const ordered = [...options.manifest].sort((a, b) => {
+    if (a.kind === 'directory' && b.kind !== 'directory') return 1
+    if (a.kind !== 'directory' && b.kind === 'directory') return -1
+    return b.path.length - a.path.length
+  })
+  for (const child of ordered) {
+    if (options.signal?.aborted) { outcome.cancelled = true; break }
+    if (!isSubPath(target, child.path) || pathKey(target) === pathKey(child.path)) {
+      outcome.failed.push(child.path)
+      outcome.children.push({ path: child.path, kind: child.kind, status: 'failed', bytes: 0, reason: '票据子项路径越界' })
+      continue
+    }
+    if (child.kind === 'link') {
+      outcome.skippedLinks++
+      outcome.children.push({ path: child.path, kind: 'link', status: 'preserved-link', bytes: 0, reason: '符号链接不在删除授权范围内' })
+      continue
+    }
+    if (child.kind === 'unsupported') {
+      outcome.failed.push(child.path)
+      outcome.children.push({ path: child.path, kind: 'unsupported', status: 'failed', bytes: 0, reason: '非普通文件系统对象' })
+      continue
+    }
+    const info = await lstat(child.path).catch(() => undefined)
+    const expectedDirectory = child.kind === 'directory'
+    if (!info || info.isSymbolicLink() || (expectedDirectory ? !info.isDirectory() : !info.isFile())
+      || (child.dev !== undefined && info.dev !== child.dev)
+      || (child.ino !== undefined && info.ino !== child.ino)
+      || (child.kind === 'file' && info.size !== child.size)
+      || (child.mtimeMs > 0 && Math.abs(info.mtimeMs - child.mtimeMs) > 2000)) {
+      outcome.failed.push(child.path)
+      outcome.children.push({ path: child.path, kind: child.kind, status: 'failed', bytes: 0, reason: '子项已消失、类型/身份/内容变化，拒绝删除' })
+      continue
+    }
+    try {
+      if (expectedDirectory) await rmdir(child.path)
+      else {
+        const removed = await deletePath(child.path, { recursive: false, retries: 1 })
+        outcome.bytes += removed.bytes
+      }
+      outcome.children.push({ path: child.path, kind: child.kind, status: 'deleted', bytes: expectedDirectory ? 0 : child.size })
+    } catch (error) {
+      outcome.failed.push(child.path)
+      outcome.children.push({ path: child.path, kind: child.kind, status: 'failed', bytes: 0, reason: describeDeleteError(error) })
+    }
+  }
+  return outcome
 }
 
 /**
@@ -194,7 +257,8 @@ export async function clearDirectoryWithRestartManager(
     outcome.children.push({ path: child.path, kind: 'unsupported', status: 'failed', bytes: 0, reason: '非普通文件系统对象，不执行删除' })
   }
 
-  const batchSize = Math.max(1, Math.min(64, Math.floor(options.batchSize ?? 64)))
+  // 每批一次 PowerShell 调用；路径通过临时文件传入，单批可安全覆盖数千文件。
+  const batchSize = Math.max(1, Math.min(8192, Math.floor(options.batchSize ?? 8192)))
   for (let offset = 0; offset < files.length; offset += batchSize) {
     if (options.signal?.aborted) {
       outcome.cancelled = true
@@ -203,7 +267,7 @@ export async function clearDirectoryWithRestartManager(
     const batch = files.slice(offset, offset + batchSize)
     let states: Map<string, RestartManagerResult>
     try {
-      states = await query(batch.map((file) => file.path), { timeoutMs: 15_000, signal: options.signal })
+      states = await query(batch.map((file) => file.path), { timeoutMs: 120_000, signal: options.signal })
     } catch {
       states = new Map()
     }
@@ -328,8 +392,8 @@ export async function clearDirectoryWithRestartManager(
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
         if (code === 'ENOTEMPTY' || code === 'EEXIST') {
-          // 目录里仍留有 busy/unknown 或签发后新增的子项：保留目录本身，
-          // 由调用方按 skipped/failed 明细决定整项状态；不能把“保留”误报成删除失败。
+          // 保留非空目录是 clear 语义下的预期结果（里面可能还有 busy/unknown 项），
+          // 不是删除失败；否则智能部分清理会把正常保留的目录误报为 failure。
           outcome.children.push({ path: directory.path, kind: 'directory', status: 'directory-not-empty', bytes: 0, reason: '目录仍包含被跳过的项目或签发后新建的内容' })
         } else if (code !== 'ENOENT') {
           outcome.failed.push(directory.path)
@@ -450,42 +514,21 @@ export class ExecutorService extends Service {
     const recycleQueue: CleanTicketItem[] = []
     const plainQueue: CleanTicketItem[] = []
     const pending = new Map<string, CleanTicketItem>()
-
-    // 规则级进程与 Windows 文件句柄各取一次快照，执行中按 TTL 刷新。
-    // 绝不能把 snapshotFileOccupancy()/snapshotProcesses() 放进逐项循环：
-    // 每次 Restart Manager 调用都会启动 PowerShell 并 Add-Type 编译 C#。
-    const needsProcessSnapshot = ticket.items.some((item) => item.skipIfInUse)
-    const fileOccupancyPaths = ticket.items.filter((item) => item.kind === 'file').map((item) => item.path)
-    const needsFileOccupancy = process.platform === 'win32' && fileOccupancyPaths.length > 0
-    let processSnapshot: Awaited<ReturnType<CompensateLike['snapshotProcesses']>> = null
-    let processSnapshotAt = 0
-    let fileOccupancy: Map<string, FileOccupancyResult> | null = null
-    let fileOccupancyAt = 0
-    if (needsProcessSnapshot) {
-      processSnapshot = await this.ctx.compensate.snapshotProcesses()
-      processSnapshotAt = Date.now()
-    }
-    if (needsFileOccupancy) {
-      fileOccupancy = await this.ctx.compensate.snapshotFileOccupancy(fileOccupancyPaths)
-      fileOccupancyAt = Date.now()
-    }
+    // 一次批量查询所有文件项的句柄状态；逐项 recheck 复用结果，避免 N 次 PowerShell。
+    // 查询失败时返回 unknown，recheck 会保守跳过对应文件，不会误删。
+    const restartManager = process.platform === 'win32'
+      && ticket.items.some((item) => item.kind === 'file')
+      ? await queryRestartManagerFiles(
+        ticket.items.filter((item) => item.kind === 'file').map((item) => item.path),
+        { timeoutMs: 60_000, signal: options.signal },
+      )
+      : undefined
+    const effectiveOptions: ExecuteOptions = { ...options, ...(restartManager ? { restartManager } : {}) }
 
     // 第一遍：复核 + 分类（回收站批量处理效率最高）
     for (const item of ticket.items) {
-      if (options.signal?.aborted) break
-      if (needsProcessSnapshot && Date.now() - processSnapshotAt > OCCUPANCY_SNAPSHOT_TTL_MS) {
-        processSnapshot = await this.ctx.compensate.snapshotProcesses()
-        processSnapshotAt = Date.now()
-      }
-      if (needsFileOccupancy && Date.now() - fileOccupancyAt > OCCUPANCY_SNAPSHOT_TTL_MS) {
-        fileOccupancy = await this.ctx.compensate.snapshotFileOccupancy(fileOccupancyPaths)
-        fileOccupancyAt = Date.now()
-      }
-      const rejection = await this.ctx.compensate.recheck(
-        item,
-        needsProcessSnapshot ? processSnapshot : undefined,
-        needsFileOccupancy ? fileOccupancy : undefined,
-      )
+      if (effectiveOptions.signal?.aborted) break
+      const rejection = await this.ctx.compensate.recheck(item, effectiveOptions.restartManager)
       if (rejection) {
         if (rejection.reason === 'vanished') outcome.vanished++
         else outcome.skipped++
@@ -504,12 +547,22 @@ export class ExecutorService extends Service {
 
     // 第二遍：批量进回收站
     if (recycleQueue.length && !options.signal?.aborted) {
-      const receipt = await this.ctx.recycleBin.recycle(
-        recycleQueue.map((item) => ({ path: item.path, isDirectory: item.kind === 'directory' })),
-      )
+      const approvedRecycle: CleanTicketItem[] = []
+      for (const item of recycleQueue) {
+        const lastCheck = await this.ctx.compensate.recheck(item, effectiveOptions.restartManager)
+        if (lastCheck) {
+          outcome.skipped++
+          const result: CleanItemResult = { itemId: item.itemId, path: item.path, ok: false, bytes: 0, error: lastCheck.message }
+          outcome.results.push(result)
+          options.onItem?.(result)
+        } else approvedRecycle.push(item)
+      }
+      const receipt = approvedRecycle.length ? await this.ctx.recycleBin.recycle(
+        approvedRecycle.map((item) => ({ path: item.path, isDirectory: item.kind === 'directory' })),
+      ) : { ok: [], failed: [] }
       const okSet = new Set(receipt.ok.map((value) => pathKey(value)))
       const failedMap = new Map(receipt.failed.map((item) => [pathKey(item.path), item.message]))
-      for (const item of recycleQueue) {
+      for (const item of approvedRecycle) {
         const key = pathKey(item.path)
         let result: CleanItemResult
         if (okSet.has(key)) {
@@ -526,8 +579,8 @@ export class ExecutorService extends Service {
       }
     }
 
-    // 非回收站项并发执行（补偿链已在前置阶段完成逐项校验）
-    const settled = await mapLimit(plainQueue, 16, (item) => this.runOne(item, options, settings.clean.retries))
+    // 非回收站项并发执行；runOne 会在实际操作前再做一次最后时刻复核。
+    const settled = await mapLimit(plainQueue, 16, (item) => this.runOne(item, effectiveOptions, settings.clean.retries))
     for (const result of settled) {
       if (!result) continue
       this.absorb(outcome, result)
@@ -604,6 +657,10 @@ export class ExecutorService extends Service {
     if (options.signal?.aborted) return undefined
     const fail = (message: string): CleanItemResult => ({ itemId: item.itemId, path: item.path, ok: false, bytes: 0, error: message })
     try {
+      // 第二次执行窗口复核：批量预检/排队期间路径仍可能被替换；在移动、压缩或删除前再次核对。
+      // 这能缩小 TOCTOU 窗口，但 Node 路径 API 不是句柄相对操作，无法彻底消除最后一次检查后的竞态。
+      const lastCheck = await this.ctx.compensate.recheck(item, options.restartManager)
+      if (lastCheck) return fail(lastCheck.message)
       // 隔离区：可恢复，按"移动前的体积"计量
       if (item.mode === 'quarantine') {
         if (!options.session) return fail('隔离区未初始化')
@@ -631,15 +688,12 @@ export class ExecutorService extends Service {
       if (item.action === 'clear') {
         const result = process.platform === 'win32'
           ? await clearDirectoryWithRestartManager(item.path, { retries, signal: options.signal, manifest: item.children ?? [], rootIdentity: { dev: item.dev, ino: item.ino } })
-          : await clearDirectory(item.path, { retries, signal: options.signal })
-        const resultChildren = 'children' in result && Array.isArray(result.children)
-          ? result.children as CleanItemChildResult[]
-          : undefined
+          : await clearDirectoryFromManifest(item.path, { manifest: item.children ?? [], rootIdentity: { dev: item.dev, ino: item.ino }, signal: options.signal })
         const skippedBusy = 'skippedBusy' in result ? result.skippedBusy : 0
         const skippedUnknown = 'skippedUnknown' in result ? result.skippedUnknown : 0
-        const preservedLinks = process.platform === 'win32' ? result.skippedLinks : 0
+        const preservedLinks = result.skippedLinks
         if (result.cancelled) {
-          return { itemId: item.itemId, path: item.path, ok: false, bytes: result.bytes, error: `清理已取消，已释放 ${result.bytes} 字节；当前目录可能仍有未处理项目`, children: resultChildren }
+          return { itemId: item.itemId, path: item.path, ok: false, bytes: result.bytes, error: `清理已取消，已释放 ${result.bytes} 字节；当前目录可能仍有未处理项目`, children: 'children' in result ? result.children : undefined }
         }
         if (result.failed.length || skippedBusy || skippedUnknown || preservedLinks) {
           const reasons = [
@@ -654,13 +708,25 @@ export class ExecutorService extends Service {
             ok: false,
             bytes: result.bytes,
             error: `目录已部分清理，保留目录及未能安全处理的项目（${reasons}）`,
-            children: resultChildren,
+            children: 'children' in result ? result.children : undefined,
           }
         }
-        return { itemId: item.itemId, path: item.path, ok: true, bytes: result.bytes, children: resultChildren }
+        return { itemId: item.itemId, path: item.path, ok: true, bytes: result.bytes, children: 'children' in result ? result.children : undefined }
       }
       if (item.kind === 'directory') return await this.deleteDirectory(item, options, retries)
       if (options.signal?.aborted) return undefined
+      if (process.platform === 'win32' && item.mode === 'delete' && item.kind === 'file' && item.action === 'delete') {
+        // When the optional native addon is installed, delete the opened file object
+        // by handle while denying new write/delete opens. Never silently fall back
+        // after a native attempt fails; only an absent addon uses the legacy path.
+        const native = windowsDeleteFileByHandle(item.path, { size: item.size, mtimeMs: item.mtimeMs, volumeSerial: item.devId, fileId: item.inoId })
+        if (native) {
+          if (native.status !== 'deleted') {
+            return fail(`Windows 原生句柄删除拒绝执行（${native.status}，Win32 ${native.win32Error}）；目标已保留或状态不确定`)
+          }
+          return { itemId: item.itemId, path: item.path, ok: true, bytes: item.size }
+        }
+      }
       const before = await stat(item.path).then((info) => info.size).catch(() => item.size)
       const result = await deletePath(item.path, { recursive: true, retries })
       const freed = result.bytes || before
@@ -709,7 +775,7 @@ export class ExecutorService extends Service {
         return { itemId: item.itemId, path: item.path, ok: false, bytes: cleared.bytes, error: `目录内容已部分清理，但目录本身删除失败：${describeDeleteError(error)}`, children: cleared.children }
       }
     }
-    const cleared = await clearDirectory(item.path, { retries, signal: options.signal })
+    const cleared = await clearDirectoryFromManifest(item.path, { manifest: item.children ?? [], rootIdentity: { dev: item.dev, ino: item.ino }, signal: options.signal })
     const bytes = cleared.bytes
     if (cleared.cancelled) {
       return { itemId: item.itemId, path: item.path, ok: false, bytes, error: '清理已取消，当前目录可能已部分清空' }

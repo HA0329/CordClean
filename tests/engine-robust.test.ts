@@ -129,6 +129,35 @@ describe('扫描取消与截断', () => {
       await app.dispose()
     }
   })
+
+  it('真实覆盖缺口不能被后续 scanned 报告冲掉，但进行中状态允许正常收尾', async () => {
+    const root = sandbox.dir('coverage-monotonic-root')
+    const plugin = defineCleanerPlugin({
+      name: 'coverage-monotonic',
+      inject: ['cleaner'],
+      setup(ctx) {
+        ctx.effect(() => ctx.cleaner.define({
+          id: 'coverage-monotonic-task', name: '覆盖状态单调性', category: 'system', risk: 'safe', targets: [root],
+          scan(scan) {
+            scan.reportRoot(root, 'incomplete', '扫描进行中', 'progress')
+            scan.reportRoot(root, 'scanned')
+            scan.reportRoot(root, 'incomplete', '子目录读取失败')
+            scan.reportRoot(root, 'scanned')
+          },
+        }))
+      },
+    })
+    const app = await createApp({ dataDir: path.join(sandbox.root, 'coverage-monotonic-data'), logger: false, manifest: manifestOf([{ id: 'coverage-monotonic', plugin }]) })
+    try {
+      const report = await app.ctx.cleaner.scan({ taskIds: ['coverage-monotonic-task'] })
+      expect(report.coverage?.incompleteRoots).toBe(1)
+      expect(report.coverage?.roots[0]).toMatchObject({ status: 'incomplete', reason: '子目录读取失败' })
+      expect(report.completeness?.status).toBe('partial')
+    } finally {
+      await app.dispose()
+    }
+  })
+
 })
 
 describe('清理的幂等与失败处理', () => {
@@ -165,6 +194,8 @@ describe('清理的幂等与失败处理', () => {
       expect(cleaned.cleaned).toBe(0)
       expect(cleaned.failed).toBe(1)
       expect(cleaned.failures[0].message).toContain('任务未加载')
+      expect(cleaned.itemAudit).toHaveLength(1)
+      expect(cleaned.itemAudit?.[0]).toMatchObject({ status: 'failed', taskId: 'temp2-files' })
       expect(existsSync(path.join(dir, 'a.tmp'))).toBe(true)
     } finally {
       await app.dispose()

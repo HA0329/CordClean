@@ -1180,3 +1180,16 @@ code {
 .form-mode { max-height: 420px; overflow: auto; }
 .install-warning { margin-bottom: 12px; }
 </style>
+
+
+<style scoped>
+/* 插件卡片不能用固定 340px 最小宽度，否则窄屏会产生横向溢出 */
+.plugin-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.plugin-card { overflow-wrap: anywhere; }
+.plugin-head { flex-wrap: wrap; }
+.plugin-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.plugin-actions :deep(.el-button + .el-button) { margin-left: 0; }
+@media (max-width: 900px) {
+  .plugin-grid { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

@@ -25,6 +25,11 @@ import { AiError } from '@cordclean/plugin-ai'
 import aiWorkshopPlugin from '@cordclean/plugin-ai-workshop'
 import {
   WORKSHOP_PACKAGE_CONTRACT,
+  WORKSHOP_CONTEXT_SCHEMA_VERSION,
+  buildWorkshopContextSnapshot,
+  buildWorkshopKnowledgeSnapshot,
+  validateWorkshopEngineeringPlan,
+  validateDraftAgainstWorkshopPlan,
   normalizeWorkshopPluginId,
   prepareWorkshopDraft,
   repairInjectDeclarations,
@@ -99,6 +104,106 @@ describe('输出契约（提示词）', () => {
       expect(WORKSHOP_PACKAGE_CONTRACT).toContain(keyword)
     }
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('安装前校验')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('面向未来模型的稳定契约')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('不可信输入')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('静态检查不等于沙箱')
+  })
+
+  it('工程上下文快照只包含白名单服务与脱敏任务事实，并显式标记未知能力', () => {
+    const snapshot = buildWorkshopContextSnapshot({
+      services: ['cleaner', 'not-a-real-service', 'ai'],
+      tasks: [
+        { id: 'browser-cache', name: '浏览器缓存', category: 'apps', risk: 'safe' },
+        { id: '../bad', name: '不合法任务', category: 'x', risk: 'risky' },
+      ],
+    })
+    expect(snapshot.schemaVersion).toBe(WORKSHOP_CONTEXT_SCHEMA_VERSION)
+    expect(snapshot.pluginApiVersion).toBe(2)
+    expect(snapshot.sdkContract.pluginKinds).toEqual(['cleaner', 'widget', 'active', 'desktop', 'integration'])
+    expect(snapshot.sdkContract.clientModes).toEqual(['none', 'declarative', 'page'])
+    expect(snapshot.sdkContract.manifestRequired).toContain('permissions.services')
+    expect(snapshot.sdkContract.lifecycle.join(' ')).toContain('ctx.effect')
+    expect(snapshot.sdkContract.lifecycle.join(' ')).toContain('不执行删除或移动')
+    expect(snapshot.sdkContract.packageLimits.maxFiles).toBe(50)
+    expect(snapshot.services).toEqual(['ai', 'cleaner'])
+    expect(snapshot.taskFacts.map((task) => task.id)).toEqual(['browser-cache'])
+    expect(JSON.stringify(snapshot)).not.toContain('not-a-real-service')
+    expect(snapshot.boundaries.join(' ')).toContain('不得臆造')
+    expect(snapshot.boundaries.join(' ')).toContain('不构成删除授权')
+    expect(snapshot.scanContract.contextMethods).toContain('reportRoot')
+    expect(snapshot.scanContract.contextMethods).toContain('markIncomplete')
+    expect(snapshot.scanContract.rootStatuses).toContain('inaccessible')
+    expect(snapshot.scanContract.completenessStatuses).toEqual(['complete', 'partial', 'limited', 'cancelled'])
+    expect(snapshot.projectBaseline.asOf).toBe('round46')
+    expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('不是宿主对文件系统穷尽范围的独立证明')
+    expect(snapshot.knowledge.length).toBeGreaterThan(0)
+    expect(snapshot.knowledge.every((item) => item.source.startsWith('packages/shared/src/'))).toBe(true)
+  })
+
+  it('工程计划必须通过类型、服务、权限、文件树和清理范围校验', () => {
+    const valid = validateWorkshopEngineeringPlan({
+      schemaVersion: 1,
+      summary: '只读扫描浏览器缓存并交给内核清理',
+      kind: 'cleaner',
+      services: ['cleaner'],
+      permissions: { network: false, subprocess: false },
+      dependencies: [],
+      files: [{ path: 'index.mjs', purpose: '插件入口' }, { path: 'lib/scan.mjs', purpose: '扫描逻辑' }],
+      scanScope: ['用户配置目录下已知缓存目录'],
+      ui: 'declarative',
+      risks: ['扫描结果需由用户确认'],
+      tests: ['验证扫描只 emit 不删除'],
+    })
+    expect(valid.errors).toEqual([])
+    expect(valid.plan?.kind).toBe('cleaner')
+    expect(valid.plan?.permissions).toEqual({ network: false, subprocess: false })
+    expect(validateWorkshopEngineeringPlan({ schemaVersion: 1, summary: '集成插件', kind: 'integration', services: [], permissions: { network: false, subprocess: false }, dependencies: [], files: [{ path: 'index.mjs', purpose: '入口' }], scanScope: [], ui: 'none', risks: [], tests: [] }).plan?.kind).toBe('integration')
+
+    const invalid = validateWorkshopEngineeringPlan({
+      summary: 'bad', kind: 'cleaner', services: ['cleaner', 'unknown-service'],
+      permissions: { network: true, subprocess: false }, dependencies: [],
+      files: [{ path: '../escape.mjs', purpose: '越界' }], scanScope: [], ui: 'page',
+    })
+    expect(invalid.plan).toBeUndefined()
+    expect(invalid.errors.join(' ')).toContain('未知或重复服务')
+    expect(invalid.errors.join(' ')).toContain('不允许网络或子进程权限')
+    expect(invalid.errors.join(' ')).toContain('index.mjs')
+    expect(invalid.errors.join(' ')).toContain('明确扫描范围')
+
+    const plan = valid.plan!
+    const aligned = prepareWorkshopDraft({ name: 'contract-demo', code: GOOD_CODE })
+    expect(validateDraftAgainstWorkshopPlan(aligned.draft, plan).join(' ')).toContain('文件树与计划不一致')
+    const alignedPlan = { ...plan, files: [{ path: 'index.mjs', purpose: '入口' }] }
+    expect(validateDraftAgainstWorkshopPlan(aligned.draft, alignedPlan)).toEqual([])
+  })
+
+  it('只向工坊上下文提供脱敏插件运行元数据', () => {
+    const snapshot = buildWorkshopContextSnapshot({
+      plugins: [
+        { id: 'rule-pack', name: '规则库', category: 'system', source: 'builtin', version: '2.0.0', status: 'active', enabled: true, taskCount: 24 },
+        { id: 'bad-plugin', name: '异常插件', category: 'x', source: 'builtin', version: '1.0.0', status: 'unknown' as any, enabled: true, taskCount: 1, config: { apiKey: 'must-not-leak' } } as any,
+      ],
+    })
+    expect(snapshot.pluginFacts).toEqual([{ id: 'rule-pack', name: '规则库', category: 'system', source: 'builtin', version: '2.0.0', status: 'active', enabled: true, taskCount: 24 }])
+    expect(JSON.stringify(snapshot)).not.toContain('must-not-leak')
+    expect(JSON.stringify(snapshot)).not.toContain('must-not-leak')
+  })
+
+  it('扫描类需求优先检索统一覆盖契约知识片段', () => {
+    const coverage = buildWorkshopKnowledgeSnapshot('scan coverage reportRoot markIncomplete 扫描覆盖率', 3)
+    expect(coverage.chunks.some((item) => item.id === 'scan-coverage-contract')).toBe(true)
+    expect(coverage.chunks.find((item) => item.id === 'scan-coverage-contract')?.symbols).toContain('getScanCompleteness')
+  })
+
+  it('按需求检索真实共享契约片段，并限制知识片段数量', () => {
+    const cleaner = buildWorkshopKnowledgeSnapshot('cleaner scan define 清理扫描', 3)
+    expect(cleaner.chunks.length).toBeLessThanOrEqual(3)
+    expect(cleaner.chunks.some((item) => item.id === 'cleaner-service')).toBe(true)
+    expect(cleaner.chunks.find((item) => item.id === 'cleaner-service')?.symbols).toContain('CleanerLike')
+    expect(cleaner.chunks.every((item) => item.trust === 'shared-contract')).toBe(true)
+    const rpc = buildWorkshopKnowledgeSnapshot('jsonrpc ApiMap protocol', 2)
+    expect(rpc.chunks.some((item) => item.id === 'rpc-protocol')).toBe(true)
+    expect(rpc.omittedCount).toBeGreaterThan(0)
   })
 })
 
@@ -368,6 +473,25 @@ beforeAll(async () => {
     req.on('data', (chunk) => chunks.push(chunk as Buffer))
     req.on('end', () => {
       const raw = Buffer.concat(chunks).toString('utf8')
+      // 新一轮工坊先请求工程计划；计划请求不计入 jsonRequests，便于测试只统计代码尝试。
+      if (raw.includes('插件架构规划器')) {
+        const plan = {
+          schemaVersion: 1,
+          summary: '生成只扫描临时目录的清理插件',
+          kind: 'cleaner',
+          services: ['cleaner'],
+          permissions: { network: false, subprocess: false },
+          dependencies: [],
+          files: [{ path: 'index.mjs', purpose: '插件入口' }],
+          scanScope: ['系统临时目录'],
+          ui: 'none',
+          risks: ['扫描结果需由用户确认'],
+          tests: ['验证扫描只上报候选'],
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: JSON.stringify(plan) } }], usage: {} }))
+        return
+      }
       // 流式探测请求：立即回一个空的 SSE 结束帧，让服务层回退到非流式请求
       if (raw.includes('"stream":true')) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -428,6 +552,9 @@ describe('服务层：契约失败自动重试，最终草稿可安装', () => {
       expect(mock.jsonRequests).toHaveLength(2)
       // 系统提示词包含工坊追加的安装前契约
       expect(mock.jsonRequests[0]).toContain('工坊追加要求')
+      expect(mock.jsonRequests[0]).toContain('scan-coverage-contract')
+      expect(mock.jsonRequests[0]).toContain('reportRoot')
+      expect(mock.jsonRequests[0]).toContain('projectBaseline')
       // 第二次请求携带了上一次的可读错误反馈
       expect(mock.jsonRequests[1]).toContain('安装前校验')
       expect(mock.jsonRequests[1]).toContain('禁止插件内发起网络请求')

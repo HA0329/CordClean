@@ -5,6 +5,7 @@
  * - preload.cjs：CJS（Electron 的 preload 仍要求 CommonJS）。
  */
 import { build } from 'esbuild'
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -40,5 +41,17 @@ await build({
   outfile: path.join(outdir, 'preload.cjs'),
   format: 'cjs',
 })
+
+const nativeAddon = path.join(root, 'packages', 'utils', 'native', 'windows-fs', 'build', 'Release', 'cordclean_windows_fs.node')
+if (process.platform === 'win32' && existsSync(nativeAddon)) {
+  const nativeOut = path.join(outdir, 'native', 'windows-fs')
+  mkdirSync(nativeOut, { recursive: true })
+  copyFileSync(nativeAddon, path.join(nativeOut, 'cordclean_windows_fs.node'))
+  console.log('bundled Windows native filesystem addon →', nativeOut)
+} else if (process.platform === 'win32') {
+  const staleAddon = path.join(outdir, 'native', 'windows-fs', 'cordclean_windows_fs.node')
+  if (existsSync(staleAddon)) rmSync(staleAddon, { force: true })
+  console.warn('Windows native filesystem addon not found; handle-delete capability will remain unavailable')
+}
 
 console.log('desktop build finished →', outdir)

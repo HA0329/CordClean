@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { formatBytes, formatDuration } from '@cordclean/shared'
+import { formatBytes, formatDuration, getScanCompleteness } from '@cordclean/shared'
 import WorkflowSteps from '../components/WorkflowSteps.vue'
 import { cancelScan, state } from '../api/store.ts'
 
@@ -30,10 +30,23 @@ const taskName = computed(() => {
   return id ? state.tasks.find((task) => task.id === id)?.name ?? id : '准备中…'
 })
 
+const completeness = computed(() => report.value ? getScanCompleteness(report.value) : undefined)
+const coverage = computed(() => report.value?.coverage)
+const coverageStatusLabel = (status: string): string => ({
+  scanned: '已扫描', inaccessible: '不可访问', excluded: '根目录已排除', unsupported: '不支持', incomplete: '未完成',
+}[status] ?? '未知状态')
+const completenessLabel = computed(() => {
+  const status = completeness.value?.status
+  if (status === 'cancelled' || report.value?.cancelled) return '已取消'
+  if (status === 'limited' || report.value?.stats.truncated) return '结果受限'
+  if (status === 'partial') return '部分完成'
+  if (status === 'complete') return '完整'
+  return report.value ? '完整性未知' : ''
+})
 const headline = computed(() => {
   if (scanning.value) return '正在扫描'
   if (report.value?.cancelled) return '扫描已取消'
-  if (report.value) return '扫描完成'
+  if (report.value) return completeness.value?.status === 'complete' ? '扫描完成' : '扫描未完整完成'
   return '扫描进度'
 })
 
@@ -98,15 +111,36 @@ function back(): void {
     </div>
 
     <div v-else-if="report" class="cc-card scan-result">
-      <h2>{{ report.cancelled ? '扫描已取消' : '扫描完成' }}</h2>
-      <p class="cc-faint">耗时 {{ formatDuration(report.elapsedMs) }} · 发现 {{ report.items.length }} 个可清理项 · {{ formatBytes(report.stats.bytes) }}</p>
+      <h2>{{ report.cancelled ? '扫描已取消' : completenessLabel === '完整' ? '扫描完成' : '扫描未完整完成' }}</h2>
+      <p class="cc-faint">耗时 {{ formatDuration(report.elapsedMs) }} · 发现 {{ report.items.length }} 个可清理项 · {{ formatBytes(report.stats.bytes) }} · 任务完整性：{{ completenessLabel }}</p>
+      <el-alert v-if="completenessLabel !== '完整'" type="warning" :closable="false" show-icon class="scan-alert">
+        <template #title>本次扫描不能证明任务执行完整。{{ completeness?.reasons?.join('；') || '当前报告缺少完整性契约或任务覆盖明细' }}。即使状态为完整，也只代表已登记任务均正常结束，不代表插件未声明的路径排除已被穷尽审计。</template>
+      </el-alert>
+      <p class="cc-faint">根目录覆盖仅统计已接入覆盖报告接口的任务；未接入插件仍不能证明其内部排除范围已穷尽。</p>
+      <div v-if="coverage" class="scan-stats">
+        <div><span>已登记扫描根</span><b>{{ coverage.declaredRoots }}</b></div>
+        <div><span>已扫描根</span><b>{{ coverage.scannedRoots }}</b></div>
+        <div><span>不可访问根</span><b :class="{ 'has-error': coverage.inaccessibleRoots > 0 }">{{ coverage.inaccessibleRoots }}</b></div>
+        <div><span>不支持根</span><b>{{ coverage.unsupportedRoots }}</b></div>
+        <div><span>主动排除记录</span><b>{{ coverage.excludedCount }}</b></div>
+        <div><span>未完成覆盖根</span><b :class="{ 'has-error': coverage.incompleteRoots > 0 }">{{ coverage.incompleteRoots }}</b></div>
+      </div>
+      <div v-if="coverage?.roots?.length" class="scan-coverage-roots">
+        <p class="cc-faint">扫描根目录状态（最多展示 10 条样本）</p>
+        <div v-for="root in coverage.roots.slice(0, 10)" :key="`${root.path}:${root.status}`" class="scan-coverage-root">
+          <code>{{ root.path }}</code><b>{{ coverageStatusLabel(root.status) }}</b><span v-if="root.reason">{{ root.reason }}</span>
+        </div>
+      </div>
+      <el-alert v-if="coverage?.excludedSamples?.length" type="info" :closable="false" show-icon class="scan-alert">
+        <template #title>已记录 {{ coverage.excludedCount }} 条主动排除，以下展示部分样本：{{ coverage.excludedSamples.slice(0, 5).map((item) => `${item.path}（${item.reason}）`).join('；') }}<span v-if="coverage.samplesTruncated">；样本列表已截断</span></template>
+      </el-alert>
       <div class="scan-stats">
         <div><span>文件</span><b>{{ report.stats.files }}</b></div>
         <div><span>目录</span><b>{{ report.stats.dirs }}</b></div>
         <div><span>发现体积</span><b>{{ formatBytes(report.stats.bytes) }}</b></div>
         <div v-if="deniedErrors.length"><span>权限受限</span><b class="scan-denied">{{ deniedErrors.length }}</b></div>
         <div v-if="busyErrors.length"><span>占用跳过</span><b class="scan-denied">{{ busyErrors.length }}</b></div>
-        <div><span>错误</span><b :class="{ 'has-error': realErrors.length > 0 }">{{ realErrors.length }}</b></div>
+        <div><span>去重错误数</span><b :class="{ 'has-error': report.stats.errors > 0 }">{{ report.stats.errors }}</b></div>
       </div>
 
       <el-alert v-if="deniedErrors.length || busyErrors.length" type="info" :closable="false" show-icon class="scan-alert">
@@ -118,7 +152,7 @@ function back(): void {
         </template>
       </el-alert>
       <el-alert v-if="realErrors.length" type="warning" :closable="false" show-icon class="scan-alert">
-        <template #title>有 {{ realErrors.length }} 项扫描错误，可查看错误详情定位原因。</template>
+        <template #title>记录了 {{ report.stats.errors }} 项扫描错误；下方最多展示 {{ report.errors.length }} 条明细，可查看已保留的错误详情。</template>
       </el-alert>
 
       <div class="scan-actions">
@@ -302,4 +336,24 @@ function back(): void {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+</style>
+
+
+<style scoped>
+/* 扫描状态卡片适配短窗口与窄屏，操作按钮允许自然换行 */
+.scan-head { flex-wrap: wrap; }
+.scan-stats > div { min-width: 0; }
+.scan-stats b { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .scan-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scan-actions { align-items: stretch; }
+  .scan-actions :deep(.el-button) { margin-left: 0; }
+  .scan-result, .scan-running { width: 100%; }
+}
+
+.scan-coverage-roots { margin-top: 12px; }
+.scan-coverage-root { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid var(--cc-border, #ddd); font-size: 12px; }
+.scan-coverage-root code { min-width: 0; overflow-wrap: anywhere; }
+.scan-coverage-root span { grid-column: 1 / -1; color: var(--cc-muted, #888); }
 </style>

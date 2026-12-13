@@ -96,16 +96,29 @@ function normalizeRisk(value: unknown): RiskLevel {
   return value === 'safe' || value === 'caution' || value === 'risky' ? value : 'caution'
 }
 
+/** 清理模型回显文本中的凭据与本地绝对路径，避免意外回显进入用户可见分析结果。 */
+export function sanitizeAiDisplayText(value: unknown, maxLength: number): string {
+  const limit = Math.max(0, Math.min(20_000, Math.floor(Number(maxLength) || 0)))
+  return String(value ?? '')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]{6,}/gi, 'Bearer <已隐藏>')
+    .replace(/\b(?:sk|rk|pk)-[A-Za-z0-9_-]{8,}\b/gi, '<已隐藏凭据>')
+    .replace(/\b((?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|secret)[\"'\s:=]+)[^\s\"',;，；]+/gi, '$1<已隐藏>')
+    .replace(/([?&](?:api[_-]?key|key|token|access_token)=)[^&\s]+/gi, '$1<已隐藏>')
+    .replace(/(?:[A-Za-z]:\\|\\\\)[^\"'<>\r\n,，。；;]+/g, '<本地路径>')
+    .replace(/\/(?:home|Users)\/[^\"'<>\r\n,，。；;]+/g, '<本地路径>')
+    .slice(0, limit)
+}
+
 /** 把模型输出规范化为 AiSuggestion[]（任何字段异常都不抛错） */
 export function normalizeSuggestions(raw: unknown): AiSuggestion[] {
   if (!Array.isArray(raw)) return []
   return raw.slice(0, 6).map((item: any, index: number) => ({
     id: `ai-${Date.now().toString(36)}-${index}`,
-    title: String(item?.title ?? '清理建议').slice(0, 40),
-    reason: String(item?.reason ?? '').slice(0, 400),
-    taskId: typeof item?.taskId === 'string' && item.taskId ? item.taskId : undefined,
+    title: sanitizeAiDisplayText(item?.title ?? '清理建议', 40),
+    reason: sanitizeAiDisplayText(item?.reason ?? '', 400),
+    taskId: typeof item?.taskId === 'string' && item.taskId ? sanitizeAiDisplayText(item.taskId, 100) : undefined,
     targets: Array.isArray(item?.targets)
-      ? item.targets.slice(0, 6).map((target: unknown) => String(target).slice(0, 60))
+      ? item.targets.slice(0, 6).map((target: unknown) => sanitizeAiDisplayText(target, 60)).filter((target: string) => target && target !== '<本地路径>')
       : [],
     estimatedBytes: Math.trunc(clampNumber(item?.estimatedBytes, 0, Number.MAX_SAFE_INTEGER, 0)),
     confidence: clampNumber(item?.confidence, 0, 1, 0.5),
@@ -145,32 +158,27 @@ export interface RuleEvalResult {
 }
 
 /**
- * 统计模型输出里能对上的规则结论数（按 ruleId 去重）。
- *
- * `normalizeRuleEvalResults` 会为每个输入补齐“未返回结论”的保守结果，因此它返回的
- * Map 永远非空；`evaluateRules` 不能再用 `map.size` 判断模型是否真的给了结论。
- * 空输出/全是未知 ID 必须继续抛 INVALID_RESPONSE，让评估器回退启发式并留下告警。
+ * 将 AI 评估映射为宿主评估结果。
+ * 模型漏项、受保护候选或非 safe 规则一律不建议默认清理；
+ * 不允许把「模型没回答」解释成「沿用启发式并默认勾选」。
  */
-export function countUsableRuleEvalRows(inputs: readonly RuleEvalInput[], raw: unknown): number {
-  const expected = new Set(inputs.map((item) => item.ruleId))
-  const rows = Array.isArray((raw as any)?.items) ? (raw as any).items : []
-  const counts = new Map<string, number>()
-  for (const row of rows) {
-    const id = typeof row?.ruleId === 'string' ? row.ruleId : ''
-    if (!expected.has(id)) continue
-    counts.set(id, (counts.get(id) ?? 0) + 1)
+export function toAiEvaluatorResult(
+  input: { risk: RiskLevel; protected?: boolean },
+  result?: RuleEvalResult,
+): RuleEvalResult {
+  if (input.protected) {
+    return { suggest: false, risk: input.risk, reason: '位于受保护范围，AI 不得建议默认清理' }
   }
-  // 与 normalizeRuleEvalResults 对齐：只有“恰好一条”的规则才会产生有效结论；
-  // 重复结论会被归一化拒绝，不能算作可用行，否则全重复输出会绕过 INVALID_RESPONSE 回退。
-  let usable = 0
-  for (const count of counts.values()) {
-    if (count === 1) usable++
+  if (!result) {
+    return { suggest: false, risk: input.risk, reason: 'AI 未给出该规则的结论，已关闭默认建议' }
   }
-  return usable
-}
-
-export function hasUsableRuleEvalRows(inputs: readonly RuleEvalInput[], raw: unknown): boolean {
-  return countUsableRuleEvalRows(inputs, raw) > 0
+  const rank: Record<RiskLevel, number> = { safe: 0, caution: 1, risky: 2 }
+  const risk = rank[result.risk] < rank[input.risk] ? input.risk : result.risk
+  return {
+    suggest: result.suggest === true && input.risk === 'safe' && risk === 'safe',
+    risk,
+    reason: result.reason,
+  }
 }
 
 /**
@@ -260,7 +268,9 @@ export function fitContextSectionsToBudget(
       continue
     }
     remaining -= headingCost
-    for (const rawLine of section.lines) {
+    for (const rawLine of section.lines.slice(0, 40)) {
+      // 不在单行内做 500 字符硬截断：预算本身就是上限，硬截断会让“按用户预算
+      // 使用长上下文”失效。超预算的行会在下面整行跳过，不会超出 maxPromptTokens。
       const line = String(rawLine ?? '').trim()
       if (!line) continue
       const cost = estimateTokens(line + '\n')
@@ -271,6 +281,7 @@ export function fitContextSectionsToBudget(
       }
       omittedLines++
     }
+    omittedLines += Math.max(0, section.lines.length - 40)
     if (accepted.length) {
       included.push(section.id)
       output.push(heading + '\n' + accepted.join('\n'))
@@ -607,12 +618,7 @@ export class AiService extends Service implements AiLike {
     this.throwIfAborted(signal)
     const info = await this.ctx.system.info()
     this.throwIfAborted(signal)
-    const hotspots = (await this.ctx.system.hotspots(signal).catch((error: unknown) => {
-      // system.hotspots 在取消时抛的是普通 Error（“热点采集已取消”），
-      // 这里统一映射成稳定的 CANCELLED，调用方才能按取消而不是失败处理。
-      if (signal?.aborted) throw new AiError('请求已取消', 'CANCELLED')
-      throw error
-    })).filter((item) => item.label !== '下载目录')
+    const hotspots = (await this.ctx.system.hotspots(signal)).filter((item) => item.label !== '下载目录')
     this.throwIfAborted(signal)
     let scan = this.ctx.cleaner.lastScan()
     if (!scan) {
@@ -740,11 +746,7 @@ export class AiService extends Service implements AiLike {
       })
     }
     const map = normalizeRuleEvalResults(inputs, data)
-    const usableCount = countUsableRuleEvalRows(inputs, data)
-    if (!usableCount) throw new AiError('评估器没有返回任何规则结论', 'INVALID_RESPONSE', result.status, data)
-    if (usableCount < inputs.length) {
-      this.ctx.logger.warn('AI 规则评估缺失 %d/%d 条结论，缺失项按保守策略处理', inputs.length - usableCount, inputs.length)
-    }
+    if (!map.size) throw new AiError('评估器没有返回任何规则结论', 'INVALID_RESPONSE', result.status, data)
     this.evalCache.set(signature, { at: Date.now(), result: map })
     return map
   }
@@ -763,6 +765,13 @@ export class AiService extends Service implements AiLike {
       try {
         return await this.analyzeOnce(options, attempt > 0 ? overrideTokens : undefined)
       } catch (error) {
+        // 取消可能由底层采集器（system.hotspots 等）以普通 Error 抛出；对调用方必须统一成
+        // 稳定的 CANCELLED 错误码，不能把它当成网络/未知错误展示或触发重试。
+        if (this.analyzeController?.signal.aborted
+          || (error instanceof Error && /已取消|aborted|cancelled/i.test(error.message))) {
+          if (error instanceof AiError && error.code === 'CANCELLED') throw error
+          throw new AiError('请求已取消', 'CANCELLED')
+        }
         // 真实模型偶发「只输出思维链/空内容/非法 JSON/被截断」：自动从更高 max_tokens 重试一次。
         // 推理模型的思维链也会占输出 token，低 maxTokens 切换模型时尤其容易空答/截断。
         const retryable =
@@ -1027,7 +1036,7 @@ export class AiService extends Service implements AiLike {
     const rootMap = new Map(rootCandidates.map((item) => [item.id, item]))
     const configuredRoots = new Set((this.ctx.settings.get().analysis.roots ?? []).map((item) => String(item).toLowerCase()))
     const rootSuggestions = (Array.isArray(data?.roots) ? data.roots : [])
-      .map((entry: any) => ({ rootId: String(entry?.rootId ?? ''), reason: String(entry?.reason ?? '').slice(0, 160) }))
+      .map((entry: any) => ({ rootId: String(entry?.rootId ?? ''), reason: sanitizeAiDisplayText(entry?.reason ?? '', 160) }))
       .map((entry: any) => ({ ...entry, candidate: rootMap.get(entry.rootId) }))
       .filter((entry: any) => entry.candidate && entry.reason && !configuredRoots.has(entry.candidate.path.toLowerCase()))
       .slice(0, 3)
@@ -1035,7 +1044,7 @@ export class AiService extends Service implements AiLike {
     const allowed = new Map(candidates.map((item) => [item.id, item]))
     const rawSelection: unknown[] = Array.isArray(data?.selection) ? data.selection : []
     const selection = rawSelection
-      .map((entry: any) => ({ itemId: String(entry?.itemId ?? ''), reason: String(entry?.reason ?? '').slice(0, 160) }))
+      .map((entry: any) => ({ itemId: String(entry?.itemId ?? ''), reason: sanitizeAiDisplayText(entry?.reason ?? '', 160) }))
       .filter((entry) => allowed.has(entry.itemId) && entry.reason)
       .slice(0, 50)
     const selectionBytes = selection.reduce((sum, entry) => {
@@ -1046,21 +1055,21 @@ export class AiService extends Service implements AiLike {
     const suggestions = sanitizeSuggestionTasks(normalizeSuggestions(data?.suggestions), knownTaskIds)
     const ruleSuggestions = normalizeRuleSuggestions(data?.rules)
     // 模型漏写 summary 时给一个中性说明，避免结果区出现空白摘要（不冒充模型生成的内容）
-    const summaryText = String(data?.summary ?? '').trim().slice(0, 800)
+    const summaryText = sanitizeAiDisplayText(data?.summary ?? '', 800).trim()
     const summary = summaryText || (suggestions.length ? `模型未返回摘要，本次共生成 ${suggestions.length} 条清理建议。` : '模型未返回摘要。')
     const analysis: AiAnalysis = {
       model: config.model,
       createdAt: Date.now(),
       summary,
       observations: config.includeObservations && Array.isArray(data?.observations)
-        ? data.observations.slice(0, 5).map((item: unknown) => String(item).slice(0, 200))
+        ? data.observations.slice(0, 5).map((item: unknown) => sanitizeAiDisplayText(item, 200))
         : [],
       suggestions,
       selection,
       rootSuggestions,
       selectionSummary: { count: selection.length, bytes: selectionBytes },
       ruleSuggestions,
-      reasoning: parsed.reasoning ? parsed.reasoning.slice(0, REASONING_LIMIT) : undefined,
+      reasoning: parsed.reasoning ? sanitizeAiDisplayText(parsed.reasoning, REASONING_LIMIT) : undefined,
       usage: parsed.usage,
       latencyMs: result.latencyMs,
       shape: config.apiShape,
@@ -1467,7 +1476,7 @@ export const PLUGIN_TOOL = {
       description: { type: 'string', description: '一句话说明插件功能，会显示在插件页' },
       kind: {
         type: 'string',
-        enum: ['cleaner', 'widget', 'active', 'desktop'],
+        enum: ['cleaner', 'widget', 'active', 'desktop', 'integration'],
         description: '插件类型：cleaner 清理任务 / widget 声明式 UI 卡片 / active 后台生命周期',
       },
       code: {
@@ -1503,11 +1512,12 @@ export const PLUGIN_TOOL = {
 }
 
 export const PLUGIN_SYSTEM_PROMPT = [
-  '你是 Cordis 通用插件工程师。必须调用 emit_plugin 工具，输出 JSON 对象：{ "name": "kebab-case", "description": "一句话说明插件功能", "kind": "cleaner|widget|active|desktop", "manifest": {...v2 清单...}, "files": [{"path":"index.mjs","content":"完整 ESM 源码"}, ...], "dependencies": {"包名":"版本"}, "notes": "简要说明" }。',
+  'Cordis 工程架构：默认生成原生 Cordis v2 多文件插件包（index.mjs 入口 + 可选 lib/ 与 client/），不是独立 Node 脚本或旧式 worker。',
+  '你是 Cordis 通用插件工程师。必须调用 emit_plugin 工具，输出 JSON 对象：{ "name": "kebab-case", "description": "一句话说明插件功能", "kind": "cleaner|widget|active|desktop|integration", "manifest": {...v2 清单...}, "files": [{"path":"index.mjs","content":"完整 ESM 源码"}, ...], "dependencies": {"包名":"版本"}, "notes": "简要说明" }。',
   '【JSON 必须能被严格解析】输出必须是单个合法 JSON 对象：代码/HTML 字符串里的双引号写成 \\"，换行写成 \\n，不要输出裸换行、注释或 Markdown 围栏。JSON 解析失败会导致整次生成作废。',
   '【代码必须完整】files 里每个 content 都是可直接运行/安装的完整文件，禁止 TODO、省略号（...）、「此处省略」「同上」等占位内容；入口文件必须包含完整的 apply(ctx)，括号必须闭合。',
   '【示例骨架，只需结构正确，内容按需求填写】{"name":"demo-plugin","description":"清理演示缓存","kind":"cleaner","manifest":{"apiVersion":2,"engines":{"cordclean":"^0.6.0"},"kind":"cleaner","entry":"index.mjs","permissions":{"services":["cleaner","system"],"fsRoots":[],"network":false,"subprocess":false}},"files":[{"path":"index.mjs","content":"export const name = \'demo-plugin\'\\nexport const description = \'清理演示缓存\'\\nexport const kind = \'cleaner\'\\nexport const inject = [\'cleaner\', \'system\']\\nexport function apply(ctx) { ctx.cleaner.define({ id: \'demo-cache\', name: \'演示缓存\', category: \'apps\', risk: \'safe\', defaultSelected: false, targets: [], scan(scan) { /* 只 emit 候选，不要删除文件 */ } }) }"}],"dependencies":{},"notes":"演示"}',
-  '入口 code 是原生 Cordis ESM 模块（插件包可包含多个辅助模块）：export const name = "kebab-case"; export const description = "一句话"; export const kind = "cleaner|widget|active|desktop"; 按需 export const inject = ["ui"] / ["cleaner"] / ["window"]; export function apply(ctx) { ... }。不要使用 export default 普通对象，也不要使用 setup()。',
+  '入口 code 是原生 Cordis ESM 模块（插件包可包含多个辅助模块）：export const name = "kebab-case"; export const description = "一句话"; export const kind = "cleaner|widget|active|desktop|integration"; 按需 export const inject = ["ui"] / ["cleaner"] / ["window"]; export function apply(ctx) { ... }。不要使用 export default 普通对象，也不要使用 setup()。',
   'widget/active/desktop 必须提供至少一个 commands 项（例如“刷新数据”“运行自检”），并在 apply 中用 ctx.ui.command(name, rpcID, handler) 注册；插件页没有手动命令时用户无法触发插件功能。cleaner 可不提供命令。',
   '插件按需声明 inject：用 ctx.ui 必须 inject 包含 "ui"；注册清理任务必须 inject 包含 "cleaner"；桌面窗口/托盘必须 inject 包含 "window"；使用 ctx.settings/system/pathPolicy 也必须分别 inject。Cordis 在未声明 inject 时读取 ctx 属性会直接抛错，禁止用 if (ctx.cleaner) / if (ctx.system) 这种方式探测能力；只使用 inject 中声明的服务。',
   'cleaner 类型：在 apply 中 ctx.cleaner.define({ id, name, category, risk, defaultSelected:false, targets:[...], scan(scan){ ... } })。scan 只读取目录并 scan.emit({ path, kind:"file"|"folder", size })，不要删除/修改文件。',
@@ -1516,7 +1526,7 @@ export const PLUGIN_SYSTEM_PROMPT = [
   '也可以贡献 statusItems（状态栏）与 commands（插件页按钮）：statusItems 项使用 { id, label, resolve, tone }（label 是显示文字，不要用 title）；commands 项必须使用 { id, title, rpc }，title 是按钮文字，不要用 label。',
   '如确实需要自定义页面，可在 contributes.pages 中提供 mode:"iframe" 的自包含 HTML；页面内不能访问宿主 DOM，只能通过 postMessage 的 cordclean/plugin-page 协议请求 resolve 数据。',
   '【客户端页面 bridge 必须严格匹配】需要数据时只能使用：window.parent.postMessage({ type: "cordclean/plugin-page", method: "resolve", id: requestId, resolverId: "数据ID", params: {} }, "*")；监听 message，回包为 { type: "cordclean/plugin-page-result", id: requestId, ok: true, value } 或 { ok:false, error }。resolverId 必须与入口代码中 ctx.ui.resolve(name, "同一ID", fn) 完全一致。禁止使用 action/key/dataId/requestId/channel/source 等自定义字段（宿主不会识别）。只允许用 requestId 关联回包。',
-  '【原生 Cordis v2 多文件插件包】优先输出 manifest（v2 清单：apiVersion:2、engines.cordclean、kind、entry、permissions{services,fsRoots,network,subprocess}、client、dependencies）与 files 数组（[{path,content}]），而不是只给单文件 code；即使只有入口文件也建议输出 files:[{path:"index.mjs",content:code}]。path 用 / 分隔且必须在包内；manifest.entry 必须出现在 files 中；code 字段与入口文件内容保持一致。',
+  '【默认多文件 v2 插件包】优先输出 manifest（v2 清单：apiVersion:2、engines.cordclean、kind、entry、permissions{services,fsRoots,network,subprocess}、client、dependencies）与 files 数组（[{path,content}]），而不是只给单文件 code；即使只有入口文件也建议输出 files:[{path:"index.mjs",content:code}]。path 用 / 分隔且必须在包内；manifest.entry 必须出现在 files 中；code 字段与入口文件内容保持一致。',
   '【需要自定义 UI 时必须多文件】只要插件需要独立客户端页面（图表、表单、iframe 页面），必须输出 client/index.html（自包含 HTML，不引用外部资源）并在 manifest.client 写 { "mode":"page","entry":"client/index.html" }；页面通过上面的 cordclean/plugin-page bridge 取数据（type/method/resolverId 一字不差），不能访问宿主 DOM。不要用单文件 code 里拼接 HTML 代替 client/index.html。纯静态页面可以完全不使用 bridge。',
   '【强制】files 数组必填：至少包含入口文件 index.mjs（如 manifest.entry 指定其他文件名则必须包含该文件）；即使只有一个文件也必须用 files 输出。manifest 必须提供 apiVersion:2、engines.cordclean、kind、entry、permissions；需要页面时必须再放 client/index.html 并写 manifest.client {"mode":"page","entry":"client/index.html"}。禁止只输出单文件 code 而不给 files。',
   '【命令注册必须完全匹配】contributes.commands 里每一项的 id（不是 title、不是 rpc 字段）就是命令 ID；在 apply 中必须用 ctx.ui.command(name, "同一个 id", handler) 注册，第一个参数是插件 name，第二个参数必须与 contributes.commands[].id 一字不差。不要用命令的中文标题或 rpc 字段作为 ctx.ui.command 的第二个参数。示例：contributes.commands=[{id:"run-selfcheck",title:"运行自检"}]; apply 中 ctx.ui.command(name,"run-selfcheck",handler)。',
@@ -1545,15 +1555,6 @@ const RULE_HINT =
   '[{"name":"名称","category":"分类key","risk":"safe|caution|risky","target":{"type":"clear_dir","path":"%LOCALAPPDATA%/某软件/Cache"},"reason":"依据"}]；没有则输出 "rules": []。' +
   '只建议可重建的缓存，不得建议删除用户数据。'
 
-function normalizeRuleStringList(value: unknown, maxItems: number, maxLength: number): string[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const list = value
-    .map((entry) => String(entry).trim().slice(0, maxLength))
-    .filter(Boolean)
-    .slice(0, maxItems)
-  return list.length ? list : undefined
-}
-
 function positiveRuleNumber(value: unknown, max: number): number | undefined {
   const number = Number(value)
   if (!Number.isFinite(number) || number <= 0) return undefined
@@ -1572,31 +1573,25 @@ export function normalizeRuleSuggestions(input: unknown): AiRuleSuggestion[] {
     if (!target.path && !target.paths?.length && !target.base && !target.bases?.length) continue
     const rawRisk = (item as any).risk
     const risk: RiskLevel = rawRisk === 'safe' || rawRisk === 'caution' || rawRisk === 'risky' ? rawRisk : 'caution'
-    const paths = normalizeRuleStringList(target.paths, 20, 1024)
-    const bases = normalizeRuleStringList(target.bases, 20, 1024)
-    const names = normalizeRuleStringList(target.names, 100, 120)
-    const olderThanDays = positiveRuleNumber(target.olderThanDays, 36500)
-    const minSizeMb = positiveRuleNumber(target.minSizeMb, 1_048_576)
-    const maxDepth = positiveRuleNumber(target.maxDepth, 64)
     output.push({
-      name: String((item as any).name ?? 'AI 建议规则').slice(0, 60),
-      category: String((item as any).category ?? 'ai-custom').slice(0, 40),
-      categoryLabel: String((item as any).categoryLabel ?? (item as any).category ?? 'AI 建议').slice(0, 40),
+      name: sanitizeAiDisplayText((item as any).name ?? 'AI 建议规则', 60),
+      category: sanitizeAiDisplayText((item as any).category ?? 'ai-custom', 40),
+      categoryLabel: sanitizeAiDisplayText((item as any).categoryLabel ?? (item as any).category ?? 'AI 建议', 40),
       risk,
       target: {
         type: target.type,
         ...(target.path ? { path: String(target.path).slice(0, 1024) } : {}),
-        ...(paths ? { paths } : {}),
+        ...(Array.isArray(target.paths) ? { paths: target.paths.map(String).filter((value: string) => value.trim()).slice(0, 20) } : {}),
         ...(target.base ? { base: String(target.base).slice(0, 1024) } : {}),
-        ...(bases ? { bases } : {}),
+        ...(Array.isArray(target.bases) ? { bases: target.bases.map(String).filter((value: string) => value.trim()).slice(0, 20) } : {}),
         ...(target.pattern ? { pattern: String(target.pattern).slice(0, 256) } : {}),
-        ...(names ? { names } : {}),
+        ...(Array.isArray(target.names) ? { names: target.names.map(String).filter((value: string) => value.trim()).slice(0, 100) } : {}),
         ...(target.action === 'clear' || target.action === 'delete' ? { action: target.action } : {}),
-        ...(olderThanDays !== undefined ? { olderThanDays } : {}),
-        ...(minSizeMb !== undefined ? { minSizeMb } : {}),
-        ...(maxDepth !== undefined ? { maxDepth } : {}),
+        ...(positiveRuleNumber(target.olderThanDays, 36500) !== undefined ? { olderThanDays: positiveRuleNumber(target.olderThanDays, 36500) } : {}),
+        ...(positiveRuleNumber(target.minSizeMb, 1_048_576) !== undefined ? { minSizeMb: positiveRuleNumber(target.minSizeMb, 1_048_576) } : {}),
+        ...(positiveRuleNumber(target.maxDepth, 64) !== undefined ? { maxDepth: positiveRuleNumber(target.maxDepth, 64) } : {}),
       },
-      reason: String((item as any).reason ?? '').slice(0, 160),
+      reason: sanitizeAiDisplayText((item as any).reason ?? '', 160),
     })
   }
   return output

@@ -26,12 +26,14 @@ function gitCommit(): string {
   }
 }
 
-function countVitestCases(): number {
+function countVitestCases(configFile?: string): number {
   // 直接调用本地 vitest 入口 + 当前 node。Windows 上 `pnpm.cmd` 是批处理 shim，
   // execFileSync 无法直接启动（EINVAL），以前会静默回退到静态计数、导致口径悄悄漂移。
   const vitestEntry = path.join(root, 'node_modules', 'vitest', 'vitest.mjs')
   try {
-    const stdout = execFileSync(process.execPath, [vitestEntry, 'list', '--json'], {
+    const args = [vitestEntry, 'list', '--json']
+    if (configFile) args.push('--config', configFile)
+    const stdout = execFileSync(process.execPath, args, {
       cwd: root,
       encoding: 'utf8',
       maxBuffer: 32 * 1024 * 1024,
@@ -68,7 +70,9 @@ const apiMapBody = rpcSource.match(/export interface ApiMap \{([\s\S]*?)\n\}/)?.
 const rpcMethods = [...apiMapBody.matchAll(/^\s+'([^']+)':\s*\{/gm)].map((match) => match[1])
 
 const testFiles = readdirSync(path.join(root, 'tests')).filter((file) => file.endsWith('.test.ts')).length
-const testCases = countVitestCases()
+// 全量测试排除了会长时间同步占用 worker 的生成器测试；专项门禁用独立配置运行，
+// 事实表把两边用例数相加，避免 README/论文口径少算。
+const testCases = countVitestCases() + countVitestCases('vitest.generator.config.ts')
 
 const catalog = readJson('packages/plugins/rule-pack/rules/catalog.json') as { categories?: unknown }
 const extra = readJson('packages/plugins/rule-pack/rules/extra.json') as { categories?: unknown }

@@ -119,6 +119,16 @@ export function scheduledTaskFullName(ref: ScheduledTaskRef): string {
 }
 
 /**
+ * Windows 自身维护的计划任务不作为「启动优化项」暴露。
+ * 禁用这类任务可能破坏更新、安全防护、维护、恢复或设备管理流程；
+ * 这里按任务路径段精确匹配，避免把第三方任务中偶然包含 Microsoft/Windows 字样的名称误判。
+ */
+export function isProtectedScheduledTask(ref: ScheduledTaskRef): boolean {
+  const taskPath = normalizeTaskPath(ref.taskPath).toLowerCase()
+  return taskPath === '\\microsoft\\windows\\' || taskPath.startsWith('\\microsoft\\windows\\')
+}
+
+/**
  * 从清理项还原计划任务引用（兼容 meta 缺字段的旧扫描结果）：
  * 依次尝试 `meta.taskName + meta.taskPath`、`meta.taskFullName`，最后解析 `path: 'task:...'`。
  */
@@ -208,11 +218,13 @@ export async function disableScheduledTaskItem(
   cleanCtx: Pick<TaskCleanContext, 'dryRun' | 'env' | 'logger' | 'signal'>,
   runner: CommandRunner = defaultCommandRunner,
 ): Promise<CleanItemResult> {
-  // 预演模式：只统计，绝不调用 schtasks
-  if (cleanCtx.dryRun) return { itemId: item.id, path: item.path, ok: true, bytes: 0 }
   if (cleanCtx.signal?.aborted) return fail(item, '清理已取消')
   const ref = scheduledTaskRefFromItem(item)
   if (!ref) return fail(item, '无法解析计划任务名称')
+  // 执行阶段再次校验：不能依赖扫描阶段过滤，防止旧扫描结果/伪造 RPC 项绕过保护。
+  if (isProtectedScheduledTask(ref)) return fail(item, 'Windows 系统维护计划任务受保护，禁止通过启动项清理禁用')
+  // 预演模式：只统计，绝不调用 schtasks
+  if (cleanCtx.dryRun) return { itemId: item.id, path: item.path, ok: true, bytes: 0 }
   const change = await changeScheduledTaskState(runner, ref, 'disable')
   if (!change.ok) {
     cleanCtx.logger.warn(`禁用计划任务失败：${change.error ?? change.taskName}`)
@@ -491,11 +503,23 @@ async function collectRegistryValues(
   sources: RegistrySource[],
 ): Promise<Array<{ source: RegistrySource; values: RegistryValue[] }>> {
   const primaries = await mapLimit(sources, REG_CONCURRENCY, async (source) => {
-    const raw = await regQuery(source.keyPath)
-    return { source, values: parseRegistryText(raw) }
+    const result = await reg(['query', source.keyPath])
+    if (!result.ok) {
+      const detail = result.stderr.trim() || `reg.exe 查询失败（退出码 ${result.code}）`
+      const missing = /unable to find|cannot find|specified registry key|系统找不到指定的注册表项|找不到指定的注册表项/i.test(detail)
+      if (missing) scan.reportRoot(source.keyPath, 'unsupported', '注册表键不存在（本机未配置此来源）')
+      else {
+        scan.reportRoot(source.keyPath, 'inaccessible', detail)
+        scan.markIncomplete(`注册表来源无法读取：${detail}`, source.keyPath)
+        scan.addError({ path: source.keyPath, message: detail })
+      }
+      return { source, values: [], failed: !missing }
+    }
+    scan.reportRoot(source.keyPath, 'scanned')
+    return { source, values: parseRegistryText(result.stdout), failed: false }
   })
 
-  const needFallback = primaries.filter((item) => !item.values.length || hasGarbledText(item.values))
+  const needFallback = primaries.filter((item) => !item.failed && (!item.values.length || hasGarbledText(item.values)))
   if (!needFallback.length) return primaries
 
   const fallback = await mapLimit(needFallback, REG_CONCURRENCY, async (item) => {
@@ -505,7 +529,13 @@ async function collectRegistryValues(
   })
   const byKey = new Map(fallback.map((item) => [item.keyPath, item.values]))
   scan.logger.debug(`注册表读取兜底：${needFallback.map((item) => item.source.alias).join(', ')}`)
-  return primaries.map((item) => ({ source: item.source, values: byKey.get(item.source.keyPath) ?? item.values }))
+  return primaries.map((item) => {
+    const values = byKey.get(item.source.keyPath) ?? item.values
+    if (hasGarbledText(values)) {
+      scan.markIncomplete('注册表值经过 PowerShell 兜底后仍存在编码替换字符', item.source.keyPath)
+    }
+    return { source: item.source, values }
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -514,7 +544,13 @@ async function collectRegistryValues(
 
 /** 扫描注册表 Run / RunOnce 项 */
 async function scanRegistry(scan: TaskScanContext, includeHklm: boolean): Promise<void> {
-  const sources = registrySources().filter((source) => includeHklm || !source.machine)
+  const allSources = registrySources()
+  const sources = allSources.filter((source) => includeHklm || !source.machine)
+  if (!includeHklm) {
+    for (const source of allSources.filter((item) => item.machine)) {
+      scan.reportRoot(source.keyPath, 'excluded', '配置为仅扫描当前用户注册表（HKCU）')
+    }
+  }
   const groups = await collectRegistryValues(scan, sources)
   for (const { source, values } of groups) {
     scan.throwIfAborted()
@@ -530,19 +566,63 @@ async function scanRegistry(scan: TaskScanContext, includeHklm: boolean): Promis
 async function scanStartupFolders(scan: TaskScanContext, env: TaskEnv): Promise<void> {
   for (const folder of folderSources(env)) {
     scan.throwIfAborted()
-    if (!(await exists(folder.path))) continue
-    for await (const entry of walk(folder.path, {
-      maxDepth: 1,
-      signal: scan.signal,
-      onError: (target, error) => scan.addError({ path: target, message: errorMessage(error) }),
-    })) {
-      if (entry.isDirectory) continue
-      // desktop.ini 是资源管理器的显示配置文件，不是启动项
-      if (entry.name.toLowerCase() === 'desktop.ini') continue
-      // 启动文件夹位于内核的受保护根（AppData\Roaming / ProgramData）之内，
-      // 路径策略会把这些项标记为 protected，这里如实提示用户改用系统设置。
-      const allowed = scan.pathPolicy.check(entry.path).allowed
-      scan.emit(buildStartupFolderDraft(folder, entry, allowed))
+    let rootStat
+    try {
+      rootStat = await fs.lstat(folder.path)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        scan.reportRoot(folder.path, 'unsupported', '启动文件夹不存在')
+      } else {
+        scan.reportRoot(folder.path, 'inaccessible', errorMessage(error))
+        scan.markIncomplete(`启动文件夹无法访问：${errorMessage(error)}`, folder.path)
+        scan.addError({ path: folder.path, message: errorMessage(error), code })
+      }
+      continue
+    }
+    if (rootStat.isSymbolicLink()) {
+      scan.reportRoot(folder.path, 'excluded', '启动文件夹根为符号链接/重解析点，不跟随扫描')
+      scan.markExcluded(folder.path, '启动文件夹根为符号链接/重解析点，不跟随扫描')
+      continue
+    }
+    if (!rootStat.isDirectory()) {
+      scan.reportRoot(folder.path, 'unsupported', '启动文件夹目标不是目录')
+      continue
+    }
+    let incompleteReason: string | undefined
+    let completed = false
+    scan.reportRoot(folder.path, 'incomplete', '启动文件夹扫描进行中', 'progress')
+    try {
+      for await (const entry of walk(folder.path, {
+        maxDepth: 1,
+        signal: scan.signal,
+        onError: (target, error) => {
+          incompleteReason = `启动文件夹读取失败：${errorMessage(error)}`
+          scan.markIncomplete(incompleteReason, target)
+          scan.addError({ path: target, message: errorMessage(error) })
+        },
+        onSkip: (target, reason) => {
+          if (reason === 'link') scan.markExcluded(target, '符号链接/联接点不跟随扫描')
+          else {
+            incompleteReason = reason === 'max-depth' ? '启动文件夹扫描达到深度上限' : '启动文件夹扫描达到条目上限'
+            scan.markIncomplete(incompleteReason, target)
+          }
+        },
+      })) {
+        if (entry.isDirectory) continue
+        // desktop.ini 是资源管理器的显示配置文件，不是启动项
+        if (entry.name.toLowerCase() === 'desktop.ini') {
+          scan.markExcluded(entry.path, '资源管理器 desktop.ini 配置文件')
+          continue
+        }
+        // 启动文件夹位于内核的受保护根内：路径策略会把这些项标记为 protected。
+        const allowed = scan.pathPolicy.check(entry.path).allowed
+        scan.emit(buildStartupFolderDraft(folder, entry, allowed))
+      }
+      completed = !scan.signal.aborted
+      if (!completed) incompleteReason = '启动文件夹扫描已取消'
+    } finally {
+      scan.reportRoot(folder.path, completed && !incompleteReason ? 'scanned' : 'incomplete', incompleteReason)
     }
   }
 }
@@ -559,39 +639,69 @@ function scheduledStateName(state: unknown): string {
  * 清理动作是禁用而不是删除：清理项 meta 标记 action=disable / restorable=true。
  */
 async function scanScheduledTasks(scan: TaskScanContext): Promise<void> {
+  const scheduledRoot = 'task:scheduled'
+  scan.reportRoot(scheduledRoot, 'incomplete', '计划任务枚举进行中', 'progress')
   const result = await powershell(
     'Get-ScheduledTask | Where-Object {$_.State -ne "Disabled"} | Select-Object TaskName,TaskPath,State | ConvertTo-Json -Compress',
     { timeout: 60_000 },
   )
   if (!result.ok) {
-    scan.addError({ path: 'task:', message: `读取计划任务失败：${result.stderr.trim() || '未知错误'}` })
+    const message = `读取计划任务失败：${result.stderr.trim() || '未知错误'}`
+    scan.reportRoot(scheduledRoot, 'inaccessible', message)
+    scan.markIncomplete(message, scheduledRoot)
+    scan.addError({ path: scheduledRoot, message })
     return
   }
-  if (!result.stdout.trim()) return
+  if (!result.stdout.trim()) { scan.reportRoot(scheduledRoot, 'scanned'); return }
 
   let parsed: unknown
   try {
     parsed = JSON.parse(result.stdout)
   } catch (error) {
-    scan.addError({ path: 'task:', message: `解析计划任务列表失败：${errorMessage(error)}` })
+    const message = `解析计划任务列表失败：${errorMessage(error)}`
+    scan.reportRoot(scheduledRoot, 'incomplete', message)
+    scan.markIncomplete(message, scheduledRoot)
+    scan.addError({ path: scheduledRoot, message })
     return
   }
   // ConvertTo-Json 在只有一个任务时输出对象而不是数组
-  const list = Array.isArray(parsed) ? parsed : [parsed]
+  const list = parsed === null ? [] : Array.isArray(parsed) ? parsed : [parsed]
   let emitted = 0
+  let protectedSkipped = 0
+  let truncated = false
+  let malformedRecords = 0
   for (const raw of list) {
     scan.throwIfAborted()
-    const record = raw as Record<string, unknown>
+    const record = raw && typeof raw === 'object' ? raw as Record<string, unknown> : undefined
     const name = typeof record?.TaskName === 'string' ? record.TaskName.trim() : ''
-    if (!name) continue
-    if (emitted >= MAX_SCHEDULED_TASKS) {
-      scan.addError({ path: 'task:', message: `计划任务超过上限（${MAX_SCHEDULED_TASKS}），已截断` })
-      break
+    if (!name) {
+      malformedRecords++
+      continue
     }
     const rawPath = typeof record?.TaskPath === 'string' ? record.TaskPath : '\\'
     const taskPath = rawPath.endsWith('\\') ? rawPath : `${rawPath}\\`
+    if (isProtectedScheduledTask({ taskName: name, taskPath })) {
+      protectedSkipped++
+      continue
+    }
+    if (emitted >= MAX_SCHEDULED_TASKS) {
+      truncated = true
+      scan.addError({ path: scheduledRoot, message: `计划任务超过上限（${MAX_SCHEDULED_TASKS}），已截断` })
+      scan.markIncomplete(`计划任务超过上限（${MAX_SCHEDULED_TASKS}），结果已截断`, scheduledRoot)
+      break
+    }
     emitted++
     scan.emit(buildScheduledTaskDraft({ taskName: name, taskPath }, scheduledStateName(record?.State)))
+  }
+  if (malformedRecords) {
+    const reason = `${malformedRecords} 条计划任务记录缺少有效 TaskName，无法纳入结果`
+    scan.markIncomplete(reason, scheduledRoot)
+    scan.addError({ path: scheduledRoot, message: reason })
+  }
+  scan.reportRoot(scheduledRoot, truncated || malformedRecords ? 'incomplete' : 'scanned', truncated ? '计划任务达到枚举上限' : malformedRecords ? '计划任务记录格式异常' : undefined)
+  if (protectedSkipped) {
+    scan.markExcludedCount(protectedSkipped)
+    scan.logger.info(`已跳过 ${protectedSkipped} 个 Windows 系统维护计划任务（更新/安全/维护等），避免误禁用系统组件`)
   }
 }
 
@@ -720,8 +830,8 @@ export function createStartupPlugin(options: StartupPluginOptions = {}) {
   const runner = options.runner ?? defaultCommandRunner
   return defineCleanerPlugin<StartupConfig>({
     name: 'startup',
-    version: '1.1.0',
-    description: '注册表 Run/RunOnce 与启动文件夹中的自启动项（备份后删除）；计划任务改为禁用（可恢复，不删除任务）',
+    version: '1.2.0',
+    description: '注册表 Run/RunOnce 与启动文件夹中的自启动项（备份后删除）；计划任务仅暴露第三方/用户任务供禁用（可恢复）；Windows 系统维护任务自动保护',
     inject: ['cleaner', 'pathPolicy', 'system'],
     Config,
     setup(ctx, config) {
@@ -739,14 +849,14 @@ export function createStartupPlugin(options: StartupPluginOptions = {}) {
         ctx.cleaner.define({
           id: 'startup',
           name: '启动项',
-          description: '注册表 Run/RunOnce 与启动文件夹中的自启动项；计划任务的清理动作是禁用（可恢复）',
+          description: '注册表 Run/RunOnce 与启动文件夹中的自启动项；计划任务的清理动作是禁用（可恢复）；Windows 系统维护任务自动跳过',
           category: 'startup',
           risk: 'caution',
           icon: '🚀',
           defaultSelected: false,
           requiresAdmin: true,
           estimatedMs: 8000,
-          targets: [...registryTargets, ...folderTargets],
+          targets: [...registryTargets, ...folderTargets, ...(settings.includeScheduledTasks ? ['task:scheduled'] : [])],
           tips: [
             '注册表启动项删除前会自动导出 .reg 备份到数据目录 backups 文件夹，误删可从备份恢复',
             '计划任务的清理动作是「禁用」而不是删除：任务本体保留，可用 schtasks /Change /ENABLE 恢复',
@@ -755,6 +865,7 @@ export function createStartupPlugin(options: StartupPluginOptions = {}) {
           async scan(scan) {
             // 计划任务需要一次 PowerShell 调用（约 1-2 秒），与注册表/文件夹扫描并行执行
             const scheduled = settings.includeScheduledTasks ? scanScheduledTasks(scan) : undefined
+            if (!settings.includeScheduledTasks) scan.reportRoot('task:scheduled', 'excluded', '配置已关闭计划任务扫描')
             // ① 注册表 Run / RunOnce
             await scanRegistry(scan, settings.includeHklm)
             // ② 启动文件夹

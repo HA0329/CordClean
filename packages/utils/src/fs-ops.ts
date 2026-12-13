@@ -197,16 +197,29 @@ export async function deletePath(target: string, options: { recursive?: boolean;
   // 目录：先统计字节数，供「释放空间」统计使用
   const bytes = await measurePath(target)
   const retries = options.retries ?? 2
-  // 非递归删除只允许移除空目录；`fs.rm(..., { recursive: false })` 对目录会直接
-  // 报 ERR_FS_EISDIR（Node 语义是“递归删除才接受目录”），必须显式 rmdir。
-  if (!options.recursive) {
-    await fs.rmdir(toLongPath(target))
-    return { bytes, linkOnly: false }
+  // 非递归目录只允许删除空目录。Node 的 fs.rm(..., { recursive: false }) 对目录
+  // 会抛 EISDIR/ERR_FS_EISDIR，必须用 rmdir；否则 clear 后删除空目录永远失败。
+  if (options.recursive === false) {
+    let attempt = 0
+    while (true) {
+      try {
+        await fs.rmdir(toLongPath(target))
+        return { bytes, linkOnly: false }
+      } catch (error) {
+        attempt++
+        if ((errorCode(error) === 'EPERM' || errorCode(error) === 'EACCES') && attempt <= retries) {
+          await clearReadonly(target)
+          try { await fs.chmod(toLongPath(target), 0o777) } catch { /* 只读属性清理失败时由下一轮如实报错 */ }
+          continue
+        }
+        throw error
+      }
+    }
   }
   let attempt = 0
   while (true) {
     try {
-      await fs.rm(toLongPath(target), { recursive: options.recursive ?? true, force: false, maxRetries: 2 })
+      await fs.rm(toLongPath(target), { recursive: true, force: false, maxRetries: 2 })
       return { bytes, linkOnly: false }
     } catch (error) {
       attempt++

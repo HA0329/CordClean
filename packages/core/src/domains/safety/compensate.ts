@@ -10,10 +10,10 @@
  * 任何一步失败都返回结构化拒绝原因，由执行器与界面如实呈现（论文 5.3 / 表 5-2）。
  */
 import { randomUUID } from 'node:crypto'
-import { lstat, open, readdir, stat } from 'node:fs/promises'
+import { lstat, open, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { Service, type Context } from 'cordis'
-import type { CleanItem, CleanMode, FileOccupancyResult } from '@cordclean/shared'
+import type { CleanItem, CleanMode } from '@cordclean/shared'
 import { canonicalizePath, findLinkAncestor, normalizePath, powershell, queryRestartManagerFiles, toLongPath } from '@cordclean/utils'
 import type { PathPolicyLike } from '@cordclean/shared'
 
@@ -93,6 +93,9 @@ export interface CleanTicketChild {
   /** 文件系统对象身份提示；执行前同时比较，减少同路径替换风险。 */
   dev?: number
   ino?: number
+  /** Windows 原生文件身份（十进制字符串，避免 64 位 ID 经 JS number 精度损失）。 */
+  devId?: string
+  inoId?: string
 }
 
 export interface CleanTicketItem {
@@ -103,8 +106,13 @@ export interface CleanTicketItem {
   /** 文件系统身份提示；执行前与子项清单一起复核。 */
   dev?: number
   ino?: number
-  /** 签发时的 mtime：执行前复核同路径内容是否被替换 */
+  /** Windows 原生卷序列号与文件 ID；不经过 IEEE-754 number。 */
+  devId?: string
+  inoId?: string
+  /** 签发时的 mtime/ctime/mode：执行前复核同路径内容与对象状态是否变化 */
   mtimeMs: number
+  ctimeMs?: number
+  modeBits?: number
   /** clear = 清空目录内容、保留目录 */
   action: 'delete' | 'clear' | 'compact'
   /** 该项实际采用的删除方式（回收站不可用时逐项回落隔离区） */
@@ -216,7 +224,7 @@ export class CompensateService extends Service {
     // Restart Manager session；只查文件，不把目录注册为资源（目录注册可能拒绝访问）。
     // 查询失败/权限不足返回 unknown，必须保守跳过。
     const restartManagerChecks = process.platform === 'win32'
-      ? await queryRestartManagerFiles(request.items.filter((item) => item.kind === 'file').map((item) => item.path), { timeoutMs: 20_000, signal: request.signal })
+      ? await queryRestartManagerFiles(request.items.filter((item) => item.kind === 'file').map((item) => item.path), { timeoutMs: 60_000, signal: request.signal })
       : undefined
 
     for (const item of request.items) {
@@ -287,20 +295,10 @@ export class CompensateService extends Service {
         }
       }
 
-      // ④b 规则级 skipIfInUse：目标目录/缓存被运行中进程使用（可执行文件/命令行位于目标内）时跳过。
-      // 探测失败是 unknown，不是 busy；两者都跳过，但文案必须区分，不能把“探测不了”说成“正在使用”。
-      if (item.meta?.skipIfInUse === true) {
-        const usage = await processUsageOf(canonical)
-        if (usage !== 'free') {
-          reject(
-            item,
-            'in-use',
-            usage === 'unknown'
-              ? '无法确认目标是否被运行中的程序占用，已保守跳过（规则要求 skipIfInUse）'
-              : '目标正被运行中的程序使用，已跳过（规则要求 skipIfInUse）',
-          )
-          continue
-        }
+      // ④b 规则级 skipIfInUse：目标目录/缓存被运行中进程使用（可执行文件/命令行位于目标内）时跳过
+      if (item.meta?.skipIfInUse === true && (await isProcessUsing(canonical))) {
+        reject(item, 'in-use', '目标正被运行中的程序使用，已跳过（规则要求 skipIfInUse）')
+        continue
       }
 
       // ④ 条件：Restart Manager 句柄级检查优先；未知状态保守跳过。
@@ -325,12 +323,40 @@ export class CompensateService extends Service {
       // ⑤ 预览一致性：扫描后文件被改过/删掉，不按旧预览删除
       let currentSize = item.size
       let currentMtime = 0
+      let currentCtime = 0
+      let currentMode = 0
       let currentDev: number | undefined
       let currentIno: number | undefined
+      let currentDevId: string | undefined
+      let currentInoId: string | undefined
       try {
-        const info = await stat(canonical)
+        const info = await lstat(canonical)
+        if (process.platform === 'win32' && item.kind === 'file') {
+          const exact = await lstat(canonical, { bigint: true })
+          // Two stat calls must describe the same object/state; otherwise do not
+          // combine metadata from one observation with the file ID from another.
+          // `lstat(..., { bigint: true })` 返回整数毫秒，普通 Stats 的 mtimeMs 含小数；
+          // NTFS 的 100ns 精度会表现为 <1ms 的差异。这里只允许同一时间戳精度范围内的差异，
+          // 不能要求浮点值逐位相等，否则 Windows 上所有文件都会被误判为“混合快照”。
+          const mtimeDrift = Math.abs(Number(exact.mtimeMs) - info.mtimeMs)
+          if (Number(exact.dev) !== info.dev || Number(exact.ino) !== info.ino ||
+              Number(exact.size) !== info.size || mtimeDrift > 1) {
+            stats.changed++
+            reject(item, 'changed', '签发期间文件身份或元数据再次变化，拒绝混合快照')
+            continue
+          }
+          currentDevId = exact.dev.toString()
+          currentInoId = exact.ino.toString()
+        }
+        if (info.isSymbolicLink() || (item.kind === 'file' ? !info.isFile() : !info.isDirectory())) {
+          stats.changed++
+          reject(item, 'changed', '签发前复核：目标类型已变化或变成链接')
+          continue
+        }
         currentSize = info.size
         currentMtime = info.mtimeMs
+        currentCtime = info.ctimeMs
+        currentMode = info.mode
         currentDev = Number.isFinite(info.dev) ? info.dev : undefined
         currentIno = Number.isFinite(info.ino) ? info.ino : undefined
         // 目录的 stat.size 只是目录项大小（通常为 0），不能和聚合体积比较
@@ -364,9 +390,8 @@ export class CompensateService extends Service {
 
       const action: 'delete' | 'clear' | 'compact' = clear ? 'clear' : (item.meta as any)?.action === 'compact' ? 'compact' : 'delete'
       let children: CleanTicketChild[] | undefined
-      // 目录永久删除或 clear 都按签发时清单逐项授权；仅 Windows 执行器使用该清单，
-      // 且 clear 也必须带清单，否则 Windows 执行器会因 manifest 为空而静默跳过所有子项。
-      if (process.platform === 'win32' && item.kind === 'directory' && (mode === 'delete' || clear)) {
+      // 只有永久删除目录/clear 需要逐子项授权；回收站/隔离区仍保持整项可恢复移动语义。
+      if (item.kind === 'directory' && mode === 'delete') {
         const manifest = await buildDirectoryTicketChildren(canonical, request.signal)
         if (!manifest.children) {
           reject(item, 'changed', manifest.error ?? '无法建立完整子项授权')
@@ -381,7 +406,11 @@ export class CompensateService extends Service {
         size: currentSize,
         dev: currentDev,
         ino: currentIno,
+        ...(currentDevId ? { devId: currentDevId } : {}),
+        ...(currentInoId ? { inoId: currentInoId } : {}),
         mtimeMs: currentMtime,
+        ctimeMs: currentCtime,
+        modeBits: currentMode,
         action,
         mode,
         taskId: item.taskId,
@@ -451,38 +480,16 @@ export class CompensateService extends Service {
   private readonly consumed = new Map<string, number>()
 
   /**
-   * 取一次进程快照，供执行器在一轮清理中复用。
-   *
-   * 旧实现让 `recheck()` 对每个 `skipIfInUse` 项都强制刷新，等于每项启动一次
-   * `powershell.exe` 做 WMI 查询；几百项会把秒级清理拖成分钟级。执行器现在
-   * 在开始删除前取一次快照，并按 TTL 刷新，`recheck()` 只做纯匹配。
-   */
-  async snapshotProcesses(): Promise<RunningProcInfo[] | null> {
-    return runningProcesses(true)
-  }
-
-  /**
-   * 取一次文件句柄快照，供执行器在一轮清理中复用。
-   *
-   * Restart Manager 每次调用都会启动 PowerShell 并 `Add-Type` 编译 C#；
-   * 逐文件调用比旧 WMI 更重，必须按批取一次，再由 `recheck()` 纯查表。
-   */
-  async snapshotFileOccupancy(paths: readonly string[]): Promise<Map<string, FileOccupancyResult> | null> {
-    if (process.platform !== 'win32' || !paths.length) return null
-    return queryRestartManagerFiles(paths, { timeoutMs: 20_000 })
-  }
-
-  /**
    * 执行前的逐项复核（不信任令牌内容，论文 5.3 "令牌化入口"）。
-   * 检查：路径策略 + 清空链接 + 规则级占用（可复用执行器快照）+ 文件句柄占用 +
-   * 存在性 + 签发后的 size/mtime 一致性。只做便宜且必须的检查；真正的删除仍由执行器完成。
+   * 检查：路径策略 + 清空链接 + 存在性 + 签发后的 size/mtime 一致性。
+   * 只做便宜且必须的检查；真正的删除仍由执行器完成。
    */
   async recheck(
     item: CleanTicketItem,
-    processes?: RunningProcInfo[] | null,
-    fileOccupancy?: ReadonlyMap<string, FileOccupancyResult> | null,
+    /** 执行器预先批量查询的句柄状态；省略时退回逐项查询（兼容旧调用）。 */
+    restartManagerChecks?: Map<string, import('@cordclean/utils').RestartManagerResult>,
   ): Promise<CompensateRejection | undefined> {
-    if (process.platform === 'win32' && item.kind === 'directory' && (item.mode === 'delete' || item.action === 'clear') && !Array.isArray(item.children)) {
+    if (item.kind === 'directory' && item.mode === 'delete' && !Array.isArray(item.children)) {
       return { itemId: item.itemId, path: item.path, reason: 'changed', message: '执行前复核：目录票据缺少签发时的子项授权清单，拒绝执行' }
     }
     const policy: PathPolicyLike = this.ctx.pathPolicy
@@ -495,36 +502,19 @@ export class CompensateService extends Service {
     if (await isLinkPath(item.path)) {
       return { itemId: item.itemId, path: item.path, reason: 'protected', message: '执行前复核：目标已变成联接点/符号链接' }
     }
-    // 文件句柄级检查复用执行器快照；快照缺失/查询失败一律按 unknown 保守跳过。
-    // 这里绝不能再逐文件调用 queryRestartManagerFiles()——每次都会启动 PowerShell。
+    // 文件句柄级检查必须在执行前重新查询，缩小签发后新建句柄的竞态窗口。
+    // 执行器可以传入一次性批量查询结果，避免每个清理项都启动一次 PowerShell。
     if (item.kind === 'file' && process.platform === 'win32') {
-      const rm = fileOccupancy?.get(normalizeForMatch(item.path))
+      const rm = restartManagerChecks
+        ? restartManagerChecks.get(normalizeForMatch(item.path))
+        : (await queryRestartManagerFiles([item.path], { timeoutMs: 15_000 })).values().next().value
       if (!rm || rm.state !== 'clear') {
-        return {
-          itemId: item.itemId,
-          path: item.path,
-          reason: 'in-use',
-          message: rm?.state === 'busy'
-            ? '执行前复核：Restart Manager 检测到文件仍被占用'
-            : `执行前复核：无法确认文件句柄占用状态，已保守跳过${rm?.error ? `：${rm.error}` : ''}`,
-        }
+        return { itemId: item.itemId, path: item.path, reason: 'in-use', message: rm?.state === 'busy' ? '执行前复核：Restart Manager 检测到文件仍被占用' : `执行前复核：无法确认文件句柄占用状态，已保守跳过${rm?.error ? `：${rm.error}` : ''}` }
       }
     }
     // 规则级占用保护必须在签发和执行前各检查一次，缩小扫描/签发与删除之间的竞态窗口。
-    // 执行器传入本轮快照，避免逐项拉起 PowerShell；未传时退回 1.5s 缓存。
-    if (item.skipIfInUse) {
-      const usage = processes === undefined ? await processUsageOf(item.path) : matchProcessUsage(item.path, processes)
-      if (usage !== 'free') {
-        return {
-          itemId: item.itemId,
-          path: item.path,
-          reason: 'in-use',
-          message:
-            usage === 'unknown'
-              ? '执行前复核：无法确认目标是否被运行中的程序占用，已保守跳过（skipIfInUse）'
-              : '执行前复核：目标正被运行中的程序使用，已跳过（skipIfInUse）',
-        }
-      }
+    if (item.skipIfInUse && (await isProcessUsing(item.path, true))) {
+      return { itemId: item.itemId, path: item.path, reason: 'in-use', message: '执行前复核：目标正被运行中的程序使用，已跳过（skipIfInUse）' }
     }
     let info
     try {
@@ -549,6 +539,11 @@ export class CompensateService extends Service {
         }
       }
     }
+    if (item.modeBits !== undefined && info.mode !== item.modeBits) {
+      return { itemId: item.itemId, path: item.path, reason: 'changed', message: '执行前复核：文件类型或权限模式已变化' }
+    }
+    // 先报 mtime，再报 ctime：同一内容写入通常两者都会变化，用户更容易理解“修改时间”
+    // 这一直接原因；ctime 作为额外兜底仍保留。
     if (item.mtimeMs > 0 && Math.abs(info.mtimeMs - item.mtimeMs) > RECHECK_MTIME_TOLERANCE_MS) {
       return {
         itemId: item.itemId,
@@ -556,6 +551,9 @@ export class CompensateService extends Service {
         reason: 'changed',
         message: `执行前复核：修改时间已变化（签发 ${item.mtimeMs} → 现在 ${info.mtimeMs}）`,
       }
+    }
+    if (item.ctimeMs !== undefined && item.ctimeMs > 0 && Math.abs(info.ctimeMs - item.ctimeMs) > RECHECK_MTIME_TOLERANCE_MS) {
+      return { itemId: item.itemId, path: item.path, reason: 'changed', message: '执行前复核：状态变更时间已变化' }
     }
     return undefined
   }
@@ -571,10 +569,7 @@ export function parseRunningProcessesResult(result: { ok: boolean; stdout: strin
     const parsed: unknown = JSON.parse(result.stdout)
     const list = Array.isArray(parsed) ? parsed : [parsed]
     if (!list.length || list.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) return null
-    const items = list.map((entry: any) => ({
-      exe: typeof entry?.ExecutablePath === 'string' ? entry.ExecutablePath : '',
-      cmd: typeof entry?.CommandLine === 'string' ? entry.CommandLine : '',
-    }))
+    const items = list.map((entry: any) => ({ exe: String(entry?.ExecutablePath ?? ''), cmd: String(entry?.CommandLine ?? '') }))
     // JSON 对象结构合法但完全没有可用字段，属于探测结果不完整而非“无进程”。
     if (items.every((item) => !item.exe && !item.cmd)) return null
     return items
@@ -592,39 +587,28 @@ async function runningProcesses(forceRefresh = false): Promise<RunningProcInfo[]
     { timeout: 4000, maxBuffer: 8 * 1024 * 1024 },
   )
   const items = parseRunningProcessesResult(result)
-  // 以查询完成时间作为缓存起点：WMI 本身可能耗时数百毫秒，不能用发起时间。
-  processCache = { at: Date.now(), items }
+  processCache = { at: now, items }
   return items
 }
 
 function normalizeForMatch(value: string): string {
-  return value
-    .replace(/^\\\\\?\\UNC\\/i, '\\\\')
-    .replace(/^\\\\\?\\/i, '')
-    .replace(/\//g, '\\')
-    .toLowerCase()
-    .replace(/\\+$/, '')
+  return value.replace(/\//g, '\\').toLowerCase().replace(/\\+$/, '')
 }
 
-export type ProcessUsage = 'free' | 'busy' | 'unknown'
-
-/** 纯匹配：进程列表为 null 表示探测失败，必须返回 unknown，不能当成 free。 */
-export function matchProcessUsage(target: string, processes: RunningProcInfo[] | null): ProcessUsage {
+/** 是否有运行中进程的可执行文件或命令行位于目标路径内（目录/文件） */
+async function isProcessUsing(target: string, forceRefresh = false): Promise<boolean> {
   const needle = normalizeForMatch(target)
-  if (!needle) return 'free'
-  if (!processes) return 'unknown'
+  if (!needle) return false
+  const processes = await runningProcesses(forceRefresh)
+  // 进程探测不可用（PowerShell/WMI 失败、输出异常）时按“可能占用”处理：skipIfInUse 宁可漏清不可误删
+  if (!processes) return true
   for (const proc of processes) {
     const exe = normalizeForMatch(proc.exe)
-    if (exe && (exe === needle || exe.startsWith(needle + '\\'))) return 'busy'
+    if (exe && (exe === needle || exe.startsWith(needle + '\\'))) return true
     const cmd = normalizeForMatch(proc.cmd)
-    if (cmd && cmd.includes(needle)) return 'busy'
+    if (cmd && cmd.includes(needle)) return true
   }
-  return 'free'
-}
-
-/** 查询并匹配一次；forceRefresh 只应在“取快照”时使用，逐项复核不要强刷。 */
-async function processUsageOf(target: string, forceRefresh = false): Promise<ProcessUsage> {
-  return matchProcessUsage(target, await runningProcesses(forceRefresh))
+  return false
 }
 /** 路径本身是否为符号链接/联接点（不存在或权限不足时返回 false） */
 async function isLinkPath(target: string): Promise<boolean> {

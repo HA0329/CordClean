@@ -685,10 +685,39 @@ export class PluginManagerService extends Service implements PluginManagerLike {
                 },
               } : {}),
               async scan(scanCtx: any) {
-                const items = await proxyRef.scan(task.id)
-                for (const item of items) {
-                  const check = ctx.pathPolicy.check(String(item.path))
+                const result = await proxyRef.scanWithCoverage(task.id)
+                for (const error of result.errors) {
+                  if (error && typeof error.message === 'string') scanCtx.addError({ path: typeof error.path === 'string' ? error.path : `task:${task.id}`, message: error.message, ...(typeof error.code === 'string' ? { code: error.code } : {}) })
+                  else scanCtx.markIncomplete('外部插件返回了格式无效的错误记录')
+                }
+                if (result.errorCount > result.errors.length) scanCtx.addErrorCount(result.errorCount - result.errors.length)
+                const validRootStatuses = new Set(['scanned', 'inaccessible', 'excluded', 'unsupported', 'incomplete'])
+                for (const root of result.roots) {
+                  if (root && typeof root.path === 'string' && validRootStatuses.has(root.status)) scanCtx.reportRoot(root.path, root.status, root.reason)
+                  else scanCtx.markIncomplete('外部插件返回了格式无效的扫描根状态')
+                }
+                if (result.rootCount > result.roots.length) scanCtx.markIncomplete(`外部插件还有 ${result.rootCount - result.roots.length} 个扫描根未展示状态`)
+                for (const excluded of result.excludedSamples) {
+                  if (excluded && typeof excluded.path === 'string' && typeof excluded.reason === 'string') scanCtx.markExcluded(excluded.path, excluded.reason)
+                  else scanCtx.markIncomplete('外部插件返回了格式无效的排除记录')
+                }
+                if (result.excludedCount > result.excludedSamples.length) scanCtx.markExcludedCount(result.excludedCount - result.excludedSamples.length)
+                for (const incomplete of result.incompleteReasons) {
+                  if (incomplete && typeof incomplete.reason === 'string') scanCtx.markIncomplete(incomplete.reason, typeof incomplete.path === 'string' ? incomplete.path : undefined)
+                  else scanCtx.markIncomplete('外部插件返回了格式无效的覆盖缺口记录')
+                }
+                if (result.errorsTruncated) scanCtx.markIncomplete(`外部插件错误明细已截断（共 ${result.errorCount} 条错误）`)
+                if (result.itemOutputTruncated) scanCtx.markIncomplete('外部插件清理项达到 worker 输出上限')
+                if (result.files) scanCtx.count('file', result.bytes, result.files)
+                if (result.dirs) scanCtx.count('directory', 0, result.dirs)
+                for (const item of result.items) {
+                  const target = String(item.path ?? '')
+                  const check = target ? ctx.pathPolicy.check(target) : { allowed: false, reason: 'invalid-path' }
                   if (check.allowed) scanCtx.emit(item)
+                  else {
+                    scanCtx.addError({ path: target || `task:${task.id}`, message: '外部插件输出路径未通过宿主路径策略校验，结果已丢弃' })
+                    scanCtx.markIncomplete('外部插件输出路径未通过宿主路径策略校验', target || undefined)
+                  }
                 }
               },
             }),

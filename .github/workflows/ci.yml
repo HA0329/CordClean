@@ -26,6 +26,11 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Build Windows native filesystem addon for Node test runner
+        run: pnpm dlx node-gyp rebuild --directory packages/utils/native/windows-fs
+      - name: Verify native addon artifact
+        run: if (!(Test-Path packages/utils/native/windows-fs/build/Release/cordclean_windows_fs.node)) { throw "Native addon artifact missing" }
+        shell: pwsh
       # rpc.test.ts 的静态资源/SPA 回退用例需要 packages/ui/dist；先构建再收集/跑测试
       - name: Build UI
         run: pnpm build:ui
@@ -33,14 +38,28 @@ jobs:
         run: pnpm facts
       - name: Docs consistency
         run: pnpm docs:check
+      # 第48轮：生成物漂移必须让 CI 红；CI 只检查，绝不自动改写 SDK 产物。
+      - name: SDK generation drift check
+        run: pnpm sdk:check
+      - name: SDK infrastructure regression tests
+        run: pnpm test:sdk
       - name: Typecheck
         run: pnpm typecheck
       - name: Typecheck UI (vue-tsc)
         run: pnpm typecheck:ui
+      - name: Windows platform and safety integration gate
+        run: pnpm test:windows
       - name: Unit / integration tests
         run: |
           pnpm vitest run 2>&1 | Tee-Object -FilePath .test-output.log
           exit $LASTEXITCODE
+      - name: Rebuild native addon for Electron ABI
+        run: pnpm dlx node-gyp rebuild --directory packages/utils/native/windows-fs --target=38.8.6 --dist-url=https://electronjs.org/headers
+      - name: Build desktop main process and bundle native addon
+        run: pnpm build:desktop
+      - name: Verify bundled Electron native addon
+        run: if (!(Test-Path apps/desktop/dist/native/windows-fs/cordclean_windows_fs.node)) { throw "Electron native addon was not bundled" }
+        shell: pwsh
       # 失败时把具体失败用例打成 annotation，便于不用登录下载日志也能定位 CI 红点
       - name: Summarize failed tests
         if: failure()

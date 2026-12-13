@@ -142,6 +142,7 @@ async function findEmptyDirs(
     if (reportedErrors >= MAX_REPORTED_ERRORS) return
     reportedErrors++
     scan.addError({ path: target, message })
+    scan.markIncomplete(message, target)
   }
 
   /** 设置里的排除片段（如 `\node_modules\`），命中则不进入该目录 */
@@ -151,7 +152,9 @@ async function findEmptyDirs(
   const isExcluded = (target: string): boolean => {
     if (!excludeFragments.length) return false
     const value = target.replace(/\//g, '\\').toLowerCase() + '\\'
-    return excludeFragments.some((fragment) => value.includes(fragment))
+    const matched = excludeFragments.find((fragment) => value.includes(fragment))
+    if (matched) scan.markExcluded(target, `用户排除规则：${matched}`)
+    return Boolean(matched)
   }
 
   const ensureLevel = (depth: number): string[] => {
@@ -207,6 +210,7 @@ async function findEmptyDirs(
       for (const entry of item.result.entries) {
         // 链接/联接点：不进入、不上报，并让父目录保持「非空」以免误删
         if (entry.isSymbolicLink()) {
+          scan.markExcluded(path.join(node.path, entry.name), '符号链接/联接点不跟随扫描')
           node.hasContent = true
           continue
         }
@@ -217,6 +221,7 @@ async function findEmptyDirs(
         }
         const name = entry.name.toLowerCase()
         if (name.startsWith('.') || SKIP_DIR_NAMES.has(name)) {
+          scan.markExcluded(path.join(node.path, entry.name), name.startsWith('.') ? '隐藏目录' : '系统/用户目录保护规则')
           node.hasContent = true
           continue
         }
@@ -228,11 +233,13 @@ async function findEmptyDirs(
         // 白名单（AppData/Program Files/Windows/ProgramData/自身数据目录等）：不进入、不上报，
         // 并让父目录保持「非空」，避免把白名单目录连同父目录一起删掉
         if (isWhitelistedPath(childPath, options.whitelist)) {
+          scan.markExcluded(childPath, '应用/系统保护白名单')
           node.hasContent = true
           continue
         }
         if (node.depth + 1 > options.maxDepth) {
           // 超出深度限制：无法确认，按「有内容」处理（宁可不删）
+          scan.markIncomplete(`达到最大扫描深度 ${options.maxDepth}`, childPath)
           node.hasContent = true
           continue
         }
@@ -310,9 +317,11 @@ async function findEmptyDirs(
   }
 
   if (truncated) {
+    scan.markIncomplete(`空目录候选达到上限（${options.limit}）`)
     reportError(roots[0] ?? '', `空目录数量超过上限（${options.limit} 个），结果已截断`)
   }
   if (budgetExceeded) {
+    scan.markIncomplete(`目录数量达到扫描上限（${MAX_SCANNED_DIRS}）`)
     reportError(roots[0] ?? '', `目录数量超过扫描上限（${MAX_SCANNED_DIRS} 个），其余目录未扫描`)
   }
 
@@ -409,22 +418,27 @@ export default defineCleanerPlugin<EmptyDirsConfig>({
             scan.throwIfAborted()
             const reason = unsafeRootReason(root)
             if (reason) {
+              scan.reportRoot(root, 'unsupported', reason)
               scan.addError({ path: root, message: `已跳过扫描根（${reason}）` })
               continue
             }
             const stat = await safeLstat(root)
             if (!stat || !stat.isDirectory() || stat.isSymbolicLink()) {
+              scan.reportRoot(root, 'inaccessible', '根目录不存在、不是目录或是符号链接')
               scan.addError({ path: root, message: '扫描根不存在、不是目录或是符号链接，已跳过' })
               continue
             }
             roots.push(root)
+            scan.reportRoot(root, 'scanned')
           }
           if (!roots.length) {
+            scan.markIncomplete('没有任何可扫描的根目录')
             scan.logger.warn('没有可扫描的目录，可在设置中配置自定义扫描范围')
             return
           }
 
           const result = await findEmptyDirs(scan, roots, { maxDepth, limit, excludes, whitelist })
+          if (result.truncated) scan.markIncomplete('空目录扫描达到目录数量上限')
           for (const dir of result.dirs) {
             scan.emit({
               path: dir.path,

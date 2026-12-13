@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { filetimeToUnix, parseRecycleInfo } from '@cordclean/plugin-recycle'
-import { isJunkUninstall } from '@cordclean/plugin-registry'
+import { isJunkUninstall, isSupportedRegistryCleanupKey } from '@cordclean/plugin-registry'
 
 /** 构造一个标准的 Windows $I 缓冲区 */
 function buildInfoFile(options: { size: number; unixMs: number; name: string; version?: number }): Buffer {
@@ -103,5 +103,20 @@ describe('注册表垃圾卸载项判定（保守策略）', () => {
 
   it('值较多时一律保守跳过', () => {
     expect(isJunkUninstall(['a', 'b', 'c', 'd'])).toBe(false)
+  })
+})
+
+
+describe('注册表清理目标范围', () => {
+  it('允许受支持根目录下的直接子键', () => {
+    expect(isSupportedRegistryCleanupKey('HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ExampleApp')).toBe(true)
+    expect(isSupportedRegistryCleanupKey('HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\example.exe')).toBe(true)
+  })
+
+  it('拒绝根键本身、任意注册表位置和深层子路径', () => {
+    expect(isSupportedRegistryCleanupKey('HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall')).toBe(false)
+    expect(isSupportedRegistryCleanupKey('HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Example\\Nested')).toBe(false)
+    expect(isSupportedRegistryCleanupKey('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Example')).toBe(false)
+    expect(isSupportedRegistryCleanupKey('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\..')).toBe(false)
   })
 })

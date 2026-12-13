@@ -133,6 +133,8 @@ export interface RecycleAnalyzeContext {
   logger?: Pick<TaskLogger, 'debug'>
   /** 非致命错误回调（与 `TaskScanContext.addError` 同形） */
   addError?: (error: { path: string; message: string; code?: string }) => void
+  /** 明确登记链接等主动排除范围 */
+  markExcluded?: (path: string, reason: string) => void
 }
 
 /** 一条正常的 `$I`/`$R` 配对记录（上报给内核的 path 是 `$R`） */
@@ -225,7 +227,15 @@ async function measureDataSize(
     const measured = await folderSize(dataPath, {
       signal: ctx.signal,
       maxEntries: MAX_DIRECTORY_ENTRIES,
-      onError: (target, error) => ctx.logger?.debug('统计目录大小时跳过 %s：%s', target, errorMessage(error)),
+      onError: (target, error) => {
+        const message = `统计回收站数据目录时无法完整读取：${errorMessage(error)}`
+        ctx.logger?.debug('统计目录大小时跳过 %s：%s', target, errorMessage(error))
+        ctx.addError?.({ path: target, message, code: errorCode(error) })
+      },
+      onSkip: (target, reason) => {
+        if (reason === 'link') ctx.markExcluded?.(target, '回收站数据目录中的链接/重解析点不跟随统计')
+        else ctx.addError?.({ path: target, message: reason === 'max-depth' ? '回收站数据目录体积统计达到深度上限' : '回收站数据目录体积统计达到条目上限' })
+      },
     })
     return measured.bytes
   }

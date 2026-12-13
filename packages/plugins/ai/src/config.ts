@@ -103,7 +103,7 @@ const SchemaConfig = Schema.object({
   contextProviders: Schema.array(Schema.string()).default([]).description('启用的 AI 上下文采集器 id（空=默认集合）'),
   includeObservations: Schema.boolean().default(true).description('是否让模型附带其它观察'),
   asEvaluator: Schema.boolean().default(false).description('作为规则评估器：扫描时用 AI 决定每类规则的风险与是否默认勾选（默认关闭，走内置启发式）'),
-  systemPrompt: Schema.string().default('').description('自定义 system prompt（留空使用内置的清理专家提示词）'),
+  systemPrompt: Schema.string().default('').description('自定义补充提示词（追加到内置安全基线，不会替换安全规则）'),
   extraBody: Schema.dict(Schema.any()).default({}).description('追加到请求体的任意字段（深合并、优先级最高），例如 {"top_p":0.95,"tools":[]}'),
   extraHeaders: Schema.dict(Schema.string()).default({}).description('追加/覆盖请求头，例如 {"x-api-key":"..."}'),
 })

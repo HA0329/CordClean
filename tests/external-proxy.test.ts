@@ -40,6 +40,69 @@ describe('外部插件跨线程代理', () => {
     }
   })
 
+  it('scanWithCoverage 将 worker 内的错误、根目录与排除证据返回宿主', async () => {
+    const file = write('coverage.mjs', `
+export default {
+  name: 'coverage-plugin',
+  capabilities: { fsRoots: ['C:\\\\Temp'] },
+  setup(ctx) {
+    ctx.cleaner.define({
+      id: 'coverage-task', name: 'Coverage', category: 'system', risk: 'safe', targets: ['C:\\\\Temp'],
+      scan(scan) {
+        scan.reportRoot('C:\\\\Temp', 'scanned')
+        scan.markExcluded('C:\\\\Temp\\\\.git', '默认排除')
+        scan.markIncomplete('深度限制', 'C:\\\\Temp\\\\nested')
+        scan.addError({ path: 'C:\\\\Temp\\\\locked', message: '访问被拒绝', code: 'EPERM' })
+        scan.emit({ path: 'C:\\\\Temp\\\\a.tmp', kind: 'file', size: 3 })
+      },
+    })
+  },
+}
+`)
+    const { proxy } = await ExternalPluginProxy.create(file)
+    try {
+      const result = await proxy.scanWithCoverage('coverage-task')
+      expect(result.items).toHaveLength(1)
+      expect(result.rootCount).toBe(1)
+      // markIncomplete('深度限制', 'C:\\Temp\\nested') 位于已声明根内，按覆盖契约最终根状态为 incomplete；
+      // 之前的 reportRoot('scanned') 不能被后续缺口冲掉。
+      expect(result.roots[0]).toMatchObject({ status: 'incomplete' })
+      expect(result.excludedCount).toBe(1)
+      expect(result.incompleteReasons[0]).toMatchObject({ reason: '深度限制' })
+      expect(result.errorCount).toBe(1)
+      expect(result.errors[0]).toMatchObject({ code: 'EPERM' })
+      // 旧 API 仍只返回数组，避免破坏既有代理调用方。
+      expect(await proxy.scan('coverage-task')).toHaveLength(1)
+    } finally {
+      await proxy.dispose()
+    }
+  })
+
+  it('外部插件的最终覆盖缺口不能被后续 scanned 状态冲掉', async () => {
+    const file = write('coverage-monotonic.mjs', `
+export default {
+  name: 'coverage-monotonic-plugin',
+  capabilities: { fsRoots: ['C:\\\\Temp'] },
+  setup(ctx) {
+    ctx.cleaner.define({
+      id: 'coverage-monotonic-task', name: 'Coverage monotonic', category: 'system', risk: 'safe', targets: ['C:\\\\Temp'],
+      scan(scan) {
+        scan.reportRoot('C:\\\\Temp', 'incomplete', '权限拒绝')
+        scan.reportRoot('C:\\\\Temp', 'scanned')
+      },
+    })
+  },
+}
+`)
+    const { proxy } = await ExternalPluginProxy.create(file)
+    try {
+      const result = await proxy.scanWithCoverage('coverage-monotonic-task')
+      expect(result.roots[0]).toMatchObject({ status: 'incomplete', reason: '权限拒绝' })
+    } finally {
+      await proxy.dispose()
+    }
+  })
+
   it('setup 抛错时 create 直接失败，不影响主进程', async () => {
     const bad = write('bad.mjs', "export default { name: 'bad', async setup(){ throw new Error('bad setup') } }")
     await expect(ExternalPluginProxy.create(bad, { timeoutMs: 2000 })).rejects.toThrow(/bad setup/)

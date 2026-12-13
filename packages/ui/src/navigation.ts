@@ -66,7 +66,7 @@ export const NAV_AREAS: readonly NavArea[] = [
     icon: 'home',
     group: 'start',
     keywords: ['首页', 'home', 'dashboard', '状态', '磁盘', '内存'],
-    description: '系统状态、磁盘空间与最近清理概览',
+    description: '系统体检、分类扫描、磁盘空间与恢复入口',
   },
   {
     id: 'clean',

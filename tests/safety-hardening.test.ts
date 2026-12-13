@@ -201,7 +201,7 @@ describe('大目录与只读子项不再整目录跳过', () => {
     })
     expect(issued.ticket).toBeDefined()
     const outcome = await app.ctx.executor.execute(issued.ticket)
-    expect(outcome.failed, outcome.results[0]?.error).toBe(0)
+    expect(outcome.failed).toBe(0)
     expect(outcome.freedBytes).toBeGreaterThanOrEqual(5001)
     expect(existsSync(dir)).toBe(false)
   })
@@ -221,7 +221,7 @@ describe('大目录与只读子项不再整目录跳过', () => {
       items: [makeItem(dir, 0, { kind: 'directory' })],
     })
     const outcome = await app.ctx.executor.execute(issued.ticket)
-    expect(outcome.failed, outcome.results[0]?.error).toBe(0)
+    expect(outcome.failed).toBe(0)
     expect(existsSync(dir)).toBe(false)
   })
 })

@@ -1,0 +1,191 @@
+{
+  "total": 16,
+  "passed": 16,
+  "failed": [],
+  "results": [
+    {
+      "name": "应用启动/版本/隔离数据目录",
+      "ok": true,
+      "detail": {
+        "version": "0.6.15",
+        "elevated": false,
+        "shell": "web",
+        "dataDir": "D:\\桌面\\deepseek-harness\\candidate-round47\\data-real",
+        "bootMs": 349,
+        "node": "24.22.1"
+      }
+    },
+    {
+      "name": "任务/插件加载",
+      "ok": true,
+      "detail": {
+        "tasks": 38,
+        "plugins": 12,
+        "enabled": 8
+      }
+    },
+    {
+      "name": "规则任务数量",
+      "ok": true,
+      "detail": {
+        "ruleTasks": 31
+      }
+    },
+    {
+      "name": "非管理员 startup 扫描与覆盖证据",
+      "ok": true,
+      "detail": {
+        "items": 5,
+        "errors": 0,
+        "requiresAdmin": 5,
+        "declaredRoots": 9,
+        "scannedRoots": 8,
+        "elapsedMs": 4125,
+        "completeness": "partial"
+      }
+    },
+    {
+      "name": "全任务扫描/覆盖汇总",
+      "ok": true,
+      "detail": {
+        "items": 482,
+        "bytes": 6521964327,
+        "errors": 43,
+        "tasks": 38,
+        "declaredRoots": 325,
+        "scannedRoots": 84,
+        "inaccessibleRoots": 6,
+        "excludedRoots": 0,
+        "incompleteRoots": 23,
+        "completeness": "partial",
+        "errorCodes": [
+          "?",
+          "EPERM"
+        ],
+        "elapsedMs": 8892
+      }
+    },
+    {
+      "name": "scan/last 返回覆盖快照",
+      "ok": true,
+      "detail": {
+        "scanId": "smxltmwafuto1",
+        "items": 482,
+        "coverage": true,
+        "completeness": "partial"
+      }
+    },
+    {
+      "name": "fixture 被 rule:system_temp 命中",
+      "ok": true,
+      "detail": {
+        "fixture": "C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\cordclean-round47-rmtest-1797165002956.txt",
+        "scanItems": 400,
+        "errors": 1,
+        "coverage": true
+      }
+    },
+    {
+      "name": "真实清理→隔离区→恢复",
+      "ok": true,
+      "detail": {
+        "cleaned": 1,
+        "quarantined": 1,
+        "failed": 0,
+        "mode": "quarantine",
+        "quarantineRecord": true,
+        "itemAudit": 1
+      }
+    },
+    {
+      "name": "隔离区恢复与内容一致",
+      "ok": true,
+      "detail": {
+        "restored": 1,
+        "failed": [],
+        "exists": true
+      }
+    },
+    {
+      "name": "清理审计报告可读取",
+      "ok": true,
+      "detail": {
+        "audits": 2,
+        "sessionId": "cmxltn3emy2j6",
+        "cleaned": 1,
+        "mode": "quarantine",
+        "itemCount": 1,
+        "truncated": false
+      }
+    },
+    {
+      "name": "中断会话恢复列表可读取",
+      "ok": true,
+      "detail": {
+        "recoveryEntries": 0
+      }
+    },
+    {
+      "name": "撤销/恢复状态接口",
+      "ok": true,
+      "detail": {
+        "available": true,
+        "at": 1797165006581,
+        "quarantine": 1,
+        "recycle": 0,
+        "permanent": 0
+      }
+    },
+    {
+      "name": "清理会话记录",
+      "ok": true,
+      "detail": {
+        "sessions": 2,
+        "sessionStatus": "done"
+      }
+    },
+    {
+      "name": "清理历史记录",
+      "ok": true,
+      "detail": {
+        "history": 2,
+        "record": {
+          "sessionId": "cmxltn3emy2j6",
+          "startedAt": 1797165003262,
+          "elapsedMs": 3317,
+          "taskIds": [
+            "rule:system_temp"
+          ],
+          "freedBytes": 0,
+          "recycledBytes": 0,
+          "quarantinedBytes": 46,
+          "cleaned": 1,
+          "quarantined": 1,
+          "vanished": 0,
+          "skipped": 0,
+          "failed": 0,
+          "dryRun": false
+        }
+      }
+    },
+    {
+      "name": "隔离区统计",
+      "ok": true,
+      "detail": {
+        "count": 0,
+        "bytes": 0
+      }
+    },
+    {
+      "name": "设置默认边界",
+      "ok": true,
+      "detail": {
+        "concurrency": 4,
+        "includeRisky": false,
+        "includeDeep": false,
+        "mode": "recycle",
+        "quarantine": true
+      }
+    }
+  ]
+}
