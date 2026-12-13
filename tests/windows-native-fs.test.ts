@@ -73,6 +73,15 @@ describe('optional Windows native filesystem adapter', () => {
         volumeSerial: info.dev.toString(), fileId: info.ino.toString(),
       })
       expect(result?.status).toBe('open-failed')
+      // 独占句柄（FileShare.None）期间 Windows 会拒绝其它进程读取，Node 侧只会拿到 EBUSY。
+      // 因此先释放句柄再核对内容：要证明的是「打开失败时适配器没有删除文件」，而不是「占用期间可读」。
+      if (holder && holder.exitCode === null && holder.signalCode === null) {
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error('PowerShell exclusive-handle holder did not exit after termination')), 5000)
+          holder!.once('exit', () => { clearTimeout(timeout); resolve() })
+          holder!.kill()
+        })
+      }
       await expect(readFile(target, 'utf8')).resolves.toBe('exclusive-handle')
     } finally {
       if (holder && holder.exitCode === null && holder.signalCode === null) {
