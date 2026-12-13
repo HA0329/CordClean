@@ -1,0 +1,60 @@
+name: release-v071-sync-temp
+
+on:
+  push:
+    paths:
+      - '.github/workflows/release-v071-sync.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download prepared v0.7.1 tree
+        run: |
+          curl -fL --retry 3 --retry-delay 2 'https://aka.doubaocdn.com/s/sCg0VzionZ' -o /tmp/v071.zip
+          ls -lh /tmp/v071.zip
+
+      - name: Apply prepared files and commit
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+
+          text_suffixes = {
+              '.md', '.ts', '.tsx', '.json', '.vue', '.html', '.mjs', '.js',
+              '.cjs', '.css', '.yml', '.yaml', '.txt', '.bat', '.ps1', '.toml',
+          }
+          zf = zipfile.ZipFile('/tmp/v071.zip')
+          for name in zf.namelist():
+              if name.endswith('/'):
+                  continue
+              data = zf.read(name)
+              if pathlib.Path(name).suffix.lower() in text_suffixes:
+                  data = data.replace(b'\r\n', b'\n')
+              target = pathlib.Path(name)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(data)
+
+          wf = pathlib.Path('.github/workflows/release-v071-sync.yml')
+          if wf.exists():
+              wf.unlink()
+          print('applied', len(zf.namelist()), 'files')
+          PY
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'no changes to commit'
+            exit 0
+          fi
+          git commit -m 'release: CordClean v0.7.1（第49轮工程加固 + 文档全面对齐）'
+          git push origin HEAD:main
