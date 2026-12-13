@@ -368,7 +368,7 @@ CI 在 Windows runner 上依次执行 `sdk:check`、`test:sdk`，与 `docs:check
 
 ### 10.3 性能
 
-实测（2026-11-23 重跑，Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1，详见 [性能基准](docs/benchmark.md)）：
+实测（2026-11-23 重跑，代码版本 **v0.6.10**；v0.7.0 未重跑基准，下表沿用该快照。Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1，详见 [性能基准](docs/benchmark.md)）：
 
 | 指标 | 数值 |
 | --- | --- |

@@ -66,6 +66,7 @@ eason=changed）。dryRun 预览不消费票据。
 
 - 现状：2026-11-23 在 Windows 11（Ryzen 5 5600 / 12 线程 / Node 24.22.1）用 v0.6.10 重跑 `pnpm bench`，`docs/benchmark.md` 与 `docs/benchmark.json` 为同一次快照（6.5 ms / 167.6 ms / 25 786 文件·秒^-1 / 2 031 文件·秒^-1）。
 - 注意：性能数字随机器与磁盘状态波动，论文表 6-2 引用时写清本次快照的日期、CPU/内存/磁盘、Windows 版本与 commit。
+- **v0.7.0 说明**：2026-12-13 的 v0.7.0 发布未重跑 `pnpm bench`，`docs/benchmark.md` 仍是 v0.6.10 快照；引用时应写“v0.6.10 实测”，不要写成 0.7.0 实测。
 
 ### ✅ D6. 递归删除绕过受保护目录名（2026-11-23 已修）
 

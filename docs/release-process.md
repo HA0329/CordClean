@@ -14,11 +14,14 @@
 4. **文档同步**：README 版本/统计、架构/测试计划/论文大纲、导师简报、基准文档；
 5. **验证**：
    ```bash
-   npx tsc -p tsconfig.json --noEmit
-   npx vue-tsc -p tsconfig.ui.json --noEmit
+   pnpm typecheck
+   pnpm typecheck:ui
+   pnpm facts && pnpm docs:check
+   pnpm sdk:check && pnpm test:sdk      # 涉及公开契约/SDK 时必跑
    pnpm test
-   pnpm build
-   pnpm bench:logging   # 涉及日志/性能时
+   pnpm test:windows                    # Windows 平台集成（98 用例）
+   pnpm build && pnpm build:desktop
+   pnpm bench:logging                   # 涉及日志/性能时
    ```
 6. **发布包**：`node scripts/package-release.mjs --intro`，压缩为 `CordClean-vX.Y.Z.zip`；
 7. **提交**：提交信息包含版本与更新摘要；
@@ -26,10 +29,10 @@
    ```bash
    git tag -a vX.Y.Z -m "CordClean vX.Y.Z：本次更新摘要（详见 docs/release-notes-vX.Y.Z.md）"
    ```
-9. **推送**：`git push origin main`、`git push origin vX.Y.Z`；
+9. **推送**：`git push origin main`、`git push origin refs/tags/vX.Y.Z`；
 10. **GitHub Release**：以 tag 创建 Release，正文使用 `docs/release-notes-vX.Y.Z.md`；
 11. **清理旧版本**：删除本地旧版本发布目录与 zip，只保留最新版本（Git 历史与 tag 不删除）；
-12. **确认 CI**：GitHub Actions 通过后再宣布发布完成。
+12. **确认 CI**：GitHub Actions 通过后再宣布发布完成；当前门禁包含原生构建、`docs:check`、`sdk:check`、`test:sdk`、`test:windows`、全量 `test` 与 Electron 打包。
 
 ## 版本与分支
 
@@ -39,5 +42,5 @@
 
 ## 本仓库约定
 
-- `docs/release-notes-v0.6.0.md` ～ `release-notes-v0.6.3.md` 已按此流程补齐；
+- `docs/release-notes-v0.6.0.md` ～ `release-notes-v0.7.0.md` 已按此流程补齐；
 - 每次更新说明至少包含：**变更内容、验证结果、兼容/升级、已知限制**。

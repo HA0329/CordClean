@@ -543,6 +543,41 @@ catalog.json / 用户规则（数据）
 5. **未做插件市场**：目前插件为内置包，`PluginManifestEntry` 已预留 `source: 'external'` 字段，
    后续可通过扫描插件目录加载第三方包（需配合签名校验）。
 
+## 14. SDK 工程上下文生成（v0.7.0）
 
+### 14.1 为什么需要
 
+AI 工坊生成插件时，模型依赖的 SDK 说明如果靠手写，会随源码演进而漂移：模型可能调用已删除的 API、传错参数，或按旧契约生成与当前宿主不兼容的代码。第 48 轮把「模型看到的 SDK 知识」改为**源码的确定性投影**，并在生成前做一致性检查。
 
+### 14.2 流水线
+
+```
+scripts/sdk/whitelist.ts（显式登记 file + symbol + topic + risk + scopes）
+        │
+        ▼
+TypeChecker 提取（类型闭包 / 签名 / JSDoc / 源码哈希）
+        │  pnpm sdk:generate
+        ▼
+sdk/generated/{sdk.d.ts, schema.json, knowledge.json, baseline.json}
+        │  pnpm sdk:check（CI 只检查、不改写）
+        ▼
+基线差异（types/rpc/manifest/permissions/execution/knowledge 六域）
+        ▼
+五态检查（complete / partial / stale / conflict / insufficient）
+        ▼
+AI 工坊四个强制入口 → 人工审批 → 静态检查 → 宿主复核 → 安装
+```
+
+生成器是纯离线工具：只读源码与白名单，不启动应用、不探测运行时，产物排序与序列化确定；时间戳只写入不参与比较的 `meta.json`。JSDoc 换行会归一化，避免 Windows CRLF 检出导致哈希漂移。
+
+### 14.3 白名单与生成物
+
+TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。首批规模：10 个知识分块、10 个公开类型、82 个 RPC，TypeScript 5.9.3。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
+
+### 14.4 基线与五态
+
+基线覆盖六个域：类型、RPC、Manifest、权限、执行契约、知识索引；差异类型为新增、删除、签名变化、源码变化、知识过期。五态按优先级判定：`conflict` > `insufficient` > `stale` > `partial` > `complete`。`conflict` / `insufficient` / `stale` 一律禁止代码生成；cleaner 在非 `complete` 状态下禁止 `cleanup-execution`。
+
+### 14.5 闸门与边界
+
+工坊的计划生成、代码生成、批准计划回传、定点修复四个入口都不能绕过检查；不通过时返回结构化 issue（category/severity/message），而不是让模型重试。上下文通过**不等于**安全授权：权限清单、人工审批、静态检查与执行器复核仍然保留。SDK 知识只覆盖白名单内的静态契约，动态行为与原生调用仍依赖 `test:windows` 与实机验证。实现细节见 [第48轮实现](sdk-implementation-round48.md) 与 [验收记录](verification/round48-sdk-context-2026-12-13.md)。

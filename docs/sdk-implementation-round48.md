@@ -159,10 +159,10 @@ pnpm docs:check
 | --- | --- |
 | `pnpm sdk:check` | 通过：10 个知识分块 / 10 个公开类型 / 82 RPC / TypeScript 5.9.3 |
 | `pnpm test:sdk` | 通过：4 个文件 / 23 用例（含生成器 8 用例） |
-| `pnpm test` | 通过：125 个文件 / 1089 用例通过 / 5 平台跳过（生成器测试单独运行，合计 126 文件 / 1097 用例） |
+| `pnpm test` | 通过：全量 126 文件 / 1102 用例（Windows CI 实收；Linux 本地 1090，12 个 Windows 专属用例跳过）；生成器 4 文件 / 23 用例由 `test:sdk` 单独执行 |
 | `pnpm typecheck` / `pnpm typecheck:ui` | 通过 |
 | `pnpm build` | UI + Electron 主进程/preload 构建通过；原生 Addon 本机不可用 |
-| `pnpm docs:check` | 通过（12 插件 / 38 任务 / 82 RPC / 126 文件 / 1097 用例 / 395 规则） |
+| `pnpm docs:check` | 通过（12 插件 / 38 任务 / 82 RPC / 126 文件 / 1102 用例 / 395 规则） |
 | Electron E2E | 7 个页面正常；工程上下文检查在真实 Electron IPC 下返回 `complete`，无 JS 异常 |
 
 说明：生成器测试会同步构建整个 TypeScript Program，单独放入 `pnpm test:sdk`，避免全量并行套件占用 worker 的 RPC 事件循环；CI 两个门禁都会执行。`pnpm test` 仍包含基线/五态/工坊闸门等快速用例。
