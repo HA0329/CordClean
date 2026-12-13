@@ -1,0 +1,9 @@
+{
+  "status": {
+    "available": false,
+    "operation": "handle-verified-file-delete",
+    "error": "native-addon-unavailable"
+  },
+  "providerId": "windows-native",
+  "contractVersion": 1
+}

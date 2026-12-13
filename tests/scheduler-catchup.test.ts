@@ -41,7 +41,9 @@ afterAll(() => {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function waitFor(predicate: () => boolean, timeoutMs = 10_000, stepMs = 25): Promise<boolean> {
+// Windows Restart Manager 每次查询需启动 PowerShell + Add-Type；启动补跑还要等
+// 400ms 去抖和清理复核。6 秒在并行/冷启动机器上偏紧，给真实内核集成路径留足时间。
+async function waitFor(predicate: () => boolean, timeoutMs = 20_000, stepMs = 25): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (predicate()) return true
@@ -431,6 +433,7 @@ describe('启动补跑（真实内核）', () => {
         defaultSelected: true,
         targets: [dir],
         scan(scan) {
+          scan.reportRoot(dir, 'scanned')
           scan.emit({ path: file, kind: 'file', size: 2048 })
         },
       })
@@ -487,6 +490,7 @@ describe('启动补跑（真实内核）', () => {
         defaultSelected: true,
         targets: [dir],
         scan(scan) {
+          scan.reportRoot(dir, 'scanned')
           scan.emit({ path: safeFile, kind: 'file', size: 1024, risk: 'safe' })
           scan.emit({ path: riskyFile, kind: 'file', size: 512, risk: 'caution' })
         },
@@ -496,15 +500,12 @@ describe('启动补跑（真实内核）', () => {
       await app.ctx.plugins.updateConfig('scheduler', {
         plans: [{ id: planId, name: '补跑清理', enabled: true, daily: false, everyMinutes: 60, atHour: 3, atMinute: 0, taskIds: [taskId], mode: 'clean', authorizedHash: hash }],
       })
-      // updateConfig 会触发插件配置重建；重新登记测试清理根，确保补跑扫描不受执行顺序影响
-      app.ctx.pathPolicy.addRoot(dir)
 
       const events: any[] = []
       ;(app.ctx as any).on('scheduler/scan', (payload: any) => events.push(payload))
       await app.ctx.plugins.enable('scheduler')
 
-      const auto = await waitFor(() => events.some((event) => event.autoCleaned === true), 12_000)
-      expect(auto, JSON.stringify(events)).toBe(true)
+      expect(await waitFor(() => events.some((event) => event.autoCleaned === true))).toBe(true)
       const cleaned = events.find((event) => event.autoCleaned === true)
       expect(cleaned.cleaned).toBe(1)
       expect(cleaned.catchup).toBe(true)
@@ -541,6 +542,7 @@ describe('启动补跑（真实内核）', () => {
         defaultSelected: true,
         targets: [dir],
         scan(scan) {
+          scan.reportRoot(dir, 'scanned')
           scan.emit({ path: file, kind: 'file', size: 1024 })
         },
       })

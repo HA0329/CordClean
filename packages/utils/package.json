@@ -1,6 +1,6 @@
 {
   "name": "@cordclean/utils",
-  "version": "0.6.17",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -10,3 +10,4 @@
     "@cordclean/shared": "workspace:*"
   }
 }
+

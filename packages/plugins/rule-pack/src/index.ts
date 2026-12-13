@@ -12,7 +12,8 @@
  * 安全边界：每条规则的根目录会在 setup 阶段登记到路径策略（addRoot），
  * 未登记的路径内核一律拒绝；高风险分类默认不装载（settings.rules.includeRisky）。
  */
-import { realpathSync } from 'node:fs'
+import { realpathSync, promises as fs } from 'node:fs'
+import type { Stats } from 'node:fs'
 import path from 'node:path'
 import Schema from 'schemastery'
 import { defineCleanerPlugin } from '@cordclean/shared'
@@ -28,7 +29,8 @@ import type {
   TaskScanContext,
 } from '@cordclean/shared'
 import { SUPPORTED_RULE_TYPES } from '@cordclean/shared'
-import { exists, folderSize, mapLimit, normalizePath, pathKey, walk } from '@cordclean/utils'
+import { folderSize, mapLimit, normalizePath, pathKey, toLongPath, walk } from '@cordclean/utils'
+import type { WalkOptions } from '@cordclean/utils'
 import catalogJson from '../rules/catalog.json' with { type: 'json' }
 import extraJson from '../rules/extra.json' with { type: 'json' }
 
@@ -107,6 +109,91 @@ function walkErrorHandler(scan: TaskScanContext): (targetPath: string, error: un
     }
     scan.addError({ path: targetPath, message })
   }
+}
+
+/**
+ * 检查规则扫描根。只有 ENOENT/ENOTDIR 才能证明可选根不存在；
+ * 权限/IO 错误不得被 exists() 的 false 结果误报为 unsupported。
+ * 根目录本身是链接或非目录时不进入遍历器，避免 walk() 从根路径跟随链接。
+ */
+async function checkRuleScanRoot(root: string, scan: TaskScanContext): Promise<boolean> {
+  let stat: Stats
+  try {
+    stat = await fs.lstat(toLongPath(root))
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    const message = `无法检查规则扫描根：${String(error)}`
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      scan.reportRoot(root, 'unsupported', '规则扫描根在当前环境不存在')
+    } else {
+      scan.reportRoot(root, 'inaccessible', message)
+      scan.markIncomplete(message, root)
+      scan.addError({ path: root, message, code })
+    }
+    return false
+  }
+  if (stat.isSymbolicLink()) {
+    scan.reportRoot(root, 'excluded', '规则扫描根为符号链接/重解析点，不跟随扫描')
+    scan.markExcluded(root, '规则扫描根为符号链接/重解析点，不跟随扫描')
+    return false
+  }
+  if (!stat.isDirectory()) {
+    scan.reportRoot(root, 'unsupported', '规则扫描目标不是目录')
+    return false
+  }
+  return true
+}
+
+/** 将遍历器内部的跳过/失败转成统一覆盖证据；未知或受保护路径也不能伪装成完整扫描。 */
+async function* walkWithCoverage(root: string, scan: TaskScanContext, options: WalkOptions = {}) {
+  if (!(await checkRuleScanRoot(root, scan))) return
+  let completed = false
+  let incompleteReason: string | undefined
+  scan.reportRoot(root, 'incomplete', '规则扫描进行中', 'progress')
+  try {
+    for await (const entry of walk(root, {
+      ...options,
+      shouldEnter: (dir, depth) => {
+        const should = options.shouldEnter?.(dir, depth) ?? true
+        if (!should) scan.markExcluded(dir, '规则目录过滤条件')
+        return should
+      },
+      onError: (target, error) => {
+        incompleteReason = `目录/文件读取失败：${String(error)}`
+        scan.markIncomplete(incompleteReason, target)
+        options.onError?.(target, error)
+      },
+      onSkip: (target, reason) => {
+        if (reason === 'link') scan.markExcluded(target, '符号链接/联接点不跟随扫描')
+        else {
+          incompleteReason = reason === 'max-depth' ? '达到最大扫描深度' : '达到遍历条目上限'
+          scan.markIncomplete(incompleteReason, target)
+        }
+        options.onSkip?.(target, reason)
+      },
+    })) yield entry
+    completed = !scan.signal.aborted
+    if (!completed) incompleteReason = '扫描已取消或中断'
+  } finally {
+    scan.reportRoot(root, completed && !incompleteReason ? 'scanned' : 'incomplete', incompleteReason ?? (completed ? undefined : '规则扫描未正常完成'))
+  }
+}
+
+async function folderSizeWithCoverage(target: string, scan: TaskScanContext, maxEntries: number) {
+  const result = await folderSize(target, {
+    maxEntries,
+    signal: scan.signal,
+    onError: (failedPath, error) => {
+      scan.markIncomplete(`目录体积统计失败：${String(error)}`, failedPath)
+      scan.addError({ path: failedPath, message: String(error) })
+    },
+    onSkip: (skippedPath, reason) => {
+      if (reason === 'link') scan.markExcluded(skippedPath, '目录体积统计不跟随符号链接/联接点')
+      else scan.markIncomplete(reason === 'max-depth' ? '目录体积统计达到深度上限' : '目录体积统计达到条目上限', skippedPath)
+    },
+  })
+  if (result.truncated) scan.markIncomplete(`目录体积统计达到条目上限（${maxEntries}）`, target)
+  return result
 }
 export function expandTemplate(template: string, env: TaskEnv): string {
   let value = template.trim()
@@ -221,8 +308,13 @@ async function scanRule(
   const target = rule.target
   const env = scan.env
   const drafts: DraftWithRule[] = []
+  const roots = ruleRoots(rule, env)
+  if (!roots.length) {
+    scan.markIncomplete(`规则「${rule.id}」没有可展开的扫描根目录，可能存在未解析的环境变量或空路径`)
+    return drafts
+  }
   const push = (draft: CleanItemDraft) => {
-    if (drafts.length >= options.maxItems) return
+    if (drafts.length >= options.maxItems) { scan.markIncomplete(`单条规则候选达到上限（${options.maxItems}），后续命中未上报`); return }
     // 把规则级 skipIfInUse 透传到清理项 meta，供补偿链在删除前做进程占用检查
     const next = target.skipIfInUse
       ? { ...draft, meta: { ...(draft.meta ?? {}), skipIfInUse: true } }
@@ -231,16 +323,19 @@ async function scanRule(
   }
 
   if (target.type === 'clear_dir' || target.type === 'delete_dir') {
-    for (const root of ruleRoots(rule, env)) {
+    for (const root of roots) {
       scan.throwIfAborted()
-      if (!(await exists(root))) continue
+      if (!(await checkRuleScanRoot(root, scan))) continue
       const action = target.type === 'delete_dir' ? 'delete' : target.action ?? 'clear'
-      if (action === 'report') continue
+      if (action === 'report') { scan.reportRoot(root, 'excluded', '该规则仅用于报告，不生成清理项'); continue }
       if (action === 'delete') {
         push({ path: root, kind: 'directory', size: 0, meta: { ruleId: rule.id, action: 'delete' } })
+        scan.reportRoot(root, 'scanned')
         continue
       }
-      const size = await folderSize(root, { maxEntries: options.maxEntriesPerDir, signal: scan.signal })
+      const size = await folderSizeWithCoverage(root, scan, options.maxEntriesPerDir)
+      if (size.truncated) scan.markIncomplete(`目录体积统计达到条目上限（${options.maxEntriesPerDir}）`, root)
+      scan.reportRoot(root, size.truncated || size.errors > 0 ? 'incomplete' : 'scanned', size.truncated ? '目录体积统计达到上限' : size.errors ? '目录体积统计存在读取错误' : undefined)
       if (!size.bytes) continue
       if (!passesConditions(0, size.bytes, target)) continue
       // 整体清空用户临时目录可能影响正在运行的程序：安全但不进入默认推荐，
@@ -251,7 +346,7 @@ async function scanRule(
       if (isWholeTempRoot) {
         // P3：用户临时目录不再作为一个整体项，而是逐条（顶层）上报，便于用户按文件/目录判断。
         // 所有条目默认不勾选（临时文件可能正被程序占用），但仍可手动选择。
-        for await (const entry of walk(root, {
+        for await (const entry of walkWithCoverage(root, scan, {
           signal: scan.signal,
           maxDepth: 1,
           maxEntries: Math.max(1, options.maxItems),
@@ -260,9 +355,12 @@ async function scanRule(
           const entryKey = pathKey(entry.path)
           if (entryKey === pathKey(root)) continue
           // 不要把 CordClean 自己的数据目录当作临时项上报（便携/测试场景可能位于 TEMP 下）
-          if (entryKey.startsWith(pathKey(env.dataDir) + '\\')) continue
+          if (entryKey.startsWith(pathKey(env.dataDir) + '\\')) {
+            scan.markExcluded(entry.path, 'CordClean 自身数据目录保护')
+            continue
+          }
           const entrySize = entry.isDirectory
-            ? (await folderSize(entry.path, { maxEntries: options.maxEntriesPerDir, signal: scan.signal })).bytes
+            ? (await folderSizeWithCoverage(entry.path, scan, options.maxEntriesPerDir)).bytes
             : entry.size
           push({
             path: entry.path,
@@ -290,11 +388,14 @@ async function scanRule(
     const patternSegments = (target.pattern ?? '*').split(/[\\/]+/).filter(Boolean)
     const wantDirectory = target.type === 'glob_dirs'
     const action = target.action ?? (wantDirectory ? 'delete' : 'clear')
-    if (action === 'report') return drafts
-    for (const root of ruleRoots(rule, env)) {
+    if (action === 'report') {
+      for (const root of roots) scan.reportRoot(root, 'excluded', '该规则仅用于报告，不生成清理项')
+      return drafts
+    }
+    for (const root of roots) {
       scan.throwIfAborted()
-      if (!(await exists(root))) continue
-      for await (const entry of walk(root, {
+      if (!(await checkRuleScanRoot(root, scan))) continue
+      for await (const entry of walkWithCoverage(root, scan, {
         signal: scan.signal,
         maxDepth: patternSegments.length,
         onError: walkErrorHandler(scan),
@@ -305,11 +406,12 @@ async function scanRule(
         const segments = relative.split(/[\\/]+/)
         if (!matchSegments(patternSegments, segments)) continue
         if (!passesConditions(entry.mtimeMs, entry.size, target)) continue
+        const size = wantDirectory ? (await folderSizeWithCoverage(entry.path, scan, options.maxEntriesPerDir)).bytes : entry.size
         push({
           path: entry.path,
           kind: wantDirectory ? 'directory' : 'file',
           mtimeMs: entry.mtimeMs,
-          size: wantDirectory ? (await folderSize(entry.path, { maxEntries: options.maxEntriesPerDir, signal: scan.signal })).bytes : entry.size,
+          size,
           meta: { ruleId: rule.id, action: wantDirectory ? (action === 'clear' ? 'clear' : 'delete') : 'delete' },
         })
       }
@@ -320,10 +422,10 @@ async function scanRule(
   if (target.type === 'compact_db') {
     // 数据库压缩：只匹配文件，按 base + pattern（如 */History）定位
     const patternSegments = (target.pattern ?? '*').split(/[\\/]+/).filter(Boolean)
-    for (const root of ruleRoots(rule, env)) {
+    for (const root of roots) {
       scan.throwIfAborted()
-      if (!(await exists(root))) continue
-      for await (const entry of walk(root, {
+      if (!(await checkRuleScanRoot(root, scan))) continue
+      for await (const entry of walkWithCoverage(root, scan, {
         signal: scan.signal,
         maxDepth: patternSegments.length,
         onError: walkErrorHandler(scan),
@@ -346,10 +448,10 @@ async function scanRule(
   if (target.type === 'files_by_rule') {
     const patternSegments = target.pattern ? target.pattern.split(/[\\/]+/).filter(Boolean) : []
     const maxDepth = Math.max(1, patternSegments.length || 1)
-    for (const root of ruleRoots(rule, env)) {
+    for (const root of roots) {
       scan.throwIfAborted()
-      if (!(await exists(root))) continue
-      for await (const entry of walk(root, {
+      if (!(await checkRuleScanRoot(root, scan))) continue
+      for await (const entry of walkWithCoverage(root, scan, {
         signal: scan.signal,
         maxDepth,
         onError: walkErrorHandler(scan),
@@ -368,11 +470,14 @@ async function scanRule(
 
   if (target.type === 'find_dirs') {
     const names = new Set((target.names ?? []).map((name) => name.toLowerCase()))
-    if (!names.size) return drafts
-    for (const root of ruleRoots(rule, env)) {
+    if (!names.size) {
+      scan.markIncomplete(`规则「${rule.id}」未配置目录名称，无法执行目录匹配`)
+      return drafts
+    }
+    for (const root of roots) {
       scan.throwIfAborted()
-      if (!(await exists(root))) continue
-      for await (const entry of walk(root, {
+      if (!(await checkRuleScanRoot(root, scan))) continue
+      for await (const entry of walkWithCoverage(root, scan, {
         signal: scan.signal,
         maxDepth: target.maxDepth ?? 8,
         shouldEnter: (dir) => !isExcluded(dir, target),
@@ -381,7 +486,8 @@ async function scanRule(
         if (!entry.isDirectory) continue
         if (!names.has(path.basename(entry.path).toLowerCase())) continue
         if (!passesConditions(entry.mtimeMs, 0, target)) continue
-        const size = (await folderSize(entry.path, { maxEntries: options.maxEntriesPerDir, signal: scan.signal })).bytes
+        const folder = await folderSizeWithCoverage(entry.path, scan, options.maxEntriesPerDir)
+        const size = folder.bytes
         push({ path: entry.path, kind: 'directory', size, meta: { ruleId: rule.id, action: 'delete' } })
       }
     }
@@ -526,6 +632,7 @@ export default defineCleanerPlugin<RulePackConfig>({
           })
         })
         const output = perRule.flat()
+        if (output.length > config.maxItemsPerCategory) scan.markIncomplete(`规则分类候选达到上限（${config.maxItemsPerCategory}），另有 ${output.length - config.maxItemsPerCategory} 项未上报`)
         return output.slice(0, config.maxItemsPerCategory)
       }
     }

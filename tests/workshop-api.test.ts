@@ -32,14 +32,16 @@ const DEP_CODE = NO_DEPS_CODE.replace('workshop-e2e', 'workshop-dep').replace(
   "setup(ctx) {\n    const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)\n    if (!isNumber(1)) throw new Error('demo')",
 )
 
-async function makeHandlers(name: string, version = 'test') {
+async function makeHandlers(name: string, version?: string) {
   const dataDir = path.join(tempRoot, name)
   mkdirSync(dataDir, { recursive: true })
   const app = await createApp({ dataDir, logger: false, manifest: [] as any })
   const handlers = createHandlers({
     ctx: app.ctx,
     dataDir,
-    version,
+    // 必须与内核 APP_VERSION 一致；否则清单校验会按旧版本规范化 engines，
+    // 安装事务又按当前版本比较，造成测试夹具随版本号升级而虚假失败。
+    version: version ?? app.version,
     bootMs: 0,
     shell: {
       electron: false,
@@ -108,7 +110,7 @@ describe('插件工坊安装 API 与残留清理', () => {
   })
 
   it('v2 包重复安装失败不残留 .staging，且重启后仍为空', async () => {
-    const { app, dataDir, handlers } = await makeHandlers('staging-clean', '0.6.15')
+    const { app, dataDir, handlers } = await makeHandlers('staging-clean')
     const code = `export const name = 'stage-demo'
 export const inject = ['cleaner']
 export function apply(ctx) {

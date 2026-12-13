@@ -189,12 +189,29 @@ export async function cleanRecycleItems(items: CleanItem[], cleanCtx: TaskCleanC
         continue
       }
 
-      // 以下是 $R 数据文件（正常配对项或孤立数据项）
+      // 以下是 $R 数据文件（正常配对项或孤立数据项）。扫描与执行之间，
+      // $I/$R 可能被系统或其它进程补齐/替换；必须在删除前重新确认配对状态。
+      const pairedInfo = await safeLstat(entry.pairPath)
+      if (orphan === 'data' && pairedInfo) {
+        results.push(failResult(item, '配对的 $I 元数据已出现，为避免删除新形成的正常回收站项目，已跳过孤立 $R 清理'))
+        continue
+      }
+      if (orphan !== 'data' && (!pairedInfo || !pairedInfo.isFile() || pairedInfo.isSymbolicLink?.())) {
+        results.push(failResult(item, '扫描时存在的 $I 配对元数据已消失或类型异常，请重新扫描后再清理'))
+        continue
+      }
+
       const stat = await safeLstat(entry.path)
       if (!stat) {
-        // 数据文件已不存在（例如上次清理被打断）：顺手清掉配对 $I，按 0 字节计
-        await unlinkQuietly(entry.pairPath, cleanCtx)
+        // 数据文件已不存在（例如上次清理被打断）：只有确认配对元数据仍是普通文件时才尝试清理。
+        if (pairedInfo && pairedInfo.isFile() && !pairedInfo.isSymbolicLink?.()) {
+          await unlinkQuietly(entry.pairPath, cleanCtx)
+        }
         results.push({ itemId: item.id, path: item.path, ok: true, bytes: 0 })
+        continue
+      }
+      if (stat.isSymbolicLink?.() || (!stat.isFile() && !stat.isDirectory())) {
+        results.push(failResult(item, '$R 数据目标不是普通文件或目录（可能是符号链接/特殊文件），已跳过'))
         continue
       }
       if (!cleanCtx.deleteInternal) throw new Error('内核未提供统一删除入口')
@@ -227,7 +244,7 @@ export async function cleanRecycleItems(items: CleanItem[], cleanCtx: TaskCleanC
 
 export default defineCleanerPlugin<RecycleConfig>({
   name: 'recycle',
-  version: '1.1.0',
+  version: '1.2.0',
   description: '解析各磁盘回收站（$Recycle.Bin）中的 $I/$R 文件对，还原原始路径后清理，并检测孤立残留',
   inject: ['cleaner', 'pathPolicy', 'system'],
   Config,
@@ -287,24 +304,82 @@ export default defineCleanerPlugin<RecycleConfig>({
 
           for (const { drive, bin } of bins()) {
             scan.throwIfAborted()
-            if (!(await exists(bin))) continue
+            let binStat
+            try {
+              binStat = await fs.lstat(toLongPath(bin))
+            } catch (error) {
+              const code = errorCode(error)
+              if (code === 'ENOENT' || code === 'ENOTDIR') {
+                scan.reportRoot(bin, 'unsupported', '该磁盘没有可枚举的回收站目录')
+              } else {
+                const message = `无法检查回收站目录：${errorMessage(error)}`
+                scan.reportRoot(bin, 'inaccessible', message)
+                scan.markIncomplete(message, bin)
+                scan.addError({ path: bin, message, code })
+              }
+              continue
+            }
+            if (binStat.isSymbolicLink()) {
+              scan.reportRoot(bin, 'excluded', '回收站根为符号链接/重解析点，不跟随扫描')
+              scan.markExcluded(bin, '回收站根为符号链接/重解析点，不跟随扫描')
+              continue
+            }
+            if (!binStat.isDirectory()) {
+              scan.reportRoot(bin, 'unsupported', '回收站根目标不是目录')
+              continue
+            }
+            let rootIncomplete = false
+            scan.reportRoot(bin, 'incomplete', '回收站卷扫描进行中', 'progress')
 
             let children: Dirent[]
             try {
               children = await fs.readdir(toLongPath(bin), { withFileTypes: true })
             } catch (error) {
-              scan.addError({ path: bin, message: `无法读取回收站目录：${errorMessage(error)}`, code: errorCode(error) })
+              const message = `无法读取回收站目录：${errorMessage(error)}`
+              scan.reportRoot(bin, 'inaccessible', message)
+              scan.markIncomplete(message, bin)
+              scan.addError({ path: bin, message, code: errorCode(error) })
               continue
             }
             scannedDrives.push(drive)
 
+            if (!config.includeOtherUsers && !sid) {
+              rootIncomplete = true
+              const message = '无法解析当前用户 SID，不能安全区分当前用户与其他用户的回收站目录；本卷 SID 子目录未扫描'
+              scan.markIncomplete(message, bin)
+              for (const child of children) {
+                if (child.isDirectory() && !child.isSymbolicLink() && isSidDirectoryName(child.name)) scan.markExcluded(`${bin}\\${child.name}`, '当前用户 SID 无法确认，保守跳过')
+              }
+              scan.reportRoot(bin, 'incomplete', message)
+              continue
+            }
+
             for (const child of children) {
               scan.throwIfAborted()
               // 只处理 SID 子目录；回收站根目录下的 desktop.ini 等文件直接忽略
-              if (!child.isDirectory() || child.isSymbolicLink() || !isSidDirectoryName(child.name)) continue
-              if (!config.includeOtherUsers && sid && child.name.toUpperCase() !== sid) continue
+              if (!child.isDirectory() || child.isSymbolicLink() || !isSidDirectoryName(child.name)) {
+                scan.markExcluded(`${bin}\\${child.name}`, child.isSymbolicLink() ? '回收站根目录中的符号链接不跟随扫描' : '回收站根目录下非 SID 项未纳入扫描')
+                continue
+              }
+              if (!config.includeOtherUsers && sid && child.name.toUpperCase() !== sid) {
+                scan.markExcluded(`${bin}\\${child.name}`, '默认仅扫描当前用户回收站')
+                continue
+              }
 
               const sidDir = `${bin}\\${child.name}`
+              try {
+                const sidStat = await fs.lstat(toLongPath(sidDir))
+                if (!sidStat.isDirectory() || sidStat.isSymbolicLink()) {
+                  scan.markExcluded(sidDir, 'SID 目录不是普通目录或属于重解析点，不跟随扫描')
+                  continue
+                }
+              } catch (error) {
+                const message = `无法验证回收站 SID 目录：${errorMessage(error)}`
+                rootIncomplete = true
+                scan.markIncomplete(message, sidDir)
+                scan.addError({ path: sidDir, message, code: errorCode(error) })
+                continue
+              }
               let names: string[]
               try {
                 names = await fs.readdir(toLongPath(sidDir))
@@ -312,14 +387,22 @@ export default defineCleanerPlugin<RecycleConfig>({
                 const code = errorCode(error)
                 // 别人的回收站默认只有管理员可读：非管理员时静默跳过，避免给用户刷错误
                 if (config.includeOtherUsers || (code !== 'EPERM' && code !== 'EACCES')) {
-                  scan.addError({ path: sidDir, message: `无法读取回收站目录：${errorMessage(error)}`, code })
+                  const message = `无法读取回收站目录：${errorMessage(error)}`
+                  rootIncomplete = true
+                  scan.markIncomplete(message, sidDir)
+                  scan.addError({ path: sidDir, message, code })
+                } else {
+                  scan.markExcluded(sidDir, '其他用户回收站默认不纳入扫描；当前权限无法读取')
                 }
                 continue
               }
 
               const remaining = MAX_ITEMS - emitted
               if (remaining <= 0) {
+                rootIncomplete = true
+                scan.markIncomplete(`回收站清理项达到上限（${MAX_ITEMS}），后续卷未继续扫描`, bin)
                 notifyTruncated(bin)
+                scan.reportRoot(bin, 'incomplete', '回收站项目达到上限，扫描已截断')
                 finish()
                 return
               }
@@ -328,10 +411,15 @@ export default defineCleanerPlugin<RecycleConfig>({
               const result = await analyzeRecycleSidDirectory(sidDir, drive, child.name, names, {
                 signal: scan.signal,
                 logger: scan.logger,
-                addError: (error) => scan.addError(error),
+                addError: (error) => {
+                  scan.markIncomplete(error.message, error.path)
+                  scan.addError(error)
+                },
+                markExcluded: (target, reason) => scan.markExcluded(target, reason),
                 limit: remaining,
               })
               if (result.ignored > 0) {
+                scan.markExcludedCount(result.ignored)
                 scan.logger.debug('%s 中忽略 %d 个非 $I/$R 文件（如 desktop.ini）', sidDir, result.ignored)
               }
               if (result.pairs.length || result.orphanInfos.length || result.orphanDatas.length) {
@@ -362,11 +450,15 @@ export default defineCleanerPlugin<RecycleConfig>({
               }
 
               if (result.truncated) {
+                rootIncomplete = true
+                scan.markIncomplete(`回收站 SID 目录解析达到项目上限（${MAX_ITEMS}）`, bin)
                 notifyTruncated(bin)
+                scan.reportRoot(bin, 'incomplete', '回收站项目达到上限，扫描已截断')
                 finish()
                 return
               }
             }
+            scan.reportRoot(bin, rootIncomplete ? 'incomplete' : 'scanned', rootIncomplete ? '本卷存在无法读取的 SID 目录' : undefined)
           }
           finish()
         },

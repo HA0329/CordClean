@@ -9,10 +9,11 @@
  *    避免触碰真实用户目录）。
  */
 import { rmSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp, type App } from '@cordclean/core'
-import shortcutsPlugin, { classifyShortcut } from '../packages/plugins/shortcuts/src/index.ts'
+import shortcutsPlugin, { classifyShortcut, scanShortcutDirs } from '../packages/plugins/shortcuts/src/index.ts'
 import { parseLnkTarget } from '../packages/plugins/shortcuts/src/lnk.ts'
 import { createSandbox, manifestOf } from './helpers.ts'
 
@@ -338,3 +339,28 @@ describe('插件装载', () => {
     })
   })
 })
+
+describe('快捷方式扫描覆盖证据', () => {
+  it('不存在的可选根被明确报告为 unsupported，而不是从扫描范围中消失', async () => {
+    const missingRoot = path.join(os.tmpdir(), `cordclean-shortcuts-missing-${process.pid}-${Date.now()}`)
+    const roots: Array<{ path: string; status: string; reason?: string }> = []
+    const sink = {
+      emit: () => undefined,
+      addError: () => undefined,
+      throwIfAborted: () => undefined,
+      reportRoot: (target: string, status: 'scanned' | 'inaccessible' | 'excluded' | 'unsupported' | 'incomplete', reason?: string) => {
+        roots.push({ path: target, status, reason })
+      },
+      markExcluded: () => undefined,
+      markIncomplete: () => undefined,
+    }
+    await scanShortcutDirs(sink, {
+      dirs: [missingRoot],
+      includeStartup: false,
+      env: { get: () => undefined },
+    })
+    expect(roots).toHaveLength(1)
+    expect(roots[0]).toMatchObject({ path: missingRoot, status: 'unsupported' })
+  })
+})
+

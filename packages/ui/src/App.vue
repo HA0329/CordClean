@@ -316,11 +316,65 @@ async function quitCordClean() {
 }
 
 .center-box {
-  height: 60vh;
+  min-height: 60vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 14px;
+}
+
+
+@media (max-width: 1100px) {
+  .topbar { padding-inline: 16px; }
+  .topbar-left, .topbar-right { gap: 6px; }
+  .content { padding: 18px 18px 32px; }
+}
+
+@media (max-width: 820px) {
+  .topbar {
+    height: auto;
+    min-height: 56px;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .topbar-left { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+  .topbar-right { margin-left: auto; flex-wrap: wrap; }
+  .content { padding: 16px 14px 28px; }
+  .runtime-pill { max-width: 100%; }
+}
+
+@media (max-width: 560px) {
+  .topbar { padding: 9px 10px; }
+  .content { padding: 12px 10px 24px; }
+  .topbar-right .cc-faint { font-size: 10px; }
+  .cleaning-back { padding: 5px 8px; }
+}
+
+</style>
+
+
+<style scoped>
+/* 第十三轮：运行时状态栏在中等窗口下分层换行，避免挤压主操作区 */
+@media (max-width: 1100px) {
+  .topbar {
+    height: auto;
+    min-height: 56px;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-block: 9px;
+  }
+  .topbar-left { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+  .topbar-right { margin-left: auto; flex-wrap: wrap; }
+  .runtime-pill { max-width: min(100%, 260px); overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 560px) {
+  .topbar-left { gap: 5px; }
+  .topbar-right { width: 100%; justify-content: flex-end; }
+  .topbar-right .cc-faint { max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 </style>

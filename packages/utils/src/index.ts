@@ -19,3 +19,4 @@ export * from './hash.ts'
 export * from './log-file.ts'
 
 export * from './restart-manager.ts'
+export * from './windows-native-fs.ts'

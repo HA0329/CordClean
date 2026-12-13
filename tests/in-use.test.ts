@@ -87,7 +87,7 @@ describe('删除保护：目录预检与只读子项', () => {
       for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 100)); if (!processAlive(child.pid!)) break }
       await new Promise((r) => setTimeout(r, 1800))
       const second = await app.ctx.cleaner.clean({ items: report.items })
-      expect(second.cleaned, JSON.stringify(second.failures)).toBe(1)
+      expect(second.cleaned).toBe(1)
       expect(existsSync(dir)).toBe(false)
     } finally {
       try { child.kill() } catch {}
@@ -124,7 +124,7 @@ describe('删除保护：目录预检与只读子项', () => {
       const report = await app.ctx.cleaner.scan({ taskIds: ['locked-task'] })
       expect(report.items).toHaveLength(1)
       const cleaned = await app.ctx.cleaner.clean({ items: report.items })
-      expect(cleaned.cleaned, JSON.stringify(cleaned.failures)).toBe(1)
+      expect(cleaned.cleaned).toBe(1)
       expect(cleaned.failed).toBe(0)
       expect(existsSync(dir)).toBe(false)
     } finally {

@@ -5,17 +5,32 @@
  * 不重启服务，也不改变任何系统状态。任何 API/权限/解析错误均返回 unknown，
  * 调用方必须按“可能占用”保守处理。
  */
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import nodePath from 'node:path'
 import { powershell } from './proc.ts'
-import type { FileOccupancyProcess, FileOccupancyResult } from '@cordclean/shared'
 
 export type RestartManagerState = 'busy' | 'clear' | 'unknown'
-export interface RestartManagerProcess extends FileOccupancyProcess {}
-export interface RestartManagerResult extends FileOccupancyResult {}
+export interface RestartManagerProcess {
+  pid: number
+  appName: string
+  serviceName?: string
+  restartable: boolean
+}
+export interface RestartManagerResult {
+  path: string
+  state: RestartManagerState
+  processes: RestartManagerProcess[]
+  error?: string
+}
 
-const MAX_BATCH = 64
+// 每次 PowerShell 调用都会重新 Add-Type 编译 C# 包装器，固定开销远大于单个文件查询。
+// 早期的做法把路径 base64 嵌入 -Command；长路径/大目录会让命令行过长，
+// 在 AMSI 扫描时触发 AccessViolationException。现在路径写入临时 JSON 文件，
+// -Command 只保留固定脚本，因此不会随待查询文件数量增长。
 const SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
-$paths = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__PATHS_B64__')) | ConvertFrom-Json
+$paths = [IO.File]::ReadAllText('__PATHS_FILE__') | ConvertFrom-Json
 $source = @'
 using System;
 using System.Collections.Generic;
@@ -125,25 +140,40 @@ export async function queryRestartManagerFiles(paths: readonly string[], options
     for (const path of unique) all.set(normalizePath(path), { path, state: 'unknown', processes: [], error: 'Restart Manager 仅支持 Windows' })
     return all
   }
-  for (let offset = 0; offset < unique.length; offset += MAX_BATCH) {
-    const batch = unique.slice(offset, offset + MAX_BATCH)
+  if (!unique.length) return all
+  // 路径放临时文件，PowerShell 命令本身保持固定长度；一次 Add-Type 查询所有文件。
+  const pathsFile = nodePath.join(os.tmpdir(), `cordclean-rm-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.json`)
+  try {
+    await fs.writeFile(pathsFile, JSON.stringify(unique), 'utf8')
+    const script = SCRIPT.replace('__PATHS_FILE__', pathsFile.replace(/'/g, "''"))
+    let response = await powershell(script, {
+      timeout: options.timeoutMs ?? 120_000,
+      maxBuffer: 16 * 1024 * 1024,
+      signal: options.signal,
+    })
+    // PowerShell/AMSI 在系统高负载下偶发启动失败；只读查询可以安全重试一次，
+    // 不能让一次瞬时失败把整批文件都标成 unknown 而阻断清理。
+    if (!response.ok && !options.signal?.aborted) {
+      response = await powershell(script, {
+        timeout: options.timeoutMs ?? 120_000,
+        maxBuffer: 16 * 1024 * 1024,
+        signal: options.signal,
+      })
+    }
     if (options.signal?.aborted) {
-      for (const path of unique.slice(offset)) all.set(normalizePath(path), { path, state: 'unknown', processes: [], error: 'Restart Manager 查询已取消' })
-      break
+      for (const path of unique) all.set(normalizePath(path), { path, state: 'unknown', processes: [], error: 'Restart Manager 查询已取消' })
+    } else if (!response.ok) {
+      for (const path of unique) all.set(normalizePath(path), { path, state: 'unknown', processes: [], error: response.stderr || 'PowerShell 调用失败' })
+    } else {
+      const parsed = parseRestartManagerResults(response.stdout, unique)
+      for (const [key, value] of parsed) all.set(key, value)
     }
-    const encoded = Buffer.from(JSON.stringify(batch), 'utf8').toString('base64')
-    const script = SCRIPT.replace('__PATHS_B64__', encoded)
-    const response = await powershell(script, { timeout: options.timeoutMs ?? 15_000, maxBuffer: 4 * 1024 * 1024, signal: options.signal })
-    if (options.signal?.aborted) {
-      for (const path of unique.slice(offset)) all.set(normalizePath(path), { path, state: 'unknown', processes: [], error: 'Restart Manager 查询已取消' })
-      break
+  } catch (error) {
+    for (const path of unique) {
+      all.set(normalizePath(path), { path, state: 'unknown', processes: [], error: error instanceof Error ? error.message : String(error) })
     }
-    if (!response.ok) {
-      for (const path of unique.slice(offset)) all.set(normalizePath(path), { path, state: 'unknown', processes: [], error: response.stderr || 'PowerShell 调用失败' })
-      break
-    }
-    const parsed = parseRestartManagerResults(response.stdout, batch)
-    for (const [key, value] of parsed) all.set(key, value)
+  } finally {
+    await fs.rm(pathsFile, { force: true }).catch(() => {})
   }
   return all
 }

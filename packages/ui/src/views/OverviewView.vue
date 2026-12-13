@@ -14,6 +14,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { formatBytes, formatDuration, formatTime } from '@cordclean/shared'
 import PluginOverviewCards from '../components/PluginOverviewCards.vue'
+import HealthWorkflowCenter from '../components/HealthWorkflowCenter.vue'
 import { openDataDir, refreshAppInfo, refreshSystem, refreshSystemLive, startScan, state } from '../api/store.ts'
 import SectionIcon from '../components/SectionIcon.vue'
 import {
@@ -223,7 +224,7 @@ onUnmounted(() => {
   <div class="cc-page">
     <div class="cc-page-title">
       <div>
-        <h1>概览</h1>
+        <h1>系统体检</h1>
         <p>基于 Cordis 插件框架构建，清理能力以插件形式动态装载；所有数据来自本机真实采样。</p>
       </div>
       <div class="cc-actions">
@@ -322,6 +323,8 @@ onUnmounted(() => {
           </div>
         </div>
       </div>
+
+      <HealthWorkflowCenter />
 
       <PluginOverviewCards />
 
@@ -658,5 +661,19 @@ onUnmounted(() => {
   .sk {
     animation: none;
   }
+}
+</style>
+
+
+<style scoped>
+/* 概览统计和磁盘信息在紧凑窗口下提高可读性 */
+.disk-head, .disk-foot { min-width: 0; flex-wrap: wrap; }
+.disk-head > *, .disk-foot > * { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .info-grid { grid-template-columns: minmax(0, 1fr); }
+  .info-row { align-items: flex-start; }
+  .info-row b, .info-row .link { max-width: 68%; }
+  .overview-empty { align-items: flex-start; }
+  .overview-empty .cc-actions { width: 100%; }
 }
 </style>

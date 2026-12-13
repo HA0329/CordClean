@@ -30,6 +30,7 @@ export const QUIET_RPC_METHODS = new Set([
   'ai/last',
   'ai/models',
   'ai/workshop/status',
+  'ai/workshop/plan',
   'ai/workshop/models',
   'ai/workshop/cancel',
   'scan/last',

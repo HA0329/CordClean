@@ -1186,7 +1186,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
           <el-form-item label="作为规则评估器">
             <el-switch v-model="form.asEvaluator" />
-            <div class="cc-hint">开启后扫描时用 AI 判断每类规则的风险与默认勾选；关闭则用内置启发式</div>
+            <div class="cc-hint">开启后扫描时用 AI 判断规则风险与默认勾选；AI 漏答的规则不会默认勾选，整体请求失败时回退内置启发式。关闭则始终使用内置启发式</div>
           </el-form-item>
           <el-form-item label="API Key" id="ai-api-key">
             <el-input
@@ -1774,4 +1774,21 @@ code {
 .root-path { word-break: break-all; font-family: Consolas, monospace; font-size: 12px; }
 
 .model-capability-hint { margin-top: 8px; }
+</style>
+
+
+<style scoped>
+/* AI 配置字段在窄窗口下改为单列，避免标签/控件互相挤压 */
+@media (max-width: 900px) {
+  .setting-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+  .advanced { grid-template-columns: minmax(0, 1fr); }
+  .meta-chips { justify-content: flex-start; }
+  .rule-suggestion { align-items: flex-start; flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  .setting-form { grid-template-columns: minmax(0, 1fr); }
+  .status-bar, .alert-body { align-items: stretch; }
+  .status-bar :deep(.el-button), .alert-body :deep(.el-button) { margin-left: 0; }
+  .suggestion-foot { flex-wrap: wrap; }
+}
 </style>

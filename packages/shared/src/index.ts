@@ -110,13 +110,56 @@ export interface ScanError {
 }
 
 /** 单个任务的扫描结果 */
+export type ScanRootStatus = 'scanned' | 'inaccessible' | 'excluded' | 'unsupported' | 'incomplete'
+
+export interface ScanRootCoverage {
+  path: string
+  status: ScanRootStatus
+  reason?: string
+}
+
+export interface ScanCoverage {
+  declaredRoots: number
+  scannedRoots: number
+  inaccessibleRoots: number
+  excludedRoots: number
+  unsupportedRoots: number
+  incompleteRoots: number
+  /** 明确登记的根目录状态，最多保留 200 条样本。 */
+  roots: ScanRootCoverage[]
+  /** 主动排除统计；路径样本最多保留 200 条。 */
+  excludedCount: number
+  excludedSamples: Array<{ path: string; reason: string }>
+  /** 插件声明的覆盖缺口，任一项都会使任务不能判定为完整。 */
+  incompleteReasons: string[]
+  samplesTruncated: boolean
+}
+
 export interface TaskScanResult {
   taskId: string
-  status: 'ok' | 'error' | 'skipped' | 'cancelled'
+  status: 'ok' | 'partial' | 'error' | 'skipped' | 'cancelled'
   items: number
   bytes: number
   elapsedMs: number
   error?: string
+  /** 该任务扫描期间记录的唯一错误数（不受报告明细上限影响） */
+  errorCount?: number
+  coverage?: ScanCoverage
+}
+
+export type ScanCompletenessStatus = 'complete' | 'partial' | 'limited' | 'cancelled'
+
+/** 扫描覆盖情况：complete 只能由内核根据任务结果、错误和限制明确计算。 */
+export interface ScanCompleteness {
+  status: ScanCompletenessStatus
+  requestedTasks: number
+  settledTasks: number
+  partialTasks: number
+  failedTasks: number
+  skippedTasks: number
+  errorCount: number
+  errorsTruncated: boolean
+  reasons: string[]
 }
 
 /** 一次扫描的汇总报告 */
@@ -136,6 +179,123 @@ export interface ScanReport {
   errors: ScanError[]
   tasks: TaskScanResult[]
   cancelled: boolean
+  /** 新版内核始终生成；可选仅为兼容旧版持久化报告。 */
+  completeness?: ScanCompleteness
+  /** 所有任务覆盖证据的汇总。旧报告可能不存在。 */
+  coverage?: ScanCoverage
+}
+
+/**
+ * 兼容旧报告的 fail-closed 完整性读取器。
+ * 即使报告携带 completeness，也必须与任务、错误、取消、截断及覆盖汇总交叉核验；
+ * 不能把插件或持久化数据中的单个 status 字段当作安全授权。
+ */
+export function getScanCompleteness(report: Pick<ScanReport, 'tasks' | 'errors' | 'cancelled' | 'stats'> & Partial<Pick<ScanReport, 'completeness' | 'coverage'>>): ScanCompleteness {
+  const tasks = Array.isArray(report.tasks) ? report.tasks : []
+  const errors = Array.isArray(report.errors) ? report.errors : []
+  const stats = report.stats as ScanReport['stats'] | undefined
+  const statsValid = Boolean(stats && Number.isFinite(stats.files) && stats.files >= 0 && Number.isFinite(stats.dirs) && stats.dirs >= 0 && Number.isFinite(stats.bytes) && stats.bytes >= 0 && Number.isInteger(stats.errors) && stats.errors >= 0 && typeof stats.truncated === 'boolean')
+  const statsErrors = stats && Number.isFinite(stats.errors) ? Math.max(0, Number(stats.errors)) : 0
+  const taskErrorCount = tasks.reduce((sum, task) => { const count = (task as TaskScanResult | null)?.errorCount; return sum + (Number.isFinite(count) ? Math.max(0, Number(count)) : 0) }, 0)
+  const errorCount = Math.max(statsErrors, errors.length)
+  const truncated = report.stats?.truncated === true
+  const cancelled = report.cancelled === true || tasks.some((task) => (task as TaskScanResult | null)?.status === 'cancelled')
+  const failedTasks = tasks.filter((task) => (task as TaskScanResult | null)?.status === 'error').length
+  const partialTasks = tasks.filter((task) => (task as TaskScanResult | null)?.status === 'partial').length
+  const skippedTasks = tasks.filter((task) => (task as TaskScanResult | null)?.status === 'skipped').length
+  const validTaskStatuses = ['ok', 'partial', 'error', 'skipped', 'cancelled']
+  const unknownTasks = tasks.filter((task) => !task || !validTaskStatuses.includes(task.status)).length
+  const invalidTaskRecords = tasks.some((task) => !task || typeof task.taskId !== 'string' || !task.taskId || (task.errorCount !== undefined && (!Number.isInteger(task.errorCount) || task.errorCount < 0)))
+  const coverage = report.coverage
+  const coverageProblems: string[] = []
+
+  if (coverage) {
+    const counts = [coverage.declaredRoots, coverage.scannedRoots, coverage.inaccessibleRoots, coverage.excludedRoots, coverage.unsupportedRoots, coverage.incompleteRoots, coverage.excludedCount]
+    if (counts.some((value) => !Number.isInteger(value) || value < 0)) {
+      coverageProblems.push('扫描覆盖统计字段无效')
+    } else {
+      const classified = coverage.scannedRoots + coverage.inaccessibleRoots + coverage.excludedRoots + coverage.unsupportedRoots + coverage.incompleteRoots
+      if (classified !== coverage.declaredRoots) coverageProblems.push('扫描根目录总数与各状态数量不一致')
+    }
+    if (!Array.isArray(coverage.roots) || !Array.isArray(coverage.excludedSamples) || !Array.isArray(coverage.incompleteReasons) || typeof coverage.samplesTruncated !== 'boolean') {
+      coverageProblems.push('扫描覆盖明细结构无效')
+    } else {
+      const allowed = new Set<ScanRootStatus>(['scanned', 'inaccessible', 'excluded', 'unsupported', 'incomplete'])
+      const sampleCounts: Record<ScanRootStatus, number> = { scanned: 0, inaccessible: 0, excluded: 0, unsupported: 0, incomplete: 0 }
+      let invalidRootSample = false
+      for (const root of coverage.roots) {
+        if (!root || typeof root.path !== 'string' || !root.path.trim() || !allowed.has(root.status)) { invalidRootSample = true; continue }
+        sampleCounts[root.status]++
+      }
+      if (invalidRootSample || coverage.roots.length > coverage.declaredRoots || (!coverage.samplesTruncated && coverage.roots.length !== coverage.declaredRoots)) coverageProblems.push('扫描根目录明细包含无效记录或未完整展示')
+      if (sampleCounts.scanned > coverage.scannedRoots || sampleCounts.inaccessible > coverage.inaccessibleRoots || sampleCounts.excluded > coverage.excludedRoots || sampleCounts.unsupported > coverage.unsupportedRoots || sampleCounts.incomplete > coverage.incompleteRoots) {
+        coverageProblems.push('扫描根目录样本与汇总状态数量不一致')
+      }
+      if (coverage.excludedSamples.length > coverage.excludedCount || coverage.excludedSamples.some((sample) => !sample || typeof sample.path !== 'string' || typeof sample.reason !== 'string')) coverageProblems.push('主动排除明细结构无效')
+      if (coverage.incompleteReasons.some((reason) => typeof reason !== 'string')) coverageProblems.push('扫描覆盖缺口原因结构无效')
+      if (coverage.incompleteReasons.length > 0 || coverage.inaccessibleRoots > 0 || coverage.unsupportedRoots > 0 || coverage.incompleteRoots > 0) {
+        coverageProblems.push('扫描根目录或插件报告的覆盖范围未完成')
+      }
+    }
+  }
+
+  const reasons = new Set<string>()
+  if (report.completeness && Array.isArray(report.completeness.reasons)) {
+    for (const reason of report.completeness.reasons) if (typeof reason === 'string' && reason) reasons.add(reason)
+  }
+  if (typeof report.cancelled !== 'boolean') reasons.add('扫描取消状态缺失或无效')
+  if (!statsValid) reasons.add('扫描统计字段缺失或无效')
+  if (cancelled) reasons.add('扫描已取消')
+  if (truncated) reasons.add('扫描结果达到上限或被截断')
+  if (errorCount > 0) reasons.add(`扫描记录 ${errorCount} 条错误`)
+  if (taskErrorCount > 0 && errorCount === 0) reasons.add(`任务级错误计数报告 ${taskErrorCount} 条，但汇总错误计数为零`)
+  if (failedTasks > 0) reasons.add(`${failedTasks} 个任务失败`)
+  if (partialTasks > 0) reasons.add(`${partialTasks} 个任务部分完成`)
+  if (skippedTasks > 0) reasons.add(`${skippedTasks} 个任务被跳过`)
+  if (unknownTasks > 0) reasons.add(`${unknownTasks} 个任务状态无法识别`)
+  if (invalidTaskRecords) reasons.add('任务扫描记录结构无效')
+  if (!tasks.length) reasons.add('缺少任务覆盖明细，无法证明扫描完整')
+  for (const problem of coverageProblems) reasons.add(problem)
+
+  const explicit = report.completeness
+  if (explicit) {
+    const summaryValid = ['complete', 'partial', 'limited', 'cancelled'].includes(explicit.status)
+      && Number.isInteger(explicit.requestedTasks) && explicit.requestedTasks > 0
+      && Number.isInteger(explicit.settledTasks) && explicit.settledTasks === tasks.length
+      && explicit.requestedTasks === tasks.length
+      && explicit.partialTasks === partialTasks
+      && explicit.failedTasks === failedTasks
+      && explicit.skippedTasks === skippedTasks
+      && explicit.errorCount === errorCount
+      && (explicit.status !== 'complete' || (explicit.partialTasks === 0 && explicit.failedTasks === 0 && explicit.skippedTasks === 0 && explicit.errorCount === 0 && taskErrorCount === 0 && explicit.errorsTruncated === false))
+    if (!summaryValid) reasons.add('扫描完整性汇总与实际任务结果不一致')
+    if (explicit.status === 'complete' && tasks.some((task) => !task || task.status !== 'ok')) reasons.add('完整状态与任务状态不一致')
+    if (explicit.status === 'complete' && taskErrorCount > 0) reasons.add('完整状态与任务级错误计数不一致')
+    if (explicit.status === 'complete' && !coverage) reasons.add('完整状态缺少扫描覆盖证据')
+    if (explicit.status === 'complete' && (!statsValid || typeof report.cancelled !== 'boolean')) reasons.add('完整状态缺少有效的扫描统计或取消状态')
+    if (explicit.errorsTruncated && explicit.status === 'complete') reasons.add('完整状态与错误明细截断标记不一致')
+  }
+
+  const hasContradiction = reasons.size > 0
+  let status: ScanCompletenessStatus
+  if (cancelled) status = 'cancelled'
+  else if (truncated) status = 'limited'
+  else if (explicit && explicit.status !== 'complete' && ['partial', 'limited', 'cancelled'].includes(explicit.status)) status = explicit.status
+  else if (hasContradiction) status = 'partial'
+  else if (explicit?.status === 'complete' || tasks.length > 0) status = 'complete'
+  else status = 'partial'
+
+  return {
+    status,
+    requestedTasks: explicit?.requestedTasks ?? tasks.length,
+    settledTasks: explicit?.settledTasks ?? tasks.length,
+    partialTasks,
+    failedTasks,
+    skippedTasks,
+    errorCount,
+    errorsTruncated: Boolean(explicit?.errorsTruncated || errorCount > errors.length),
+    reasons: [...reasons],
+  }
 }
 
 /** 目录清理的逐子项审计结果 */
@@ -176,6 +336,16 @@ export interface CleanChildAuditEntry {
   processNames?: string[]
 }
 
+export interface CleanAuditItem {
+  itemId: string
+  taskId: string
+  path: string
+  status: 'success' | 'failed' | 'vanished' | 'skipped'
+  mode?: CleanMode
+  bytes: number
+  message?: string
+}
+
 export interface CleanReport {
   sessionId: string
   /** 本次清理采用的删除方式（回收站 / 隔离区 / 永久删除） */
@@ -199,11 +369,14 @@ export interface CleanReport {
   cancelled: boolean
   perTask: Array<{ taskId: string; cleaned: number; bytes: number; failed: number }>
   failures: Array<{ itemId: string; path: string; message: string }>
+  /** 逐项执行审计；最多 10000 项，超出时 itemAuditTruncated=true。 */
+  itemAudit?: CleanAuditItem[]
+  itemAuditTruncated?: boolean
   /** 目录逐子项审计明细；最多保留 10000 条，超出时 childAuditTruncated=true。 */
   childAudit?: CleanChildAuditEntry[]
   childAuditTruncated?: boolean
   /** 可回滚清单（仅成功项；用于「撤销上次清理」） */
-  undo?: Array<{ path: string; mode: string; action?: string }>
+  undo?: Array<{ path: string; mode: string; action?: string; itemId?: string; taskId?: string }>
 }
 
 /** 隔离区记录（可恢复） */
@@ -516,3 +689,7 @@ export * from './rpc.ts'
 export * from './selection.ts'
 export * from './logging.ts'
 export * from './ai-workshop.ts'
+/* 第48轮：SDK 事实 / 人工安全语义 / 工程上下文检查 */
+export * from './sdk-context.ts'
+export * from './sdk-manual-safety.ts'
+export * from './sdk-generated.ts'

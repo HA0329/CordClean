@@ -7,6 +7,7 @@
  */
 import type {
   CleanReport,
+  CleanMode,
   EgressRecord,
   HistoryEntry,
   PluginInfo,
@@ -85,7 +86,7 @@ export type ServerEventMap = {
   'plugin/notify': import('./plugin-api.ts').PluginNotifyEvent
   'ai/stream': { kind: 'delta' | 'done'; text?: string; reasoning?: string }
   'ai/workshop/progress': { phase: 'request' | 'streaming' | 'received' | 'validating' | 'done' | 'retry' | 'cancelled'; textLength: number; toolCalls: number; elapsedMs: number }
-  'scheduler/scan': { at: number; items?: number; bytes?: number; elapsedMs?: number; errors?: number; error?: string; blocked?: boolean; reason?: string; autoCleaned?: boolean; cleaned?: number; freedBytes?: number; recycledBytes?: number; mode?: string }
+  'scheduler/scan': { at: number; items?: number; bytes?: number; elapsedMs?: number; errors?: number; error?: string; blocked?: boolean; reason?: string; scanIncomplete?: boolean; autoCleaned?: boolean; cleaned?: number; freedBytes?: number; recycledBytes?: number; mode?: string }
   log: LogEntry
 }
 
@@ -132,6 +133,10 @@ export interface ApiMap {
   'scan/last': { params: void; result: ScanReport | null }
 
   'files/move': { params: { paths: string[]; targetDir: string; link?: boolean }; result: { moved: Array<{ from: string; to: string; bytes: number }>; failed: Array<{ path: string; error: string }>; freedBytes: number } }
+  'clean/audit-list': { params: void; result: Array<{ sessionId: string; startedAt: number; elapsedMs: number; cleaned: number; failed: number; skipped: number; vanished: number; freedBytes: number; mode: CleanMode; cancelled: boolean; itemCount: number; truncated: boolean }> }
+  'clean/audit-get': { params: { sessionId: string }; result: CleanReport | null }
+  'clean/recovery-list': { params: void; result: Array<{ sessionId: string; startedAt: number; status: 'interrupted'; taskIds: string[]; pending: number; running: number; completed: number; failed: number; uncertainItemIds: string[] }> }
+  'clean/recovery-inspect': { params: { sessionId: string }; result: { sessionId: string; startedAt: number; items: Array<{ itemId: string; taskId: string; state: string; recovery: string; journalState: string; auditStatus?: string; path?: string }> } }
   'clean/undo-state': { params: void; result: { available: boolean; at?: number; quarantine: number; recycle: number; permanent: number } }
   'clean/undo': {
     params: void
@@ -209,10 +214,16 @@ export interface ApiMap {
   'ai/plugin/draft': { params: { requirement: string }; result: AiPluginDraft }
   /** AI 插件工坊（独立插件）运行时状态 */
   'ai/workshop/status': { params: void; result: AiWorkshopStatus }
+  /** 第48轮：生成前工程上下文完整性检查（可信代码计算，不由模型决定） */
+  'ai/workshop/context-check': {
+    params: { requirement: string; profile?: string }
+    result: import('./sdk-context.ts').SdkContextCheckReport
+  }
   /** 将已安装外部 v2 插件只读导入为工坊本地草稿副本 */
   'ai/workshop/import-installed': { params: { pluginId: string }; result: AiPluginDraft }
   /** AI 插件工坊生成 v2 插件包草稿（走独立的 ai-workshop 插件） */
-  'ai/workshop/draft': { params: { requirement: string; profile?: string }; result: AiPluginDraft }
+  'ai/workshop/plan': { params: { requirement: string; profile?: string }; result: import('./ai-workshop.ts').AiWorkshopEngineeringPlan }
+  'ai/workshop/draft': { params: { requirement: string; profile?: string; plan?: import('./ai-workshop.ts').AiWorkshopEngineeringPlan }; result: AiPluginDraft }
   'ai/workshop/repair-file': { params: { requirement: string; filePath: string; content: string; errors: string[]; context?: string }; result: { content: string } }
   'ai/workshop/modify': { params: { requirement: string; profile?: string; draft: AiPluginDraft }; result: AiPluginDraft }
   /** 取消正在进行的工坊生成：真正中断宿主 HTTP 请求（返回是否有进行中的生成） */

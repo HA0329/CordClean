@@ -17,10 +17,12 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { AI_WORKSHOP_PROFILES, formatBytes, formatTime, type AiWorkshopProfile } from '@cordclean/shared'
 import SectionIcon from '../components/SectionIcon.vue'
-import type { AiModelInfo, AiPluginDraft, AiWorkshopStatus, PluginManifest } from '@cordclean/shared'
+import type { AiModelInfo, AiPluginDraft, AiWorkshopEngineeringPlan, AiWorkshopStatus, PluginManifest, SdkContextCheckReport } from '@cordclean/shared'
 import {
   cancelAiWorkshopDraft,
+  checkAiWorkshopContext,
   draftAiWorkshopPlugin,
+  planAiWorkshopPlugin,
   fetchAiWorkshopModels,
   fetchAiWorkshopStatus,
   installAiPlugin,
@@ -35,6 +37,7 @@ import {
 } from '../api/store.ts'
 import {
   MAX_DRAFT_HISTORY,
+  analyzeWorkshopDraft,
   MAX_REQUIREMENT_LENGTH,
   WORKSHOP_DRAFTS_KEY,
   appendDraftHistory,
@@ -51,6 +54,8 @@ import {
   scanRiskyApis,
   serializeDraftHistory,
   buildLineDiff,
+  buildSideBySideDiff,
+  filterWorkshopFiles,
   summarizeValidation,
   workshopReadiness,
   type Gate,
@@ -80,7 +85,17 @@ const selectedProfile = ref<AiWorkshopProfile>('auto')
 const selectedProfileInfo = computed(() => AI_WORKSHOP_PROFILES.find((item) => item.id === selectedProfile.value) ?? AI_WORKSHOP_PROFILES[0]!)
 /** 最近一次 AI 原始生成快照；用于逐文件区分新增/修改/未改动，不能代替安全校验。 */
 const generatedBaseline = ref<Record<string, string>>({})
+const generatedManifestBaseline = ref<PluginManifest | null>(null)
+const generatedDependencyBaseline = ref<Record<string, string>>({})
 const draft = ref<AiPluginDraft | null>(null)
+const pendingPlan = ref<AiWorkshopEngineeringPlan | null>(null)
+const planReviewOpen = ref(false)
+const plannedRequirement = ref('')
+const plannedProfile = ref<AiWorkshopProfile>('auto')
+const planApprovalBusy = ref(false)
+/** 第48轮：生成前工程上下文检查结果（宿主可信代码计算，不来自模型）。 */
+const contextReport = ref<SdkContextCheckReport | null>(null)
+const contextChecking = ref(false)
 const validation = ref<{ ok: boolean; errors: string[]; warnings: string[]; manifest?: PluginManifest } | null>(null)
 const effectiveManifest = computed<PluginManifest>(() => (validation.value?.manifest ?? draft.value?.manifest ?? {}) as PluginManifest)
 const busy = ref(false)
@@ -89,6 +104,8 @@ const reviewed = ref(false)
 const dependenciesAccepted = ref(false)
 const elapsed = ref(0)
 const activeFile = ref('')
+const fileSearch = ref('')
+const diffLayout = ref<'unified' | 'side-by-side'>('side-by-side')
 const showAdvanced = ref(true)
 const settingsOpen = ref(false)
 const manifestText = ref('')
@@ -199,6 +216,8 @@ const repairBusy = ref(false)
 const pendingRepair = ref('')
 const repairPreviewOpen = ref(false)
 const activeDiff = computed(() => buildLineDiff(generatedBaseline.value[activeFile.value] ?? '', activeContent.value))
+const activeSideBySideDiff = computed(() => buildSideBySideDiff(generatedBaseline.value[activeFile.value] ?? '', activeContent.value))
+const visibleFiles = computed(() => filterWorkshopFiles(files.value, fileSearch.value))
 const repairDiff = computed(() => pendingRepair.value ? buildLineDiff(activeContent.value, pendingRepair.value) : [])
 const fileChanges = computed(() => files.value.map((file) => {
   const original = generatedBaseline.value[file.path]
@@ -211,6 +230,26 @@ const changeSummary = computed(() => ({
   removed: removedFiles.value.length,
   unchanged: fileChanges.value.filter((item) => item.status === 'unchanged').length,
 }))
+const manifestPermissionChanges = computed(() => {
+  const before = generatedManifestBaseline.value?.permissions
+  const after = effectiveManifest.value?.permissions
+  const beforeServices = [...(before?.services ?? [])].sort()
+  const afterServices = [...(after?.services ?? [])].sort()
+  const changes: string[] = []
+  for (const service of afterServices) if (!beforeServices.includes(service)) changes.push(`新增服务：${service}`)
+  for (const service of beforeServices) if (!afterServices.includes(service)) changes.push(`移除服务：${service}`)
+  for (const key of ['network', 'subprocess'] as const) if (Boolean(before?.[key]) !== Boolean(after?.[key])) changes.push(`${key === 'network' ? '网络' : '子进程'}权限：${Boolean(before?.[key]) ? '开启' : '关闭'} → ${Boolean(after?.[key]) ? '开启' : '关闭'}`)
+  return changes
+})
+const dependencyChanges = computed(() => {
+  const current = draft.value?.dependencies ?? {}
+  const before = generatedDependencyBaseline.value
+  return [
+    ...Object.keys(current).filter((name) => !(name in before)).map((name) => `新增：${name}`),
+    ...Object.keys(before).filter((name) => !(name in current)).map((name) => `移除：${name}`),
+    ...Object.keys(current).filter((name) => name in before && current[name] !== before[name]).map((name) => `版本变化：${name} ${before[name]} → ${current[name]}`),
+  ]
+})
 
 function draftFingerprint(value: AiPluginDraft): string {
   return JSON.stringify({ code: value.code, files: value.files ?? [], manifest: value.manifest ?? null, dependencies: value.dependencies ?? {} })
@@ -247,7 +286,7 @@ const modelReady = computed(() => Boolean(String(workshopStatus.value?.model || 
  */
 const generateAvailability = computed<Gate>(() => {
   const gate = generateGate({
-    busy: busy.value,
+    busy: busy.value || planReviewOpen.value,
     installing: installing.value,
     requirement: requirement.value,
     available: available.value,
@@ -278,6 +317,12 @@ const riskyApis = computed(() => {
   }
   return scanRiskyApis(sources)
 })
+
+const staticTestReport = computed(() => draft.value ? analyzeWorkshopDraft(draft.value) : null)
+const staticFindingCounts = computed(() => ({
+  errors: staticTestReport.value?.findings.filter((item) => item.severity === 'error').length ?? 0,
+  warnings: staticTestReport.value?.findings.filter((item) => item.severity === 'warning').length ?? 0,
+}))
 
 const validationSummary = computed<ValidationSummary>(() => {
   const base = summarizeValidation({
@@ -476,6 +521,8 @@ async function restoreWorkspaceVersion(id: string): Promise<void> {
   draft.value = JSON.parse(JSON.stringify(version.draft)) as AiPluginDraft
   requirement.value = version.requirement
   generatedBaseline.value = Object.fromEntries((draft.value.files ?? [{ path: draft.value.manifest?.entry ?? 'index.mjs', content: draft.value.code }]).map((file) => [file.path, file.content]))
+  generatedManifestBaseline.value = JSON.parse(JSON.stringify(draft.value.manifest ?? {})) as PluginManifest
+  generatedDependencyBaseline.value = { ...(draft.value.dependencies ?? {}) }
   resetReview()
   await revalidate()
   ElMessage.success('已恢复版本；需要重新审阅权限与差异')
@@ -541,6 +588,8 @@ function restoreDraft(id: string): void {
   draft.value = restored.draft
   selectedProfile.value = (restored.draft.kind as AiWorkshopProfile) || 'auto'
   generatedBaseline.value = Object.fromEntries((restored.draft.files ?? [{ path: restored.draft.manifest?.entry ?? 'index.mjs', content: restored.draft.code }]).map((file) => [file.path, file.content]))
+  generatedManifestBaseline.value = JSON.parse(JSON.stringify(restored.draft.manifest ?? {})) as PluginManifest
+  generatedDependencyBaseline.value = { ...(restored.draft.dependencies ?? {}) }
   requirement.value = restored.requirement
   generationError.value = null
   cancelledNotice.value = ''
@@ -679,6 +728,8 @@ async function importInstalledPlugin(): Promise<void> {
     draft.value = imported
     requirement.value = `基于已安装插件 ${pluginId} 继续开发；保持现有功能，按后续修改要求迭代。`
     generatedBaseline.value = Object.fromEntries((imported.files ?? [{ path: imported.manifest?.entry ?? 'index.mjs', content: imported.code }]).map((file) => [file.path, file.content]))
+    generatedManifestBaseline.value = JSON.parse(JSON.stringify(imported.manifest ?? {})) as PluginManifest
+    generatedDependencyBaseline.value = { ...(imported.dependencies ?? {}) }
     resetReview()
     await revalidate()
     rememberDraft(requirement.value, imported)
@@ -690,6 +741,30 @@ async function importInstalledPlugin(): Promise<void> {
   }
 }
 
+async function checkContext(showSuccess = false): Promise<SdkContextCheckReport | null> {
+  const text = normalizeRequirement(requirement.value)
+  if (!text) {
+    if (showSuccess) ElMessage.warning('请先描述插件需求')
+    return null
+  }
+  contextChecking.value = true
+  try {
+    const report = await checkAiWorkshopContext(text, selectedProfile.value)
+    contextReport.value = report
+    if (showSuccess) {
+      const type = report.status === 'complete' ? 'success' : report.status === 'partial' ? 'warning' : 'error'
+      ElMessage({ type, message: `工程上下文：${report.status}`, duration: 4000 })
+    }
+    return report
+  } catch (err) {
+    contextReport.value = null
+    generationError.value = classifyGenerationError(err)
+    return null
+  } finally {
+    contextChecking.value = false
+  }
+}
+
 async function generate(): Promise<void> {
   const gate = generateAvailability.value
   if (!gate.ok) {
@@ -698,6 +773,18 @@ async function generate(): Promise<void> {
   }
   const text = normalizeRequirement(requirement.value)
   if (!text) return
+  // 48.5：先检查工程上下文；后端生成入口还会再验证，这里只是把可信结果展示给用户。
+  const context = await checkContext(false)
+  if (!context) return
+  if (!context.canGenerate || context.blockedCapabilities.includes('code-generation')) {
+    const detail = context.issues
+      .filter((issue) => issue.severity === 'blocking')
+      .map((issue) => issue.message)
+      .slice(0, 4)
+      .join('；') || '关键上下文不完整'
+    generationError.value = classifyGenerationError(new Error(`工程上下文检查未通过（${context.status}）：${detail}`))
+    return
+  }
   requirement.value = text
   const seq = ++generateSeq
   generationError.value = null
@@ -708,18 +795,13 @@ async function generate(): Promise<void> {
   state.workshopProgress = undefined
   startTimer()
   try {
-    const next = await draftAiWorkshopPlugin(text, selectedProfile.value)
+    const plan = await planAiWorkshopPlugin(text, selectedProfile.value)
     if (seq !== generateSeq) return
-    draft.value = next
-    generatedBaseline.value = Object.fromEntries((next.files ?? [{ path: next.manifest?.entry ?? 'index.mjs', content: next.code }]).map((file) => [file.path, file.content]))
-    resetReview()
-    await revalidate()
-    rememberDraft(text, draft.value ?? next)
-    ElMessage.success(
-      next.notes?.includes('[已自动修复]')
-        ? '已生成插件包草稿（部分清单字段已自动修复），请检查校验结果'
-        : '已生成插件包草稿，请检查校验结果',
-    )
+    pendingPlan.value = plan
+    plannedRequirement.value = text
+    plannedProfile.value = selectedProfile.value
+    planReviewOpen.value = true
+    ElMessage.success('工程计划已生成，请审核文件结构、服务和风险后再开始代码生成')
   } catch (err) {
     if (seq !== generateSeq) return
     generationError.value = classifyGenerationError(err)
@@ -729,6 +811,46 @@ async function generate(): Promise<void> {
       stopTimer()
     }
   }
+}
+
+async function approveEngineeringPlan(): Promise<void> {
+  const plan = pendingPlan.value
+  if (!plan || planApprovalBusy.value || busy.value) return
+  const seq = ++generateSeq
+  planApprovalBusy.value = true
+  busy.value = true
+  generationError.value = null
+  state.workshopProgress = undefined
+  startTimer()
+  try {
+    const next = await draftAiWorkshopPlugin(plannedRequirement.value, plannedProfile.value, plan)
+    if (seq !== generateSeq) return
+    draft.value = next
+    generatedBaseline.value = Object.fromEntries((next.files ?? [{ path: next.manifest?.entry ?? 'index.mjs', content: next.code }]).map((file) => [file.path, file.content]))
+    generatedManifestBaseline.value = JSON.parse(JSON.stringify(next.manifest ?? {})) as PluginManifest
+    generatedDependencyBaseline.value = { ...(next.dependencies ?? {}) }
+    pendingPlan.value = null
+    planReviewOpen.value = false
+    resetReview()
+    await revalidate()
+    rememberDraft(plannedRequirement.value, draft.value ?? next)
+    ElMessage.success(next.notes?.includes('[已自动修复]') ? '已生成插件包草稿（部分清单字段已自动修复），请检查校验结果' : '已生成插件包草稿，请检查校验结果')
+  } catch (err) {
+    if (seq === generateSeq) generationError.value = classifyGenerationError(err)
+  } finally {
+    if (seq === generateSeq) {
+      busy.value = false
+      planApprovalBusy.value = false
+      stopTimer()
+    }
+  }
+}
+
+function discardEngineeringPlan(): void {
+  pendingPlan.value = null
+  planReviewOpen.value = false
+  plannedRequirement.value = ''
+  ElMessage.info('已放弃本次工程计划；尚未生成代码')
 }
 
 /**
@@ -756,6 +878,8 @@ async function modifyCurrentPlugin(): Promise<void> {
     if (seq !== generateSeq) return
     // Diff 基线是修改前的当前草稿，而不是初次 AI 生成版本。
     generatedBaseline.value = Object.fromEntries(previousFiles.map((file) => [file.path, file.content]))
+    generatedManifestBaseline.value = JSON.parse(JSON.stringify(previous.manifest ?? {})) as PluginManifest
+    generatedDependencyBaseline.value = { ...(previous.dependencies ?? {}) }
     draft.value = next
     resetReview()
     await revalidate()
@@ -778,6 +902,9 @@ async function cancelGenerate(): Promise<void> {
   busy.value = false
   stopTimer()
   state.workshopProgress = undefined
+  pendingPlan.value = null
+  planReviewOpen.value = false
+  planApprovalBusy.value = false
   let interrupted = false
   try {
     interrupted = (await cancelAiWorkshopDraft()).cancelled
@@ -799,6 +926,8 @@ function retryGenerate(): void {
 function discard(): void {
   draft.value = null
   generatedBaseline.value = {}
+  generatedManifestBaseline.value = null
+  generatedDependencyBaseline.value = {}
   validation.value = null
   reviewed.value = false
   dependenciesAccepted.value = false
@@ -843,6 +972,34 @@ function applyPendingRepair(): void {
   pendingRepair.value = ''
   repairPreviewOpen.value = false
   ElMessage.success('已应用当前文件修复；校验结果已失效，正在重新校验')
+}
+
+function restoreFileToBaseline(path: string): void {
+  if (!draft.value || installing.value) return
+  const original = generatedBaseline.value[path]
+  if (original === undefined) {
+    void removeFile(path)
+    return
+  }
+  if (!draft.value.files) draft.value.files = files.value.map((item) => ({ ...item }))
+  const target = draft.value.files.find((item) => item.path === path)
+  if (!target) draft.value.files.push({ path, content: original })
+  else target.content = original
+  if (path === entryPath.value) draft.value.code = original
+  installError.value = ''
+  scheduleRevalidate()
+  ElMessage.success(`已将 ${path} 恢复到当前审阅基线`)
+}
+
+function restoreRemovedFile(path: string): void {
+  if (!draft.value || installing.value) return
+  const original = generatedBaseline.value[path]
+  if (original === undefined || files.value.some((item) => item.path === path)) return
+  if (!draft.value.files) draft.value.files = files.value.map((item) => ({ ...item }))
+  draft.value.files.push({ path, content: original })
+  activeFile.value = path
+  scheduleRevalidate()
+  ElMessage.success(`已恢复删除的文件：${path}`)
 }
 
 function updateFileContent(path: string, value: string): void {
@@ -948,6 +1105,8 @@ async function install(): Promise<void> {
     ElMessage.success(`插件包已安装并启用：${result.manifest?.id ?? result.id}`)
     draft.value = null
     generatedBaseline.value = {}
+    generatedManifestBaseline.value = null
+    generatedDependencyBaseline.value = {}
     validation.value = null
     reviewed.value = false
     dependenciesAccepted.value = false
@@ -986,10 +1145,10 @@ onUnmounted(() => {
         </p>
       </div>
       <div class="workshop-meta">
-        <el-select v-model="selectedInstalledPlugin" size="small" clearable filterable placeholder="导入已安装插件" style="width: 220px" :disabled="importingInstalled || busy || installing">
+        <el-select v-model="selectedInstalledPlugin" size="small" clearable filterable placeholder="导入已安装插件" style="width: 220px" :disabled="importingInstalled || busy || installing || planReviewOpen">
           <el-option v-for="plugin in importableInstalledPlugins" :key="plugin.id" :label="`${plugin.name} · ${plugin.version}`" :value="plugin.id" />
         </el-select>
-        <el-button size="small" :loading="importingInstalled" :disabled="!selectedInstalledPlugin || importingInstalled || busy || installing" @click="importInstalledPlugin">导入为工作副本</el-button>
+        <el-button size="small" :loading="importingInstalled" :disabled="!selectedInstalledPlugin || importingInstalled || busy || installing || planReviewOpen" @click="importInstalledPlugin">导入为工作副本</el-button>
         <span class="cc-pill" :class="{ 'is-ok': available, 'is-warn': !available }">
           插件 {{ available ? '已启用' : '未启用' }}
         </span>
@@ -1053,7 +1212,7 @@ onUnmounted(() => {
             <span class="cc-faint">越具体越好：清理目标 / 触发方式 / UI 形态</span>
           </div>
           <el-form-item label="插件类型 / 生成蓝图" class="profile-picker">
-            <el-select v-model="selectedProfile" style="width: 100%" :disabled="busy || installing">
+            <el-select v-model="selectedProfile" style="width: 100%" :disabled="busy || installing || planReviewOpen">
               <el-option v-for="item in AI_WORKSHOP_PROFILES" :key="item.id" :label="item.label" :value="item.id" />
             </el-select>
             <p class="cc-hint">{{ selectedProfileInfo.description }}</p>
@@ -1066,7 +1225,7 @@ onUnmounted(() => {
             show-word-limit
             placeholder="例如：写一个 cleaner 插件，清理 %TEMP% 下超过 7 天的 .log 文件，只扫描不自动删除…"
             aria-label="插件需求描述"
-            :disabled="busy || installing"
+            :disabled="busy || installing || planReviewOpen"
           />
           <div class="workshop-examples" role="group" aria-label="示例需求（点击填入）">
             <button
@@ -1074,7 +1233,7 @@ onUnmounted(() => {
               :key="item"
               type="button"
               class="cc-pill example"
-              :disabled="busy || installing"
+              :disabled="busy || installing || planReviewOpen"
               :title="item"
               @click="applyExample(item)"
             >
@@ -1103,6 +1262,31 @@ onUnmounted(() => {
               title="使用左侧输入的本轮修改要求，基于当前插件包生成新版本；不会直接覆盖当前草稿"
               @click="modifyCurrentPlugin"
             >基于当前插件继续修改</el-button>
+          </div>
+          <div class="context-check-row">
+            <el-button size="small" plain :loading="contextChecking" :disabled="busy || installing || !requirement.trim()" @click="checkContext(true)">
+              检查工程上下文
+            </el-button>
+            <span class="cc-faint">源码事实 / SDK 知识 / 权限 / 执行契约；生成前宿主会再次强制检查</span>
+          </div>
+          <div v-if="contextReport" class="sdk-context-card" :class="`is-${contextReport.status}`" role="status">
+            <div class="sdk-context-head">
+              <b>工程上下文：{{ contextReport.status }}</b>
+              <span class="cc-pill">{{ contextReport.sdkVersion }}</span>
+              <span class="cc-pill">规则 {{ contextReport.rulesVersion }}</span>
+            </div>
+            <div class="sdk-context-meta">
+              <span>项目 {{ contextReport.projectVersion }}</span>
+              <span>必备主题：{{ contextReport.requiredTopics.join('、') || '无' }}</span>
+              <span v-if="contextReport.restrictedScope.length">受限：{{ contextReport.restrictedScope.join('、') }}</span>
+              <span v-if="contextReport.blockedCapabilities.length">阻断：{{ contextReport.blockedCapabilities.join('、') }}</span>
+            </div>
+            <ul v-if="contextReport.issues.length" class="sdk-context-issues">
+              <li v-for="issue in contextReport.issues.slice(0, 8)" :key="issue.id" :class="issue.severity">
+                {{ issue.severity === 'blocking' ? '阻断' : '提示' }}：{{ issue.message }}
+              </li>
+            </ul>
+            <p v-else class="cc-faint">关键接口、权限、执行契约和源码哈希均已确认；仍保留人工审批与宿主安装校验。</p>
           </div>
           <p v-if="!readiness.ready && readiness.blockers.length && !busy" class="cc-hint setup-blocked-note" role="status">
             生成必须使用工坊自己的 AI 接口：{{ readiness.blockers.map((item) => item.title).join('；') }}。
@@ -1199,7 +1383,7 @@ onUnmounted(() => {
                   <button
                     type="button"
                     class="draft-restore"
-                    :disabled="busy || installing"
+                    :disabled="busy || installing || planReviewOpen"
                     :title="`恢复草稿「${item.requirement}」`"
                     @click="restoreDraft(item.id)"
                   >
@@ -1215,7 +1399,7 @@ onUnmounted(() => {
                     <el-button
                       text
                       size="small"
-                      :disabled="busy || installing"
+                      :disabled="busy || installing || planReviewOpen"
                       title="只把需求填入左侧输入框，不恢复草稿内容"
                       @click="fillRequirementFromHistory(item.id)"
                     >
@@ -1287,7 +1471,7 @@ onUnmounted(() => {
               <p class="cc-hint">最多保存 {{ MAX_WORKSHOP_VERSIONS }} 份（单份不超过 650 KB），保存在本机浏览器；回滚后必须重新校验和审阅。</p>
               <div v-for="version in versionHistory" :key="version.id" class="draft-item">
                 <span>{{ version.label }} · {{ formatTime(version.at) }} · {{ version.draft.name }}</span>
-                <el-button size="small" text :disabled="busy || installing" @click="restoreWorkspaceVersion(version.id)">恢复</el-button>
+                <el-button size="small" text :disabled="busy || installing || planReviewOpen" @click="restoreWorkspaceVersion(version.id)">恢复</el-button>
               </div>
             </div>
           </el-collapse-transition>
@@ -1307,6 +1491,11 @@ onUnmounted(() => {
             <span v-if="effectiveManifest?.permissions?.subprocess"> · 子进程</span>
             · 完整权限运行，无法沙箱隔离
           </p>
+          <div v-if="manifestPermissionChanges.length || dependencyChanges.length" class="file-change-summary permission-diff" role="status">
+            <b>相对审阅基线的权限 / 依赖变化：</b>
+            <span v-for="item in manifestPermissionChanges" :key="item">{{ item }} · </span>
+            <span v-for="item in dependencyChanges" :key="item">依赖{{ item }} · </span>
+          </div>
           <p v-if="autoRepairNote" class="cc-hint repair-note" :title="draft.notes">🛠 {{ autoRepairNote }}</p>
 
           <!-- 安装前校验摘要：闸门通过/未通过 + 危险 API 命中 -->
@@ -1353,14 +1542,36 @@ onUnmounted(() => {
             </el-collapse>
           </div>
 
+          <section v-if="staticTestReport" class="static-test-report" :class="'is-' + staticTestReport.status" aria-live="polite">
+            <div class="validation-head">
+              <b>本地静态安全检查 · {{ staticTestReport.status === 'blocked' ? '发现阻断项' : staticTestReport.status === 'attention' ? '需要人工审查' : '未发现已覆盖规则命中' }}</b>
+              <span class="cc-faint">错误 {{ staticFindingCounts.errors }} · 警告 {{ staticFindingCounts.warnings }} · {{ staticTestReport.checks.length }} 项检查</span>
+            </div>
+            <div class="static-check-grid">
+              <span v-for="check in staticTestReport.checks" :key="check.id" :class="'check-' + check.status">
+                {{ check.status === 'passed' ? '✓' : check.status === 'failed' ? '✕' : '!' }} {{ check.label }}
+              </span>
+            </div>
+            <ul v-if="staticTestReport.findings.length" class="static-finding-list">
+              <li v-for="(finding, index) in staticTestReport.findings" :key="`${finding.id}-${finding.sourceFile}-${finding.line}-${index}`" :class="'finding-' + finding.severity">
+                <b>{{ finding.severity === 'error' ? '阻断' : finding.severity === 'warning' ? '警告' : '提示' }} · {{ finding.id }}</b>
+                <span>{{ finding.message }}</span>
+                <code v-if="finding.sourceFile">{{ finding.sourceFile }}<span v-if="finding.line">:{{ finding.line }}</span></code>
+                <code v-if="finding.evidence">{{ finding.evidence }}</code>
+              </li>
+            </ul>
+            <p class="cc-hint">仅对当前草稿执行本地静态文本与结构检查，不加载、不执行插件代码；可能误报或漏报。通过不等于运行时测试通过，不构成沙箱、安全认证或安装授权。安装仍以宿主校验和人工审阅为准。</p>
+          </section>
+
           <div class="review-body">
             <aside class="file-sidebar" aria-label="插件包文件列表">
               <div class="file-sidebar-head">文件（{{ files.length }}）</div>
+              <el-input v-model="fileSearch" size="small" clearable placeholder="搜索路径或文件内容" aria-label="搜索插件文件" />
               <div class="file-change-summary" aria-live="polite">
                 新增 {{ changeSummary.added }} · 修改 {{ changeSummary.modified }} · 删除 {{ changeSummary.removed }}
               </div>
               <button
-                v-for="file in files"
+                v-for="file in visibleFiles"
                 :key="file.path"
                 type="button"
                 class="file-item"
@@ -1375,6 +1586,7 @@ onUnmounted(() => {
                 <span v-if="fileChanges.find((item) => item.path === file.path)?.status === 'added'" class="file-item-tag change-added">新增</span>
                 <span v-else-if="fileChanges.find((item) => item.path === file.path)?.status === 'modified'" class="file-item-tag change-modified">已修改</span>
               </button>
+              <p v-if="!visibleFiles.length" class="cc-faint file-search-empty">没有匹配的文件</p>
               <div class="file-sidebar-actions">
                 <el-button size="small" :disabled="installing" @click="addFile">添加文件</el-button>
                 <el-button
@@ -1396,11 +1608,26 @@ onUnmounted(() => {
               </div>
               <div class="workshop-actions file-repair-actions">
                 <el-button size="small" type="warning" plain :loading="repairBusy" :disabled="!activeFile || installing || busy" @click="repairActiveFile">AI 仅修复当前文件</el-button>
+                <el-button v-if="generatedBaseline[activeFile] !== undefined && generatedBaseline[activeFile] !== activeContent" size="small" plain :disabled="installing || busy" @click="restoreFileToBaseline(activeFile)">恢复此文件</el-button>
                 <span class="cc-faint">仅发送当前文件、诊断和少量结构摘要；模型结果先预览确认，不会自动覆盖。</span>
               </div>
               <el-collapse class="manifest-editor">
-                <el-collapse-item title="逐行 Diff：当前文件相对 AI 原稿的变化">
-                  <div class="line-diff" role="table" aria-label="当前文件逐行差异">
+                <el-collapse-item title="文件差异审阅：当前文件相对审阅基线">
+                  <div class="workshop-actions diff-toolbar">
+                    <el-radio-group v-model="diffLayout" size="small" aria-label="Diff 布局">
+                      <el-radio-button :value="'side-by-side'">双栏 Diff</el-radio-button>
+                      <el-radio-button :value="'unified'">统一 Diff</el-radio-button>
+                    </el-radio-group>
+                    <span class="cc-faint">左侧为基线，右侧为当前文件</span>
+                  </div>
+                  <div v-if="diffLayout === 'side-by-side'" class="side-by-side-diff" role="table" aria-label="当前文件双栏差异">
+                    <div class="side-diff-head"><b>审阅基线</b><b>当前文件</b></div>
+                    <div v-for="(row, index) in activeSideBySideDiff" :key="`${index}-${row.kind}`" class="side-diff-row" :class="`diff-${row.kind}`">
+                      <div class="side-diff-cell"><span>{{ row.oldLine ?? '' }}</span><code>{{ row.left || ' ' }}</code></div>
+                      <div class="side-diff-cell"><span>{{ row.newLine ?? '' }}</span><code>{{ row.right || ' ' }}</code></div>
+                    </div>
+                  </div>
+                  <div v-else class="line-diff" role="table" aria-label="当前文件统一差异">
                     <div v-for="(row, index) in activeDiff" :key="`${index}-${row.kind}`" class="diff-row" :class="`diff-${row.kind}`">
                       <span class="diff-sign">{{ row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' ' }}</span><code>{{ row.line || ' ' }}</code>
                     </div>
@@ -1427,7 +1654,8 @@ onUnmounted(() => {
           </div>
 
           <div v-if="removedFiles.length" class="file-change-summary removed-files">
-            已从草稿移除：{{ removedFiles.join('、') }}
+            <span>已从草稿移除：</span>
+            <span v-for="path in removedFiles" :key="path" class="removed-file-item"><code>{{ path }}</code><el-button size="small" text type="primary" :disabled="installing || busy" @click="restoreRemovedFile(path)">恢复</el-button></span>
           </div>
 
           <div v-if="dependencies.length" class="deps-box">
@@ -1612,6 +1840,32 @@ onUnmounted(() => {
         <p class="cc-hint">配置保存在插件 <code>ai-workshop</code> 的 config 中，与「AI 建议」页的 AI 接口配置完全独立。</p>
     </el-drawer>
   </div>
+  <el-dialog v-model="planReviewOpen" title="生成前审阅：插件工程计划" width="min(980px, 94vw)" :close-on-click-modal="false" :close-on-press-escape="!planApprovalBusy" destroy-on-close @closed="pendingPlan = null">
+    <template v-if="pendingPlan">
+      <p class="cc-hint">请在生成代码前检查本计划。批准仅表示允许模型按此计划生成草稿，不代表安装或执行授权；宿主仍会重新校验插件包。</p>
+      <div class="plan-summary"><b>{{ pendingPlan.summary }}</b><span class="cc-pill">{{ pendingPlan.kind }}</span><span class="cc-pill">UI：{{ pendingPlan.ui }}</span></div>
+      <p v-if="contextReport" class="cc-hint">
+        工程上下文：<b>{{ contextReport.status }}</b> · SDK {{ contextReport.sdkVersion }} · 规则 {{ contextReport.rulesVersion }}
+        <span v-if="contextReport.restrictedScope.length"> · 受限范围：{{ contextReport.restrictedScope.join('、') }}</span>
+      </p>
+      <div class="plan-grid">
+        <section class="cc-subcard"><b>宿主服务</b><p>{{ pendingPlan.services.join('、') || '无' }}</p></section>
+        <section class="cc-subcard"><b>权限</b><p>网络：关闭 · 子进程：关闭</p></section>
+        <section class="cc-subcard"><b>第三方依赖（{{ pendingPlan.dependencies.length }}）</b><ul v-if="pendingPlan.dependencies.length"><li v-for="dep in pendingPlan.dependencies" :key="dep.name"><code>{{ dep.name }}</code> — {{ dep.reason }}</li></ul><p v-else>无第三方依赖</p></section>
+        <section class="cc-subcard"><b>扫描范围</b><ul v-if="pendingPlan.scanScope.length"><li v-for="scope in pendingPlan.scanScope" :key="scope">{{ scope }}</li></ul><p v-else>未声明（非 cleaner 计划）</p></section>
+      </div>
+      <section class="cc-subcard plan-files"><b>计划文件树（{{ pendingPlan.files.length }}）</b><div v-for="file in pendingPlan.files" :key="file.path" class="plan-file-row"><code>{{ file.path }}</code><span>{{ file.purpose }}</span></div></section>
+      <div class="plan-grid">
+        <section class="cc-subcard"><b>风险与待确认事项</b><ul v-if="pendingPlan.risks.length"><li v-for="(risk, index) in pendingPlan.risks" :key="index">{{ risk }}</li></ul><p v-else>模型未列出额外风险；这不代表没有风险。</p></section>
+        <section class="cc-subcard"><b>测试计划</b><ul v-if="pendingPlan.tests.length"><li v-for="(test, index) in pendingPlan.tests" :key="index">{{ test }}</li></ul><p v-else>未提供测试计划</p></section>
+      </div>
+      <p class="cc-hint">需求摘要：{{ plannedRequirement }}</p>
+    </template>
+    <template #footer>
+      <el-button :disabled="planApprovalBusy" @click="discardEngineeringPlan">放弃计划</el-button>
+      <el-button type="primary" :loading="planApprovalBusy" :disabled="!pendingPlan" @click="approveEngineeringPlan">批准计划并生成代码</el-button>
+    </template>
+  </el-dialog>
   <el-dialog v-model="repairPreviewOpen" title="审阅 AI 定点修复差异" width="min(920px, 92vw)" destroy-on-close>
     <p class="cc-hint">仅比较当前文件的旧内容与 AI 返回的新内容。应用后只替换此文件，其他文件、manifest、依赖和权限保持不变；之后必须重新校验。</p>
     <div class="line-diff repair-preview-diff" role="table" :aria-label="`${activeFile} AI 修复差异`">
@@ -1627,6 +1881,27 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.file-search-empty { padding: 10px 6px; }
+.diff-toolbar { align-items: center; justify-content: space-between; margin: 8px 0; }
+.side-by-side-diff { overflow: auto; max-height: 420px; border: 1px solid var(--el-border-color-lighter); border-radius: 6px; font: 12px/1.55 var(--el-font-family); }
+.side-diff-head, .side-diff-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.side-diff-head { position: sticky; top: 0; z-index: 1; background: var(--el-bg-color-page); border-bottom: 1px solid var(--el-border-color); }
+.side-diff-head b { padding: 6px 8px; }
+.side-diff-head b + b, .side-diff-cell + .side-diff-cell { border-left: 1px solid var(--el-border-color-lighter); }
+.side-diff-cell { display: flex; min-width: 0; gap: 8px; padding: 1px 8px; }
+.side-diff-cell span { flex: 0 0 34px; text-align: right; color: var(--el-text-color-placeholder); user-select: none; }
+.side-diff-cell code { white-space: pre; overflow: visible; }
+.side-diff-row.diff-add .side-diff-cell:last-child { background: var(--el-color-success-light-9); }
+.side-diff-row.diff-remove .side-diff-cell:first-child { background: var(--el-color-danger-light-9); }
+.removed-file-item { display: inline-flex; align-items: center; gap: 4px; margin: 2px 8px 2px 0; }
+.permission-diff { color: var(--el-color-warning); }
+.plan-summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.plan-files { margin: 10px 0; }
+.plan-file-row { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.2fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--el-border-color-lighter); font-size: 12px; }
+.plan-file-row:last-child { border-bottom: 0; }
+.plan-file-row span { color: var(--el-text-color-secondary); }
+@media (max-width: 680px) { .plan-grid { grid-template-columns: 1fr; } .plan-file-row { grid-template-columns: 1fr; gap: 3px; } }
 .workshop-page { display: flex; flex-direction: column; gap: 14px; }
 .profile-picker { margin-bottom: 10px; }
 .file-change-summary { color: var(--el-text-color-secondary); font-size: 12px; padding: 4px 8px; }
@@ -1861,4 +2136,43 @@ onUnmounted(() => {
 .diff-add .diff-sign { color: var(--cc-success, #1f9d55); }
 .diff-remove { background: rgba(220,47,79,.10); }
 .diff-remove .diff-sign { color: var(--cc-danger, #c2334f); }
+</style>
+
+
+<style scoped>
+/* 工坊复杂工作区：工具栏、文件树和编辑区在窄屏下按工作流纵向排列 */
+.workshop-grid, .review-body, .config-grid { min-width: 0; }
+.workshop-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.workshop-actions :deep(.el-button + .el-button) { margin-left: 0; }
+@media (max-width: 760px) {
+  .workshop-grid { grid-template-columns: minmax(0, 1fr); }
+  .workshop-controls { min-width: 0; }
+  .file-sidebar { max-height: 220px; overflow: auto; }
+  .editor-pane { width: 100%; }
+  .config-grid { grid-template-columns: minmax(0, 1fr); }
+  .setting-form { grid-template-columns: minmax(0, 1fr); }
+  .workshop-toolbar, .workshop-head { align-items: stretch; flex-wrap: wrap; }
+  .workshop-toolbar :deep(.el-select), .workshop-toolbar :deep(.el-input) { max-width: 100%; }
+}
+
+.static-test-report { margin: 12px 0 16px; padding: 12px 14px; border: 1px solid var(--el-border-color); border-radius: 10px; background: var(--el-fill-color-blank); }
+.static-test-report.is-blocked { border-color: var(--el-color-danger-light-5); }
+.static-test-report.is-attention { border-color: var(--el-color-warning-light-5); }
+.static-check-grid { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0; font-size: 12px; }
+.static-check-grid .check-passed { color: var(--el-color-success); }
+.static-check-grid .check-failed, .static-finding-list .finding-error { color: var(--el-color-danger); }
+.static-check-grid .check-warning, .static-finding-list .finding-warning { color: var(--el-color-warning-dark-2); }
+.static-finding-list { display: grid; gap: 8px; margin: 8px 0; padding-left: 18px; }
+.static-finding-list li { display: grid; gap: 3px; font-size: 12px; }
+.static-finding-list code { overflow-wrap: anywhere; color: var(--el-text-color-secondary); white-space: pre-wrap; }
+.context-check-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.sdk-context-card { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--el-border-color); border-radius: 10px; background: var(--el-fill-color-blank); }
+.sdk-context-card.is-complete { border-color: var(--el-color-success-light-5); }
+.sdk-context-card.is-partial { border-color: var(--el-color-warning-light-5); }
+.sdk-context-card.is-stale, .sdk-context-card.is-conflict, .sdk-context-card.is-insufficient { border-color: var(--el-color-danger-light-5); }
+.sdk-context-head, .sdk-context-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sdk-context-meta { margin-top: 6px; font-size: 12px; color: var(--el-text-color-secondary); }
+.sdk-context-issues { margin: 8px 0 0; padding-left: 18px; font-size: 12px; display: grid; gap: 4px; }
+.sdk-context-issues .blocking { color: var(--el-color-danger); }
+.sdk-context-issues .warning { color: var(--el-color-warning-dark-2); }
 </style>

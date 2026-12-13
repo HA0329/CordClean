@@ -32,7 +32,7 @@ import {
   type ExclusionContext,
   type InstalledSoftwareIndex,
 } from '../packages/plugins/leftovers/src/residual-rules.ts'
-import { findSuspectDirectories, type SuspectDirectoryStats } from '../packages/plugins/leftovers/src/index.ts'
+import { detectResidual, findSuspectDirectories, type SuspectDirectoryStats, type UninstallEntry } from '../packages/plugins/leftovers/src/index.ts'
 
 const DAY = 86_400_000
 const OLD = 200 * DAY
@@ -414,7 +414,7 @@ describe('findSuspectDirectories 真实扫描（临时沙箱）', () => {
     // 索引已除重：2 个显示名、1 个发布者、2 个安装目录
     expect(stats!.index).toEqual({ displayNames: 2, publishers: 1, installDirs: 2 })
     expect(stats!.roots).toHaveLength(4)
-    expect(stats!.roots.find((root) => root.label === '%MISSING%')).toMatchObject({ readable: false, candidates: 0 })
+    expect(stats!.roots.find((root) => root.label === '%MISSING%')).toMatchObject({ readable: false, candidates: 0, errorCode: 'ENOENT' })
     const programDataStat = stats!.roots.find((root) => root.label === '%PROGRAMDATA%')
     expect(programDataStat).toMatchObject({ readable: true, candidates: 3, suspects: 1 })
     expect(stats!.matched).toBeGreaterThanOrEqual(1)
@@ -458,3 +458,42 @@ describe('findSuspectDirectories 真实扫描（临时沙箱）', () => {
     expect(acmeWidgets).toContain('Acme Widgets')
   })
 })
+
+describe('卸载项残留探测的未知状态', () => {
+  const env: TaskEnv = {
+    platform: 'win32', arch: 'x64', elevated: false, username: 'tester', systemDrive: 'C:',
+    windowsDir: 'C:\\Windows', programFiles: 'C:\\Program Files', programFilesX86: '',
+    programData: 'C:\\ProgramData', appData: 'C:\\Users\\tester\\AppData\\Roaming',
+    localAppData: 'C:\\Users\\tester\\AppData\\Local', userProfile: 'C:\\Users\\tester',
+    dataDir: 'C:\\Users\\tester\\AppData\\Local\\CordClean', drives: ['C:'], get: () => undefined,
+  }
+  const ghost: UninstallEntry = {
+    key: 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Ghost',
+    displayName: 'Ghost App', version: '', publisher: '', installLocation: 'C:\\Program Files\\Ghost',
+    uninstallString: '"C:\\Program Files\\Ghost\\unins000.exe" /S', displayIcon: '',
+  }
+
+  it('权限/IO 未知不能被误判为安装目录或卸载程序不存在', async () => {
+    const checked: string[] = []
+    const warnings: Array<{ target: string; code?: string }> = []
+    const result = await detectResidual(ghost, env, {
+      probe: async (target) => {
+        checked.push(target)
+        return { status: 'unknown', error: Object.assign(new Error('拒绝访问'), { code: 'EACCES' }) }
+      },
+      onUnverifiable: (target, error) => warnings.push({ target, code: (error as NodeJS.ErrnoException).code }),
+    })
+    expect(result).toBeUndefined()
+    expect(checked).toEqual(['C:\\Program Files\\Ghost', 'C:\\Program Files\\Ghost\\unins000.exe'])
+    expect(warnings).toEqual([
+      { target: 'C:\\Program Files\\Ghost', code: 'EACCES' },
+      { target: 'C:\\Program Files\\Ghost\\unins000.exe', code: 'EACCES' },
+    ])
+  })
+
+  it('只有明确 ENOENT/ENOTDIR 的 missing 结果才认定安装目录残留', async () => {
+    const result = await detectResidual(ghost, env, { probe: async () => ({ status: 'missing' }) })
+    expect(result).toEqual({ kind: 'install-dir', detail: 'C:\\Program Files\\Ghost' })
+  })
+})
+
