@@ -17,6 +17,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { AI_WORKSHOP_PROFILES, formatBytes, formatTime, type AiWorkshopProfile } from '@cordclean/shared'
 import SectionIcon from '../components/SectionIcon.vue'
+import AiWorkshopContextCard from '../components/AiWorkshopContextCard.vue'
 import type { AiModelInfo, AiPluginDraft, AiWorkshopEngineeringPlan, AiWorkshopStatus, PluginManifest, SdkContextCheckReport } from '@cordclean/shared'
 import {
   cancelAiWorkshopDraft,
@@ -1269,25 +1270,7 @@ onUnmounted(() => {
             </el-button>
             <span class="cc-faint">源码事实 / SDK 知识 / 权限 / 执行契约；生成前宿主会再次强制检查</span>
           </div>
-          <div v-if="contextReport" class="sdk-context-card" :class="`is-${contextReport.status}`" role="status">
-            <div class="sdk-context-head">
-              <b>工程上下文：{{ contextReport.status }}</b>
-              <span class="cc-pill">{{ contextReport.sdkVersion }}</span>
-              <span class="cc-pill">规则 {{ contextReport.rulesVersion }}</span>
-            </div>
-            <div class="sdk-context-meta">
-              <span>项目 {{ contextReport.projectVersion }}</span>
-              <span>必备主题：{{ contextReport.requiredTopics.join('、') || '无' }}</span>
-              <span v-if="contextReport.restrictedScope.length">受限：{{ contextReport.restrictedScope.join('、') }}</span>
-              <span v-if="contextReport.blockedCapabilities.length">阻断：{{ contextReport.blockedCapabilities.join('、') }}</span>
-            </div>
-            <ul v-if="contextReport.issues.length" class="sdk-context-issues">
-              <li v-for="issue in contextReport.issues.slice(0, 8)" :key="issue.id" :class="issue.severity">
-                {{ issue.severity === 'blocking' ? '阻断' : '提示' }}：{{ issue.message }}
-              </li>
-            </ul>
-            <p v-else class="cc-faint">关键接口、权限、执行契约和源码哈希均已确认；仍保留人工审批与宿主安装校验。</p>
-          </div>
+          <AiWorkshopContextCard v-if="contextReport" :report="contextReport" />
           <p v-if="!readiness.ready && readiness.blockers.length && !busy" class="cc-hint setup-blocked-note" role="status">
             生成必须使用工坊自己的 AI 接口：{{ readiness.blockers.map((item) => item.title).join('；') }}。
             未配置 Key / 无模型时工坊不可用（预期行为），不提供离线模板或其它绕过方式；请先按上方准备步骤补齐。
@@ -2166,13 +2149,5 @@ onUnmounted(() => {
 .static-finding-list li { display: grid; gap: 3px; font-size: 12px; }
 .static-finding-list code { overflow-wrap: anywhere; color: var(--el-text-color-secondary); white-space: pre-wrap; }
 .context-check-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
-.sdk-context-card { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--el-border-color); border-radius: 10px; background: var(--el-fill-color-blank); }
-.sdk-context-card.is-complete { border-color: var(--el-color-success-light-5); }
-.sdk-context-card.is-partial { border-color: var(--el-color-warning-light-5); }
-.sdk-context-card.is-stale, .sdk-context-card.is-conflict, .sdk-context-card.is-insufficient { border-color: var(--el-color-danger-light-5); }
-.sdk-context-head, .sdk-context-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sdk-context-meta { margin-top: 6px; font-size: 12px; color: var(--el-text-color-secondary); }
-.sdk-context-issues { margin: 8px 0 0; padding-left: 18px; font-size: 12px; display: grid; gap: 4px; }
-.sdk-context-issues .blocking { color: var(--el-color-danger); }
-.sdk-context-issues .warning { color: var(--el-color-warning-dark-2); }
+
 </style>

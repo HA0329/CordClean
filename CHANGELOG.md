@@ -1,3 +1,11 @@
+## 第四十九轮：工程可维护性与故障韧性加固（未发布）
+
+- 内置插件清单改由显式信任清单 + 生成器产出，新增 `pnpm plugins:generate` / `pnpm plugins:check` 与 CI 版本一致性门禁；目录扫描只报未登记项，不自动注册/执行。
+- 新增系统级故障注入测试框架，覆盖清理崩溃、隔离区写入失败、磁盘不足、插件死循环/崩溃、票据重放、配置损坏、安装中断、文件替换、权限异常十类场景。
+- SDK 白名单扩展到 45 个公开类型，覆盖路径策略、执行器、补偿/恢复、隔离区、插件生命周期/安装、事件/UI、错误码和 Windows 原生能力；修复 SDK 声明文件相对导入与字符串联合合成字段的确定性问题。
+- 开始渐进拆分大型模块：`ai/service.ts` 拆出 `response.ts` / `draft.ts`，`AiWorkshopView.vue` 抽出 `AiWorkshopContextCard.vue`；原公共 API 保持 re-export。
+- 详见 [docs/engineering-hardening-round49.md](docs/engineering-hardening-round49.md)。
+
 ## v0.7.0 — 2026-12-13
 
 > 发布说明：[docs/release-notes-v0.7.0.md](docs/release-notes-v0.7.0.md)

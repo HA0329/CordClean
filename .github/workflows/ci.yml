@@ -43,6 +43,9 @@ jobs:
         run: pnpm sdk:check
       - name: SDK infrastructure regression tests
         run: pnpm test:sdk
+      # 第49轮：内置插件只能来自显式信任清单；CI 只检查，不扫描目录自动注册/执行。
+      - name: Builtin plugin manifest drift check
+        run: pnpm plugins:check
       - name: Typecheck
         run: pnpm typecheck
       - name: Typecheck UI (vue-tsc)

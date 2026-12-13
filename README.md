@@ -274,6 +274,9 @@ pnpm test          # 运行当前仓库收集到的全部用例
 pnpm test:sdk      # 第48轮 SDK 生成器/基线/五态/工坊闸门专项
 pnpm sdk:generate  # 从真实 TypeScript 源码生成 SDK 声明/Schema/知识/基线
 pnpm sdk:check     # CI 漂移检查：只检查，不自动改写生成物
+pnpm plugins:generate  # 由显式信任清单生成内置插件 manifest
+pnpm plugins:check     # CI 检查插件清单/版本/运行时一致性
+pnpm test:plugins      # 内置插件清单生成与漂移回归
 pnpm bench         # 性能基准 → docs/benchmark.md + docs/benchmark.json
 pnpm smoke         # 内核冒烟
 pnpm exec tsx scripts/audit-plugins.ts   # 内置插件的真实扫描审计（只读）
@@ -363,6 +366,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [架构设计](docs/architecture.md) —— 分层结构、Cordis 用法、清理引擎与安全模型，论文第 3、4 章可直接引用
 - [第48轮 SDK 工程上下文实现](docs/sdk-implementation-round48.md) —— TypeChecker SDK 生成、基线差异、五态检查、工坊强制闸门、CI 漂移门禁
 - [第48轮 SDK 上下文验收记录](docs/verification/round48-sdk-context-2026-12-13.md) —— 生成物、专项/全量测试、Electron 上下文检查与限制
+- [第49轮工程加固](docs/engineering-hardening-round49.md) —— 插件清单自动生成、故障注入框架、SDK 覆盖扩展、渐进拆分
 - [第48轮 SDK 自动同步设计](docs/sdk-auto-generation-design-round48.md) —— 设计目标、阶段划分与安全边界
 - [威胁模型与信任边界](docs/threat-model.md) —— 本地服务鉴权、插件信任模型、已知残余风险
 - [插件开发规范](docs/plugin-authoring.md)

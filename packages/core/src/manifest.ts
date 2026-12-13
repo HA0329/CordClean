@@ -1,8 +1,9 @@
 /**
- * 内置插件清单。
+ * 内置插件清单（自动生成，请勿手改）。
  *
- * 清单只保存「元数据 + 懒加载函数」，插件模块仅在被启用时才会被
- * `import()` 载入内存 —— 这既是启动性能优化，也是插件「按需装载」的体现。
+ * 生成源：scripts/plugins/builtin-plugins.json
+ * 命令：pnpm plugins:generate
+ * 检查：pnpm plugins:check
  */
 import type { PluginManifestEntry } from './domains/kernel/plugins.ts'
 
@@ -13,6 +14,7 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     description: '把 JSON 规则自动转换为清理能力：catalog 28 类/271 条 + extra 9 类/130 条，新增清理域只需加数据',
     category: 'system',
     version: '2.0.0',
+    defaultEnabled: true,
     load: () => import('@cordclean/plugin-rule-pack'),
   },
   {
@@ -39,6 +41,7 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     description: '统计并清空各磁盘回收站',
     category: 'system',
     version: '1.2.0',
+    defaultEnabled: true,
     load: () => import('@cordclean/plugin-recycle'),
   },
   {
@@ -47,6 +50,7 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     description: '在指定范围中找出占用空间最大的文件（只报告，需手动选择删除）',
     category: 'disk',
     version: '1.0.0',
+    defaultEnabled: true,
     load: () => import('@cordclean/plugin-large-files'),
   },
   {
@@ -55,6 +59,7 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     description: '按「体积 → 头部哈希 → 全量 SHA-256」三级策略找出重复文件，并校验哈希期间文件稳定性',
     category: 'disk',
     version: '1.1.0',
+    defaultEnabled: true,
     load: () => import('@cordclean/plugin-duplicates'),
   },
   {
@@ -63,6 +68,7 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     description: '找出并删除没有任何文件的空文件夹',
     category: 'disk',
     version: '1.0.0',
+    defaultEnabled: true,
     load: () => import('@cordclean/plugin-empty-dirs'),
   },
   {
@@ -71,6 +77,7 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     description: '比对注册表卸载项与实际安装目录，找出已卸载软件的残留（注册表项备份后可清理）',
     category: 'apps',
     version: '1.0.0',
+    defaultEnabled: true,
     load: () => import('@cordclean/plugin-leftovers'),
   },
   {
@@ -79,6 +86,7 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     description: '注册表 Run/RunOnce 与启动文件夹中的自启动项，删除前自动导出 .reg 备份',
     category: 'startup',
     version: '1.2.0',
+    defaultEnabled: true,
     load: () => import('@cordclean/plugin-startup'),
   },
   {
@@ -87,6 +95,7 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     description: '失效的卸载残留项与无效的文件关联（清理前自动导出 .reg 备份）',
     category: 'system',
     version: '1.1.0',
+    defaultEnabled: true,
     load: () => import('@cordclean/plugin-registry'),
   },
   {

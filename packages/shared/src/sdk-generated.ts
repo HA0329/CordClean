@@ -4,21 +4,37 @@ import type { SdkBundle } from './sdk-context.ts'
 
 export const SDK_BUNDLE = {
   "schemaVersion": 1,
-  "sdkVersion": "sdk-17ae070d33a97ae1",
+  "sdkVersion": "sdk-3497840bb5822b81",
   "baseline": {
     "schemaVersion": 1,
     "projectVersion": "0.7.0",
-    "sdkVersion": "sdk-17ae070d33a97ae1",
+    "sdkVersion": "sdk-3497840bb5822b81",
     "typescriptVersion": "5.9.3",
     "generatorVersion": "48.1.0",
-    "knowledgeHash": "976a0d63b23670e7e8e634a145b43e9f307bcf8435137b32d74db8052c9ecc9e",
+    "knowledgeHash": "00ce5f1ffbe6812c91f4f558c2d18cf56504434af8d85599a1deb1e24ead7e72",
     "types": [
+      {
+        "symbol": "AiWorkshopEngineeringPlan",
+        "sourcePath": "packages/shared/src/ai-workshop.ts",
+        "sourceHash": "69165a74588a7f24a867731565999a51451882b2f00468adff65d73a58d1dd99",
+        "signatureHash": "8abf11fa78bc60622e9fe186846570e08e587b63ef13b33e070218f8d6f15c63",
+        "topic": "ai-workshop",
+        "risk": "high"
+      },
       {
         "symbol": "ApiMap",
         "sourcePath": "packages/shared/src/rpc.ts",
         "sourceHash": "4b2e157fffcc3d0d903780444caacf39fec1d423c0b7febd573e118ce4c8c914",
         "signatureHash": "599db9fedb98bf384bd22fc98e23c4b9bcead9ad18f54213408ac968931e413d",
         "topic": "rpc",
+        "risk": "high"
+      },
+      {
+        "symbol": "CleanAuditItem",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "8c572301d2b69e6eff3e41e235ebe477802c82a8393cffedb9b92184a3b1cfe1",
+        "topic": "compensation",
         "risk": "high"
       },
       {
@@ -30,12 +46,156 @@ export const SDK_BUNDLE = {
         "risk": "high"
       },
       {
+        "symbol": "CleanItemChildResult",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "775f0a65fda98c9238de92ed30953d96ad2f8cede2568aa7e870f06d823cd440",
+        "topic": "executor",
+        "risk": "high"
+      },
+      {
+        "symbol": "CleanItemDraft",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "06c115e858d871a81a61fa069356d43258572cd5d05ad8d2de368a763510a2d5",
+        "topic": "clean-item",
+        "risk": "medium"
+      },
+      {
+        "symbol": "CleanItemResult",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "91181bd107ab63577018d8e434e517d3ced6ace50dd606fad368e131bddb60a4",
+        "topic": "executor",
+        "risk": "high"
+      },
+      {
+        "symbol": "CleanMode",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "dd09f1c6c85f2f9cdf96e3a9ab50e9165ce57b77210664fd18cdfefe6ebea834",
+        "topic": "executor",
+        "risk": "medium"
+      },
+      {
+        "symbol": "CleanOptions",
+        "sourcePath": "packages/shared/src/services.ts",
+        "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+        "signatureHash": "c3c1949439ed4658becbdb98bd39dd4ee6ee09f0e9374de8f30d6488b8a36cc2",
+        "topic": "executor",
+        "risk": "medium"
+      },
+      {
+        "symbol": "CleanReport",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "b6954fde87ff41c01f8b746a3d58da63013b08e95d5bc86358a474df470ed2c0",
+        "topic": "executor",
+        "risk": "high"
+      },
+      {
+        "symbol": "CompensateLike",
+        "sourcePath": "packages/shared/src/services.ts",
+        "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+        "signatureHash": "b26ffbad849ba83821cea5c7fa67f208ad2af37951054ad226b29a3ce5c7c6de",
+        "topic": "compensation",
+        "risk": "high"
+      },
+      {
+        "symbol": "ExecutorLike",
+        "sourcePath": "packages/shared/src/services.ts",
+        "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+        "signatureHash": "a0e03d04e1084e3b47fcae66cd0dd0ab67aebebbb1aae54f67aefb3b15d3b578",
+        "topic": "executor",
+        "risk": "high"
+      },
+      {
+        "symbol": "NativeDeleteResult",
+        "sourcePath": "packages/utils/src/windows-native-fs.ts",
+        "sourceHash": "0a0bc601a27c3424e8ff27d5381e553d4b9ead1095db2f6e31278f9807c26999",
+        "signatureHash": "35ba02838710eec290fd25e40753b62a101779098273ce89f22adeaa90d80372",
+        "topic": "windows-native",
+        "risk": "high"
+      },
+      {
+        "symbol": "PathPolicyCheck",
+        "sourcePath": "packages/shared/src/task.ts",
+        "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
+        "signatureHash": "fb06e5a18d48cf223681aacf2f30608bad0253e72b4b6de7fc19c9c7e20b010b",
+        "topic": "filesystem",
+        "risk": "high"
+      },
+      {
+        "symbol": "PathPolicyLike",
+        "sourcePath": "packages/shared/src/task.ts",
+        "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
+        "signatureHash": "4af534bf4ffce9fb7fc73b3f1f9c08dfb9fdc0453749dcec6fd3aacbe24a88af",
+        "topic": "filesystem",
+        "risk": "high"
+      },
+      {
+        "symbol": "PluginCompatibilityContext",
+        "sourcePath": "packages/shared/src/plugin-manifest.ts",
+        "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+        "signatureHash": "8e3e1c344f2e8d130d421a8bafb3156e6b4eda0ef79083fa8440a5ba0c077e0b",
+        "topic": "plugin-install",
+        "risk": "medium"
+      },
+      {
+        "symbol": "PluginInfo",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "d6e9ef069f5814e78f90de590a7d3b9651cbaa8ae57ed44fd81f16069f614ce5",
+        "topic": "plugin-lifecycle",
+        "risk": "medium"
+      },
+      {
+        "symbol": "PluginManagerLike",
+        "sourcePath": "packages/shared/src/services.ts",
+        "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+        "signatureHash": "d9b545c982467944a45d80d2dee48f4c1d2fef6563b01b9ce7d4e72f03a30e0c",
+        "topic": "plugin-lifecycle",
+        "risk": "high"
+      },
+      {
         "symbol": "PluginManifest",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
         "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
         "signatureHash": "8e43a824e4ce738e59b5aa77c419d97a42b92d2b32bf8477c605c9da45199be0",
         "topic": "manifest",
         "risk": "high"
+      },
+      {
+        "symbol": "PluginManifestIssue",
+        "sourcePath": "packages/shared/src/plugin-manifest.ts",
+        "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+        "signatureHash": "3956590ef79ca7917febdf4b57c17a8c4145f19beb508d8b9dd93ee9a042e473",
+        "topic": "plugin-install",
+        "risk": "medium"
+      },
+      {
+        "symbol": "PluginNotifyEvent",
+        "sourcePath": "packages/shared/src/plugin-api.ts",
+        "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+        "signatureHash": "aa61fadd0422a6165225dbb564de7a08ee3b98ddb683c7552ec8dac2c9007b57",
+        "topic": "events",
+        "risk": "low"
+      },
+      {
+        "symbol": "PluginPackageIssue",
+        "sourcePath": "packages/shared/src/plugin-manifest.ts",
+        "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+        "signatureHash": "5264b9751608dc17933b486ca77131328e721b096cb0448d5c71b477c463335e",
+        "topic": "plugin-install",
+        "risk": "medium"
+      },
+      {
+        "symbol": "PluginPackageReview",
+        "sourcePath": "packages/shared/src/plugin-manifest.ts",
+        "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+        "signatureHash": "eda108ab4091d43a5fba1ff86561a9164b977d684db2026c2398d2b22be8eb18",
+        "topic": "plugin-install",
+        "risk": "medium"
       },
       {
         "symbol": "PluginPermissions",
@@ -46,11 +206,75 @@ export const SDK_BUNDLE = {
         "risk": "high"
       },
       {
+        "symbol": "PluginRuntimeInfo",
+        "sourcePath": "packages/shared/src/services.ts",
+        "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+        "signatureHash": "eb139073b36db6947917545bd8da062d8010ff09c4ba8dec3e2a6aeb9b0a31e3",
+        "topic": "plugin-lifecycle",
+        "risk": "high"
+      },
+      {
         "symbol": "PluginUiContributions",
         "sourcePath": "packages/shared/src/plugin-api.ts",
         "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
         "signatureHash": "ea17274db4f3a06e2a6eeefe76849459150320f44f1675689143159ab1306cda",
         "topic": "ui",
+        "risk": "medium"
+      },
+      {
+        "symbol": "PluginUiEvent",
+        "sourcePath": "packages/shared/src/plugin-api.ts",
+        "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+        "signatureHash": "7a5f92820a6f4b2fad71826ce433d97d67997cd21cfd360e87141e33a4995c6f",
+        "topic": "events",
+        "risk": "low"
+      },
+      {
+        "symbol": "QuarantineLike",
+        "sourcePath": "packages/shared/src/services.ts",
+        "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+        "signatureHash": "055919a7e88beb05e66bd5457c2d0932eaaea4ecedfde50aceae772e2d4a74c7",
+        "topic": "quarantine",
+        "risk": "high"
+      },
+      {
+        "symbol": "QuarantineRecord",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "37624c7a4859627f297170cf4b1276caaf809b05e96688476af840b1b1390dce",
+        "topic": "quarantine",
+        "risk": "high"
+      },
+      {
+        "symbol": "QuarantineSessionLike",
+        "sourcePath": "packages/shared/src/services.ts",
+        "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+        "signatureHash": "ae49da5f2eedff3292030d783ec6c8acbb6c2740a8e61ba1cbee91fe14042a1a",
+        "topic": "quarantine",
+        "risk": "high"
+      },
+      {
+        "symbol": "RPC_ERRORS",
+        "sourcePath": "packages/shared/src/rpc.ts",
+        "sourceHash": "4b2e157fffcc3d0d903780444caacf39fec1d423c0b7febd573e118ce4c8c914",
+        "signatureHash": "e5be7208e63b0e9048d06fc5ca6e74b59b38689466412e6a094baca99d65d59d",
+        "topic": "errors",
+        "risk": "medium"
+      },
+      {
+        "symbol": "RpcError",
+        "sourcePath": "packages/shared/src/rpc.ts",
+        "sourceHash": "4b2e157fffcc3d0d903780444caacf39fec1d423c0b7febd573e118ce4c8c914",
+        "signatureHash": "bb238f89763286db57c55c178df26734cda8f4a97ce57db8857c01e3b0e518e9",
+        "topic": "errors",
+        "risk": "medium"
+      },
+      {
+        "symbol": "RpcFailure",
+        "sourcePath": "packages/shared/src/rpc.ts",
+        "sourceHash": "4b2e157fffcc3d0d903780444caacf39fec1d423c0b7febd573e118ce4c8c914",
+        "signatureHash": "e6f6461aae255d7452e1553ea9027e110e2b237be102b6163cec98af2675f4ae",
+        "topic": "errors",
         "risk": "medium"
       },
       {
@@ -68,6 +292,38 @@ export const SDK_BUNDLE = {
         "signatureHash": "6ebbf769eba527f4edac7618a4cefd601ab01d96c639817678e52bdbaa209f1f",
         "topic": "scan",
         "risk": "high"
+      },
+      {
+        "symbol": "ScanError",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "08b97e88741948a341b024114bb8bfa23b6784ea93c6468e20ebdc57d04c4a20",
+        "topic": "scan",
+        "risk": "medium"
+      },
+      {
+        "symbol": "ScanReport",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "7b77abb1273618694b15cfa9fb521d33d497dc102fcf8a80bcd1e43674e4ae4d",
+        "topic": "scan",
+        "risk": "high"
+      },
+      {
+        "symbol": "ScanRootCoverage",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "dc61552a77dabd56c06f21d6eecb308e1b9730394e3b044f8c972b82ec7bd724",
+        "topic": "scan",
+        "risk": "medium"
+      },
+      {
+        "symbol": "ScanRootStatus",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "5468aa96fcccec7b90f1d2fd6b0c5a0b31ca21ea92371b0f0bc5ee361c72a84f",
+        "topic": "scan",
+        "risk": "medium"
       },
       {
         "symbol": "TaskDefinition",
@@ -91,6 +347,30 @@ export const SDK_BUNDLE = {
         "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
         "signatureHash": "a467cb7d5a780256e1c4e10b040d158671db82188219216453a1f63db712ef9d",
         "topic": "scan",
+        "risk": "high"
+      },
+      {
+        "symbol": "TaskScanResult",
+        "sourcePath": "packages/shared/src/index.ts",
+        "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+        "signatureHash": "0aa672539c5c62647b3c36fe754e548e46a35062b76199b31cf666d55b0f29f2",
+        "topic": "scan",
+        "risk": "medium"
+      },
+      {
+        "symbol": "UiContributionApi",
+        "sourcePath": "packages/shared/src/plugin-api.ts",
+        "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+        "signatureHash": "a63c0fd547d1317d6342e310e7a1a0375378e3802aec2e814aa3d41df5de536c",
+        "topic": "ui",
+        "risk": "medium"
+      },
+      {
+        "symbol": "WindowsNativeFsCapabilities",
+        "sourcePath": "packages/utils/src/windows-native-fs.ts",
+        "sourceHash": "0a0bc601a27c3424e8ff27d5381e553d4b9ead1095db2f6e31278f9807c26999",
+        "signatureHash": "1f26bcca81d37e9b3f5ec1885d40943973d054d134327cab6fff405506c7012f",
+        "topic": "windows-native",
         "risk": "high"
       }
     ],
@@ -929,12 +1209,93 @@ export const SDK_BUNDLE = {
   },
   "knowledge": [
     {
+      "id": "ai-workshop:aiworkshopengineeringplan",
+      "topic": "ai-workshop",
+      "symbol": "AiWorkshopEngineeringPlan",
+      "sourcePath": "packages/shared/src/ai-workshop.ts",
+      "sourceHash": "69165a74588a7f24a867731565999a51451882b2f00468adff65d73a58d1dd99",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "AiWorkshopEngineeringPlan",
+      "summary": "AI 工坊工程计划；计划必须经过人工审批，不能作为删除/安装授权。",
+      "fields": [
+        {
+          "name": "dependencies",
+          "type": "Array<{ name: string; reason: string; }>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "files",
+          "type": "Array<{ path: string; purpose: string; }>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "kind",
+          "type": "\"cleaner\" | \"widget\" | \"active\" | \"desktop\" | \"integration\"",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "permissions",
+          "type": "{ network: false; subprocess: false; }",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "risks",
+          "type": "Array<string>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "scanScope",
+          "type": "Array<string>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "schemaVersion",
+          "type": "1",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "services",
+          "type": "Array<string>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "tests",
+          "type": "Array<string>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "ui",
+          "type": "\"none\" | \"declarative\" | \"page\"",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "high"
+    },
+    {
       "id": "clean-item:cleanitem",
       "topic": "clean-item",
       "symbol": "CleanItem",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "CleanItem",
       "summary": "扫描得到的可清理项契约；存在 CleanItem 不代表拥有删除授权。",
@@ -1041,12 +1402,1187 @@ export const SDK_BUNDLE = {
       "risk": "high"
     },
     {
+      "id": "clean-item:cleanitemdraft",
+      "topic": "clean-item",
+      "symbol": "CleanItemDraft",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "CleanItemDraft",
+      "summary": "插件扫描时上报的候选草稿；引擎补全 id/risk 等字段后才成为 CleanItem。",
+      "fields": [
+        {
+          "name": "defaultSelected",
+          "type": "boolean | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "kind",
+          "type": "ItemKind | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "meta",
+          "type": "Record<string, unknown> | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "mtimeMs",
+          "type": "number | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "扫描时的 mtime（毫秒），用于执行前预览一致性比对"
+        },
+        {
+          "name": "note",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "recommended",
+          "type": "boolean | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "是否进入默认推荐集合；false = 安全但不自动勾选"
+        },
+        {
+          "name": "risk",
+          "type": "RiskLevel | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "size",
+          "type": "number | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "title",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "ItemKind",
+        "RiskLevel"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "compensation:cleanaudititem",
+      "topic": "compensation",
+      "symbol": "CleanAuditItem",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "CleanAuditItem",
+      "summary": "逐项清理审计；恢复/核对只能把审计当证据，不能当自动重放授权。",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "itemId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "message",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "mode",
+          "type": "CleanMode | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "status",
+          "type": "\"skipped\" | \"failed\" | \"success\" | \"vanished\"",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "CleanMode"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "compensation:compensatelike",
+      "topic": "compensation",
+      "symbol": "CompensateLike",
+      "sourcePath": "packages/shared/src/services.ts",
+      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "CompensateLike",
+      "summary": "补偿链接口；issue/consume/recheck 构成删除授权与执行前复核链。",
+      "fields": [
+        {
+          "name": "consume",
+          "type": "(ticket: unknown) => { ok: true; } | { ok: false; reason: \"replay\" | \"expired\"; message: string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "消费一次性令牌：执行器在真正删除前同步调用。\r\n过期（`TICKET_TTL_MS`）或重复消费（重放）必须拒绝。"
+        },
+        {
+          "name": "issue",
+          "type": "(request: { items: Array<CleanItem>; mode: CleanMode; signal?: AbortSignal | undefined; }) => Promise<any>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "recheck",
+          "type": "(item: any, restartManagerChecks?: Map<string, any> | undefined) => Promise<{ itemId: string; path: string; reason: string; message: string; } | undefined>",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "CleanItem",
+        "CleanMode"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "errors:rpc_errors",
+      "topic": "errors",
+      "symbol": "RPC_ERRORS",
+      "sourcePath": "packages/shared/src/rpc.ts",
+      "sourceHash": "4b2e157fffcc3d0d903780444caacf39fec1d423c0b7febd573e118ce4c8c914",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "RPC_ERRORS",
+      "summary": "宿主 RPC 错误码表；错误处理必须 fail-closed。",
+      "fields": [],
+      "relatedSymbols": [],
+      "risk": "medium"
+    },
+    {
+      "id": "errors:rpcerror",
+      "topic": "errors",
+      "symbol": "RpcError",
+      "sourcePath": "packages/shared/src/rpc.ts",
+      "sourceHash": "4b2e157fffcc3d0d903780444caacf39fec1d423c0b7febd573e118ce4c8c914",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "RpcError",
+      "summary": "RPC 错误类型；调用方应按错误码处理，不得把失败当成功继续删除。",
+      "fields": [
+        {
+          "name": "cause",
+          "type": "unknown",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "code",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "data",
+          "type": "unknown",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "stack",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "medium"
+    },
+    {
+      "id": "errors:rpcfailure",
+      "topic": "errors",
+      "symbol": "RpcFailure",
+      "sourcePath": "packages/shared/src/rpc.ts",
+      "sourceHash": "4b2e157fffcc3d0d903780444caacf39fec1d423c0b7febd573e118ce4c8c914",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "RpcFailure",
+      "summary": "JSON-RPC 失败响应；错误码/消息不能替代宿主授权判断。",
+      "fields": [
+        {
+          "name": "error",
+          "type": "{ code: number; message: string; data?: unknown; }",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "id",
+          "type": "RpcId",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "jsonrpc",
+          "type": "\"2.0\"",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "RpcId"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "events:pluginnotifyevent",
+      "topic": "events",
+      "symbol": "PluginNotifyEvent",
+      "sourcePath": "packages/shared/src/plugin-api.ts",
+      "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginNotifyEvent",
+      "summary": "插件通知载荷；展示用数据，不能作为权限或路径授权。",
+      "fields": [
+        {
+          "name": "at",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "level",
+          "type": "\"error\" | \"success\" | \"info\" | \"warning\"",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "message",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "pluginId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "low"
+    },
+    {
+      "id": "events:pluginuievent",
+      "topic": "events",
+      "symbol": "PluginUiEvent",
+      "sourcePath": "packages/shared/src/plugin-api.ts",
+      "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginUiEvent",
+      "summary": "插件 UI 事件载荷；外部事件数据不可信，必须校验。",
+      "fields": [
+        {
+          "name": "at",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "event",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "payload",
+          "type": "unknown",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "pluginId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "low"
+    },
+    {
+      "id": "executor:cleanitemchildresult",
+      "topic": "executor",
+      "symbol": "CleanItemChildResult",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "CleanItemChildResult",
+      "summary": "目录逐子项执行审计；not-attempted/busy/unknown 等状态必须如实呈现。",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "kind",
+          "type": "\"unsupported\" | \"file\" | \"directory\" | \"link\"",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "processNames",
+          "type": "Array<string> | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "reason",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "status",
+          "type": "\"deleted\" | \"busy\" | \"unknown\" | \"changed\" | \"failed\" | \"preserved-link\" | \"directory-removed\" | \"directory-not-empty\" | \"not-attempted\"",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "high"
+    },
+    {
+      "id": "executor:cleanitemresult",
+      "topic": "executor",
+      "symbol": "CleanItemResult",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "CleanItemResult",
+      "summary": "单个清理项结果；ok 必须对应真实删除/隔离，不能按意图虚报。",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": "number",
+          "optional": false,
+          "readonly": false,
+          "description": "实际释放的字节数"
+        },
+        {
+          "name": "children",
+          "type": "Array<CleanItemChildResult> | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "目录逐子项执行明细；不含未授权的新建项目"
+        },
+        {
+          "name": "error",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "itemId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "ok",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "quarantined",
+          "type": "boolean | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "是否放入隔离区"
+        }
+      ],
+      "relatedSymbols": [
+        "CleanItemChildResult"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "executor:cleanmode",
+      "topic": "executor",
+      "symbol": "CleanMode",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "CleanMode",
+      "summary": "清理方式：回收站、隔离区或永久删除；影响可恢复性语义。",
+      "fields": [
+        {
+          "name": "anchor",
+          "type": "(name: string) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns an `<a>` HTML anchor element and sets the name attribute to the text value"
+        },
+        {
+          "name": "at",
+          "type": "(index: number) => string | undefined",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a new String consisting of the single UTF-16 code unit located at the specified index."
+        },
+        {
+          "name": "big",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<big>` HTML element"
+        },
+        {
+          "name": "blink",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<blink>` HTML element"
+        },
+        {
+          "name": "bold",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<b>` HTML element"
+        },
+        {
+          "name": "charAt",
+          "type": "(pos: number) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the character at the specified index."
+        },
+        {
+          "name": "charCodeAt",
+          "type": "(index: number) => number",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the Unicode value of the character at the specified location."
+        },
+        {
+          "name": "codePointAt",
+          "type": "(pos: number) => number | undefined",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a nonnegative integer Number less than 1114112 (0x110000) that is the code point\nvalue of the UTF-16 encoded code point starting at the string element at position pos in\nthe String resulting from converting this object to a String.\nIf there is no element at that position, the result is undefined.\nIf a valid UTF-16 surrogate pair does not begin at pos, the result is the code unit at pos."
+        },
+        {
+          "name": "concat",
+          "type": "(...strings: Array<string>) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a string that contains the concatenation of two or more strings."
+        },
+        {
+          "name": "endsWith",
+          "type": "(searchString: string, endPosition?: number | undefined) => boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns true if the sequence of elements of searchString converted to a String is the\nsame as the corresponding elements of this object (converted to a String) starting at\nendPosition – length(this). Otherwise returns false."
+        },
+        {
+          "name": "fixed",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<tt>` HTML element"
+        },
+        {
+          "name": "fontcolor",
+          "type": "(color: string) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<font>` HTML element and sets the color attribute value"
+        },
+        {
+          "name": "fontsize",
+          "type": "{ (size: number): string; (size: string): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<font>` HTML element and sets the size attribute value"
+        },
+        {
+          "name": "includes",
+          "type": "(searchString: string, position?: number | undefined) => boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns true if searchString appears as a substring of the result of converting this\nobject to a String, at one or more positions that are\ngreater than or equal to position; otherwise, returns false."
+        },
+        {
+          "name": "indexOf",
+          "type": "(searchString: string, position?: number | undefined) => number",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the position of the first occurrence of a substring."
+        },
+        {
+          "name": "italics",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns an `<i>` HTML element"
+        },
+        {
+          "name": "lastIndexOf",
+          "type": "(searchString: string, position?: number | undefined) => number",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the last occurrence of a substring in the string."
+        },
+        {
+          "name": "length",
+          "type": "number",
+          "optional": false,
+          "readonly": true,
+          "description": "Returns the length of a String object."
+        },
+        {
+          "name": "link",
+          "type": "(url: string) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns an `<a>` HTML element and sets the href attribute value"
+        },
+        {
+          "name": "localeCompare",
+          "type": "{ (that: string): number; (that: string, locales?: string | Array<string> | undefined, options?: CollatorOptions | undefined): number; (that: string, locales?: LocalesArgument, options?: CollatorOptions | undefined): number; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Determines whether two strings are equivalent in the current locale.\nDetermines whether two strings are equivalent in the current or specified locale."
+        },
+        {
+          "name": "match",
+          "type": "{ (regexp: string | RegExp): RegExpMatchArray | null; (matcher: { [Symbol.match](string: string): RegExpMatchArray | null; }): RegExpMatchArray | null; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Matches a string with a regular expression, and returns an array containing the results of that search.\nMatches a string or an object that supports being matched against, and returns an array\ncontaining the results of that search, or null if no matches are found."
+        },
+        {
+          "name": "matchAll",
+          "type": "(regexp: RegExp) => RegExpStringIterator<RegExpExecArray>",
+          "optional": false,
+          "readonly": false,
+          "description": "Matches a string with a regular expression, and returns an iterable of matches\ncontaining the results of that search."
+        },
+        {
+          "name": "normalize",
+          "type": "{ (form: \"NFC\" | \"NFD\" | \"NFKC\" | \"NFKD\"): string; (form?: string | undefined): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the String value result of normalizing the string into the normalization form\nnamed by form as specified in Unicode Standard Annex #15, Unicode Normalization Forms."
+        },
+        {
+          "name": "padEnd",
+          "type": "(maxLength: number, fillString?: string | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Pads the current string with a given string (possibly repeated) so that the resulting string reaches a given length.\nThe padding is applied from the end (right) of the current string."
+        },
+        {
+          "name": "padStart",
+          "type": "(maxLength: number, fillString?: string | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Pads the current string with a given string (possibly repeated) so that the resulting string reaches a given length.\nThe padding is applied from the start (left) of the current string."
+        },
+        {
+          "name": "repeat",
+          "type": "(count: number) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a String value that is made from count copies appended together. If count is 0,\nthe empty string is returned."
+        },
+        {
+          "name": "replace",
+          "type": "{ (searchValue: string | RegExp, replaceValue: string): string; (searchValue: string | RegExp, replacer: (substring: string, ...args: Array<any>) => string): string; (searchValue: { [Symbol.replace](string: string, replaceValue: string): string; }, replaceValue: string): string; (searchValue: { [Symbol.replace](string: string, replacer: (substring: string, ...args: Array<any>) => string): string; }, replacer: (substring: string, ...args: Array<any>) => string): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Replaces text in a string, using a regular expression or search string.\nPasses a string and {@linkcode replaceValue} to the `[Symbol.replace]` method on {@linkcode searchValue}. This method is expected to implement its own replacement algorithm.\nReplaces text in a string, using an object that supports replacement within a string."
+        },
+        {
+          "name": "replaceAll",
+          "type": "{ (searchValue: string | RegExp, replaceValue: string): string; (searchValue: string | RegExp, replacer: (substring: string, ...args: Array<any>) => string): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Replace all instances of a substring in a string, using a regular expression or search string."
+        },
+        {
+          "name": "search",
+          "type": "{ (regexp: string | RegExp): number; (searcher: { [Symbol.search](string: string): number; }): number; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Finds the first substring match in a regular expression search."
+        },
+        {
+          "name": "slice",
+          "type": "(start?: number | undefined, end?: number | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a section of a string."
+        },
+        {
+          "name": "small",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<small>` HTML element"
+        },
+        {
+          "name": "split",
+          "type": "{ (separator: string | RegExp, limit?: number | undefined): Array<string>; (splitter: { [Symbol.split](string: string, limit?: number | undefined): Array<string>; }, limit?: number | undefined): Array<string>; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Split a string into substrings using the specified separator and return them as an array."
+        },
+        {
+          "name": "startsWith",
+          "type": "(searchString: string, position?: number | undefined) => boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns true if the sequence of elements of searchString converted to a String is the\nsame as the corresponding elements of this object (converted to a String) starting at\nposition. Otherwise returns false."
+        },
+        {
+          "name": "strike",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<strike>` HTML element"
+        },
+        {
+          "name": "sub",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<sub>` HTML element"
+        },
+        {
+          "name": "substr",
+          "type": "(from: number, length?: number | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Gets a substring beginning at the specified location and having the specified length."
+        },
+        {
+          "name": "substring",
+          "type": "(start: number, end?: number | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the substring at the specified location within a String object."
+        },
+        {
+          "name": "sup",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<sup>` HTML element"
+        },
+        {
+          "name": "toLocaleLowerCase",
+          "type": "{ (locales?: string | Array<string> | undefined): string; (locales?: LocalesArgument): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Converts all alphabetic characters to lowercase, taking into account the host environment's current locale."
+        },
+        {
+          "name": "toLocaleUpperCase",
+          "type": "{ (locales?: string | Array<string> | undefined): string; (locales?: LocalesArgument): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a string where all alphabetic characters have been converted to uppercase, taking into account the host environment's current locale."
+        },
+        {
+          "name": "toLowerCase",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Converts all the alphabetic characters in a string to lowercase."
+        },
+        {
+          "name": "toString",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a string representation of a string."
+        },
+        {
+          "name": "toUpperCase",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Converts all the alphabetic characters in a string to uppercase."
+        },
+        {
+          "name": "trim",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the leading and trailing white space and line terminator characters from a string."
+        },
+        {
+          "name": "trimEnd",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the trailing white space and line terminator characters from a string."
+        },
+        {
+          "name": "trimLeft",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the leading white space and line terminator characters from a string."
+        },
+        {
+          "name": "trimRight",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the trailing white space and line terminator characters from a string."
+        },
+        {
+          "name": "trimStart",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the leading white space and line terminator characters from a string."
+        },
+        {
+          "name": "valueOf",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the primitive value of the specified object."
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "medium"
+    },
+    {
+      "id": "executor:cleanoptions",
+      "topic": "executor",
+      "symbol": "CleanOptions",
+      "sourcePath": "packages/shared/src/services.ts",
+      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "CleanOptions",
+      "summary": "清理请求选项；dryRun/cancel 与显式 items 会改变执行语义，不能被忽略。",
+      "fields": [
+        {
+          "name": "dryRun",
+          "type": "boolean | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "forceQuarantine",
+          "type": "boolean | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "强制走隔离区"
+        },
+        {
+          "name": "itemIds",
+          "type": "Array<string> | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "或给出清理项 id，由内核从最近一次扫描结果中解析"
+        },
+        {
+          "name": "items",
+          "type": "Array<CleanItem> | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "直接给出清理项（通常来自上一次扫描结果）"
+        },
+        {
+          "name": "onProgress",
+          "type": "((event: CleanProgressEvent) => void) | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "taskIds",
+          "type": "Array<string> | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "限定任务 id"
+        }
+      ],
+      "relatedSymbols": [
+        "CleanItem",
+        "CleanProgressEvent"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "executor:cleanreport",
+      "topic": "executor",
+      "symbol": "CleanReport",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "CleanReport",
+      "summary": "一次清理的汇总报告；区分 freed/recycled/quarantined 字节，避免虚报释放量。",
+      "fields": [
+        {
+          "name": "cancelled",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "childAudit",
+          "type": "Array<CleanChildAuditEntry> | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "目录逐子项审计明细；最多保留 10000 条，超出时 childAuditTruncated=true。"
+        },
+        {
+          "name": "childAuditTruncated",
+          "type": "boolean | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "cleaned",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "dryRun",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "elapsedMs",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "failed",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "failures",
+          "type": "Array<{ itemId: string; path: string; message: string; }>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "freedBytes",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "itemAudit",
+          "type": "Array<CleanAuditItem> | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "逐项执行审计；最多 10000 项，超出时 itemAuditTruncated=true。"
+        },
+        {
+          "name": "itemAuditTruncated",
+          "type": "boolean | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "mode",
+          "type": "CleanMode",
+          "optional": false,
+          "readonly": false,
+          "description": "本次清理采用的删除方式（回收站 / 隔离区 / 永久删除）"
+        },
+        {
+          "name": "perTask",
+          "type": "Array<{ taskId: string; cleaned: number; bytes: number; failed: number; }>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "quarantined",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "quarantinedBytes",
+          "type": "number",
+          "optional": false,
+          "readonly": false,
+          "description": "进入隔离区的字节数（可恢复）"
+        },
+        {
+          "name": "recycledBytes",
+          "type": "number",
+          "optional": false,
+          "readonly": false,
+          "description": "进入回收站的字节数（不释放空间，需清空回收站）"
+        },
+        {
+          "name": "sessionId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "skipped",
+          "type": "number",
+          "optional": false,
+          "readonly": false,
+          "description": "因条件不满足/预览不一致被跳过的项"
+        },
+        {
+          "name": "startedAt",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "taskIds",
+          "type": "Array<string>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "undo",
+          "type": "Array<{ path: string; mode: string; action?: string | undefined; itemId?: string | undefined; taskId?: string | undefined; }> | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "可回滚清单（仅成功项；用于「撤销上次清理」）"
+        },
+        {
+          "name": "vanished",
+          "type": "number",
+          "optional": false,
+          "readonly": false,
+          "description": "扫描后被外部删除、未计入任何统计的项"
+        }
+      ],
+      "relatedSymbols": [
+        "CleanAuditItem",
+        "CleanChildAuditEntry",
+        "CleanItemChildResult",
+        "CleanMode"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "executor:executorlike",
+      "topic": "executor",
+      "symbol": "ExecutorLike",
+      "sourcePath": "packages/shared/src/services.ts",
+      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "ExecutorLike",
+      "summary": "唯一删除执行器契约；执行票据、取消、内部维护删除都必须走这里。",
+      "fields": [
+        {
+          "name": "deleteInternal",
+          "type": "(target: string, reason: \"quarantine\" | \"recycle-bin\" | \"startup-entry\" | \"logs\" | \"log-file\" | \"plugin-staging\" | \"plugin-package\" | \"generated-plugins\" | \"mover-source\") => Promise<{ ok: boolean; bytes: number; error?: string | undefined; }>",
+          "optional": false,
+          "readonly": false,
+          "description": "内部维护路径的受控删除（唯一删除入口的内部通道）：\r\n回收站 `$I/$R`、启动文件夹快捷方式、隔离区、日志、插件 staging。\r\n由执行器按 reason 校验路径前缀后删除，插件不得直接 `fs.unlink`。"
+        },
+        {
+          "name": "execute",
+          "type": "(ticket: unknown, options?: any) => Promise<{ results: Array<CleanItemResult>; freedBytes: number; recycledBytes: number; quarantinedBytes: number; vanished: number; skipped: number; failed: number; cancelled: boolean; }>",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "CleanItemResult"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "filesystem:pathpolicycheck",
+      "topic": "filesystem",
+      "symbol": "PathPolicyCheck",
+      "sourcePath": "packages/shared/src/task.ts",
+      "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PathPolicyCheck",
+      "summary": "路径策略检查结果；protected/outside/reparse/name-denied 都不能被解释为允许删除。",
+      "fields": [
+        {
+          "name": "allowed",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "detail",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "reason",
+          "type": "\"protected\" | \"outside\" | \"reparse\" | \"name-denied\" | undefined",
+          "optional": true,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "high"
+    },
+    {
+      "id": "filesystem:pathpolicylike",
+      "topic": "filesystem",
+      "symbol": "PathPolicyLike",
+      "sourcePath": "packages/shared/src/task.ts",
+      "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PathPolicyLike",
+      "summary": "插件可见的只读路径策略接口；插件只能查询，不能自行授予清理辖区。",
+      "fields": [
+        {
+          "name": "check",
+          "type": "(path: string) => PathPolicyCheck",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "checkClear",
+          "type": "(path: string) => PathPolicyCheck",
+          "optional": false,
+          "readonly": false,
+          "description": "清空白名单校验：允许清空受保护目录的内容，但不删除目录本身。\r\n对应规则里的 action=clear（如 C:\\Windows\\System32\\LogFiles）。"
+        },
+        {
+          "name": "containsProtected",
+          "type": "(path: string) => boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "目录是否包含受保护子目录（删除目录前必须为 false）"
+        },
+        {
+          "name": "isProtected",
+          "type": "(path: string) => boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "rootOf",
+          "type": "(path: string) => string | undefined",
+          "optional": false,
+          "readonly": false,
+          "description": "路径命中的允许根（用于删除前检查链接祖先）"
+        },
+        {
+          "name": "roots",
+          "type": "() => Array<string>",
+          "optional": false,
+          "readonly": false,
+          "description": "当前允许的清理根目录（用于提示）"
+        }
+      ],
+      "relatedSymbols": [
+        "PathPolicyCheck"
+      ],
+      "risk": "high"
+    },
+    {
       "id": "manifest:pluginmanifest",
       "topic": "manifest",
       "symbol": "PluginManifest",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
       "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "PluginManifest",
       "summary": "v2 插件包清单；权限、入口和能力变化必须进入基线差异比较。",
@@ -1168,7 +2704,7 @@ export const SDK_BUNDLE = {
       "symbol": "PluginPermissions",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
       "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "PluginPermissions",
       "summary": "插件声明的宿主服务、文件根、网络和子进程权限。",
@@ -1208,12 +2744,697 @@ export const SDK_BUNDLE = {
       "risk": "high"
     },
     {
+      "id": "plugin-install:plugincompatibilitycontext",
+      "topic": "plugin-install",
+      "symbol": "PluginCompatibilityContext",
+      "sourcePath": "packages/shared/src/plugin-manifest.ts",
+      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginCompatibilityContext",
+      "summary": "插件兼容检查上下文；宿主版本与 API 版本必须由宿主复核。",
+      "fields": [
+        {
+          "name": "apiVersion",
+          "type": "number | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "宿主支持的插件 API 版本，默认 {@link PLUGIN_API_VERSION}"
+        },
+        {
+          "name": "appVersion",
+          "type": "string",
+          "optional": false,
+          "readonly": false,
+          "description": "宿主版本，例如 cordclean 的 package.json version"
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "medium"
+    },
+    {
+      "id": "plugin-install:pluginmanifestissue",
+      "topic": "plugin-install",
+      "symbol": "PluginManifestIssue",
+      "sourcePath": "packages/shared/src/plugin-manifest.ts",
+      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginManifestIssue",
+      "summary": "Manifest 校验问题；权限、入口、兼容性错误必须阻断安装。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "medium"
+    },
+    {
+      "id": "plugin-install:pluginpackageissue",
+      "topic": "plugin-install",
+      "symbol": "PluginPackageIssue",
+      "sourcePath": "packages/shared/src/plugin-manifest.ts",
+      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginPackageIssue",
+      "summary": "插件包问题条目；安装/升级前必须保留并展示，不能因模型生成而忽略。",
+      "fields": [
+        {
+          "name": "errors",
+          "type": "Array<PluginManifestIssue>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "target",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "warnings",
+          "type": "Array<PluginManifestIssue>",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "PluginManifestIssue"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "plugin-install:pluginpackagereview",
+      "topic": "plugin-install",
+      "symbol": "PluginPackageReview",
+      "sourcePath": "packages/shared/src/plugin-manifest.ts",
+      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginPackageReview",
+      "summary": "v2 插件包只读审阅结果；有错误或权限变化时不得直接安装。",
+      "fields": [
+        {
+          "name": "errors",
+          "type": "Array<PluginManifestIssue>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "installedVersion",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "已安装同 id 的版本（安装将覆盖）"
+        },
+        {
+          "name": "manifest",
+          "type": "PluginManifest | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "清单合法时才有；非法/不可读时为 undefined"
+        },
+        {
+          "name": "sourceDir",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "warnings",
+          "type": "Array<PluginManifestIssue>",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "PluginClientDeclaration",
+        "PluginClientMode",
+        "PluginContributions",
+        "PluginEngines",
+        "PluginKind",
+        "PluginManifest",
+        "PluginManifestIssue",
+        "PluginPermissions",
+        "PluginService"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "plugin-lifecycle:plugininfo",
+      "topic": "plugin-lifecycle",
+      "symbol": "PluginInfo",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginInfo",
+      "summary": "插件展示与状态摘要；suspended 等状态不能被误判为运行中。",
+      "fields": [
+        {
+          "name": "category",
+          "type": "CategoryId",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "是否启用"
+        },
+        {
+          "name": "error",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "source",
+          "type": "\"builtin\" | \"external\"",
+          "optional": false,
+          "readonly": false,
+          "description": "内置插件 / 来自外部目录的第三方插件"
+        },
+        {
+          "name": "status",
+          "type": "\"active\" | \"error\" | \"stopped\" | \"loading\" | \"suspended\"",
+          "optional": false,
+          "readonly": false,
+          "description": "运行时状态：suspended 表示插件已启用，但依赖的服务暂时不可用（Cordis fiber=PENDING）"
+        },
+        {
+          "name": "taskCount",
+          "type": "number",
+          "optional": false,
+          "readonly": false,
+          "description": "插件对外提供的清理任务数"
+        },
+        {
+          "name": "tasks",
+          "type": "Array<{ id: string; name: string; risk: RiskLevel; description?: string | undefined; }>",
+          "optional": false,
+          "readonly": false,
+          "description": "该插件声明的清理任务列表"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "optional": false,
+          "readonly": false,
+          "description": "插件版本"
+        }
+      ],
+      "relatedSymbols": [
+        "CategoryId",
+        "RiskLevel"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "plugin-lifecycle:pluginmanagerlike",
+      "topic": "plugin-lifecycle",
+      "symbol": "PluginManagerLike",
+      "sourcePath": "packages/shared/src/services.ts",
+      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginManagerLike",
+      "summary": "插件启停/安装/卸载能力；任何安装升级都必须经过人工审批与宿主校验。",
+      "fields": [
+        {
+          "name": "clientPage",
+          "type": "((id: string) => { pluginId: string; entry: string; network: boolean; } | undefined) | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "v2 插件包的客户端页面（client.mode=page 时存在）"
+        },
+        {
+          "name": "defaults",
+          "type": "(id: string) => Promise<Record<string, any>>",
+          "optional": false,
+          "readonly": false,
+          "description": "获取插件默认配置（用于界面渲染）"
+        },
+        {
+          "name": "disable",
+          "type": "(id: string) => Promise<void>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "enable",
+          "type": "(id: string) => Promise<void>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "inspectPackage",
+          "type": "((sourceDir: string) => Promise<PluginPackageReview>) | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "只读检查 v2 插件包目录（管理页审阅用，不落盘）"
+        },
+        {
+          "name": "installExternal",
+          "type": "(filePath: string, options?: { allowCustomClean?: boolean | undefined; } | undefined) => Promise<void>",
+          "optional": false,
+          "readonly": false,
+          "description": "安装本地插件文件（.mjs/.js），会话内有效"
+        },
+        {
+          "name": "installNativePlugin",
+          "type": "((filePath: string, options?: { enable?: boolean | undefined; } | undefined) => Promise<{ id: string; }>) | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "安装原生 Cordis 插件（通用插件，完整 ctx）"
+        },
+        {
+          "name": "installPackage",
+          "type": "((sourceDir: string, options?: { enable?: boolean | undefined; upgrade?: boolean | undefined; prepareStaging?: ((stagingDir: string, manifest: PluginManifest) => Promise<void>) | undefined; } | undefined) => Promise<{ id: string; manifest: PluginManifest; warnings: Array<PluginManifestIssue>; }>) | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "安装 v2 插件包目录（manifest/源码/兼容校验通过后原子落盘；依赖安装与审阅由宿主层完成）"
+        },
+        {
+          "name": "list",
+          "type": "() => Array<PluginRuntimeInfo>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "loadAll",
+          "type": "() => Promise<void>",
+          "optional": false,
+          "readonly": false,
+          "description": "启动时加载全部已启用插件"
+        },
+        {
+          "name": "packageProblems",
+          "type": "(() => Array<PluginPackageIssue>) | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "最近一次启动扫描发现的插件包问题（供管理页展示）"
+        },
+        {
+          "name": "reload",
+          "type": "(id: string) => Promise<void>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "sourcePath",
+          "type": "(id: string) => string | undefined",
+          "optional": false,
+          "readonly": false,
+          "description": "插件源码文件/目录路径（内置或外部）"
+        },
+        {
+          "name": "uninstallExternal",
+          "type": "(id: string) => Promise<void>",
+          "optional": false,
+          "readonly": false,
+          "description": "卸载外部插件（内置插件只能停用）"
+        },
+        {
+          "name": "uninstallPackage",
+          "type": "((id: string) => Promise<void>) | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "卸载 v2 插件包（保留旧版本到 .trash）"
+        },
+        {
+          "name": "updateConfig",
+          "type": "(id: string, config: Record<string, any>) => Promise<void>",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "PluginInfo",
+        "PluginManifest",
+        "PluginManifestIssue",
+        "PluginPackageIssue",
+        "PluginPackageReview",
+        "PluginPermissions",
+        "PluginRuntimeInfo"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "plugin-lifecycle:pluginruntimeinfo",
+      "topic": "plugin-lifecycle",
+      "symbol": "PluginRuntimeInfo",
+      "sourcePath": "packages/shared/src/services.ts",
+      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "PluginRuntimeInfo",
+      "summary": "插件运行时信息与外部包权限/清单；敏感配置不应直接暴露给模型。",
+      "fields": [
+        {
+          "name": "capabilities",
+          "type": "{ fsRoots: Array<string>; network?: boolean | undefined; childProcess?: boolean | undefined; customClean?: boolean | undefined; } | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "外部插件声明的能力（内置插件为空）"
+        },
+        {
+          "name": "category",
+          "type": "CategoryId",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "config",
+          "type": "Record<string, any>",
+          "optional": false,
+          "readonly": false,
+          "description": "插件当前配置"
+        },
+        {
+          "name": "configurable",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "是否有可配置项"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "是否启用"
+        },
+        {
+          "name": "error",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "errorStack",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "插件的错误堆栈（若失败）"
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "manifest",
+          "type": "PluginManifest | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "v2 插件包的清单（外部包插件才有）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "permissions",
+          "type": "PluginPermissions | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "v2 插件包的权限声明（外部包插件才有）"
+        },
+        {
+          "name": "source",
+          "type": "\"builtin\" | \"external\"",
+          "optional": false,
+          "readonly": false,
+          "description": "内置插件 / 来自外部目录的第三方插件"
+        },
+        {
+          "name": "status",
+          "type": "\"active\" | \"error\" | \"stopped\" | \"loading\" | \"suspended\"",
+          "optional": false,
+          "readonly": false,
+          "description": "运行时状态：suspended 表示插件已启用，但依赖的服务暂时不可用（Cordis fiber=PENDING）"
+        },
+        {
+          "name": "taskCount",
+          "type": "number",
+          "optional": false,
+          "readonly": false,
+          "description": "插件对外提供的清理任务数"
+        },
+        {
+          "name": "tasks",
+          "type": "Array<{ id: string; name: string; risk: RiskLevel; description?: string | undefined; }>",
+          "optional": false,
+          "readonly": false,
+          "description": "该插件声明的清理任务列表"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "optional": false,
+          "readonly": false,
+          "description": "插件版本"
+        }
+      ],
+      "relatedSymbols": [
+        "PluginInfo",
+        "PluginManifest",
+        "PluginPermissions"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "quarantine:quarantinelike",
+      "topic": "quarantine",
+      "symbol": "QuarantineLike",
+      "sourcePath": "packages/shared/src/services.ts",
+      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "QuarantineLike",
+      "summary": "隔离区能力接口；restore/purge 是恢复与清理入口，不是任意路径删除接口。",
+      "fields": [
+        {
+          "name": "beginSession",
+          "type": "(sessionId: string) => QuarantineSessionLike",
+          "optional": false,
+          "readonly": false,
+          "description": "开启一个隔离会话"
+        },
+        {
+          "name": "directory",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "list",
+          "type": "() => Promise<Array<QuarantineRecord>>",
+          "optional": false,
+          "readonly": false,
+          "description": "列出未恢复的隔离项"
+        },
+        {
+          "name": "purge",
+          "type": "(ids?: Array<string> | undefined) => Promise<number>",
+          "optional": false,
+          "readonly": false,
+          "description": "彻底删除隔离项"
+        },
+        {
+          "name": "purgeExpired",
+          "type": "() => Promise<number>",
+          "optional": false,
+          "readonly": false,
+          "description": "清理超过保留期的隔离文件"
+        },
+        {
+          "name": "restore",
+          "type": "(ids: Array<string>) => Promise<{ restored: number; failed: Array<{ id: string; message: string; }>; }>",
+          "optional": false,
+          "readonly": false,
+          "description": "恢复隔离项到原路径"
+        },
+        {
+          "name": "stats",
+          "type": "() => Promise<{ count: number; bytes: number; }>",
+          "optional": false,
+          "readonly": false,
+          "description": "统计"
+        }
+      ],
+      "relatedSymbols": [
+        "QuarantineRecord",
+        "QuarantineSessionLike"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "quarantine:quarantinerecord",
+      "topic": "quarantine",
+      "symbol": "QuarantineRecord",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "QuarantineRecord",
+      "summary": "隔离区记录；storedName/originalPath 来自用户可写清单，恢复前必须校验。",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "createdAt",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "originalPath",
+          "type": "string",
+          "optional": false,
+          "readonly": false,
+          "description": "原始绝对路径"
+        },
+        {
+          "name": "restoredAt",
+          "type": "number | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "sessionId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "storedName",
+          "type": "string",
+          "optional": false,
+          "readonly": false,
+          "description": "隔离区中的文件名"
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "high"
+    },
+    {
+      "id": "quarantine:quarantinesessionlike",
+      "topic": "quarantine",
+      "symbol": "QuarantineSessionLike",
+      "sourcePath": "packages/shared/src/services.ts",
+      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "QuarantineSessionLike",
+      "summary": "一次隔离会话；move 失败时原文件必须保留，失败不能静默吞掉。",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": "number",
+          "optional": false,
+          "readonly": true
+        },
+        {
+          "name": "close",
+          "type": "() => Promise<void>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "dir",
+          "type": "string",
+          "optional": false,
+          "readonly": true
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "readonly": true
+        },
+        {
+          "name": "move",
+          "type": "(source: string, taskId: string, expectedBytes?: number | undefined) => Promise<QuarantineRecord>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "moved",
+          "type": "number",
+          "optional": false,
+          "readonly": true
+        }
+      ],
+      "relatedSymbols": [
+        "QuarantineRecord"
+      ],
+      "risk": "high"
+    },
+    {
       "id": "rpc:apimap",
       "topic": "rpc",
       "symbol": "ApiMap",
       "sourcePath": "packages/shared/src/rpc.ts",
       "sourceHash": "4b2e157fffcc3d0d903780444caacf39fec1d423c0b7febd573e118ce4c8c914",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "ApiMap",
       "summary": "宿主与界面/插件之间的 JSON-RPC 契约；只提取方法名、参数和返回类型。",
@@ -1763,7 +3984,7 @@ export const SDK_BUNDLE = {
       "symbol": "ScanCompleteness",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "ScanCompleteness",
       "summary": "内核交叉核验后的扫描完整性结论；complete 不是删除授权。",
@@ -1834,7 +4055,7 @@ export const SDK_BUNDLE = {
       "symbol": "ScanCoverage",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "ScanCoverage",
       "summary": "扫描覆盖证据：声明根、扫描根、不可访问/排除/不支持/未完成根及样本。",
@@ -1916,12 +4137,528 @@ export const SDK_BUNDLE = {
       "risk": "high"
     },
     {
+      "id": "scan:scanerror",
+      "topic": "scan",
+      "symbol": "ScanError",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "ScanError",
+      "summary": "扫描错误记录；存在错误会阻止扫描被判定为完整。",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "错误码，如 EPERM / EBUSY"
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "medium"
+    },
+    {
+      "id": "scan:scanreport",
+      "topic": "scan",
+      "symbol": "ScanReport",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "ScanReport",
+      "summary": "一次扫描的汇总报告；持久化/其他进程提供的旧报告必须 fail-closed 读取。",
+      "fields": [
+        {
+          "name": "cancelled",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "completeness",
+          "type": "ScanCompleteness | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "新版内核始终生成；可选仅为兼容旧版持久化报告。"
+        },
+        {
+          "name": "coverage",
+          "type": "ScanCoverage | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "所有任务覆盖证据的汇总。旧报告可能不存在。"
+        },
+        {
+          "name": "elapsedMs",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "errors",
+          "type": "Array<ScanError>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "items",
+          "type": "Array<CleanItem>",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "scanId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "startedAt",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "stats",
+          "type": "{ files: number; dirs: number; bytes: number; errors: number; truncated: boolean; }",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "tasks",
+          "type": "Array<TaskScanResult>",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "CategoryId",
+        "CleanItem",
+        "ItemKind",
+        "RiskLevel",
+        "ScanCompleteness",
+        "ScanCompletenessStatus",
+        "ScanCoverage",
+        "ScanError",
+        "ScanRootCoverage",
+        "ScanRootStatus",
+        "TaskScanResult"
+      ],
+      "risk": "high"
+    },
+    {
+      "id": "scan:scanrootcoverage",
+      "topic": "scan",
+      "symbol": "ScanRootCoverage",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "ScanRootCoverage",
+      "summary": "根目录级覆盖证据，不能只凭插件自报的汇总字段判断完整。",
+      "fields": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "reason",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "status",
+          "type": "ScanRootStatus",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "ScanRootStatus"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "scan:scanrootstatus",
+      "topic": "scan",
+      "symbol": "ScanRootStatus",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "ScanRootStatus",
+      "summary": "扫描根目录状态；inaccessible/incomplete/unsupported 等缺口必须保留。",
+      "fields": [
+        {
+          "name": "anchor",
+          "type": "(name: string) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns an `<a>` HTML anchor element and sets the name attribute to the text value"
+        },
+        {
+          "name": "at",
+          "type": "(index: number) => string | undefined",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a new String consisting of the single UTF-16 code unit located at the specified index."
+        },
+        {
+          "name": "big",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<big>` HTML element"
+        },
+        {
+          "name": "blink",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<blink>` HTML element"
+        },
+        {
+          "name": "bold",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<b>` HTML element"
+        },
+        {
+          "name": "charAt",
+          "type": "(pos: number) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the character at the specified index."
+        },
+        {
+          "name": "charCodeAt",
+          "type": "(index: number) => number",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the Unicode value of the character at the specified location."
+        },
+        {
+          "name": "codePointAt",
+          "type": "(pos: number) => number | undefined",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a nonnegative integer Number less than 1114112 (0x110000) that is the code point\nvalue of the UTF-16 encoded code point starting at the string element at position pos in\nthe String resulting from converting this object to a String.\nIf there is no element at that position, the result is undefined.\nIf a valid UTF-16 surrogate pair does not begin at pos, the result is the code unit at pos."
+        },
+        {
+          "name": "concat",
+          "type": "(...strings: Array<string>) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a string that contains the concatenation of two or more strings."
+        },
+        {
+          "name": "endsWith",
+          "type": "(searchString: string, endPosition?: number | undefined) => boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns true if the sequence of elements of searchString converted to a String is the\nsame as the corresponding elements of this object (converted to a String) starting at\nendPosition – length(this). Otherwise returns false."
+        },
+        {
+          "name": "fixed",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<tt>` HTML element"
+        },
+        {
+          "name": "fontcolor",
+          "type": "(color: string) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<font>` HTML element and sets the color attribute value"
+        },
+        {
+          "name": "fontsize",
+          "type": "{ (size: number): string; (size: string): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<font>` HTML element and sets the size attribute value"
+        },
+        {
+          "name": "includes",
+          "type": "(searchString: string, position?: number | undefined) => boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns true if searchString appears as a substring of the result of converting this\nobject to a String, at one or more positions that are\ngreater than or equal to position; otherwise, returns false."
+        },
+        {
+          "name": "indexOf",
+          "type": "(searchString: string, position?: number | undefined) => number",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the position of the first occurrence of a substring."
+        },
+        {
+          "name": "italics",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns an `<i>` HTML element"
+        },
+        {
+          "name": "lastIndexOf",
+          "type": "(searchString: string, position?: number | undefined) => number",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the last occurrence of a substring in the string."
+        },
+        {
+          "name": "length",
+          "type": "number",
+          "optional": false,
+          "readonly": true,
+          "description": "Returns the length of a String object."
+        },
+        {
+          "name": "link",
+          "type": "(url: string) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns an `<a>` HTML element and sets the href attribute value"
+        },
+        {
+          "name": "localeCompare",
+          "type": "{ (that: string): number; (that: string, locales?: string | Array<string> | undefined, options?: CollatorOptions | undefined): number; (that: string, locales?: LocalesArgument, options?: CollatorOptions | undefined): number; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Determines whether two strings are equivalent in the current locale.\nDetermines whether two strings are equivalent in the current or specified locale."
+        },
+        {
+          "name": "match",
+          "type": "{ (regexp: string | RegExp): RegExpMatchArray | null; (matcher: { [Symbol.match](string: string): RegExpMatchArray | null; }): RegExpMatchArray | null; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Matches a string with a regular expression, and returns an array containing the results of that search.\nMatches a string or an object that supports being matched against, and returns an array\ncontaining the results of that search, or null if no matches are found."
+        },
+        {
+          "name": "matchAll",
+          "type": "(regexp: RegExp) => RegExpStringIterator<RegExpExecArray>",
+          "optional": false,
+          "readonly": false,
+          "description": "Matches a string with a regular expression, and returns an iterable of matches\ncontaining the results of that search."
+        },
+        {
+          "name": "normalize",
+          "type": "{ (form: \"NFC\" | \"NFD\" | \"NFKC\" | \"NFKD\"): string; (form?: string | undefined): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the String value result of normalizing the string into the normalization form\nnamed by form as specified in Unicode Standard Annex #15, Unicode Normalization Forms."
+        },
+        {
+          "name": "padEnd",
+          "type": "(maxLength: number, fillString?: string | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Pads the current string with a given string (possibly repeated) so that the resulting string reaches a given length.\nThe padding is applied from the end (right) of the current string."
+        },
+        {
+          "name": "padStart",
+          "type": "(maxLength: number, fillString?: string | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Pads the current string with a given string (possibly repeated) so that the resulting string reaches a given length.\nThe padding is applied from the start (left) of the current string."
+        },
+        {
+          "name": "repeat",
+          "type": "(count: number) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a String value that is made from count copies appended together. If count is 0,\nthe empty string is returned."
+        },
+        {
+          "name": "replace",
+          "type": "{ (searchValue: string | RegExp, replaceValue: string): string; (searchValue: string | RegExp, replacer: (substring: string, ...args: Array<any>) => string): string; (searchValue: { [Symbol.replace](string: string, replaceValue: string): string; }, replaceValue: string): string; (searchValue: { [Symbol.replace](string: string, replacer: (substring: string, ...args: Array<any>) => string): string; }, replacer: (substring: string, ...args: Array<any>) => string): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Replaces text in a string, using a regular expression or search string.\nPasses a string and {@linkcode replaceValue} to the `[Symbol.replace]` method on {@linkcode searchValue}. This method is expected to implement its own replacement algorithm.\nReplaces text in a string, using an object that supports replacement within a string."
+        },
+        {
+          "name": "replaceAll",
+          "type": "{ (searchValue: string | RegExp, replaceValue: string): string; (searchValue: string | RegExp, replacer: (substring: string, ...args: Array<any>) => string): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Replace all instances of a substring in a string, using a regular expression or search string."
+        },
+        {
+          "name": "search",
+          "type": "{ (regexp: string | RegExp): number; (searcher: { [Symbol.search](string: string): number; }): number; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Finds the first substring match in a regular expression search."
+        },
+        {
+          "name": "slice",
+          "type": "(start?: number | undefined, end?: number | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a section of a string."
+        },
+        {
+          "name": "small",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<small>` HTML element"
+        },
+        {
+          "name": "split",
+          "type": "{ (separator: string | RegExp, limit?: number | undefined): Array<string>; (splitter: { [Symbol.split](string: string, limit?: number | undefined): Array<string>; }, limit?: number | undefined): Array<string>; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Split a string into substrings using the specified separator and return them as an array."
+        },
+        {
+          "name": "startsWith",
+          "type": "(searchString: string, position?: number | undefined) => boolean",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns true if the sequence of elements of searchString converted to a String is the\nsame as the corresponding elements of this object (converted to a String) starting at\nposition. Otherwise returns false."
+        },
+        {
+          "name": "strike",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<strike>` HTML element"
+        },
+        {
+          "name": "sub",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<sub>` HTML element"
+        },
+        {
+          "name": "substr",
+          "type": "(from: number, length?: number | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Gets a substring beginning at the specified location and having the specified length."
+        },
+        {
+          "name": "substring",
+          "type": "(start: number, end?: number | undefined) => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the substring at the specified location within a String object."
+        },
+        {
+          "name": "sup",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a `<sup>` HTML element"
+        },
+        {
+          "name": "toLocaleLowerCase",
+          "type": "{ (locales?: string | Array<string> | undefined): string; (locales?: LocalesArgument): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Converts all alphabetic characters to lowercase, taking into account the host environment's current locale."
+        },
+        {
+          "name": "toLocaleUpperCase",
+          "type": "{ (locales?: string | Array<string> | undefined): string; (locales?: LocalesArgument): string; }",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a string where all alphabetic characters have been converted to uppercase, taking into account the host environment's current locale."
+        },
+        {
+          "name": "toLowerCase",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Converts all the alphabetic characters in a string to lowercase."
+        },
+        {
+          "name": "toString",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns a string representation of a string."
+        },
+        {
+          "name": "toUpperCase",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Converts all the alphabetic characters in a string to uppercase."
+        },
+        {
+          "name": "trim",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the leading and trailing white space and line terminator characters from a string."
+        },
+        {
+          "name": "trimEnd",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the trailing white space and line terminator characters from a string."
+        },
+        {
+          "name": "trimLeft",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the leading white space and line terminator characters from a string."
+        },
+        {
+          "name": "trimRight",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the trailing white space and line terminator characters from a string."
+        },
+        {
+          "name": "trimStart",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Removes the leading white space and line terminator characters from a string."
+        },
+        {
+          "name": "valueOf",
+          "type": "() => string",
+          "optional": false,
+          "readonly": false,
+          "description": "Returns the primitive value of the specified object."
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "medium"
+    },
+    {
       "id": "scan:taskscancontext",
       "topic": "scan",
       "symbol": "TaskScanContext",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "TaskScanContext",
       "summary": "清理任务扫描运行时上下文；插件用它上报候选、错误与根目录覆盖状态。",
@@ -2031,12 +4768,80 @@ export const SDK_BUNDLE = {
       "risk": "high"
     },
     {
+      "id": "scan:taskscanresult",
+      "topic": "scan",
+      "symbol": "TaskScanResult",
+      "sourcePath": "packages/shared/src/index.ts",
+      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "TaskScanResult",
+      "summary": "任务级扫描结果；status 和 errorCount 会与汇总报告交叉核验。",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "coverage",
+          "type": "ScanCoverage | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "elapsedMs",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "error",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false
+        },
+        {
+          "name": "errorCount",
+          "type": "number | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "该任务扫描期间记录的唯一错误数（不受报告明细上限影响）"
+        },
+        {
+          "name": "items",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "status",
+          "type": "\"partial\" | \"cancelled\" | \"ok\" | \"error\" | \"skipped\"",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [
+        "ScanCoverage",
+        "ScanRootCoverage",
+        "ScanRootStatus"
+      ],
+      "risk": "medium"
+    },
+    {
       "id": "task:taskdefinition",
       "topic": "task",
       "symbol": "TaskDefinition",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "TaskDefinition",
       "summary": "插件向内核注册的清理任务定义；任务声明不等于执行或被安装授权。",
@@ -2154,7 +4959,7 @@ export const SDK_BUNDLE = {
       "symbol": "TaskDescriptor",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "TaskDescriptor",
       "summary": "任务的可序列化展示元数据。",
@@ -2244,7 +5049,7 @@ export const SDK_BUNDLE = {
       "symbol": "PluginUiContributions",
       "sourcePath": "packages/shared/src/plugin-api.ts",
       "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
-      "sdkVersion": "sdk-17ae070d33a97ae1",
+      "sdkVersion": "sdk-3497840bb5822b81",
       "schemaVersion": 1,
       "title": "PluginUiContributions",
       "summary": "插件声明式 UI 贡献：卡片、页面、状态项和命令。",
@@ -2281,6 +5086,183 @@ export const SDK_BUNDLE = {
         "UiStatusItemContribution"
       ],
       "risk": "medium"
+    },
+    {
+      "id": "ui:uicontributionapi",
+      "topic": "ui",
+      "symbol": "UiContributionApi",
+      "sourcePath": "packages/shared/src/plugin-api.ts",
+      "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "UiContributionApi",
+      "summary": "插件 UI 贡献注册接口；UI 不是权限边界，不能借此绕过宿主校验。",
+      "fields": [
+        {
+          "name": "clear",
+          "type": "(pluginId: string) => void",
+          "optional": false,
+          "readonly": false,
+          "description": "清空某个插件的贡献（禁用/卸载时调用）"
+        },
+        {
+          "name": "command",
+          "type": "(pluginId: string, id: string, handler: UiResolveHandler) => () => void",
+          "optional": false,
+          "readonly": false,
+          "description": "注册一个命令处理函数（对应 contributes.commands）"
+        },
+        {
+          "name": "emit",
+          "type": "(pluginId: string, event: string, payload?: unknown) => void",
+          "optional": false,
+          "readonly": false,
+          "description": "主动推送 UI 事件（active 插件用它通知界面刷新）"
+        },
+        {
+          "name": "list",
+          "type": "() => Array<UiContributionEntry>",
+          "optional": false,
+          "readonly": false,
+          "description": "列出全部贡献"
+        },
+        {
+          "name": "notify",
+          "type": "(pluginId: string, notification: { title: string; message?: string | undefined; level?: \"error\" | \"success\" | \"info\" | \"warning\" | undefined; }) => void",
+          "optional": false,
+          "readonly": false,
+          "description": "主动弹通知（宿主负责限频/展示）"
+        },
+        {
+          "name": "register",
+          "type": "(pluginId: string, contributions: PluginUiContributions, kind?: PluginKind | undefined) => () => void",
+          "optional": false,
+          "readonly": false,
+          "description": "注册本插件的 UI 贡献；返回注销函数（建议放在 ctx.effect 中）"
+        },
+        {
+          "name": "resolve",
+          "type": "(pluginId: string, id: string, handler: UiResolveHandler) => () => void",
+          "optional": false,
+          "readonly": false,
+          "description": "注册一个数据解析函数，供声明式卡片/状态项使用"
+        },
+        {
+          "name": "resolveValue",
+          "type": "(pluginId: string, id: string, params?: Record<string, unknown> | undefined) => Promise<unknown>",
+          "optional": false,
+          "readonly": false,
+          "description": "读取一个 resolve 的数据（供宿主 RPC 调用）"
+        },
+        {
+          "name": "runCommand",
+          "type": "(pluginId: string, id: string, params?: Record<string, unknown> | undefined) => Promise<unknown>",
+          "optional": false,
+          "readonly": false,
+          "description": "执行插件命令（供宿主 RPC 调用）"
+        }
+      ],
+      "relatedSymbols": [
+        "PluginKind",
+        "PluginUiContributions",
+        "UiCardContribution",
+        "UiCommandContribution",
+        "UiContributionEntry",
+        "UiPageContribution",
+        "UiResolveHandler",
+        "UiStatusItemContribution"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "windows-native:nativedeleteresult",
+      "topic": "windows-native",
+      "symbol": "NativeDeleteResult",
+      "sourcePath": "packages/utils/src/windows-native-fs.ts",
+      "sourceHash": "0a0bc601a27c3424e8ff27d5381e553d4b9ead1095db2f6e31278f9807c26999",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "NativeDeleteResult",
+      "summary": "Windows 原生句柄删除结果；非 deleted 状态必须保留目标并报告。",
+      "fields": [
+        {
+          "name": "status",
+          "type": "\"deleted\" | \"changed\" | \"open-failed\" | \"stat-failed\" | \"unsupported-kind\" | \"delete-failed\" | \"invalid-arguments\" | \"identity-unavailable\" | \"parent-chain-unsafe\" | \"hardlink-refused\"",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "win32Error",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "high"
+    },
+    {
+      "id": "windows-native:windowsnativefscapabilities",
+      "topic": "windows-native",
+      "symbol": "WindowsNativeFsCapabilities",
+      "sourcePath": "packages/utils/src/windows-native-fs.ts",
+      "sourceHash": "0a0bc601a27c3424e8ff27d5381e553d4b9ead1095db2f6e31278f9807c26999",
+      "sdkVersion": "sdk-3497840bb5822b81",
+      "schemaVersion": 1,
+      "title": "WindowsNativeFsCapabilities",
+      "summary": "原生能力声明；有能力不等于获得删除授权，缺失 Addon 时必须回退显式状态。",
+      "fields": [
+        {
+          "name": "apiVersion",
+          "type": "number",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "directoryDelete",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "fileIdCheck",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "hardlinkPolicy",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "operation",
+          "type": "string",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "parentChainCheck",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "platform",
+          "type": "\"windows\"",
+          "optional": false,
+          "readonly": false
+        },
+        {
+          "name": "uncPaths",
+          "type": "boolean",
+          "optional": false,
+          "readonly": false
+        }
+      ],
+      "relatedSymbols": [],
+      "risk": "high"
     }
   ]
 } satisfies SdkBundle

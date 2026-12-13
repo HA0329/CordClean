@@ -4,6 +4,125 @@
   "schemaVersion": 1,
   "title": "CordClean public plugin SDK schema (generated)",
   "types": {
+    "AiWorkshopEngineeringPlan": {
+      "type": "object",
+      "properties": {
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "purpose"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "kind": {
+          "enum": [
+            "cleaner",
+            "widget",
+            "active",
+            "desktop",
+            "integration"
+          ]
+        },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "network": {
+              "type": "boolean"
+            },
+            "subprocess": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "network",
+            "subprocess"
+          ],
+          "additionalProperties": false
+        },
+        "risks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scanScope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schemaVersion": {
+          "type": "number"
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ui": {
+          "enum": [
+            "none",
+            "declarative",
+            "page"
+          ]
+        }
+      },
+      "required": [
+        "dependencies",
+        "files",
+        "kind",
+        "permissions",
+        "risks",
+        "scanScope",
+        "schemaVersion",
+        "services",
+        "summary",
+        "tests",
+        "ui"
+      ],
+      "additionalProperties": false
+    },
     "ApiMap": {
       "type": "object",
       "properties": {
@@ -2742,13 +2861,23 @@
                   "type": "array",
                   "items": {
                     "enum": [
+                      "quarantine",
                       "ui",
+                      "executor",
                       "scan",
                       "clean-item",
                       "task",
                       "manifest",
                       "rpc",
-                      "execution"
+                      "execution",
+                      "filesystem",
+                      "compensation",
+                      "plugin-lifecycle",
+                      "plugin-install",
+                      "events",
+                      "errors",
+                      "windows-native",
+                      "ai-workshop"
                     ]
                   }
                 },
@@ -4433,10 +4562,10 @@
                   },
                   "level": {
                     "enum": [
-                      "debug",
+                      "error",
                       "info",
-                      "warn",
-                      "error"
+                      "debug",
+                      "warn"
                     ]
                   },
                   "message": {
@@ -4710,9 +4839,9 @@
                       },
                       "kind": {
                         "enum": [
+                          "unsupported",
                           "file",
                           "directory",
-                          "unsupported",
                           "link"
                         ]
                       },
@@ -4730,11 +4859,11 @@
                       },
                       "status": {
                         "enum": [
-                          "failed",
                           "deleted",
                           "busy",
                           "unknown",
                           "changed",
+                          "failed",
                           "preserved-link",
                           "directory-removed",
                           "directory-not-empty",
@@ -4825,9 +4954,9 @@
                       },
                       "status": {
                         "enum": [
-                          "success",
                           "skipped",
                           "failed",
+                          "success",
                           "vanished"
                         ]
                       },
@@ -5258,9 +5387,9 @@
                       },
                       "kind": {
                         "enum": [
+                          "unsupported",
                           "file",
                           "directory",
-                          "unsupported",
                           "link"
                         ]
                       },
@@ -5278,11 +5407,11 @@
                       },
                       "status": {
                         "enum": [
-                          "failed",
                           "deleted",
                           "busy",
                           "unknown",
                           "changed",
+                          "failed",
                           "preserved-link",
                           "directory-removed",
                           "directory-not-empty",
@@ -5373,9 +5502,9 @@
                       },
                       "status": {
                         "enum": [
-                          "success",
                           "skipped",
                           "failed",
+                          "success",
                           "vanished"
                         ]
                       },
@@ -5747,9 +5876,9 @@
                         },
                         "kind": {
                           "enum": [
+                            "unsupported",
                             "file",
                             "directory",
-                            "unsupported",
                             "link"
                           ]
                         },
@@ -5767,11 +5896,11 @@
                         },
                         "status": {
                           "enum": [
-                            "failed",
                             "deleted",
                             "busy",
                             "unknown",
                             "changed",
+                            "failed",
                             "preserved-link",
                             "directory-removed",
                             "directory-not-empty",
@@ -7783,8 +7912,8 @@
                         "enum": [
                           "partial",
                           "cancelled",
-                          "error",
                           "ok",
+                          "error",
                           "skipped"
                         ]
                       },
@@ -8269,8 +8398,8 @@
                         "enum": [
                           "partial",
                           "cancelled",
-                          "error",
                           "ok",
+                          "error",
                           "skipped"
                         ]
                       },
@@ -8522,10 +8651,10 @@
                     },
                     "level": {
                       "enum": [
-                        "debug",
+                        "error",
                         "info",
-                        "warn",
-                        "error"
+                        "debug",
+                        "warn"
                       ]
                     },
                     "maxBytes": {
@@ -8849,10 +8978,10 @@
                     },
                     "level": {
                       "enum": [
-                        "debug",
+                        "error",
                         "info",
-                        "warn",
-                        "error"
+                        "debug",
+                        "warn"
                       ]
                     },
                     "maxBytes": {
@@ -9180,10 +9309,10 @@
                     },
                     "level": {
                       "enum": [
-                        "debug",
+                        "error",
                         "info",
-                        "warn",
-                        "error"
+                        "debug",
+                        "warn"
                       ]
                     },
                     "maxBytes": {
@@ -9873,9 +10002,9 @@
                             },
                             "tone": {
                               "enum": [
-                                "neutral",
                                 "success",
                                 "warning",
+                                "neutral",
                                 "danger"
                               ]
                             }
@@ -10041,6 +10170,49 @@
       ],
       "additionalProperties": false
     },
+    "CleanAuditItem": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "recycle",
+            "quarantine",
+            "delete"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "skipped",
+            "failed",
+            "success",
+            "vanished"
+          ]
+        },
+        "taskId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bytes",
+        "itemId",
+        "path",
+        "status",
+        "taskId"
+      ],
+      "additionalProperties": false
+    },
     "CleanItem": {
       "type": "object",
       "properties": {
@@ -10125,6 +10297,932 @@
         "size",
         "taskId",
         "title"
+      ],
+      "additionalProperties": false
+    },
+    "CleanItemChildResult": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "unsupported",
+            "file",
+            "directory",
+            "link"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "processNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "deleted",
+            "busy",
+            "unknown",
+            "changed",
+            "failed",
+            "preserved-link",
+            "directory-removed",
+            "directory-not-empty",
+            "not-attempted"
+          ]
+        }
+      },
+      "required": [
+        "bytes",
+        "kind",
+        "path",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "CleanItemDraft": {
+      "type": "object",
+      "properties": {
+        "defaultSelected": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "directory",
+            "registry",
+            "command",
+            "entry"
+          ]
+        },
+        "meta": {
+          "description": "Record<string, unknown>"
+        },
+        "mtimeMs": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "recommended": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "risk": {
+          "enum": [
+            "safe",
+            "caution",
+            "risky"
+          ]
+        },
+        "size": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "CleanItemResult": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "number"
+              },
+              "kind": {
+                "enum": [
+                  "unsupported",
+                  "file",
+                  "directory",
+                  "link"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "processNames": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "deleted",
+                  "busy",
+                  "unknown",
+                  "changed",
+                  "failed",
+                  "preserved-link",
+                  "directory-removed",
+                  "directory-not-empty",
+                  "not-attempted"
+                ]
+              }
+            },
+            "required": [
+              "bytes",
+              "kind",
+              "path",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "error": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "ok": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "quarantined": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "bytes",
+        "itemId",
+        "ok",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "CleanMode": {
+      "enum": [
+        "recycle",
+        "quarantine",
+        "delete"
+      ]
+    },
+    "CleanOptions": {
+      "type": "object",
+      "properties": {
+        "dryRun": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "forceQuarantine": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "itemIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "category": {
+                "enum": [
+                  "system",
+                  "browser",
+                  "privacy",
+                  "disk",
+                  "apps",
+                  "startup",
+                  "dev",
+                  "ai"
+                ]
+              },
+              "defaultSelected": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "file",
+                  "directory",
+                  "registry",
+                  "command",
+                  "entry"
+                ]
+              },
+              "meta": {
+                "description": "Record<string, unknown>"
+              },
+              "mtimeMs": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "protected": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "recommended": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "risk": {
+                "enum": [
+                  "safe",
+                  "caution",
+                  "risky"
+                ]
+              },
+              "size": {
+                "type": "number"
+              },
+              "taskId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "category",
+              "defaultSelected",
+              "id",
+              "kind",
+              "path",
+              "risk",
+              "size",
+              "taskId",
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "onProgress": {
+          "description": "function",
+          "x-typescript-signature": "(event: CleanProgressEvent) => void"
+        },
+        "signal": {
+          "description": "AbortSignal"
+        },
+        "taskIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "CleanReport": {
+      "type": "object",
+      "properties": {
+        "cancelled": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "childAudit": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "number"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "unsupported",
+                  "file",
+                  "directory",
+                  "link"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "processNames": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "deleted",
+                  "busy",
+                  "unknown",
+                  "changed",
+                  "failed",
+                  "preserved-link",
+                  "directory-removed",
+                  "directory-not-empty",
+                  "not-attempted"
+                ]
+              }
+            },
+            "required": [
+              "bytes",
+              "itemId",
+              "kind",
+              "path",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "childAuditTruncated": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "cleaned": {
+          "type": "number"
+        },
+        "dryRun": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "elapsedMs": {
+          "type": "number"
+        },
+        "failed": {
+          "type": "number"
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "itemId",
+              "message",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "freedBytes": {
+          "type": "number"
+        },
+        "itemAudit": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "number"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "recycle",
+                  "quarantine",
+                  "delete"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "skipped",
+                  "failed",
+                  "success",
+                  "vanished"
+                ]
+              },
+              "taskId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "bytes",
+              "itemId",
+              "path",
+              "status",
+              "taskId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "itemAuditTruncated": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "mode": {
+          "enum": [
+            "recycle",
+            "quarantine",
+            "delete"
+          ]
+        },
+        "perTask": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "number"
+              },
+              "cleaned": {
+                "type": "number"
+              },
+              "failed": {
+                "type": "number"
+              },
+              "taskId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "bytes",
+              "cleaned",
+              "failed",
+              "taskId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "quarantined": {
+          "type": "number"
+        },
+        "quarantinedBytes": {
+          "type": "number"
+        },
+        "recycledBytes": {
+          "type": "number"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "number"
+        },
+        "startedAt": {
+          "type": "number"
+        },
+        "taskIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "undo": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "taskId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "vanished": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "cancelled",
+        "cleaned",
+        "dryRun",
+        "elapsedMs",
+        "failed",
+        "failures",
+        "freedBytes",
+        "mode",
+        "perTask",
+        "quarantined",
+        "quarantinedBytes",
+        "recycledBytes",
+        "sessionId",
+        "skipped",
+        "startedAt",
+        "taskIds",
+        "vanished"
+      ],
+      "additionalProperties": false
+    },
+    "CompensateLike": {
+      "type": "object",
+      "properties": {
+        "consume": {
+          "description": "function",
+          "x-typescript-signature": "(ticket: unknown) => { ok: true; } | { ok: false; reason: \"replay\" | \"expired\"; message: string; }"
+        },
+        "issue": {
+          "description": "function",
+          "x-typescript-signature": "(request: { items: Array<CleanItem>; mode: CleanMode; signal?: AbortSignal | undefined; }) => Promise<any>"
+        },
+        "recheck": {
+          "description": "function",
+          "x-typescript-signature": "(item: any, restartManagerChecks?: Map<string, any> | undefined) => Promise<{ itemId: string; path: string; reason: string; message: string; } | undefined>"
+        }
+      },
+      "required": [
+        "consume",
+        "issue",
+        "recheck"
+      ],
+      "additionalProperties": false
+    },
+    "ExecutorLike": {
+      "type": "object",
+      "properties": {
+        "deleteInternal": {
+          "description": "function",
+          "x-typescript-signature": "(target: string, reason: \"quarantine\" | \"recycle-bin\" | \"startup-entry\" | \"logs\" | \"log-file\" | \"plugin-staging\" | \"plugin-package\" | \"generated-plugins\" | \"mover-source\") => Promise<{ ok: boolean; bytes: number; error?: string | undefined; }>"
+        },
+        "execute": {
+          "description": "function",
+          "x-typescript-signature": "(ticket: unknown, options?: any) => Promise<{ results: Array<CleanItemResult>; freedBytes: number; recycledBytes: number; quarantinedBytes: number; vanished: number; skipped: number; failed: number; cancelled: boolean; }>"
+        }
+      },
+      "required": [
+        "deleteInternal",
+        "execute"
+      ],
+      "additionalProperties": false
+    },
+    "NativeDeleteResult": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "deleted",
+            "changed",
+            "open-failed",
+            "stat-failed",
+            "unsupported-kind",
+            "delete-failed",
+            "invalid-arguments",
+            "identity-unavailable",
+            "parent-chain-unsafe",
+            "hardlink-refused"
+          ]
+        },
+        "win32Error": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "status",
+        "win32Error"
+      ],
+      "additionalProperties": false
+    },
+    "PathPolicyCheck": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "protected",
+            "outside",
+            "reparse",
+            "name-denied"
+          ]
+        }
+      },
+      "required": [
+        "allowed"
+      ],
+      "additionalProperties": false
+    },
+    "PathPolicyLike": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "description": "function",
+          "x-typescript-signature": "(path: string) => PathPolicyCheck"
+        },
+        "checkClear": {
+          "description": "function",
+          "x-typescript-signature": "(path: string) => PathPolicyCheck"
+        },
+        "containsProtected": {
+          "description": "function",
+          "x-typescript-signature": "(path: string) => boolean"
+        },
+        "isProtected": {
+          "description": "function",
+          "x-typescript-signature": "(path: string) => boolean"
+        },
+        "rootOf": {
+          "description": "function",
+          "x-typescript-signature": "(path: string) => string | undefined"
+        },
+        "roots": {
+          "description": "function",
+          "x-typescript-signature": "() => Array<string>"
+        }
+      },
+      "required": [
+        "check",
+        "checkClear",
+        "containsProtected",
+        "isProtected",
+        "rootOf",
+        "roots"
+      ],
+      "additionalProperties": false
+    },
+    "PluginCompatibilityContext": {
+      "type": "object",
+      "properties": {
+        "apiVersion": {
+          "type": "number"
+        },
+        "appVersion": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "appVersion"
+      ],
+      "additionalProperties": false
+    },
+    "PluginInfo": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "enum": [
+            "system",
+            "browser",
+            "privacy",
+            "disk",
+            "apps",
+            "startup",
+            "dev",
+            "ai"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "error": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "builtin",
+            "external"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "error",
+            "stopped",
+            "loading",
+            "suspended"
+          ]
+        },
+        "taskCount": {
+          "type": "number"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "safe",
+                  "caution",
+                  "risky"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "risk"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "description",
+        "enabled",
+        "id",
+        "name",
+        "source",
+        "status",
+        "taskCount",
+        "tasks",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "PluginManagerLike": {
+      "type": "object",
+      "properties": {
+        "clientPage": {
+          "description": "function",
+          "x-typescript-signature": "(id: string) => { pluginId: string; entry: string; network: boolean; } | undefined"
+        },
+        "defaults": {
+          "description": "function",
+          "x-typescript-signature": "(id: string) => Promise<Record<string, any>>"
+        },
+        "disable": {
+          "description": "function",
+          "x-typescript-signature": "(id: string) => Promise<void>"
+        },
+        "enable": {
+          "description": "function",
+          "x-typescript-signature": "(id: string) => Promise<void>"
+        },
+        "inspectPackage": {
+          "description": "function",
+          "x-typescript-signature": "(sourceDir: string) => Promise<PluginPackageReview>"
+        },
+        "installExternal": {
+          "description": "function",
+          "x-typescript-signature": "(filePath: string, options?: { allowCustomClean?: boolean | undefined; } | undefined) => Promise<void>"
+        },
+        "installNativePlugin": {
+          "description": "function",
+          "x-typescript-signature": "(filePath: string, options?: { enable?: boolean | undefined; } | undefined) => Promise<{ id: string; }>"
+        },
+        "installPackage": {
+          "description": "function",
+          "x-typescript-signature": "(sourceDir: string, options?: { enable?: boolean | undefined; upgrade?: boolean | undefined; prepareStaging?: ((stagingDir: string, manifest: PluginManifest) => Promise<void>) | undefined; } | undefined) => Promise<{ id: string; manifest: PluginManifest; warnings: Array<PluginManifestIssue>; }>"
+        },
+        "list": {
+          "description": "function",
+          "x-typescript-signature": "() => Array<PluginRuntimeInfo>"
+        },
+        "loadAll": {
+          "description": "function",
+          "x-typescript-signature": "() => Promise<void>"
+        },
+        "packageProblems": {
+          "description": "function",
+          "x-typescript-signature": "() => Array<PluginPackageIssue>"
+        },
+        "reload": {
+          "description": "function",
+          "x-typescript-signature": "(id: string) => Promise<void>"
+        },
+        "sourcePath": {
+          "description": "function",
+          "x-typescript-signature": "(id: string) => string | undefined"
+        },
+        "uninstallExternal": {
+          "description": "function",
+          "x-typescript-signature": "(id: string) => Promise<void>"
+        },
+        "uninstallPackage": {
+          "description": "function",
+          "x-typescript-signature": "(id: string) => Promise<void>"
+        },
+        "updateConfig": {
+          "description": "function",
+          "x-typescript-signature": "(id: string, config: Record<string, any>) => Promise<void>"
+        }
+      },
+      "required": [
+        "defaults",
+        "disable",
+        "enable",
+        "installExternal",
+        "list",
+        "loadAll",
+        "reload",
+        "sourcePath",
+        "uninstallExternal",
+        "updateConfig"
       ],
       "additionalProperties": false
     },
@@ -10305,6 +11403,338 @@
       ],
       "additionalProperties": false
     },
+    "PluginManifestIssue": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "PluginNotifyEvent": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number"
+        },
+        "level": {
+          "enum": [
+            "error",
+            "success",
+            "info",
+            "warning"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "pluginId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "level",
+        "pluginId",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "PluginPackageIssue": {
+      "type": "object",
+      "properties": {
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "target": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "errors",
+        "target",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
+    "PluginPackageReview": {
+      "type": "object",
+      "properties": {
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "installedVersion": {
+          "type": "string"
+        },
+        "manifest": {
+          "type": "object",
+          "properties": {
+            "apiVersion": {
+              "type": "number"
+            },
+            "author": {
+              "type": "string"
+            },
+            "client": {
+              "type": "object",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "none",
+                    "declarative",
+                    "page"
+                  ]
+                }
+              },
+              "required": [
+                "mode"
+              ],
+              "additionalProperties": false
+            },
+            "configSchema": {
+              "type": "string"
+            },
+            "contributes": {
+              "type": "object",
+              "properties": {
+                "commands": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "overviewCards": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "statusItems": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tasks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "dependencies": {
+              "description": "Record<string, string>"
+            },
+            "description": {
+              "type": "string"
+            },
+            "engines": {
+              "type": "object",
+              "properties": {
+                "cordclean": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cordclean"
+              ],
+              "additionalProperties": false
+            },
+            "entry": {
+              "type": "string"
+            },
+            "homepage": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "cleaner",
+                "widget",
+                "active",
+                "desktop",
+                "integration"
+              ]
+            },
+            "license": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "permissions": {
+              "type": "object",
+              "properties": {
+                "fsRoots": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "network": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "services": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "quarantine",
+                      "system",
+                      "ai",
+                      "cleaner",
+                      "ui",
+                      "window",
+                      "settings",
+                      "pathPolicy",
+                      "rules",
+                      "evaluator",
+                      "history",
+                      "compensate",
+                      "executor",
+                      "recycleBin",
+                      "aiContext",
+                      "egress"
+                    ]
+                  }
+                },
+                "subprocess": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                }
+              },
+              "required": [
+                "network",
+                "services",
+                "subprocess"
+              ],
+              "additionalProperties": false
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "apiVersion",
+            "engines",
+            "entry",
+            "id",
+            "kind",
+            "name",
+            "permissions",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "sourceDir": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "errors",
+        "sourceDir",
+        "warnings"
+      ],
+      "additionalProperties": false
+    },
     "PluginPermissions": {
       "type": "object",
       "properties": {
@@ -10354,6 +11784,381 @@
         "network",
         "services",
         "subprocess"
+      ],
+      "additionalProperties": false
+    },
+    "PluginRuntimeInfo": {
+      "type": "object",
+      "properties": {
+        "capabilities": {
+          "type": "object",
+          "properties": {
+            "childProcess": {
+              "enum": [
+                false,
+                true
+              ]
+            },
+            "customClean": {
+              "enum": [
+                false,
+                true
+              ]
+            },
+            "fsRoots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "network": {
+              "enum": [
+                false,
+                true
+              ]
+            }
+          },
+          "required": [
+            "fsRoots"
+          ],
+          "additionalProperties": false
+        },
+        "category": {
+          "enum": [
+            "system",
+            "browser",
+            "privacy",
+            "disk",
+            "apps",
+            "startup",
+            "dev",
+            "ai"
+          ]
+        },
+        "config": {
+          "description": "Record<string, any>"
+        },
+        "configurable": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "error": {
+          "type": "string"
+        },
+        "errorStack": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "manifest": {
+          "type": "object",
+          "properties": {
+            "apiVersion": {
+              "type": "number"
+            },
+            "author": {
+              "type": "string"
+            },
+            "client": {
+              "type": "object",
+              "properties": {
+                "entry": {
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "none",
+                    "declarative",
+                    "page"
+                  ]
+                }
+              },
+              "required": [
+                "mode"
+              ],
+              "additionalProperties": false
+            },
+            "configSchema": {
+              "type": "string"
+            },
+            "contributes": {
+              "type": "object",
+              "properties": {
+                "commands": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "overviewCards": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "statusItems": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tasks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "dependencies": {
+              "description": "Record<string, string>"
+            },
+            "description": {
+              "type": "string"
+            },
+            "engines": {
+              "type": "object",
+              "properties": {
+                "cordclean": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cordclean"
+              ],
+              "additionalProperties": false
+            },
+            "entry": {
+              "type": "string"
+            },
+            "homepage": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "cleaner",
+                "widget",
+                "active",
+                "desktop",
+                "integration"
+              ]
+            },
+            "license": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "permissions": {
+              "type": "object",
+              "properties": {
+                "fsRoots": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "network": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "services": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "quarantine",
+                      "system",
+                      "ai",
+                      "cleaner",
+                      "ui",
+                      "window",
+                      "settings",
+                      "pathPolicy",
+                      "rules",
+                      "evaluator",
+                      "history",
+                      "compensate",
+                      "executor",
+                      "recycleBin",
+                      "aiContext",
+                      "egress"
+                    ]
+                  }
+                },
+                "subprocess": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                }
+              },
+              "required": [
+                "network",
+                "services",
+                "subprocess"
+              ],
+              "additionalProperties": false
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "apiVersion",
+            "engines",
+            "entry",
+            "id",
+            "kind",
+            "name",
+            "permissions",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "type": "string"
+        },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "fsRoots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "network": {
+              "enum": [
+                false,
+                true
+              ]
+            },
+            "services": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "quarantine",
+                  "system",
+                  "ai",
+                  "cleaner",
+                  "ui",
+                  "window",
+                  "settings",
+                  "pathPolicy",
+                  "rules",
+                  "evaluator",
+                  "history",
+                  "compensate",
+                  "executor",
+                  "recycleBin",
+                  "aiContext",
+                  "egress"
+                ]
+              }
+            },
+            "subprocess": {
+              "enum": [
+                false,
+                true
+              ]
+            }
+          },
+          "required": [
+            "network",
+            "services",
+            "subprocess"
+          ],
+          "additionalProperties": false
+        },
+        "source": {
+          "enum": [
+            "builtin",
+            "external"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "error",
+            "stopped",
+            "loading",
+            "suspended"
+          ]
+        },
+        "taskCount": {
+          "type": "number"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "risk": {
+                "enum": [
+                  "safe",
+                  "caution",
+                  "risky"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "risk"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "config",
+        "configurable",
+        "description",
+        "enabled",
+        "id",
+        "name",
+        "source",
+        "status",
+        "taskCount",
+        "tasks",
+        "version"
       ],
       "additionalProperties": false
     },
@@ -10479,9 +12284,9 @@
               },
               "tone": {
                 "enum": [
-                  "neutral",
                   "success",
                   "warning",
+                  "neutral",
                   "danger"
                 ]
               }
@@ -10494,6 +12299,219 @@
           }
         }
       },
+      "additionalProperties": false
+    },
+    "PluginUiEvent": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number"
+        },
+        "event": {
+          "type": "string"
+        },
+        "payload": {
+          "description": "unknown"
+        },
+        "pluginId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "event",
+        "pluginId"
+      ],
+      "additionalProperties": false
+    },
+    "QuarantineLike": {
+      "type": "object",
+      "properties": {
+        "beginSession": {
+          "description": "function",
+          "x-typescript-signature": "(sessionId: string) => QuarantineSessionLike"
+        },
+        "directory": {
+          "type": "string"
+        },
+        "list": {
+          "description": "function",
+          "x-typescript-signature": "() => Promise<Array<QuarantineRecord>>"
+        },
+        "purge": {
+          "description": "function",
+          "x-typescript-signature": "(ids?: Array<string> | undefined) => Promise<number>"
+        },
+        "purgeExpired": {
+          "description": "function",
+          "x-typescript-signature": "() => Promise<number>"
+        },
+        "restore": {
+          "description": "function",
+          "x-typescript-signature": "(ids: Array<string>) => Promise<{ restored: number; failed: Array<{ id: string; message: string; }>; }>"
+        },
+        "stats": {
+          "description": "function",
+          "x-typescript-signature": "() => Promise<{ count: number; bytes: number; }>"
+        }
+      },
+      "required": [
+        "beginSession",
+        "directory",
+        "list",
+        "purge",
+        "purgeExpired",
+        "restore",
+        "stats"
+      ],
+      "additionalProperties": false
+    },
+    "QuarantineRecord": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "originalPath": {
+          "type": "string"
+        },
+        "restoredAt": {
+          "type": "number"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "storedName": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bytes",
+        "createdAt",
+        "id",
+        "originalPath",
+        "sessionId",
+        "storedName",
+        "taskId"
+      ],
+      "additionalProperties": false
+    },
+    "QuarantineSessionLike": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "close": {
+          "description": "function",
+          "x-typescript-signature": "() => Promise<void>"
+        },
+        "dir": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "move": {
+          "description": "function",
+          "x-typescript-signature": "(source: string, taskId: string, expectedBytes?: number | undefined) => Promise<QuarantineRecord>"
+        },
+        "moved": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "bytes",
+        "close",
+        "dir",
+        "id",
+        "move",
+        "moved"
+      ],
+      "additionalProperties": false
+    },
+    "RPC_ERRORS": {
+      "description": "any"
+    },
+    "RpcError": {
+      "type": "object",
+      "properties": {
+        "cause": {
+          "description": "unknown"
+        },
+        "code": {
+          "type": "number"
+        },
+        "data": {
+          "description": "unknown"
+        },
+        "message": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "stack": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "RpcFailure": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "number"
+            },
+            "data": {
+              "description": "unknown"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "jsonrpc": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error",
+        "id",
+        "jsonrpc"
+      ],
       "additionalProperties": false
     },
     "ScanCompleteness": {
@@ -10649,6 +12667,529 @@
         "unsupportedRoots"
       ],
       "additionalProperties": false
+    },
+    "ScanError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "ScanReport": {
+      "type": "object",
+      "properties": {
+        "cancelled": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "completeness": {
+          "type": "object",
+          "properties": {
+            "errorCount": {
+              "type": "number"
+            },
+            "errorsTruncated": {
+              "enum": [
+                false,
+                true
+              ]
+            },
+            "failedTasks": {
+              "type": "number"
+            },
+            "partialTasks": {
+              "type": "number"
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "requestedTasks": {
+              "type": "number"
+            },
+            "settledTasks": {
+              "type": "number"
+            },
+            "skippedTasks": {
+              "type": "number"
+            },
+            "status": {
+              "enum": [
+                "complete",
+                "partial",
+                "limited",
+                "cancelled"
+              ]
+            }
+          },
+          "required": [
+            "errorCount",
+            "errorsTruncated",
+            "failedTasks",
+            "partialTasks",
+            "reasons",
+            "requestedTasks",
+            "settledTasks",
+            "skippedTasks",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        "coverage": {
+          "type": "object",
+          "properties": {
+            "declaredRoots": {
+              "type": "number"
+            },
+            "excludedCount": {
+              "type": "number"
+            },
+            "excludedRoots": {
+              "type": "number"
+            },
+            "excludedSamples": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "inaccessibleRoots": {
+              "type": "number"
+            },
+            "incompleteReasons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "incompleteRoots": {
+              "type": "number"
+            },
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "scanned",
+                      "inaccessible",
+                      "excluded",
+                      "unsupported",
+                      "incomplete"
+                    ]
+                  }
+                },
+                "required": [
+                  "path",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "samplesTruncated": {
+              "enum": [
+                false,
+                true
+              ]
+            },
+            "scannedRoots": {
+              "type": "number"
+            },
+            "unsupportedRoots": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "declaredRoots",
+            "excludedCount",
+            "excludedRoots",
+            "excludedSamples",
+            "inaccessibleRoots",
+            "incompleteReasons",
+            "incompleteRoots",
+            "roots",
+            "samplesTruncated",
+            "scannedRoots",
+            "unsupportedRoots"
+          ],
+          "additionalProperties": false
+        },
+        "elapsedMs": {
+          "type": "number"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "message",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "category": {
+                "enum": [
+                  "system",
+                  "browser",
+                  "privacy",
+                  "disk",
+                  "apps",
+                  "startup",
+                  "dev",
+                  "ai"
+                ]
+              },
+              "defaultSelected": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "file",
+                  "directory",
+                  "registry",
+                  "command",
+                  "entry"
+                ]
+              },
+              "meta": {
+                "description": "Record<string, unknown>"
+              },
+              "mtimeMs": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "protected": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "recommended": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "risk": {
+                "enum": [
+                  "safe",
+                  "caution",
+                  "risky"
+                ]
+              },
+              "size": {
+                "type": "number"
+              },
+              "taskId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "category",
+              "defaultSelected",
+              "id",
+              "kind",
+              "path",
+              "risk",
+              "size",
+              "taskId",
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "scanId": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "number"
+        },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "bytes": {
+              "type": "number"
+            },
+            "dirs": {
+              "type": "number"
+            },
+            "errors": {
+              "type": "number"
+            },
+            "files": {
+              "type": "number"
+            },
+            "truncated": {
+              "enum": [
+                false,
+                true
+              ]
+            }
+          },
+          "required": [
+            "bytes",
+            "dirs",
+            "errors",
+            "files",
+            "truncated"
+          ],
+          "additionalProperties": false
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "number"
+              },
+              "coverage": {
+                "type": "object",
+                "properties": {
+                  "declaredRoots": {
+                    "type": "number"
+                  },
+                  "excludedCount": {
+                    "type": "number"
+                  },
+                  "excludedRoots": {
+                    "type": "number"
+                  },
+                  "excludedSamples": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "inaccessibleRoots": {
+                    "type": "number"
+                  },
+                  "incompleteReasons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "incompleteRoots": {
+                    "type": "number"
+                  },
+                  "roots": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "scanned",
+                            "inaccessible",
+                            "excluded",
+                            "unsupported",
+                            "incomplete"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "samplesTruncated": {
+                    "enum": [
+                      false,
+                      true
+                    ]
+                  },
+                  "scannedRoots": {
+                    "type": "number"
+                  },
+                  "unsupportedRoots": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "declaredRoots",
+                  "excludedCount",
+                  "excludedRoots",
+                  "excludedSamples",
+                  "inaccessibleRoots",
+                  "incompleteReasons",
+                  "incompleteRoots",
+                  "roots",
+                  "samplesTruncated",
+                  "scannedRoots",
+                  "unsupportedRoots"
+                ],
+                "additionalProperties": false
+              },
+              "elapsedMs": {
+                "type": "number"
+              },
+              "error": {
+                "type": "string"
+              },
+              "errorCount": {
+                "type": "number"
+              },
+              "items": {
+                "type": "number"
+              },
+              "status": {
+                "enum": [
+                  "partial",
+                  "cancelled",
+                  "ok",
+                  "error",
+                  "skipped"
+                ]
+              },
+              "taskId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "bytes",
+              "elapsedMs",
+              "items",
+              "status",
+              "taskId"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "cancelled",
+        "elapsedMs",
+        "errors",
+        "items",
+        "scanId",
+        "startedAt",
+        "stats",
+        "tasks"
+      ],
+      "additionalProperties": false
+    },
+    "ScanRootCoverage": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "scanned",
+            "inaccessible",
+            "excluded",
+            "unsupported",
+            "incomplete"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "ScanRootStatus": {
+      "enum": [
+        "scanned",
+        "inaccessible",
+        "excluded",
+        "unsupported",
+        "incomplete"
+      ]
     },
     "TaskDefinition": {
       "type": "object",
@@ -11020,6 +13561,253 @@
         "reportRoot",
         "signal",
         "throwIfAborted"
+      ],
+      "additionalProperties": false
+    },
+    "TaskScanResult": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "coverage": {
+          "type": "object",
+          "properties": {
+            "declaredRoots": {
+              "type": "number"
+            },
+            "excludedCount": {
+              "type": "number"
+            },
+            "excludedRoots": {
+              "type": "number"
+            },
+            "excludedSamples": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "inaccessibleRoots": {
+              "type": "number"
+            },
+            "incompleteReasons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "incompleteRoots": {
+              "type": "number"
+            },
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "scanned",
+                      "inaccessible",
+                      "excluded",
+                      "unsupported",
+                      "incomplete"
+                    ]
+                  }
+                },
+                "required": [
+                  "path",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "samplesTruncated": {
+              "enum": [
+                false,
+                true
+              ]
+            },
+            "scannedRoots": {
+              "type": "number"
+            },
+            "unsupportedRoots": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "declaredRoots",
+            "excludedCount",
+            "excludedRoots",
+            "excludedSamples",
+            "inaccessibleRoots",
+            "incompleteReasons",
+            "incompleteRoots",
+            "roots",
+            "samplesTruncated",
+            "scannedRoots",
+            "unsupportedRoots"
+          ],
+          "additionalProperties": false
+        },
+        "elapsedMs": {
+          "type": "number"
+        },
+        "error": {
+          "type": "string"
+        },
+        "errorCount": {
+          "type": "number"
+        },
+        "items": {
+          "type": "number"
+        },
+        "status": {
+          "enum": [
+            "partial",
+            "cancelled",
+            "ok",
+            "error",
+            "skipped"
+          ]
+        },
+        "taskId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bytes",
+        "elapsedMs",
+        "items",
+        "status",
+        "taskId"
+      ],
+      "additionalProperties": false
+    },
+    "UiContributionApi": {
+      "type": "object",
+      "properties": {
+        "clear": {
+          "description": "function",
+          "x-typescript-signature": "(pluginId: string) => void"
+        },
+        "command": {
+          "description": "function",
+          "x-typescript-signature": "(pluginId: string, id: string, handler: UiResolveHandler) => () => void"
+        },
+        "emit": {
+          "description": "function",
+          "x-typescript-signature": "(pluginId: string, event: string, payload?: unknown) => void"
+        },
+        "list": {
+          "description": "function",
+          "x-typescript-signature": "() => Array<UiContributionEntry>"
+        },
+        "notify": {
+          "description": "function",
+          "x-typescript-signature": "(pluginId: string, notification: { title: string; message?: string | undefined; level?: \"error\" | \"success\" | \"info\" | \"warning\" | undefined; }) => void"
+        },
+        "register": {
+          "description": "function",
+          "x-typescript-signature": "(pluginId: string, contributions: PluginUiContributions, kind?: PluginKind | undefined) => () => void"
+        },
+        "resolve": {
+          "description": "function",
+          "x-typescript-signature": "(pluginId: string, id: string, handler: UiResolveHandler) => () => void"
+        },
+        "resolveValue": {
+          "description": "function",
+          "x-typescript-signature": "(pluginId: string, id: string, params?: Record<string, unknown> | undefined) => Promise<unknown>"
+        },
+        "runCommand": {
+          "description": "function",
+          "x-typescript-signature": "(pluginId: string, id: string, params?: Record<string, unknown> | undefined) => Promise<unknown>"
+        }
+      },
+      "required": [
+        "clear",
+        "command",
+        "emit",
+        "list",
+        "notify",
+        "register",
+        "resolve",
+        "resolveValue",
+        "runCommand"
+      ],
+      "additionalProperties": false
+    },
+    "WindowsNativeFsCapabilities": {
+      "type": "object",
+      "properties": {
+        "apiVersion": {
+          "type": "number"
+        },
+        "directoryDelete": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "fileIdCheck": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "hardlinkPolicy": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "operation": {
+          "type": "string"
+        },
+        "parentChainCheck": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "platform": {
+          "type": "string"
+        },
+        "uncPaths": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "apiVersion",
+        "directoryDelete",
+        "fileIdCheck",
+        "hardlinkPolicy",
+        "operation",
+        "parentChainCheck",
+        "platform",
+        "uncPaths"
       ],
       "additionalProperties": false
     }
