@@ -1,0 +1,33 @@
+name: Fix docs test count
+
+on:
+  push:
+    branches: [release/v0.7.0]
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/v0.7.0
+      - name: Align counts with Windows facts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @('docs/thesis-outline.md', 'docs/mentor-brief/03-body-b.html', 'docs/project-facts.md')
+          foreach ($f in $files) {
+            $c = Get-Content $f -Raw
+            $c = $c.Replace('1097', '1102')
+            Set-Content -Path $f -Value $c -NoNewline -Encoding utf8
+            Write-Host "$f updated"
+          }
+          git config user.name 'HA0329'
+          git config user.email 'HA0329@users.noreply.github.com'
+          git add -A
+          if (-not (git status --porcelain)) { Write-Host 'nothing to change'; exit 0 }
+          git commit -m 'docs: 测试用例口径对齐 Windows 实收 1102'
+          git push origin HEAD:release/v0.7.0
