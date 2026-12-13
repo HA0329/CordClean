@@ -18,6 +18,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { AI_WORKSHOP_PROFILES, formatBytes, formatTime, type AiWorkshopProfile } from '@cordclean/shared'
 import SectionIcon from '../components/SectionIcon.vue'
 import AiWorkshopContextCard from '../components/AiWorkshopContextCard.vue'
+import AiWorkshopPlanDialog from '../components/AiWorkshopPlanDialog.vue'
+import AiWorkshopRepairDialog from '../components/AiWorkshopRepairDialog.vue'
+import AiWorkshopReadinessGuide from '../components/AiWorkshopReadinessGuide.vue'
+import AiWorkshopSettingsDrawer from '../components/AiWorkshopSettingsDrawer.vue'
 import type { AiModelInfo, AiPluginDraft, AiWorkshopEngineeringPlan, AiWorkshopStatus, PluginManifest, SdkContextCheckReport } from '@cordclean/shared'
 import {
   cancelAiWorkshopDraft,
@@ -1163,47 +1167,16 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 准备状态引导：按「缺什么 → 去哪里补」列出，不静默失败 -->
-    <section
-      v-if="statusLoading && !workshopStatus"
-      class="cc-card workshop-guide"
-      aria-busy="true"
-      aria-label="正在读取工坊状态"
-    >
-      <div class="cc-card-title">
-        <h3>正在读取工坊状态…</h3>
-        <span class="cc-faint">准备完成后即可生成插件包</span>
-      </div>
-      <div class="guide-loading">
-        <span class="skeleton-line w60" />
-        <span class="skeleton-line w40" />
-      </div>
-    </section>
-    <section v-else-if="readiness.blockers.length" class="cc-card workshop-guide" aria-live="polite">
-      <div class="cc-card-title">
-        <h3>开始前还有 {{ readiness.blockers.length }} 项准备</h3>
-        <span class="cc-faint">配置 → 生成 → 审阅安装，顺序不限；补齐后按钮会自动可用</span>
-      </div>
-      <div class="guide-list">
-        <div v-for="blocker in readiness.blockers" :key="blocker.id" class="guide-item">
-          <span class="guide-dot" aria-hidden="true"></span>
-          <div class="guide-copy">
-            <b>{{ blocker.title }}</b>
-            <p>{{ blocker.detail }}</p>
-          </div>
-          <el-button v-if="blocker.action === 'enable'" type="primary" :loading="enabling" @click="enableWorkshop">
-            {{ blocker.actionLabel }}
-          </el-button>
-          <el-button v-else-if="blocker.action === 'settings'" type="primary" @click="settingsOpen = true">
-            {{ blocker.actionLabel }}
-          </el-button>
-          <el-button v-else-if="blocker.action === 'refresh'" :loading="statusLoading" @click="loadWorkshopStatus(false)">
-            {{ blocker.actionLabel }}
-          </el-button>
-          <el-button v-else @click="openPlugins">{{ blocker.actionLabel }}</el-button>
-        </div>
-      </div>
-    </section>
+    <AiWorkshopReadinessGuide
+      :readiness="readiness"
+      :status-loading="statusLoading"
+      :workshop-status="workshopStatus"
+      :enabling="enabling"
+      @enable="enableWorkshop"
+      @settings="settingsOpen = true"
+      @refresh="loadWorkshopStatus(false)"
+      @plugins="openPlugins"
+    />
 
     <div class="workshop-grid">
       <div class="workshop-controls">
@@ -1696,171 +1669,42 @@ onUnmounted(() => {
       </section>
     </div>
 
-    <el-drawer v-model="settingsOpen" title="接口设置（工坊独立）" size="560px" :close-on-click-modal="false">
-      <p class="cc-hint" style="margin-top: 0">
-        这些配置保存在插件 <code>ai-workshop</code> 的 config 中，与「AI 建议」页的 AI 接口配置完全独立。
-      </p>
-        <el-form label-position="top" class="setting-form">
-          <div class="form-section-title">连接与凭据</div>
-          <el-form-item label="接口形态">
-            <el-select v-model="workshopConfig.apiShape" style="width: 100%">
-              <el-option v-for="item in SHAPES" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <template #label>
-              <span>接口地址 baseUrl</span>
-              <el-button text size="small" class="inline-btn" @click="workshopConfig.baseUrl = 'https://api.deepseek.com'">填入推荐地址</el-button>
-            </template>
-            <el-input v-model="workshopConfig.baseUrl" placeholder="https://api.deepseek.com" />
-          </el-form-item>
-          <el-form-item label="API Key">
-            <el-input v-model="workshopConfig.apiKey" type="password" show-password placeholder="留空则读取环境变量 DEEPSEEK_API_KEY / OPENAI_API_KEY" />
-            <div class="cc-hint">当前 Key 来源：{{ keySourceLabel }}</div>
-          </el-form-item>
-          <el-form-item>
-            <template #label>
-              <span>模型</span>
-              <el-button
-                text
-                size="small"
-                class="inline-btn"
-                :loading="modelsLoading"
-                :disabled="!available || modelsLoading"
-                :title="!available ? '工坊插件未启用，先启用插件' : ''"
-                @click="loadModels(true)"
-              >
-                获取模型
-              </el-button>
-            </template>
-            <el-select v-model="workshopConfig.model" filterable allow-create default-first-option style="width: 100%" placeholder="选择或输入模型名">
-              <el-option v-for="item in modelOptions" :key="item.id" :label="item.id" :value="item.id">
-                <span>{{ item.id }}</span>
-                <span v-if="item.name" class="option-hint">{{ item.name }}</span>
-              </el-option>
-            </el-select>
-            <div class="cc-hint">候选来源：{{ modelsSource === 'remote' ? '接口 /models' : '内置兜底列表' }}；生成长代码建议 deepseek-flash。</div>
-          </el-form-item>
-          <div class="form-section-title">生成参数</div>
-          <div class="config-grid">
-            <el-form-item label="思考等级">
-              <el-select v-model="workshopConfig.reasoningEffort" style="width: 100%">
-                <el-option label="auto（不干预）" value="auto" />
-                <el-option label="off（关闭思考）" value="off" />
-                <el-option label="low（低）" value="low" />
-                <el-option label="medium（中）" value="medium" />
-                <el-option label="high（高）" value="high" />
-                <el-option label="max（最高）" value="max" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="JSON 输出">
-              <el-select v-model="workshopConfig.jsonMode" style="width: 100%">
-                <el-option label="auto（接口支持时）" value="auto" />
-                <el-option label="on（开启）" value="on" />
-                <el-option label="off（关闭）" value="off" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="最大输入 token 预算">
-              <el-input-number v-model="workshopConfig.maxInputTokens" :min="60000" :max="320000" :step="10000" style="width: 100%" />
-              <div class="cc-hint">需求、项目契约与上下文的输入预算；超出时明确报错，不静默截断需求。</div>
-            </el-form-item>
-            <el-form-item label="最大输出 token">
-              <el-input-number v-model="workshopConfig.maxTokens" :min="60000" :max="320000" :step="10000" style="width: 100%" />
-              <div class="cc-hint">建议 60000 起步，最高 320000；实际受模型输出上限约束。</div>
-            </el-form-item>
-            <p class="cc-hint">{{ tokenCapacityHint }}</p>
-            <el-form-item label="失败重试">
-              <el-input-number v-model="workshopConfig.retries" :min="0" :max="5" style="width: 100%" />
-            </el-form-item>
-            <el-form-item label="超时（毫秒）">
-              <el-input-number v-model="workshopConfig.timeoutMs" :min="0" :max="600000" :step="10000" style="width: 100%" />
-            </el-form-item>
-            <el-form-item label="温度">
-              <el-input-number v-model="workshopConfig.temperature" :min="-1" :max="2" :step="0.1" style="width: 100%" />
-            </el-form-item>
-          </div>
-          <div class="form-section-title">提示词与高级参数</div>
-          <el-form-item label="追加提示词（可选）">
-            <el-input v-model="workshopConfig.systemPrompt" type="textarea" :rows="2" placeholder="例如：入口固定 index.mjs；需要页面时输出 client/index.html；遵循团队编码规范" />
-          </el-form-item>
-          <el-form-item>
-            <el-button text size="small" @click="showAdvanced = !showAdvanced">
-              {{ showAdvanced ? '收起高级参数' : '高级参数（路径 / extraBody / extraHeaders）' }}
-            </el-button>
-          </el-form-item>
-          <template v-if="showAdvanced">
-            <el-form-item label="聊天路径 chatPath（可空）">
-              <el-input v-model="workshopConfig.chatPath" placeholder="留空按接口形态取默认值" />
-            </el-form-item>
-            <el-form-item label="模型列表路径 modelsPath">
-              <el-input v-model="workshopConfig.modelsPath" placeholder="/models" />
-            </el-form-item>
-            <el-form-item label="模型列表完整 URL modelsUrl（可空）">
-              <el-input v-model="workshopConfig.modelsUrl" placeholder="便于代理/反代场景" />
-            </el-form-item>
-            <el-form-item label="额外请求体 extraBody（JSON 文本）">
-              <el-input v-model="workshopConfig.extraBodyText" type="textarea" :rows="3" class="cc-mono" spellcheck="false" placeholder='例如 {"top_p":0.95,"thinking":{"type":"disabled"}}' />
-            </el-form-item>
-            <el-form-item label="额外请求头 extraHeaders（JSON 文本）">
-              <el-input v-model="workshopConfig.extraHeadersText" type="textarea" :rows="2" class="cc-mono" spellcheck="false" placeholder='例如 {"X-Custom-Header":"value"}' />
-            </el-form-item>
-          </template>
-        </el-form>
-        <div class="workshop-actions">
-          <el-button
-            type="primary"
-            :loading="savingConfig"
-            :disabled="!available || savingConfig"
-            :title="available ? '' : '工坊插件未启用，先启用插件再保存设置'"
-            @click="saveConfig"
-          >
-            保存接口设置
-          </el-button>
-          <el-button :loading="statusLoading" @click="loadWorkshopStatus(false)">刷新状态</el-button>
-          <el-button v-if="!available" type="primary" plain :loading="enabling" @click="enableWorkshop">启用插件</el-button>
-          <span v-if="!available" class="gate-hint">插件未启用：保存按钮需要先启用插件</span>
-        </div>
-        <p class="cc-hint">配置保存在插件 <code>ai-workshop</code> 的 config 中，与「AI 建议」页的 AI 接口配置完全独立。</p>
-    </el-drawer>
+    <AiWorkshopSettingsDrawer
+      v-model="settingsOpen"
+      :config="workshopConfig"
+      :available="available"
+      :saving-config="savingConfig"
+      :status-loading="statusLoading"
+      :enabling="enabling"
+      :models-loading="modelsLoading"
+      :key-source-label="keySourceLabel"
+      :model-options="modelOptions"
+      :models-source="modelsSource"
+      :token-capacity-hint="tokenCapacityHint"
+      :shapes="SHAPES"
+      @save="saveConfig"
+      @refresh="loadWorkshopStatus(false)"
+      @enable="enableWorkshop"
+      @load-models="loadModels(true)"
+    />
   </div>
-  <el-dialog v-model="planReviewOpen" title="生成前审阅：插件工程计划" width="min(980px, 94vw)" :close-on-click-modal="false" :close-on-press-escape="!planApprovalBusy" destroy-on-close @closed="pendingPlan = null">
-    <template v-if="pendingPlan">
-      <p class="cc-hint">请在生成代码前检查本计划。批准仅表示允许模型按此计划生成草稿，不代表安装或执行授权；宿主仍会重新校验插件包。</p>
-      <div class="plan-summary"><b>{{ pendingPlan.summary }}</b><span class="cc-pill">{{ pendingPlan.kind }}</span><span class="cc-pill">UI：{{ pendingPlan.ui }}</span></div>
-      <p v-if="contextReport" class="cc-hint">
-        工程上下文：<b>{{ contextReport.status }}</b> · SDK {{ contextReport.sdkVersion }} · 规则 {{ contextReport.rulesVersion }}
-        <span v-if="contextReport.restrictedScope.length"> · 受限范围：{{ contextReport.restrictedScope.join('、') }}</span>
-      </p>
-      <div class="plan-grid">
-        <section class="cc-subcard"><b>宿主服务</b><p>{{ pendingPlan.services.join('、') || '无' }}</p></section>
-        <section class="cc-subcard"><b>权限</b><p>网络：关闭 · 子进程：关闭</p></section>
-        <section class="cc-subcard"><b>第三方依赖（{{ pendingPlan.dependencies.length }}）</b><ul v-if="pendingPlan.dependencies.length"><li v-for="dep in pendingPlan.dependencies" :key="dep.name"><code>{{ dep.name }}</code> — {{ dep.reason }}</li></ul><p v-else>无第三方依赖</p></section>
-        <section class="cc-subcard"><b>扫描范围</b><ul v-if="pendingPlan.scanScope.length"><li v-for="scope in pendingPlan.scanScope" :key="scope">{{ scope }}</li></ul><p v-else>未声明（非 cleaner 计划）</p></section>
-      </div>
-      <section class="cc-subcard plan-files"><b>计划文件树（{{ pendingPlan.files.length }}）</b><div v-for="file in pendingPlan.files" :key="file.path" class="plan-file-row"><code>{{ file.path }}</code><span>{{ file.purpose }}</span></div></section>
-      <div class="plan-grid">
-        <section class="cc-subcard"><b>风险与待确认事项</b><ul v-if="pendingPlan.risks.length"><li v-for="(risk, index) in pendingPlan.risks" :key="index">{{ risk }}</li></ul><p v-else>模型未列出额外风险；这不代表没有风险。</p></section>
-        <section class="cc-subcard"><b>测试计划</b><ul v-if="pendingPlan.tests.length"><li v-for="(test, index) in pendingPlan.tests" :key="index">{{ test }}</li></ul><p v-else>未提供测试计划</p></section>
-      </div>
-      <p class="cc-hint">需求摘要：{{ plannedRequirement }}</p>
-    </template>
-    <template #footer>
-      <el-button :disabled="planApprovalBusy" @click="discardEngineeringPlan">放弃计划</el-button>
-      <el-button type="primary" :loading="planApprovalBusy" :disabled="!pendingPlan" @click="approveEngineeringPlan">批准计划并生成代码</el-button>
-    </template>
-  </el-dialog>
-  <el-dialog v-model="repairPreviewOpen" title="审阅 AI 定点修复差异" width="min(920px, 92vw)" destroy-on-close>
-    <p class="cc-hint">仅比较当前文件的旧内容与 AI 返回的新内容。应用后只替换此文件，其他文件、manifest、依赖和权限保持不变；之后必须重新校验。</p>
-    <div class="line-diff repair-preview-diff" role="table" :aria-label="`${activeFile} AI 修复差异`">
-      <div v-for="(row, index) in repairDiff" :key="`${index}-${row.kind}`" class="diff-row" :class="`diff-${row.kind}`">
-        <span class="diff-sign">{{ row.kind === 'add' ? '+' : row.kind === 'remove' ? '-' : ' ' }}</span><code>{{ row.line || ' ' }}</code>
-      </div>
-    </div>
-    <template #footer>
-      <el-button @click="repairPreviewOpen = false; pendingRepair = ''">放弃修复</el-button>
-      <el-button type="primary" @click="applyPendingRepair">只应用当前文件</el-button>
-    </template>
-  </el-dialog>
+  <AiWorkshopPlanDialog
+    v-model="planReviewOpen"
+    :plan="pendingPlan"
+    :context-report="contextReport"
+    :requirement="plannedRequirement"
+    :busy="planApprovalBusy"
+    @approve="approveEngineeringPlan"
+    @discard="discardEngineeringPlan"
+    @closed="pendingPlan = null"
+  />
+  <AiWorkshopRepairDialog
+    v-model="repairPreviewOpen"
+    :active-file="activeFile"
+    :diff="repairDiff"
+    @apply="applyPendingRepair"
+    @discard="repairPreviewOpen = false; pendingRepair = ''"
+  />
 </template>
 
 <style scoped>
@@ -1878,13 +1722,7 @@ onUnmounted(() => {
 .side-diff-row.diff-remove .side-diff-cell:first-child { background: var(--el-color-danger-light-9); }
 .removed-file-item { display: inline-flex; align-items: center; gap: 4px; margin: 2px 8px 2px 0; }
 .permission-diff { color: var(--el-color-warning); }
-.plan-summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
-.plan-files { margin: 10px 0; }
-.plan-file-row { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.2fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--el-border-color-lighter); font-size: 12px; }
-.plan-file-row:last-child { border-bottom: 0; }
-.plan-file-row span { color: var(--el-text-color-secondary); }
-@media (max-width: 680px) { .plan-grid { grid-template-columns: 1fr; } .plan-file-row { grid-template-columns: 1fr; gap: 3px; } }
+
 .workshop-page { display: flex; flex-direction: column; gap: 14px; }
 .profile-picker { margin-bottom: 10px; }
 .file-change-summary { color: var(--el-text-color-secondary); font-size: 12px; padding: 4px 8px; }

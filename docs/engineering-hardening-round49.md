@@ -1,6 +1,6 @@
 # 第49轮：工程可维护性与故障韧性加固
 
-> 基于 v0.7.0（第48轮 SDK 工程上下文）继续演进，不发布、不修改版本号。
+> 基于 v0.7.0（第48轮 SDK 工程上下文）继续演进；工程加固内容作为 v0.7.1 补丁发布，不新增清理任务、不修改插件协议。
 
 ## 49.1 内置插件清单自动生成
 
@@ -95,34 +95,49 @@
 
 生成事实与人工安全规则继续分文件、分版本维护；扩大 SDK 覆盖不会让 AI 自动获得新的宿主权限。
 
-## 49.4 渐进拆分大型文件（首批）
+## 49.4 渐进拆分大型文件
 
-原则：先保留行为测试，再移动逻辑；原模块保留 re-export，避免调用方同时改动。
+原则：先保留行为测试，再移动逻辑；原模块保留 re-export 或页面组合层，避免调用方同时改动。
 
-首批完成：
+本轮完成：
 
 - `packages/plugins/ai/src/service.ts` 1518 行拆为：
   - `response.ts`：响应 JSON 解析、脱敏、建议规范化、规则评估、token 预算；
   - `draft.ts`：草稿清单修复、源码检查、插件类型/依赖解析、提示词；
-  - `service.ts` 保留 `AiService` 编排与 `createAiService`，并 re-export 原公共 API。
-- `packages/ui/src/views/AiWorkshopView.vue` 抽出首个独立组件：
-  - `packages/ui/src/components/AiWorkshopContextCard.vue`
-  - 只接收 `SdkContextCheckReport`，不再直接操作页面状态；原页面只负责组合。
+  - `service-context.ts`：自有产物过滤、模型能力上限、插件项目上下文提示词；
+  - `service.ts`（约 779 行）保留 `AiService` 编排与 `createAiService`，并 re-export 原公共 API。
+- `packages/ui/src/views/AiWorkshopView.vue` 抽出独立展示组件：
+  - `AiWorkshopContextCard.vue`：只接收 `SdkContextCheckReport`；
+  - `AiWorkshopPlanDialog.vue`：计划审阅弹窗，props/emit 化；
+  - `AiWorkshopRepairDialog.vue`：定点修复差异弹窗，props/emit 化；
+  - `AiWorkshopReadinessGuide.vue`：状态加载/准备项引导；
+  - `AiWorkshopSettingsDrawer.vue`：工坊独立接口设置抽屉；
+  - 原页面只保留状态编排与页面组合；`AiWorkshopView.vue` 约 1885 行。
 - `packages/ui/src/views/ai-workshop-view-model.ts` 首批拆出：
   - `ai-workshop-validation.ts`：安装前校验摘要、危险 API 静态提示；
+  - `ai-workshop-common.ts`：常量、需求/错误归一化与通用小工具；
+  - `ai-workshop-history.ts`：草稿快照、本地历史容错、行级/双栏 diff；
+  - 原文件保留 re-export，现有 23 个 view-model 用例继续通过；
+  - `ai-workshop-analysis.ts`：本地静态安全检查、文件搜索、双栏 diff；
+  - 当前 view-model 约 428 行，common 95 行、history 274 行、validation 152 行、analysis 264 行；
   - 原文件保留 re-export，现有 23 个 view-model 用例继续通过。
+- `CleanView.vue`：抽出 `CleanTaskPicker.vue`（任务筛选/分组/选择/单独扫描），页面约 **1851** 行
+- `SettingsView.vue`：按领域拆出 `SettingsCleanBehaviorCard.vue`、`SettingsScanPerformanceCard.vue`、`SettingsRulesCard.vue`、`SettingsQuarantineCard.vue`、`SettingsPrivacyCard.vue`，页面约 **1510** 行
+- `AiView.vue`：抽出 `AiInterfaceSettingsCard.vue`（接口形态/模型/token/高级参数），页面约 **1528** 行
+- `HistoryView.vue`：抽出 `RecoveryOverview.vue`（恢复能力总览 + 异常中断会话核对），页面约 **1210** 行
+- `AiWorkshopView.vue`：抽出 5 个展示/弹窗组件，页面约 **1885** 行
 - 既有 AI 工坊、AI 顾问测试继续作为行为回归；类型检查通过。
 
-### 后续拆分清单（不在本轮一次重写）
+### 后续拆分清单
 
 | 文件 | 下一刀 | 回归策略 |
 | --- | --- | --- |
-| `CleanView.vue` | 扫描结果、选择、预检/执行拆组件 | 现有 clean view-model / E2E 快照 |
-| `SettingsView.vue` | 按设置领域拆 section 组件 | 设置模型与持久化测试 |
-| `AiView.vue` | 分析输入、结果、状态拆组件 | AI view-model / 服务测试 |
-| `HistoryView.vue` | 历史、隔离区、恢复拆组件 | history/quarantine 测试 |
-| `ai-workshop-view-model.ts` | 已拆 validation；继续拆 common/workflow/history | 现有 23 个 view-model 用例逐函数迁移 |
-| `ai/service.ts` | 继续拆 `AiService` 的请求/流式/评估编排 | 现有 AI 形态/超时/预算测试 |
+| `ai/service.ts` | 继续拆 `AiService` 的请求/流式/评估编排（当前约 779 行） | 现有 AI 形态/超时/预算测试 |
+| `CleanView.vue` | 继续拆结果总览、明细表、预检/执行区域 | 现有 clean view-model / E2E 快照 |
+| `SettingsView.vue` | 拆出定时任务、扫描范围、系统数据维护、日志设置卡片 | 设置模型与持久化测试 |
+| `AiView.vue` | 拆出分析结果、输入、截图诊断区域 | AI view-model / 服务测试 |
+| `HistoryView.vue` | 拆出清理历史表、隔离区标签页 | history/quarantine 测试 |
+| `AiWorkshopView.vue` | 继续拆描述/生成区与审阅工作区 | 现有 view-model / E2E |
 
 ## 验收
 

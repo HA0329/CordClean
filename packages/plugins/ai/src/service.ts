@@ -42,6 +42,7 @@ import { errorMessage } from '@cordclean/utils'
 import { extractJsonObject, estimateTokens, fitContextSectionsToBudget, normalizeRuleEvalResults, normalizeSuggestions, sanitizeAiDisplayText, sanitizeSuggestionTasks } from './response.ts'
 import type { RuleEvalInput, RuleEvalResult } from './response.ts'
 import { PLUGIN_KINDS, PLUGIN_SYSTEM_PROMPT, PLUGIN_TOOL, PLUGIN_USER_PREFIX, ROOT_HINT, RULE_HINT, SELECTION_HINT, checkPluginSyntax, extractDependenciesFromText, extractKindFromCode, extractKindFromText, extractPluginCode, extractToolArgsFromText, normalizeDependencies, normalizePluginFiles, normalizePluginManifest, normalizeRuleSuggestions, pickPluginKind, preparePluginDraft } from './draft.ts'
+import { buildPluginProjectBrief, isOwnArtifact, modelLimits } from './service-context.ts'
 
 /** 思维链截断长度（界面展示用） */
 const REASONING_LIMIT = 20_000
@@ -49,16 +50,8 @@ const REASONING_LIMIT = 20_000
 const MODEL_CACHE_MS = 5 * 60_000
 export { extractJsonObject, estimateTokens, fitContextSectionsToBudget, normalizeRuleEvalResults, normalizeSuggestions, sanitizeAiDisplayText, sanitizeSuggestionTasks, toAiEvaluatorResult } from './response.ts'
 export type { AiContextBudgetResult, RuleEvalInput, RuleEvalResult } from './response.ts'
-export class AiService extends Service implements AiLike {
-  /** CordClean 自己数据目录/临时产物不参与 AI 推荐（避免推荐清理自己） */
-  private isOwnArtifact(value: string): boolean {
-    const normalized = String(value ?? '').replace(/\//g, '\\').toLowerCase()
-    if (!normalized) return false
-    const dataDir = String(this.ctx.system.env.dataDir ?? '').replace(/\//g, '\\').toLowerCase().replace(/\\+$/, '')
-    if (dataDir && (normalized === dataDir || normalized.startsWith(dataDir + '\\'))) return true
-    return normalized.split('\\').some((segment) => /^(cordclean-|cc-usability-)/.test(segment))
-  }
 
+export class AiService extends Service implements AiLike {
   private cache?: AiAnalysis
   private modelCache?: { at: number; models: AiModelInfo[]; source: 'remote' | 'fallback' }
   private lastProbe?: AiProbeResult
@@ -165,36 +158,6 @@ export class AiService extends Service implements AiLike {
     return result
   }
 
-  /** 给插件生成器的项目能力上下文（不发送源码/用户数据，只发送契约与任务清单） */
-  private pluginProjectBrief(): string {
-    let tasks: string[] = []
-    try {
-      tasks = this.ctx.cleaner
-        .list()
-        .slice(0, 80)
-        .map((task) => `${task.id}（${task.name}，${task.category}/${task.risk}）`)
-    } catch {
-      /* 插件管理器未就绪时只给静态契约 */
-    }
-    return [
-      '【CordClean 项目上下文】',
-      '定位：Windows 模块化清理工具的 Cordis 插件系统；默认生成原生 Cordis v2 多文件插件包（index.mjs + 可选 lib/ 与 client/），不是独立脚本或旧式 worker。',
-      '目录结构（仅用于理解分层，不要 import 这些包）：',
-      '  apps/web、apps/desktop：Web/Electron 外壳',
-      '  packages/core/domains：cleaner/engine、safety（path-policy/quarantine/executor）、kernel（plugins/settings/ui/window）',
-      '  packages/shared：PluginKind、UI 贡献、RPC、清理任务契约',
-      '  packages/ui：Vue 页面与插件卡片/状态/命令渲染',
-      '宿主服务契约：',
-      '  ctx.cleaner.define({ id,name,category,risk,defaultSelected,targets,scan(scan) })；scan 只 emit 候选',
-      '  ctx.ui.resolve(pluginName,id,fn) / ctx.ui.command(pluginName,id,fn) / ctx.ui.emit / ctx.ui.notify',
-      '  ctx.system.env.get(name)、ctx.pathPolicy.check(path)、ctx.settings.get()',
-      '  ctx.window.open/createTray 仅 Electron 桌面壳',
-      'UI 数据：metric={value,unit?}；text={text}；list=string[] 或 {items:string[]}；progress={value,max}',
-      '插件页只渲染 contributes.overviewCards/statusItems/commands/pages；widget/active/desktop 至少提供一个 commands 手动入口。',
-      '内置清理任务（不要重复定义；可以按需组合/补充）：' + (tasks.length ? tasks.join('、') : '暂无'),
-    ].join('\n')
-  }
-
   /** AI 插件工坊：生成原生 Cordis 通用插件草稿（生成后先过静态契约，失败自动带错误重试） */
   async draftPlugin(
     requirement: string,
@@ -209,10 +172,10 @@ export class AiService extends Service implements AiLike {
     let feedback = ''
 
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const limits = this.modelLimits()
+      const limits = modelLimits(this.modelCache, this.rawConfig.model)
       const maxTokens = Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, base.maxTokens) * (attempt ? 2 : 1))
       const config = { ...base, maxTokens }
-      const systemPrompt = PLUGIN_SYSTEM_PROMPT + '\n\n' + this.pluginProjectBrief() +
+      const systemPrompt = PLUGIN_SYSTEM_PROMPT + '\n\n' + buildPluginProjectBrief((() => { try { return this.ctx.cleaner.list().slice(0, 80) } catch { return [] } })()) +
         (overrides.systemPromptExtra ? '\n\n' + overrides.systemPromptExtra : '')
       const userPrompt = PLUGIN_USER_PREFIX + requirement + feedback
       const inputBudget = Math.min(base.maxInputTokens, Math.max(2_048, limits.contextWindow - maxTokens - 4_096))
@@ -291,15 +254,6 @@ export class AiService extends Service implements AiLike {
     }
     throw new AiError(lastError, 'INVALID_RESPONSE')
   }
-  /** 当前模型的能力上限（来自 /models 缓存或内置目录） */
-  private modelLimits(): { contextWindow: number; maxOutputTokens: number } {
-    const model = this.modelCache?.models?.find((item) => item.id === this.rawConfig.model)
-    return {
-      contextWindow: model?.contextWindow ?? 128_000,
-      maxOutputTokens: model?.maxOutputTokens ?? 320_000,
-    }
-  }
-
   status(): AiRuntimeStatus {
     return {
       available: true,
@@ -313,8 +267,8 @@ export class AiService extends Service implements AiLike {
       lastProbe: this.lastProbe,
       contextAvailable: this.ctx.aiContext.list(),
       contextUsed: this.lastContextUsed,
-      contextWindow: this.modelLimits().contextWindow,
-      maxOutputTokens: this.modelLimits().maxOutputTokens,
+      contextWindow: modelLimits(this.modelCache, this.rawConfig.model).contextWindow,
+      maxOutputTokens: modelLimits(this.modelCache, this.rawConfig.model).maxOutputTokens,
       maxInputTokens: this.rawConfig.maxInputTokens,
     }
   }
@@ -455,7 +409,7 @@ export class AiService extends Service implements AiLike {
   async evaluateRules(inputs: RuleEvalInput[]): Promise<Map<string, RuleEvalResult>> {
     if (!inputs.length) return new Map()
     const key = this.requireKey()
-    const limits = this.modelLimits()
+    const limits = modelLimits(this.modelCache, this.rawConfig.model)
     const config = { ...this.rawConfig, maxTokens: Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, this.rawConfig.maxTokens)) }
     const signature = JSON.stringify(inputs.map((item) => [item.ruleId, item.name, item.category, item.count, Math.round(item.bytes / 1024), item.risk]))
     const cached = this.evalCache.get(signature)
@@ -538,7 +492,7 @@ export class AiService extends Service implements AiLike {
           !this.analyzeController?.signal.aborted
         if (!retryable || attempt === 1) throw error
         const baseTokens = Number(this.rawConfig.maxTokens) || 60_000
-        overrideTokens = Math.min(320_000, this.modelLimits().maxOutputTokens, Math.max(60_000, baseTokens * 2))
+        overrideTokens = Math.min(320_000, modelLimits(this.modelCache, this.rawConfig.model).maxOutputTokens, Math.max(60_000, baseTokens * 2))
         this.ctx.logger.info('AI 输出无效/截断，自动提高 max_tokens 到 %d 重试一次：%s', overrideTokens, errorMessage(error))
       }
     }
@@ -568,7 +522,7 @@ export class AiService extends Service implements AiLike {
       }
       if (options.image.data.length > 4_000_000) throw new Error('图片过大（base64 超过 4MB），请压缩后再试')
     }
-    const limits = this.modelLimits()
+    const limits = modelLimits(this.modelCache, this.rawConfig.model)
     // 尊重用户配置的 max_tokens：按模型输出上限与上下文窗口收敛
     const requestedTokens = Number(maxTokensOverride ?? this.rawConfig.maxTokens)
     const config = {
@@ -639,7 +593,7 @@ export class AiService extends Service implements AiLike {
     const scan = this.ctx.cleaner.lastScan()
     const candidates = scan
       ? [...scan.items]
-          .filter((item) => !item.protected && !this.isOwnArtifact(item.path))
+          .filter((item) => !item.protected && !isOwnArtifact(item.path, this.ctx.system.env.dataDir))
           .sort((a, b) => b.size - a.size)
           .slice(0, 40)
           .map((item) => ({ id: item.id, mb: Math.round(item.size / 1024 / 1024), risk: item.risk, task: item.taskId }))

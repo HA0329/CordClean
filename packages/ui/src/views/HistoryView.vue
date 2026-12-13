@@ -74,6 +74,7 @@ import {
 import SectionIcon from '../components/SectionIcon.vue'
 import ScanReportHistory from '../components/ScanReportHistory.vue'
 import CleanAuditHistory from '../components/CleanAuditHistory.vue'
+import RecoveryOverview from '../components/history/RecoveryOverview.vue'
 
 type TabName = 'history' | 'quarantine'
 type BusyAction = 'refresh' | 'undo' | 'restore' | 'purge' | 'clear' | null
@@ -726,35 +727,17 @@ onMounted(() => {
 
     <p v-if="undoBoundaryText" class="cc-hint undo-boundary">撤销边界：{{ undoBoundaryText }}</p>
 
-    <section class="cc-card recovery-center-summary" aria-label="恢复能力总览">
-      <div class="cc-card-title"><h3><SectionIcon name="shield" /> 恢复能力总览</h3><span class="cc-faint">不同来源采用不同恢复方式</span></div>
-      <div class="cc-grid cc-grid-3">
-        <div class="recovery-source"><b> CordClean 隔离区</b><strong>{{ quarantineRows.length }} 项</strong><span>可在下方隔离区选择恢复；仍受原路径策略、目标冲突和权限限制。</span></div>
-        <div class="recovery-source"><b>Windows 回收站</b><strong>{{ undoTarget.recycle }} 项</strong><span>仅表示最近一次撤销状态中的回收站项目；需在 Windows 回收站自行还原。</span></div>
-        <div class="recovery-source"><b>永久删除</b><strong>{{ undoTarget.permanent }} 项</strong><span>仅表示最近一次撤销状态中的永久删除项目；没有备份时不可恢复。</span></div>
-      </div>
-      <p class="cc-faint">以上数字来自不同数据源，不能相加作为累计恢复量。扫描报告、清理历史都不是恢复凭据。</p>
-    </section>
-
-    <CleanAuditHistory />
-
-    <section v-if="journalRecoveries.length" class="cc-card journal-recovery-card" aria-label="异常中断清理会话">
-      <div class="cc-card-title"><h3><SectionIcon name="alert" /> 检测到异常中断的清理会话</h3><span class="cc-faint">不会自动重试</span></div>
-      <p class="cc-faint">进程退出前未完成的会话已标记为中断。处于 running 的项目结果不确定，必须重新扫描并核对；本列表不会触发删除或恢复操作。</p>
-      <div v-for="entry in journalRecoveries" :key="entry.sessionId" class="journal-recovery-row">
-        <strong>{{ formatTime(entry.startedAt) }}</strong>
-        <span>已完成 {{ entry.completed }} 项 · 失败/跳过 {{ entry.failed }} 项 · 待处理 {{ entry.pending }} 项 · 状态不确定 {{ entry.running }} 项</span>
-        <code>{{ entry.sessionId }}</code>
-        <el-button size="small" :loading="inspectingSessionId === entry.sessionId" :disabled="!!inspectingSessionId" @click="inspectInterruptedSession(entry.sessionId)">核对状态</el-button>
-        <div v-if="inspectedRecoveries[entry.sessionId]" class="recovery-inspection">
-          <div v-for="item in inspectedRecoveries[entry.sessionId]" :key="item.itemId" class="recovery-inspection-item">
-            <strong>{{ reconciliationLabel(item.state) }}</strong>
-            <span>{{ item.recovery }}</span>
-            <code>{{ item.path || item.itemId }}</code>
-          </div>
-        </div>
-      </div>
-    </section>
+    <RecoveryOverview
+      :quarantine-count="quarantineRows.length"
+      :recycle-count="undoTarget.recycle"
+      :permanent-count="undoTarget.permanent"
+      :journal-recoveries="journalRecoveries"
+      :inspecting-session-id="inspectingSessionId"
+      :inspected-recoveries="inspectedRecoveries"
+      @inspect="inspectInterruptedSession"
+    >
+      <CleanAuditHistory />
+    </RecoveryOverview>
 
     <el-alert
       v-if="undoFeedback"
