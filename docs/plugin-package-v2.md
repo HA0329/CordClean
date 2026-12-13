@@ -104,7 +104,7 @@ plugins/<id>/
 
 - 清单 `apiVersion` 必须等于宿主当前支持的 `PLUGIN_API_VERSION`（当前为 2）；
 - `engines.cordclean` 在安装/启用时用 `checkPluginManifestCompatibility()` 对照宿主版本；
-- 不兼容时拒绝加载并给出可读原因（例如 `插件 dev-cache 要求 CordClean >=0.7.0 <0.8.0，当前版本 0.7.0`）；
+- 不兼容时拒绝加载并给出可读原因（例如 `插件 dev-cache 要求 CordClean >=0.8.0 <1.0.0，当前版本 0.7.1`）；
 - 旧版单文件插件合成为 `apiVersion=1`、`engines=*`，不参与 v2 兼容检查。
 
 ## 6. 客户端资源（Step 4 已实现）

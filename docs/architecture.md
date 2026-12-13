@@ -25,16 +25,21 @@
 ```
 shared（契约：纯类型/纯函数，零 Node 依赖）
   └─ utils（工具：路径、遍历、文件操作、命令、哈希）
+       ├─ utils/native/windows-fs（N-API 原生插件：ACL/独占句柄/回收站）
        ├─ core（内核：Cordis 服务与引擎）
        │    └─ plugins/*（清理插件，反向只依赖 shared+utils）
        └─ host（传输：RPC 方法与 WebSocket 宿主）
             ├─ apps/web（HTTP + WS 外壳）
             └─ apps/desktop（Electron IPC 外壳）
+sdk/generated（生成物：SDK 声明/JSON Schema/知识分块/项目基线）
 ui（界面：只依赖 shared 的类型与 RPC 协议）
 ```
 
 依赖方向严格单向，`plugins` 与 `core` 之间只有「运行时通过 ctx 拿能力」的关系，不存在 import 依赖，
-插件实现不 import 内核，清理业务逻辑独立于引擎；但新增/移除内置插件仍需更新 `core/manifest.ts` 的动态 import 装配清单，并更新 workspace 依赖。这意味着当前实现达成了「业务实现解耦」，尚未达成「插件零内核登记的动态发现」。后者应作为插件平台后续改造目标。
+插件实现不 import 内核，清理业务逻辑独立于引擎。v0.7.1 起，`core/manifest.ts` 不再手写：它由
+`scripts/plugins/builtin-plugins.json` 信任清单与各插件包版本生成（`pnpm plugins:generate`），
+CI 用 `plugins:check` 检查漂移。新增内置插件仍需在信任清单显式登记——这是故意的信任控制，
+目录扫描只报未登记项，不会自动注册或执行。当前实现达成了「业务实现解耦」，尚未达成「任意目录自动发现的插件市场」。
 
 ## 3. Cordis 框架的使用方式
 
@@ -74,7 +79,7 @@ record.taskIds = [...after].filter(id => !before.has(id))
 
 代价是**插件必须顺序加载**（并发加载会互相污染差分结果），换取插件零感知。
 `packages/core/src/domains/kernel/plugins.ts` 中的 `loadAll()` 因此是串行的；12 个插件顺序加载的开销
-相对完整启动（167.6 ms，含服务初始化）很小，可接受。
+相对完整启动（见 [性能基准](benchmark.md) 的启动指标）很小，可接受。
 
 ## 4. 清理引擎设计（CleanerService）
 
@@ -326,10 +331,13 @@ ctx.effect(() => {
 | --- | --- | --- |
 | 单元 / 集成 | Vitest（规模以 [项目事实表](project-facts.md) 为准） | 路径策略与攻击面、文件系统安全、长路径/UNC、引擎、插件管理、外部插件边界、隔离区、设置/历史、Host/Origin 鉴权、RPC、AI、规则纯逻辑 |
 | 设计属性 | `tests/e7-unload.test.ts` / `tests/e8-dependency.test.ts` | E7 卸载无残留；E8 provider/consumer 依赖挂起与自动恢复（见 [E7](experiments/e7-unload-residue.md) / [E8](experiments/e8-dependency-response.md)） |
+| SDK 基础设施 | `vitest.sdk.config.ts`（`pnpm test:sdk`） | 白名单 TypeChecker 提取、确定性生成、六域基线差异、五态完整性、工坊四入口闸门 |
+| 内置插件清单 | `tests/builtin-manifest.test.ts`（`pnpm test:plugins`） | 信任清单生成一致性、版本校验、未登记目录拒绝、漂移检测不写回 |
+| 故障注入 | `tests/fault-injection.test.ts` | 清理崩溃、隔离区写入失败、磁盘不足、插件死循环/崩溃、票据重放、配置损坏、安装中断、文件替换、权限异常 |
 | 插件审计 | `scripts/audit-plugins.ts` | 12 个内置插件真实扫描 + 清理项契约不变量（只读） |
 | 插件自测 | `scripts/check-*.ts` | 现有插件的定向验证（只扫描，清理只用 dryRun） |
 | 冒烟 | `scripts/smoke.ts` | 内核启动 + 全插件加载 + 扫描 |
-| 端到端 | `scripts/e2e-ui.mjs` | 启动真实 Electron，CDP 点击 6 个页面、触发真实扫描、收集 JS 异常 |
+| 端到端 | `scripts/e2e-ui.mjs` | 启动真实 Electron，CDP 点击 7 个页面、触发真实扫描、收集 JS 异常 |
 | 性能 | `bench/scan.bench.ts` | 启动/扫描/删除/隔离/哈希/内存 |
 
 安全类用例（`path-attack`、`fs-safety`、`paths-normalize`、`host-server`、`batch1-hardening`）覆盖：
@@ -543,11 +551,11 @@ catalog.json / 用户规则（数据）
 5. **未做插件市场**：目前插件为内置包，`PluginManifestEntry` 已预留 `source: 'external'` 字段，
    后续可通过扫描插件目录加载第三方包（需配合签名校验）。
 
-## 14. SDK 工程上下文生成（v0.7.0）
+## 14. SDK 工程上下文生成（v0.7.0 / v0.7.1）
 
 ### 14.1 为什么需要
 
-AI 工坊生成插件时，模型依赖的 SDK 说明如果靠手写，会随源码演进而漂移：模型可能调用已删除的 API、传错参数，或按旧契约生成与当前宿主不兼容的代码。第 48 轮把「模型看到的 SDK 知识」改为**源码的确定性投影**，并在生成前做一致性检查。
+AI 工坊生成插件时，模型依赖的 SDK 说明如果靠手写，会随源码演进而漂移：模型可能调用已删除的 API、传错参数，或按旧契约生成与当前宿主不兼容的代码。第 48 轮把「模型看到的 SDK 知识」改为**源码的确定性投影**，并在生成前做一致性检查；第 49 轮把公开白名单从 10 个符号扩展到 45 个类型。
 
 ### 14.2 流水线
 
@@ -572,7 +580,9 @@ AI 工坊四个强制入口 → 人工审批 → 静态检查 → 宿主复核 �
 
 ### 14.3 白名单与生成物
 
-TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。首批规模：10 个知识分块、10 个公开类型、82 个 RPC，TypeScript 5.9.3。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
+TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。v0.7.1 首批规模：**45 个知识分块、45 个公开类型、82 个 RPC、16 个 Manifest 字段、4 个权限、4 个执行契约**，TypeScript 5.9.3 提取。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
+
+覆盖范围包括路径策略、扫描/清理项、执行器、补偿/恢复、隔离区、插件生命周期与安装、事件/UI、RPC 错误码、Windows 原生能力与 AI 工坊工程计划。人工安全语义维护在 `packages/shared/src/sdk-manual-safety.ts`（`round49.3`），与机器生成事实分文件、分版本。
 
 ### 14.4 基线与五态
 
@@ -580,4 +590,29 @@ TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 
 
 ### 14.5 闸门与边界
 
-工坊的计划生成、代码生成、批准计划回传、定点修复四个入口都不能绕过检查；不通过时返回结构化 issue（category/severity/message），而不是让模型重试。上下文通过**不等于**安全授权：权限清单、人工审批、静态检查与执行器复核仍然保留。SDK 知识只覆盖白名单内的静态契约，动态行为与原生调用仍依赖 `test:windows` 与实机验证。实现细节见 [第48轮实现](sdk-implementation-round48.md) 与 [验收记录](verification/round48-sdk-context-2026-12-13.md)。
+工坊的计划生成、代码生成、批准计划回传、定点修复四个入口都不能绕过检查；不通过时返回结构化 issue（category/severity/message），而不是让模型重试。上下文通过**不等于**安全授权：权限清单、人工审批、静态检查与执行器复核仍然保留。SDK 知识只覆盖白名单内的静态契约，动态行为与原生调用仍依赖 `test:windows` 与实机验证。实现细节见 [第48轮实现](sdk-implementation-round48.md)、[第49轮工程加固](engineering-hardening-round49.md) 与 [验收记录](verification/round48-sdk-context-2026-12-13.md)。
+
+## 15. 第49轮工程加固（v0.7.1）
+
+### 15.1 内置插件清单生成
+
+`packages/core/src/manifest.ts` 不再手写，而是由 `scripts/plugins/builtin-plugins.json` 信任清单 + 各插件 `package.json` + 入口 `version` 元数据生成。生成器校验重复 id、未登记目录、包名/版本/运行时版本不一致、未知分类与缺失入口；生成内容稳定（LF、无时间戳），只生成懒加载 `import()`。CI 在 SDK 门禁之后执行 `pnpm plugins:check`，只检查不写回。
+
+边界：新增内置插件仍必须在信任清单显式登记；目录扫描只用于发现未登记目录并报错，不会自动注册或执行。这保留了“内置 = 可信代码”的信任模型。
+
+### 15.2 系统级故障注入
+
+测试专用 `tests/helpers/fault-injection.ts` 通过 `FaultInjector.fail(point, error, times)` / `delay(...)` 在真实边界对象（执行器、隔离区、Worker、安装事务）上注入故障，`wrapAsync` / `wrapSync` 绑定故障点，`restoreAll()` 保证用例隔离；生产代码不保留 `TEST_FAULT` 环境变量后门。
+
+覆盖十类场景：清理中进程崩溃（journal interrupted，不确定项不自动重放）、隔离区写入失败（原文件保留）、磁盘空间不足（安全中止）、插件无限循环（Worker 超时终止）、插件进程崩溃（宿主继续）、票据重复提交（重放拒绝）、配置损坏（备份后回退默认）、安装/升级中断（staging 清理、不半安装）、文件被外部替换（执行前复核拒绝）、权限复核异常（fail-closed）。每个用例都断言故障确实触发（`firedCount`），避免“注入没生效但测试仍绿”。
+
+### 15.3 渐进拆分
+
+原则是先保留行为测试，再移动逻辑；原模块保留 re-export 或页面组合层，避免调用方同时改动。v0.7.1 完成首批：
+
+- `packages/plugins/ai/src/service.ts`（1518 行）拆出 `response.ts` / `draft.ts` / `service-context.ts`，`service.ts` 约 779 行并 re-export 原公共 API；
+- `AiWorkshopView.vue` 抽出上下文卡、计划弹窗、定点修复弹窗、准备项引导、设置抽屉 5 个组件；
+- `ai-workshop-view-model.ts` 拆出 common / history / validation / analysis，主文件约 428 行；
+- `CleanView` / `SettingsView` / `AiView` / `HistoryView` 各抽出任务选择、设置卡片、接口设置、恢复总览等首批组件。
+
+剩余拆分按行为回归测试逐步推进，清单见 [第49轮工程加固](engineering-hardening-round49.md) 的“后续拆分清单”。类型检查、view-model 用例与 Electron E2E 保持通过。

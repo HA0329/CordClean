@@ -2,6 +2,30 @@
 /* Public CordClean SDK declarations extracted with TypeScript Compiler API. */
 /// <reference types="node" />
 
+/** 生成前可审阅的插件工程计划；仅约束生成，不代表安装或执行授权。 */
+export interface AiWorkshopEngineeringPlan {
+    schemaVersion: 1;
+    summary: string;
+    kind: 'cleaner' | 'widget' | 'active' | 'desktop' | 'integration';
+    services: string[];
+    permissions: {
+        network: false;
+        subprocess: false;
+    };
+    dependencies: Array<{
+        name: string;
+        reason: string;
+    }>;
+    files: Array<{
+        path: string;
+        purpose: string;
+    }>;
+    scanScope: string[];
+    ui: 'none' | 'declarative' | 'page';
+    risks: string[];
+    tests: string[];
+}
+
 export interface ApiMap {
     'app/info': {
         params: void;
@@ -508,7 +532,7 @@ export interface ApiMap {
             requirement: string;
             profile?: string;
         };
-        result: import('./sdk-context.ts').SdkContextCheckReport;
+        result: import('../../packages/shared/src/sdk-context.ts').SdkContextCheckReport;
     };
     /** 将已安装外部 v2 插件只读导入为工坊本地草稿副本 */
     'ai/workshop/import-installed': {
@@ -523,13 +547,13 @@ export interface ApiMap {
             requirement: string;
             profile?: string;
         };
-        result: import('./ai-workshop.ts').AiWorkshopEngineeringPlan;
+        result: import('../../packages/shared/src/ai-workshop.ts').AiWorkshopEngineeringPlan;
     };
     'ai/workshop/draft': {
         params: {
             requirement: string;
             profile?: string;
-            plan?: import('./ai-workshop.ts').AiWorkshopEngineeringPlan;
+            plan?: import('../../packages/shared/src/ai-workshop.ts').AiWorkshopEngineeringPlan;
         };
         result: AiPluginDraft;
     };
@@ -682,8 +706,109 @@ export interface AppInfo {
     protocolVersion: number;
 }
 
+export interface CleanAuditItem {
+    itemId: string;
+    taskId: string;
+    path: string;
+    status: 'success' | 'failed' | 'vanished' | 'skipped';
+    mode?: CleanMode;
+    bytes: number;
+    message?: string;
+}
+
+/** 可持久化的目录子项审计条目 */
+export interface CleanChildAuditEntry {
+    itemId: string;
+    path: string;
+    kind: CleanItemChildResult['kind'];
+    status: CleanItemChildResult['status'];
+    bytes: number;
+    reason?: string;
+    processNames?: string[];
+}
+
+/** 目录清理的逐子项审计结果 */
+export interface CleanItemChildResult {
+    path: string;
+    kind: 'file' | 'directory' | 'link' | 'unsupported';
+    status: 'deleted' | 'busy' | 'unknown' | 'changed' | 'failed' | 'preserved-link' | 'directory-removed' | 'directory-not-empty' | 'not-attempted';
+    bytes: number;
+    reason?: string;
+    processNames?: string[];
+}
+
+/** 清理选项 */
+export interface CleanOptions {
+    /** 直接给出清理项（通常来自上一次扫描结果） */
+    items?: CleanItem[];
+    /** 或给出清理项 id，由内核从最近一次扫描结果中解析 */
+    itemIds?: string[];
+    /** 限定任务 id */
+    taskIds?: string[];
+    dryRun?: boolean;
+    /** 强制走隔离区 */
+    forceQuarantine?: boolean;
+    signal?: AbortSignal;
+    onProgress?(event: CleanProgressEvent): void;
+}
+
+/** 补偿链能力（`ctx.compensate`） */
+export interface CompensateLike {
+    issue(request: {
+        items: CleanItem[];
+        mode: CleanMode;
+        signal?: AbortSignal;
+    }): Promise<any>;
+    recheck(item: any, restartManagerChecks?: Map<string, any>): Promise<{
+        itemId: string;
+        path: string;
+        reason: string;
+        message: string;
+    } | undefined>;
+    /**
+     * 消费一次性令牌：执行器在真正删除前同步调用。
+     * 过期（`TICKET_TTL_MS`）或重复消费（重放）必须拒绝。
+     */
+    consume(ticket: unknown): {
+        ok: true;
+    } | {
+        ok: false;
+        reason: 'replay' | 'expired';
+        message: string;
+    };
+}
+
+/** 执行器能力（`ctx.executor`） */
+export interface ExecutorLike {
+    execute(ticket: unknown, options?: any): Promise<{
+        results: CleanItemResult[];
+        freedBytes: number;
+        recycledBytes: number;
+        quarantinedBytes: number;
+        vanished: number;
+        skipped: number;
+        failed: number;
+        cancelled: boolean;
+    }>;
+    /**
+     * 内部维护路径的受控删除（唯一删除入口的内部通道）：
+     * 回收站 `$I/$R`、启动文件夹快捷方式、隔离区、日志、插件 staging。
+     * 由执行器按 reason 校验路径前缀后删除，插件不得直接 `fs.unlink`。
+     */
+    deleteInternal(target: string, reason: 'recycle-bin' | 'startup-entry' | 'quarantine' | 'logs' | 'log-file' | 'plugin-staging' | 'plugin-package' | 'generated-plugins' | 'mover-source'): Promise<{
+        ok: boolean;
+        bytes: number;
+        error?: string;
+    }>;
+}
+
 /** 清理项的类型 */
 export type ItemKind = 'file' | 'directory' | 'registry' | 'command' | 'entry';
+
+export interface NativeDeleteResult {
+    status: 'deleted' | 'changed' | 'open-failed' | 'stat-failed' | 'unsupported-kind' | 'delete-failed' | 'invalid-arguments' | 'identity-unavailable' | 'parent-chain-unsafe' | 'hardlink-refused';
+    win32Error: number;
+}
 
 /** 路径策略检查结果 */
 export interface PathPolicyCheck {
@@ -722,6 +847,13 @@ export interface PluginClientDeclaration {
 
 export type PluginClientMode = (typeof PLUGIN_CLIENT_MODES)[number];
 
+export interface PluginCompatibilityContext {
+    /** 宿主版本，例如 cordclean 的 package.json version */
+    appVersion: string;
+    /** 宿主支持的插件 API 版本，默认 {@link PLUGIN_API_VERSION} */
+    apiVersion?: number;
+}
+
 /** 插件声明的贡献点；具体注册仍在代码里完成，这里用于安装前展示与一致性检查 */
 export interface PluginContributions {
     tasks?: string[];
@@ -736,10 +868,98 @@ export interface PluginEngines {
     cordclean: string;
 }
 
+/**
+ * 通用插件扩展契约（P1）。
+ *
+ * 清理插件仍然使用 `ctx.cleaner.define()`；通用插件可以在 Cordis `apply(ctx)`
+ * 里注册 UI 贡献、事件/RPC，并使用宿主服务。外部插件与内置插件使用同一套契约。
+ */
+export type PluginKind = 'cleaner' | 'widget' | 'active' | 'desktop' | 'integration';
+
+/** 插件管理能力（`ctx.plugins`） */
+export interface PluginManagerLike {
+    list(): PluginRuntimeInfo[];
+    enable(id: string): Promise<void>;
+    disable(id: string): Promise<void>;
+    reload(id: string): Promise<void>;
+    /** 插件源码文件/目录路径（内置或外部） */
+    sourcePath(id: string): string | undefined;
+    /** 安装本地插件文件（.mjs/.js），会话内有效 */
+    installExternal(filePath: string, options?: {
+        allowCustomClean?: boolean;
+    }): Promise<void>;
+    /** 安装原生 Cordis 插件（通用插件，完整 ctx） */
+    installNativePlugin?(filePath: string, options?: {
+        enable?: boolean;
+    }): Promise<{
+        id: string;
+    }>;
+    /** 安装 v2 插件包目录（manifest/源码/兼容校验通过后原子落盘；依赖安装与审阅由宿主层完成） */
+    installPackage?(sourceDir: string, options?: {
+        enable?: boolean;
+        upgrade?: boolean;
+        /** 暂存完成后的准备工作（例如在 staging 内安装 npm 依赖）；抛错即回滚 */
+        prepareStaging?: (stagingDir: string, manifest: PluginManifest) => Promise<void>;
+    }): Promise<{
+        id: string;
+        manifest: PluginManifest;
+        warnings: PluginManifestIssue[];
+    }>;
+    /** 只读检查 v2 插件包目录（管理页审阅用，不落盘） */
+    inspectPackage?(sourceDir: string): Promise<PluginPackageReview>;
+    /** 卸载 v2 插件包（保留旧版本到 .trash） */
+    uninstallPackage?(id: string): Promise<void>;
+    /** v2 插件包的客户端页面（client.mode=page 时存在） */
+    clientPage?(id: string): {
+        pluginId: string;
+        entry: string;
+        network: boolean;
+    } | undefined;
+    /** 最近一次启动扫描发现的插件包问题（供管理页展示） */
+    packageProblems?(): PluginPackageIssue[];
+    /** 卸载外部插件（内置插件只能停用） */
+    uninstallExternal(id: string): Promise<void>;
+    updateConfig(id: string, config: Record<string, any>): Promise<void>;
+    /** 获取插件默认配置（用于界面渲染） */
+    defaults(id: string): Promise<Record<string, any>>;
+    /** 启动时加载全部已启用插件 */
+    loadAll(): Promise<void>;
+}
+
+/** 客户端收到的插件通知 */
+export interface PluginNotifyEvent {
+    pluginId: string;
+    title: string;
+    message?: string;
+    level: 'info' | 'success' | 'warning' | 'error';
+    at: number;
+}
+
 /** 插件运行时信息（提供给界面） */
 export interface PluginRuntime extends PluginInfo {
     errorStack?: string;
     config: Record<string, unknown>;
+    configurable: boolean;
+    /** v2 插件包的清单（外部包插件才有） */
+    manifest?: PluginManifest;
+    /** v2 插件包的权限声明（外部包插件才有） */
+    permissions?: PluginPermissions;
+}
+
+/** 插件运行时描述（内核记录） */
+export interface PluginRuntimeInfo extends PluginInfo {
+    /** 外部插件声明的能力（内置插件为空） */
+    capabilities?: {
+        fsRoots: string[];
+        network?: boolean;
+        childProcess?: boolean;
+        customClean?: boolean;
+    };
+    /** 插件的错误堆栈（若失败） */
+    errorStack?: string;
+    /** 插件当前配置 */
+    config: Record<string, any>;
+    /** 是否有可配置项 */
     configurable: boolean;
     /** v2 插件包的清单（外部包插件才有） */
     manifest?: PluginManifest;
@@ -756,6 +976,70 @@ export interface PluginUiContributions {
     statusItems?: UiStatusItemContribution[];
     commands?: UiCommandContribution[];
 }
+
+/** 客户端收到的插件 UI 事件 */
+export interface PluginUiEvent {
+    pluginId: string;
+    event: string;
+    payload?: unknown;
+    at: number;
+}
+
+/** 隔离区能力（`ctx.quarantine`） */
+export interface QuarantineLike {
+    directory: string;
+    /** 列出未恢复的隔离项 */
+    list(): Promise<QuarantineRecord[]>;
+    /** 恢复隔离项到原路径 */
+    restore(ids: string[]): Promise<{
+        restored: number;
+        failed: Array<{
+            id: string;
+            message: string;
+        }>;
+    }>;
+    /** 彻底删除隔离项 */
+    purge(ids?: string[]): Promise<number>;
+    /** 统计 */
+    stats(): Promise<{
+        count: number;
+        bytes: number;
+    }>;
+    /** 开启一个隔离会话 */
+    beginSession(sessionId: string): QuarantineSessionLike;
+    /** 清理超过保留期的隔离文件 */
+    purgeExpired(): Promise<number>;
+}
+
+/** 一次清理会话对应的隔离区（可写入） */
+export interface QuarantineSessionLike {
+    readonly id: string;
+    readonly dir: string;
+    readonly moved: number;
+    readonly bytes: number;
+    move(source: string, taskId: string, expectedBytes?: number): Promise<QuarantineRecord>;
+    close(): Promise<void>;
+}
+
+/** 统一的 RpcError */
+export class RpcError extends Error {
+    constructor(public code: number, message: string, public data?: unknown) {
+        super(message);
+        this.name = 'RpcError';
+    }
+}
+
+export interface RpcFailure {
+    jsonrpc: '2.0';
+    id: RpcId;
+    error: {
+        code: number;
+        message: string;
+        data?: unknown;
+    };
+}
+
+export type RpcId = number | string;
 
 /** 扫描覆盖情况：complete 只能由内核根据任务结果、错误和限制明确计算。 */
 export interface ScanCompleteness {
@@ -792,14 +1076,19 @@ export interface ScanCoverage {
     samplesTruncated: boolean;
 }
 
+/** 扫描过程中收集到的错误（权限不足、文件被占用等） */
+export interface ScanError {
+    path: string;
+    message: string;
+    /** 错误码，如 EPERM / EBUSY */
+    code?: string;
+}
+
 export interface ScanRootCoverage {
     path: string;
     status: ScanRootStatus;
     reason?: string;
 }
-
-/** 单个任务的扫描结果 */
-export type ScanRootStatus = 'scanned' | 'inaccessible' | 'excluded' | 'unsupported' | 'incomplete';
 
 /** 清理上下文 */
 export interface TaskCleanContext {
@@ -923,6 +1212,18 @@ export interface TaskScanContext {
     throwIfAborted(): void;
 }
 
+export interface TaskScanResult {
+    taskId: string;
+    status: 'ok' | 'partial' | 'error' | 'skipped' | 'cancelled';
+    items: number;
+    bytes: number;
+    elapsedMs: number;
+    error?: string;
+    /** 该任务扫描期间记录的唯一错误数（不受报告明细上限影响） */
+    errorCount?: number;
+    coverage?: ScanCoverage;
+}
+
 /** 概览卡片：声明式组件，由宿主固定渲染，不让插件直接注入 DOM */
 export interface UiCardContribution {
     id: string;
@@ -948,6 +1249,40 @@ export interface UiCommandContribution {
     rpc?: string;
 }
 
+/** 由内核提供的 ctx.ui 服务 */
+export interface UiContributionApi {
+    /** 注册本插件的 UI 贡献；返回注销函数（建议放在 ctx.effect 中） */
+    register(pluginId: string, contributions: PluginUiContributions, kind?: PluginKind): () => void;
+    /** 注册一个数据解析函数，供声明式卡片/状态项使用 */
+    resolve(pluginId: string, id: string, handler: UiResolveHandler): () => void;
+    /** 注册一个命令处理函数（对应 contributes.commands） */
+    command(pluginId: string, id: string, handler: UiResolveHandler): () => void;
+    /** 执行插件命令（供宿主 RPC 调用） */
+    runCommand(pluginId: string, id: string, params?: Record<string, unknown>): Promise<unknown>;
+    /** 列出全部贡献 */
+    list(): UiContributionEntry[];
+    /** 读取一个 resolve 的数据（供宿主 RPC 调用） */
+    resolveValue(pluginId: string, id: string, params?: Record<string, unknown>): Promise<unknown>;
+    /** 清空某个插件的贡献（禁用/卸载时调用） */
+    clear(pluginId: string): void;
+    /** 主动推送 UI 事件（active 插件用它通知界面刷新） */
+    emit(pluginId: string, event: string, payload?: unknown): void;
+    /** 主动弹通知（宿主负责限频/展示） */
+    notify(pluginId: string, notification: {
+        title: string;
+        message?: string;
+        level?: 'info' | 'success' | 'warning' | 'error';
+    }): void;
+}
+
+/** UI 服务中登记的贡献（带来源插件） */
+export interface UiContributionEntry {
+    pluginId: string;
+    pluginName: string;
+    kind: PluginKind;
+    contributions: PluginUiContributions;
+}
+
 /** 插件页面：声明式或 iframe 沙箱 */
 export interface UiPageContribution {
     id: string;
@@ -964,10 +1299,24 @@ export interface UiPageContribution {
     html?: string;
 }
 
+/** 插件数据解析函数：返回声明式 UI 需要的数据 */
+export type UiResolveHandler = (params?: Record<string, unknown>) => unknown | Promise<unknown>;
+
 export interface UiStatusItemContribution {
     id: string;
     label: string;
     resolve?: string;
     tone?: 'neutral' | 'success' | 'warning' | 'danger';
+}
+
+export interface WindowsNativeFsCapabilities {
+    apiVersion: number;
+    platform: 'windows';
+    operation: string;
+    fileIdCheck: boolean;
+    parentChainCheck: boolean;
+    hardlinkPolicy: boolean;
+    directoryDelete: boolean;
+    uncPaths: boolean;
 }
 

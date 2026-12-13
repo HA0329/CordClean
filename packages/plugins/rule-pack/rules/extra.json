@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generatedFrom": "手工补充（2026-10）",
-  "description": "在 271 条基础规则上补充的常见应用缓存规则",
+  "description": "在 265 条基础规则上补充的常见应用缓存规则",
   "categories": [
     {
       "key": "extra_browsers",

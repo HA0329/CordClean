@@ -13,6 +13,8 @@
 | AI API Key | 保存在数据目录 `config.json` 或环境变量 |
 | 本机服务端口 | Web 外壳的 HTTP/WebSocket（默认 7801，仅回环） |
 | 插件执行权限 | 内置插件与内核同进程；外部插件在 worker 中运行（**非安全沙箱**） |
+| SDK 生成物与工坊上下文 | `sdk/generated/*` 决定模型看到的契约；生成物与源码不一致会生成过时合约 |
+| 内置插件信任清单 | `scripts/plugins/builtin-plugins.json` 决定哪些包可被当作内置插件加载 |
 
 威胁来源按优先级：
 
@@ -73,9 +75,9 @@
 
 **残余风险**：恶意外部插件可以读取文件、发起网络请求、读取同进程内其它服务状态，甚至直接删除文件绕过补偿链。CordClean 的目标是「故障隔离 + 能力收窄 + 风险提示」，不是插件沙箱；生产使用应只安装签名/可信来源插件（签名校验尚未实现）。
 
-### 3.3 SDK 工程上下文与原生插件
+### 3.3 SDK 工程上下文与原生插件（v0.7.0 / v0.7.1）
 
-**SDK 上下文（v0.7.0）**：`sdk/generated/*` 只由 `scripts/sdk/whitelist.ts` 登记的源码符号生成，每个知识分块带源码路径与哈希；CI 用 `pnpm sdk:check` 比对生成物与源码，漂移即失败。工坊在计划生成、代码生成、计划回传、定点修复四个入口强制检查，五态中 `conflict` / `insufficient` / `stale` 一律禁止生成，cleaner 非 `complete` 禁止执行。
+**SDK 上下文**：`sdk/generated/*` 只由 `scripts/sdk/whitelist.ts` 登记的源码符号生成，每个知识分块带源码路径与哈希；CI 用 `pnpm sdk:check` 比对生成物与源码，漂移即失败。工坊在计划生成、代码生成、计划回传、定点修复四个入口强制检查，五态中 `conflict` / `insufficient` / `stale` 一律禁止生成，cleaner 非 `complete` 禁止执行。
 
 这不是安全审计，也不是权限授予：
 
@@ -86,8 +88,15 @@
 **原生 `windows-fs` 插件**：`packages/utils/native/windows-fs` 以 N-API 编译为 `.node`，与主进程同权限，可实现 ACL 查询、独占句柄识别、回收站操作等 JS 难以可靠完成的能力。
 
 - 原生代码是**受信任代码**：替换 `.node` 等同于替换内核能力，只应从本仓库构建或官方发布包获取；
-- CI 在 Windows runner 上 `node-gyp rebuild` 并断言产物存在，Electron 打包前按 Electron ABI 重建；
+- CI 在 Windows runner 上 `node-gyp rebuild` 并断言产物存在，Electron 打包前按 Electron ABI 重建并断言打包产物；
 - 原生插件缺失时功能降级为纯 JS 路径，保护强度下降（见 [SECURITY.md](../SECURITY.md)）；发布包必须包含原生产物。
+
+### 3.4 内置插件清单与故障注入（v0.7.1）
+
+- 内置插件只能来自 `scripts/plugins/builtin-plugins.json`；`pnpm plugins:check` 校验信任清单、包版本与运行时版本一致，生成物漂移即 CI 失败；
+- 目录扫描只报未登记项，**不会自动注册或执行**；把任意目录变成内置插件仍需显式登记并提交代码审阅；
+- 故障注入框架只存在于 `tests/`，通过真实边界对象注入，不在生产代码留环境变量后门；故障用例同时断言“故障确实触发”和“未越过安全边界”；
+- 残余风险：信任清单本身被本机篡改可让恶意包成为“内置插件”，这属于同用户/已提权攻击，不在防护范围内；插件仍与内核同进程，不是沙箱。
 
 ## 4. 删除安全链与威胁覆盖
 

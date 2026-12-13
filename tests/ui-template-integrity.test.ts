@@ -62,7 +62,16 @@ describe('UI 模板完整性', () => {
   })
 
   it('设置页分组标题用 SectionIcon + 纯文案（无 emoji / 正则 / 反斜杠）', () => {
-    const settings = readFileSync(path.join(UI_SRC, 'views', 'SettingsView.vue'), 'utf8')
+    // 49.4 把设置卡片拆到 components/settings；标题规范必须同时覆盖组合层与子组件。
+    const settingsFiles = [
+      path.join(UI_SRC, 'views', 'SettingsView.vue'),
+      path.join(UI_SRC, 'components', 'settings', 'SettingsCleanBehaviorCard.vue'),
+      path.join(UI_SRC, 'components', 'settings', 'SettingsScanPerformanceCard.vue'),
+      path.join(UI_SRC, 'components', 'settings', 'SettingsRulesCard.vue'),
+      path.join(UI_SRC, 'components', 'settings', 'SettingsQuarantineCard.vue'),
+      path.join(UI_SRC, 'components', 'settings', 'SettingsPrivacyCard.vue'),
+    ]
+    const settings = settingsFiles.map((file) => readFileSync(file, 'utf8')).join('\n')
     const blocks = [...settings.matchAll(/<h3>([\s\S]*?)<\/h3>/g)].map((match) => match[1])
     const iconBlocks = blocks.filter((block) => block.includes('<SectionIcon'))
     expect(iconBlocks.length).toBeGreaterThanOrEqual(12)

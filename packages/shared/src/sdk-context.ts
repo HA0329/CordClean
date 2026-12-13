@@ -9,7 +9,24 @@
 export const SDK_CONTEXT_SCHEMA_VERSION = 1
 export const SDK_CONTEXT_RULES_VERSION = 'round48.4'
 
-export type SdkTopic = 'scan' | 'clean-item' | 'task' | 'manifest' | 'rpc' | 'ui' | 'execution'
+export type SdkTopic =
+  | 'scan'
+  | 'clean-item'
+  | 'task'
+  | 'manifest'
+  | 'rpc'
+  | 'ui'
+  | 'execution'
+  | 'filesystem'
+  | 'executor'
+  | 'compensation'
+  | 'quarantine'
+  | 'plugin-lifecycle'
+  | 'plugin-install'
+  | 'events'
+  | 'errors'
+  | 'windows-native'
+  | 'ai-workshop'
 export type SdkRiskLevel = 'low' | 'medium' | 'high'
 
 /** 由 TypeChecker 从源码提取的字段事实；语义解释不在此处自动推断。 */

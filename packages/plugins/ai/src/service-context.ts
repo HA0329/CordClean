@@ -1,0 +1,43 @@
+import type { AiModelInfo, TaskDescriptor } from '@cordclean/shared'
+
+/** AI 清理建议的自有产物过滤：CordClean 数据目录/测试临时目录不参与推荐。 */
+export function isOwnArtifact(value: string, dataDir?: string): boolean {
+  const normalized = String(value ?? '').replace(/\//g, '\\').toLowerCase()
+  if (!normalized) return false
+  const root = String(dataDir ?? '').replace(/\//g, '\\').toLowerCase().replace(/\\+$/, '')
+  if (root && (normalized === root || normalized.startsWith(root + '\\'))) return true
+  return normalized.split('\\').some((segment) => /^(cordclean-|cc-usability-)/.test(segment))
+}
+
+/** 当前模型的能力上限（来自 /models 缓存或内置目录）。 */
+export function modelLimits(
+  cache: { models?: AiModelInfo[] } | undefined,
+  modelId: string,
+): { contextWindow: number; maxOutputTokens: number } {
+  const model = cache?.models?.find((item) => item.id === modelId)
+  return {
+    contextWindow: model?.contextWindow ?? 128_000,
+    maxOutputTokens: model?.maxOutputTokens ?? 320_000,
+  }
+}
+
+/** 给插件生成器的项目能力上下文（不发送源码/用户数据，只发送契约与任务清单）。 */
+export function buildPluginProjectBrief(tasks: ReadonlyArray<TaskDescriptor>): string {
+  return [
+    '【CordClean 项目上下文】',
+    '定位：Windows 模块化清理工具的 Cordis 插件系统；默认生成原生 Cordis v2 多文件插件包（index.mjs + 可选 lib/ 与 client/），不是独立脚本或旧式 worker。',
+    '目录结构（仅用于理解分层，不要 import 这些包）：',
+    '  apps/web、apps/desktop：Web/Electron 外壳',
+    '  packages/core/domains：cleaner/engine、safety（path-policy/quarantine/executor）、kernel（plugins/settings/ui/window）',
+    '  packages/shared：PluginKind、UI 贡献、RPC、清理任务契约',
+    '  packages/ui：Vue 页面与插件卡片/状态/命令渲染',
+    '宿主服务契约：',
+    '  ctx.cleaner.define({ id,name,category,risk,defaultSelected,targets,scan(scan) })；scan 只 emit 候选',
+    '  ctx.ui.resolve(pluginName,id,fn) / ctx.ui.command(pluginName,id,fn) / ctx.ui.emit / ctx.ui.notify',
+    '  ctx.system.env.get(name)、ctx.pathPolicy.check(path)、ctx.settings.get()',
+    '  ctx.window.open/createTray 仅 Electron 桌面壳',
+    'UI 数据：metric={value,unit?}；text={text}；list=string[] 或 {items:string[]}；progress={value,max}',
+    '插件页只渲染 contributes.overviewCards/statusItems/commands/pages；widget/active/desktop 至少提供一个 commands 手动入口。',
+    '内置清理任务（不要重复定义；可以按需组合/补充）：' + (tasks.length ? tasks.map((task) => `${task.id}（${task.name}，${task.category}/${task.risk}）`).join('、') : '暂无'),
+  ].join('\n')
+}

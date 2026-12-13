@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import WorkflowSteps from '../components/WorkflowSteps.vue'
 import SectionIcon from '../components/SectionIcon.vue'
+import CleanTaskPicker from '../components/CleanTaskPicker.vue'
 import { buildCleanPreflight } from './clean-preflight.ts'
 import {
   MAX_PERSISTED_SELECTION,
@@ -53,37 +54,6 @@ watch(
   { immediate: true },
 )
 
-function selectSafeTasks() {
-  selectedTaskIds.value = state.tasks.filter((task) => task.risk === 'safe' && task.defaultSelected).map((task) => task.id)
-  if (!selectedTaskIds.value.length) selectedTaskIds.value = state.tasks.filter((task) => task.risk === 'safe').map((task) => task.id)
-}
-
-function clearTaskSelection() {
-  selectedTaskIds.value = []
-}
-
-function selectAllTasks() {
-  selectedTaskIds.value = state.tasks.map((task) => task.id)
-}
-
-function invertTaskSelection() {
-  const selected = new Set(selectedTaskIds.value)
-  selectedTaskIds.value = state.tasks.filter((task) => !selected.has(task.id)).map((task) => task.id)
-}
-
-function categoryTaskState(tasks: TaskDescriptor[]) {
-  return selectionState(tasks.map((task) => task.id), new Set(selectedTaskIds.value))
-}
-
-function toggleTaskCategory(tasks: TaskDescriptor[], value: boolean) {
-  const ids = new Set(tasks.map((task) => task.id))
-  const next = new Set(selectedTaskIds.value)
-  for (const id of ids) {
-    if (value) next.add(id)
-    else next.delete(id)
-  }
-  selectedTaskIds.value = [...next]
-}
 
 /* ------------------------------------------------------------------ */
 /* 结果视图、筛选与选择状态                                              */
@@ -179,8 +149,6 @@ const SORT_OPTIONS: Array<{ value: ItemSort; label: string }> = [
 ]
 
 const tasks = computed(() => state.tasks)
-const taskSearch = ref('')
-const taskRiskFilter = ref<'all' | RiskLevel>('all')
 const scan = computed(() => state.scan)
 const scanning = computed(() => state.scanning)
 const cleaning = computed(() => state.cleaning)
@@ -568,29 +536,6 @@ const itemsByTask = computed(() => {
   return map
 })
 
-const tasksByCategory = computed(() => {
-  const query = taskSearch.value.trim().toLowerCase()
-  const risk = taskRiskFilter.value
-  const groups = new Map<string, typeof state.tasks>()
-  for (const task of state.tasks) {
-    if (risk !== 'all' && task.risk !== risk) continue
-    if (query) {
-      const haystack = `${task.name} ${task.description ?? ''} ${task.id}`.toLowerCase()
-      if (!haystack.includes(query)) continue
-    }
-    const list = groups.get(task.category) ?? []
-    list.push(task)
-    groups.set(task.category, list)
-  }
-  return [...groups.entries()].map(([category, list]) => ({
-    category,
-    meta: CATEGORIES[category as keyof typeof CATEGORIES],
-    tasks: list,
-  }))
-})
-
-const filteredTaskCount = computed(() => tasksByCategory.value.reduce((sum, group) => sum + group.tasks.length, 0))
-
 async function runScanWith(ids: string[]) {
   if (state.scanning || state.cleaning) {
     ElMessage.info('正在扫描或清理中，请稍候')
@@ -814,75 +759,21 @@ async function handleBulkCommand(command: string) {
 
     <WorkflowSteps :active="workflowActive" />
 
-    <!-- 任务列表 -->
-    <div class="cc-card">
-      <div class="cc-card-title">
-        <h3><SectionIcon name="puzzle" /> 清理能力（{{ tasks.length }}）</h3>
-        <div class="cc-actions">
-          <span class="cc-faint">已选 {{ selectedTaskIds.length }} 个任务</span>
-          <el-button size="small" text @click="selectSafeTasks">全选安全任务</el-button>
-          <el-button size="small" text @click="clearTaskSelection">清空</el-button>
-        </div>
-      </div>
-      <div class="task-tools">
-        <el-input v-model="taskSearch" size="small" placeholder="搜索任务名 / 说明 / id" clearable style="width: 210px" />
-        <el-select v-model="taskRiskFilter" size="small" style="width: 118px">
-          <el-option label="全部风险" value="all" />
-          <el-option label="安全" value="safe" />
-          <el-option label="谨慎" value="caution" />
-          <el-option label="高风险" value="risky" />
-        </el-select>
-        <span class="cc-faint">显示 {{ filteredTaskCount }} / {{ tasks.length }} 个任务</span>
-        <el-button size="small" text :disabled="scanning || cleaning" @click="selectAllTasks">全选任务</el-button>
-        <el-button size="small" text :disabled="scanning || cleaning" @click="invertTaskSelection">反选</el-button>
-        <el-button size="small" type="primary" plain :disabled="!selectedTaskIds.length || scanning || cleaning" @click="runScan">
-          扫描选中任务
-        </el-button>
-      </div>
-      <p v-if="!tasksByCategory.length" class="cc-faint task-empty">没有匹配的任务，清空搜索条件试试。</p>
-      <div class="task-scroll">
-      <el-checkbox-group v-model="selectedTaskIds" class="task-groups">
-        <div v-for="group in tasksByCategory" :key="group.category" class="task-group">
-          <div class="group-label">
-            <span class="group-dot" :style="{ background: group.meta?.color }" />
-            <el-checkbox
-              :model-value="categoryTaskState(group.tasks) === 'all'"
-              :indeterminate="categoryTaskState(group.tasks) === 'partial'"
-              :disabled="scanning || cleaning"
-              @change="(value: any) => toggleTaskCategory(group.tasks, !!value)"
-            />
-            {{ group.meta?.name ?? group.category }}
-          </div>
-          <div class="task-grid">
-            <div v-for="task in group.tasks" :key="task.id" class="task-card">
-              <div class="task-head">
-                <el-checkbox :value="task.id" :disabled="scanning || cleaning" />
-                <span class="task-icon">{{ task.icon ?? '🧹' }}</span>
-                <div class="task-title">
-                  <div class="task-name">{{ task.name }}</div>
-                  <div class="task-desc">{{ task.description }}</div>
-                </div>
-              </div>
-              <div class="task-foot">
-                <span class="cc-pill" :class="`risk-${task.risk}`">{{ RISK_META[task.risk].name }}</span>
-                <span v-if="itemsByTask.get(task.id)" class="task-result">
-                  {{ itemsByTask.get(task.id)!.count }} 项 · {{ formatBytes(itemsByTask.get(task.id)!.bytes) }}
-                </span>
-                <button type="button" class="mini-btn" :disabled="scanning || cleaning" @click.stop="runScanSingle(task.id)">单独扫描</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </el-checkbox-group>
-      </div>
-
-      <div v-if="scanning" class="progress-box">
-        <el-progress :percentage="100" :indeterminate="true" :show-text="false" :stroke-width="6" />
-        <div class="cc-faint">
-          正在扫描 <b>{{ scanTaskName || '…' }}</b>
-          · 已发现 {{ state.scanProgress?.items ?? 0 }} 项
-          · {{ formatBytes(state.scanProgress?.bytes ?? 0) }}
-        </div>
+    <CleanTaskPicker
+      :tasks="tasks"
+      :selected-ids="selectedTaskIds"
+      :disabled="scanning || cleaning"
+      :items-by-task="itemsByTask"
+      @update:selected-ids="selectedTaskIds = $event"
+      @scan="runScan"
+      @scan-task="runScanSingle"
+    />
+    <div v-if="scanning" class="progress-box">
+      <el-progress :percentage="100" :indeterminate="true" :show-text="false" :stroke-width="6" />
+      <div class="cc-faint">
+        正在扫描 <b>{{ scanTaskName || '…' }}</b>
+        · 已发现 {{ state.scanProgress?.items ?? 0 }} 项
+        · {{ formatBytes(state.scanProgress?.bytes ?? 0) }}
       </div>
     </div>
 

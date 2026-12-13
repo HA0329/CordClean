@@ -54,7 +54,7 @@ function countVitestCases(configFile?: string): number {
 }
 
 const pkg = readJson('package.json')
-const manifestSource = read('packages/core/src/manifest.ts')
+const manifestSource = read('packages/core/src/manifest.ts').replace(/\r\n/g, '\n')
 // 按清单条目的 `{ ... }` 块解析，避免用跨条目的正则误把下一个插件的 defaultEnabled 算到当前插件头上。
 const pluginEntries = [...manifestSource.matchAll(/^ {2}\{\n([\s\S]*?)^ {2}\},?$/gm)]
   .map((match) => ({

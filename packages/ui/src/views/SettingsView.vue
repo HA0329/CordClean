@@ -24,6 +24,11 @@ import {
   state,
 } from '../api/store.ts'
 import SectionIcon from '../components/SectionIcon.vue'
+import SettingsCleanBehaviorCard from '../components/settings/SettingsCleanBehaviorCard.vue'
+import SettingsScanPerformanceCard from '../components/settings/SettingsScanPerformanceCard.vue'
+import SettingsRulesCard from '../components/settings/SettingsRulesCard.vue'
+import SettingsQuarantineCard from '../components/settings/SettingsQuarantineCard.vue'
+import SettingsPrivacyCard from '../components/settings/SettingsPrivacyCard.vue'
 import {
   SETTINGS_FIELDS,
   SETTINGS_GROUPS,
@@ -1013,81 +1018,24 @@ async function doClearEgress() {
         </template>
       </div>
 
-      <div v-if="visibleGroups.has('clean')" id="settings-group-clean" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="broom" /> 清理行为</h3><span class="cc-faint">删除方式与安全边界</span></div>
-        <el-form label-position="left" label-width="170px" size="small">
-          <el-form-item label="默认删除方式">
-            <el-select v-model="form.cleanMode" style="width: 220px">
-              <el-option label="回收站（可还原）" value="recycle" />
-              <el-option label="隔离区（可恢复）" value="quarantine" />
-              <el-option label="永久删除" value="delete" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="高风险项进隔离区"><el-switch v-model="form.highRiskQuarantine" /></el-form-item>
-          <el-form-item label="回收站不可用时回落隔离区"><el-switch v-model="form.quarantineFallback" /></el-form-item>
-          <el-form-item label="默认仅预演"><el-switch v-model="form.dryRunDefault" /></el-form-item>
-          <el-form-item label="高风险需确认"><el-switch v-model="form.confirmRisky" /></el-form-item>
-          <el-form-item label="失败重试次数"><el-input-number v-model="form.retries" :min="0" :max="5" /></el-form-item>
-          <el-form-item label="单次清理项上限"><el-input-number v-model="form.budgetFiles" :min="100" :step="1000" /></el-form-item>
-          <el-form-item label="单次容量上限（GB）"><el-input-number v-model="form.budgetGb" :min="1" :max="500" :step="1" /></el-form-item>
-        </el-form>
+      <div v-if="visibleGroups.has('clean')" id="settings-group-clean" tabindex="-1">
+        <SettingsCleanBehaviorCard :form="form" />
       </div>
 
-      <div v-if="visibleGroups.has('scan')" id="settings-group-scan" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="bolt" /> 扫描与性能</h3><span class="cc-faint">并发与上限影响速度与内存</span></div>
-        <el-form label-position="left" label-width="170px" size="small">
-          <el-form-item label="任务并发度"><el-input-number v-model="form.concurrency" :min="1" :max="8" /></el-form-item>
-          <el-form-item label="单任务最多清理项"><el-input-number v-model="form.maxItemsPerTask" :min="100" :step="1000" /></el-form-item>
-          <el-form-item label="单任务遍历条目上限"><el-input-number v-model="form.maxEntriesPerTask" :min="1000" :step="10000" /></el-form-item>
-          <el-form-item label="最大递归深度"><el-input-number v-model="form.maxDepth" :min="1" :max="128" /></el-form-item>
-          <el-form-item label="大文件阈值（MB）"><el-input-number v-model="form.largeFileThresholdMb" :min="1" :step="10" /></el-form-item>
-          <el-form-item label="重复文件最小体积（MB）"><el-input-number v-model="form.duplicateMinSizeMb" :min="0" :step="1" /></el-form-item>
-          <el-form-item label="包含系统级目录"><el-switch v-model="form.includeSystem" /></el-form-item>
-        </el-form>
+      <div v-if="visibleGroups.has('scan')" id="settings-group-scan" tabindex="-1">
+        <SettingsScanPerformanceCard :form="form" />
       </div>
 
-      <div v-if="visibleGroups.has('rules')" id="settings-group-rules" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="book" /> 规则库</h3><span class="cc-faint">修改后需在插件页热重载规则库</span></div>
-        <el-form label-position="left" label-width="170px" size="small">
-          <el-form-item label="启用高风险分类">
-            <el-switch v-model="form.includeRisky" />
-            <span class="row-hint">密码/Cookie、Windows.old 等，默认关闭</span>
-          </el-form-item>
-          <el-form-item label="启用深度规则">
-            <el-switch v-model="form.includeDeep" />
-            <span class="row-hint">更彻底但更慢的 deep_only 规则</span>
-          </el-form-item>
-          <el-form-item label="加载自定义规则">
-            <el-switch v-model="form.includeCustom" />
-            <span class="row-hint">用户手写与 AI 采纳的规则</span>
-          </el-form-item>
-        </el-form>
+      <div v-if="visibleGroups.has('rules')" id="settings-group-rules" tabindex="-1">
+        <SettingsRulesCard :form="form" />
       </div>
 
-      <div v-if="visibleGroups.has('quarantine')" id="settings-group-quarantine" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="archive" /> 隔离区</h3><span class="cc-faint">高风险项的回收站</span></div>
-        <el-form label-position="left" label-width="150px" size="small">
-          <el-form-item label="启用隔离区"><el-switch v-model="form.quarantineEnabled" /></el-form-item>
-          <el-form-item label="容量上限（MB）"><el-input-number v-model="form.quarantineMaxMb" :min="0" :step="256" /></el-form-item>
-          <el-form-item label="文件数上限"><el-input-number v-model="form.quarantineMaxFiles" :min="0" :step="1000" /></el-form-item>
-          <el-form-item label="保留天数（0=永久）"><el-input-number v-model="form.retentionDays" :min="0" :max="365" /></el-form-item>
-        </el-form>
+      <div v-if="visibleGroups.has('quarantine')" id="settings-group-quarantine" tabindex="-1">
+        <SettingsQuarantineCard :form="form" />
       </div>
 
-      <div v-if="visibleGroups.has('privacy')" id="settings-group-privacy" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="lock" /> 隐私与在线 AI</h3><span class="cc-faint">出网开关</span></div>
-        <el-form label-position="left" label-width="150px" size="small">
-          <el-form-item label="允许在线 AI">
-            <el-switch v-model="form.onlineAi" />
-            <span class="row-hint">关闭后完全离线，AI 请求一律拒绝</span>
-          </el-form-item>
-          <el-form-item label="编辑器命令">
-            <el-input v-model="form.editorCommand" placeholder="例如 code / notepad（留空用系统默认）" size="small" style="width: 240px" />
-          </el-form-item>
-          <el-form-item label="外发记录">
-            <el-button size="small" @click="doClearEgress">清空外发记录</el-button>
-          </el-form-item>
-        </el-form>
+      <div v-if="visibleGroups.has('privacy')" id="settings-group-privacy" tabindex="-1">
+        <SettingsPrivacyCard :form="form" @clear-egress="doClearEgress" />
       </div>
 
       <div v-if="visibleGroups.has('scope')" id="settings-group-scope" tabindex="-1" class="cc-card">

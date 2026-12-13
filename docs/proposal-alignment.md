@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.7.0（第48轮 SDK 工程上下文系统），自 2026-10 起持续迭代 | `package.json` 0.7.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.7.1（第49轮工程加固），自 2026-10 起持续迭代 | `package.json` 0.7.1；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -66,7 +66,7 @@ eason=changed）。dryRun 预览不消费票据。
 
 - 现状：2026-11-23 在 Windows 11（Ryzen 5 5600 / 12 线程 / Node 24.22.1）用 v0.6.10 重跑 `pnpm bench`，`docs/benchmark.md` 与 `docs/benchmark.json` 为同一次快照（6.5 ms / 167.6 ms / 25 786 文件·秒^-1 / 2 031 文件·秒^-1）。
 - 注意：性能数字随机器与磁盘状态波动，论文表 6-2 引用时写清本次快照的日期、CPU/内存/磁盘、Windows 版本与 commit。
-- **v0.7.0 说明**：2026-12-13 的 v0.7.0 发布未重跑 `pnpm bench`，`docs/benchmark.md` 仍是 v0.6.10 快照；引用时应写“v0.6.10 实测”，不要写成 0.7.0 实测。
+- v0.7.1 说明：2026-12-13 的 v0.7.1 发布未重跑 `pnpm bench`，`docs/benchmark.md` 仍是 v0.6.10 快照；引用时应写“v0.6.10 实测”，不要写成 v0.7.1 实测。
 
 ### ✅ D6. 递归删除绕过受保护目录名（2026-11-23 已修）
 
