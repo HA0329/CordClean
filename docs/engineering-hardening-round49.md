@@ -108,7 +108,10 @@
 - `packages/ui/src/views/AiWorkshopView.vue` 抽出首个独立组件：
   - `packages/ui/src/components/AiWorkshopContextCard.vue`
   - 只接收 `SdkContextCheckReport`，不再直接操作页面状态；原页面只负责组合。
-- 既有 `ai-workshop-view-model`、AI 工坊、AI 顾问测试继续作为行为回归；类型检查通过。
+- `packages/ui/src/views/ai-workshop-view-model.ts` 首批拆出：
+  - `ai-workshop-validation.ts`：安装前校验摘要、危险 API 静态提示；
+  - 原文件保留 re-export，现有 23 个 view-model 用例继续通过。
+- 既有 AI 工坊、AI 顾问测试继续作为行为回归；类型检查通过。
 
 ### 后续拆分清单（不在本轮一次重写）
 
@@ -118,7 +121,7 @@
 | `SettingsView.vue` | 按设置领域拆 section 组件 | 设置模型与持久化测试 |
 | `AiView.vue` | 分析输入、结果、状态拆组件 | AI view-model / 服务测试 |
 | `HistoryView.vue` | 历史、隔离区、恢复拆组件 | history/quarantine 测试 |
-| `ai-workshop-view-model.ts` | 按流程拆 common/workflow/validation/history | 现有 23 个 view-model 用例逐函数迁移 |
+| `ai-workshop-view-model.ts` | 已拆 validation；继续拆 common/workflow/history | 现有 23 个 view-model 用例逐函数迁移 |
 | `ai/service.ts` | 继续拆 `AiService` 的请求/流式/评估编排 | 现有 AI 形态/超时/预算测试 |
 
 ## 验收
