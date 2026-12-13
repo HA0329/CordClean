@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { AiPluginDraft } from '@cordclean/shared'
 import {
   MAX_DRAFT_HISTORY,
+  analyzeWorkshopDraft,
   MAX_DRAFT_FILE_CHARS,
   MAX_REQUIREMENT_LENGTH,
   appendDraftHistory,
@@ -23,6 +24,9 @@ import {
   serializeDraftHistory,
   summarizeValidation,
   workshopReadiness,
+  buildLineDiff,
+  buildSideBySideDiff,
+  filterWorkshopFiles,
 } from '../packages/ui/src/views/ai-workshop-view-model.ts'
 
 function draft(overrides: Partial<AiPluginDraft> = {}): AiPluginDraft {
@@ -88,6 +92,8 @@ describe('生成失败归因', () => {
 
 describe('生成阶段', () => {
   it('按宿主 phase 映射阶段，done 时全部完成', () => {
+    expect(generationStageView({ busy: true, phase: 'planning' }).headline).toContain('制定插件工程计划')
+    expect(generationStageView({ busy: true, phase: 'planned' }).headline).toContain('工程计划已通过')
     const streaming = generationStageView({ busy: true, phase: 'streaming', textLength: 1_234, toolCalls: 2, elapsedSeconds: 12 })
     expect(streaming.activeIndex).toBe(1)
     expect(streaming.headline).toContain('1,234')
@@ -298,5 +304,114 @@ describe('按钮门禁', () => {
     })
     expect(ready.ready).toBe(true)
     expect(ready.headline).toContain('准备就绪')
+  })
+})
+
+
+describe('插件文件工作区', () => {
+  it('按路径或内容搜索文件，不修改原始列表', () => {
+    const source = [
+      { path: 'index.mjs', content: 'export function apply() {}' },
+      { path: 'lib/cache.mjs', content: 'export function scanCache() {}' },
+      { path: 'client/index.html', content: '<main>Dashboard</main>' },
+    ]
+    expect(filterWorkshopFiles(source, 'cache').map((item) => item.path)).toEqual(['lib/cache.mjs'])
+    expect(filterWorkshopFiles(source, 'CLIENT').map((item) => item.path)).toEqual(['client/index.html'])
+    expect(filterWorkshopFiles(source, ' ').map((item) => item.path)).toHaveLength(3)
+    expect(source).toHaveLength(3)
+  })
+
+  it('双栏 Diff 保留左右内容和行号，新增/删除分别落在对应列', () => {
+    const rows = buildSideBySideDiff('alpha\nremove-me\nomega', 'alpha\nadd-me\nomega')
+    expect(rows).toEqual([
+      { kind: 'same', left: 'alpha', right: 'alpha', oldLine: 1, newLine: 1 },
+      { kind: 'remove', left: 'remove-me', right: '', oldLine: 2, newLine: undefined },
+      { kind: 'add', left: '', right: 'add-me', oldLine: undefined, newLine: 2 },
+      { kind: 'same', left: 'omega', right: 'omega', oldLine: 3, newLine: 3 },
+    ])
+    expect(buildSideBySideDiff('', 'new line')[0]).toMatchObject({ kind: 'add', left: '', right: 'new line' })
+    expect(buildLineDiff('same', 'same')[0]?.kind).toBe('same')
+  })
+})
+
+
+describe('AI 工坊本地静态安全检查', () => {
+  it('报告入口、路径、重复文件、未声明依赖和敏感 API，且带文件行号证据', () => {
+    const report = analyzeWorkshopDraft(draft({
+      format: 'package',
+      manifest: { entry: 'src/index.mjs' } as AiPluginDraft['manifest'],
+      dependencies: {},
+      files: [
+        { path: '../escape.mjs', content: "import x from 'not-declared';\nconst y = eval('1')" },
+        { path: '../escape.mjs', content: 'export {}' },
+      ],
+    }), 1234)
+    expect(report.generatedAt).toBe(1234)
+    expect(report.scope).toBe('static-only')
+    expect(report.status).toBe('blocked')
+    expect(report.findings.map((item) => item.id)).toEqual(expect.arrayContaining([
+      'unsafe-path', 'duplicate-path', 'undeclared-import', 'eval', 'missing-entry',
+    ]))
+    expect(report.findings.find((item) => item.id === 'eval')).toMatchObject({ sourceFile: '../escape.mjs', line: 2 })
+  })
+
+  it('识别 Node 内置模块与动态导入为人工审查警告；不把静态通过描述成执行通过', () => {
+    const report = analyzeWorkshopDraft(draft({
+      code: "import fs from 'node:fs';\nconst module = await import('./later.mjs')",
+      manifest: { entry: 'index.mjs' } as AiPluginDraft['manifest'],
+      files: [{ path: 'index.mjs', content: "import fs from 'node:fs';\nconst module = await import('./later.mjs')" }, { path: 'later.mjs', content: 'export const value = 1' }],
+    }), 456)
+    expect(report.status).toBe('attention')
+    expect(report.findings.map((item) => item.id)).toEqual(expect.arrayContaining(['node-builtin', 'dynamic-import']))
+    expect(report.scope).toBe('static-only')
+  })
+
+  it('检查包内相对导入是否存在，并阻止导入越出插件目录', () => {
+    const missing = analyzeWorkshopDraft(draft({
+      code: "import helper from './missing.mjs'",
+      manifest: { entry: 'index.mjs' } as AiPluginDraft['manifest'],
+    }), 790)
+    expect(missing.status).toBe('blocked')
+    expect(missing.findings.map((item) => item.id)).toContain('unresolved-relative-import')
+
+    const escape = analyzeWorkshopDraft(draft({
+      code: "import helper from '../../outside.mjs'",
+      manifest: { entry: 'index.mjs' } as AiPluginDraft['manifest'],
+    }), 791)
+    expect(escape.findings.map((item) => item.id)).toContain('relative-import-escape')
+  })
+
+  it('注释和普通字符串中的危险 API 文本不产生误报', () => {
+    const report = analyzeWorkshopDraft(draft({
+      code: [
+        '// eval(\"not code\")',
+        '/* exec(\"not code\") */',
+        'const documentation = \"fetch(\\\"https://example.invalid\\\")\"',
+        'export function apply(ctx) { return ctx }',
+      ].join('\n'),
+    }), 792)
+    expect(report.findings.some((item) => ['eval', 'child-process', 'network-api'].includes(item.id))).toBe(false)
+  })
+
+  it('从 manifest 入口计算静态可达模块，并提示未被导入的源码文件', () => {
+    const report = analyzeWorkshopDraft(draft({
+      manifest: { entry: 'src/index.mjs' } as AiPluginDraft['manifest'],
+      files: [
+        { path: 'src/index.mjs', content: "import { run } from './lib/run.mjs';\nexport { run }" },
+        { path: 'src/lib/run.mjs', content: 'export function run() {}' },
+        { path: 'src/unused.mjs', content: 'export const unused = true' },
+      ],
+    }), 793)
+    expect(report.findings).toContainEqual(expect.objectContaining({ id: 'unreachable-module', sourceFile: 'src/unused.mjs', severity: 'info' }))
+    expect(report.findings.some((item) => item.sourceFile === 'src/lib/run.mjs' && item.id === 'unreachable-module')).toBe(false)
+    expect(report.status).toBe('passed')
+    expect(report.checks.find((item) => item.id === 'module-graph')?.status).toBe('warning')
+  })
+
+  it('干净的单文件草稿返回通过报告', () => {
+    const report = analyzeWorkshopDraft(draft(), 789)
+    expect(report.status).toBe('passed')
+    expect(report.findings).toEqual([])
+    expect(report.checks.every((check) => check.status === 'passed')).toBe(true)
   })
 })

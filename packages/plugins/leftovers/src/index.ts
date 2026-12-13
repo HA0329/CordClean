@@ -33,7 +33,6 @@ import { defineCleanerPlugin } from '@cordclean/shared'
 import type { CleanItem, CleanItemResult, TaskCleanContext, TaskEnv } from '@cordclean/shared'
 import {
   errorMessage,
-  exists,
   isAbsolutePath,
   mapLimit,
   normalizePath,
@@ -44,7 +43,7 @@ import {
   regDeleteKey,
   regExport,
   regQuery,
-  safeLstat,
+  toLongPath,
 } from '@cordclean/utils'
 import {
   SUSPECT_MAX_AGE_DAYS,
@@ -171,6 +170,8 @@ export interface UninstallCollection {
   entries: UninstallEntry[]
   /** 实际使用的读取方式 */
   source: 'powershell' | 'reg'
+  /** PowerShell 能提供逐根枚举状态；reg.exe 兜底无法可靠证明时保持 incomplete。 */
+  rootCoverage: Array<{ root: string; status: 'scanned' | 'inaccessible' | 'unsupported' | 'incomplete'; reason?: string }>
   warnings: string[]
 }
 
@@ -192,12 +193,27 @@ export interface SuspectDirectory {
 export interface SuspectRootStat {
   label: string
   path: string
-  /** 根目录是否存在且可读（不存在的根会被静默跳过） */
+  /** 根目录是否存在且可读 */
   readable: boolean
-  /** 顶层目录数量（已排除符号链接） */
+  /** 顶层目录数量（含去重前实际枚举的目录） */
   candidates: number
   /** 该根命中数 */
   suspects: number
+  /** 可识别的根目录读取错误码；ENOENT/ENOTDIR 表示本机不存在该可选根 */
+  errorCode?: string
+  error?: string
+  /** 明确跳过的链接/重解析点数量 */
+  skippedLinks: number
+  /** 链接/重解析点路径样本（最多 20 条） */
+  skippedLinkSamples: string[]
+  /** 子目录元数据读取失败数 */
+  unreadableEntries: number
+  /** 失败路径样本（最多 20 条），便于定位缺口 */
+  unreadableSamples: Array<{ path: string; error: string }>
+  /** 扫描根为符号链接/重解析点时明确排除 */
+  excluded?: boolean
+  /** 扫描根不是目录时标记不支持 */
+  unsupported?: boolean
 }
 
 /** findSuspectDirectories 的统计结果（供日志/审计使用） */
@@ -252,43 +268,53 @@ function normalizeKeyPath(key: string): string {
  * `GetValue`：这样即使某个键没有任何值也一定能拿到键路径，避免漏项。
  */
 function buildEnumerationScript(roots: string[]): string {
-  const blocks = roots
-    .map(
-      (root) => `
-$key = Get-Item -LiteralPath '${toPsRegistryPath(root)}' -ErrorAction SilentlyContinue
-if ($key) {
-  foreach ($sub in $key.GetSubKeyNames()) {
-    $child = $null
-    try { $child = $key.OpenSubKey($sub) } catch { continue }
-    if ($child) {
-      $out += [pscustomobject]@{
-        key = $key.Name + '\\' + $sub
-${UNINSTALL_FIELDS.map(([field, valueName]) => `        ${field} = [string]$child.GetValue('${valueName}')`).join('\n')}
+  const blocks = roots.map((root) => {
+    const psRoot = toPsRegistryPath(root).replace(/'/g, "''")
+    const rootLiteral = root.replace(/'/g, "''")
+    return `
+$rootStatus = 'scanned'
+$rootReason = ''
+try {
+  $key = Get-Item -LiteralPath '${psRoot}' -ErrorAction Stop
+  if ($key) {
+    foreach ($sub in $key.GetSubKeyNames()) {
+      $child = $null
+      try { $child = $key.OpenSubKey($sub) } catch { $rootStatus = 'incomplete'; $rootReason = $_.Exception.Message; continue }
+      if ($child) {
+        $out += [pscustomobject]@{
+          key = $key.Name + '\\' + $sub
+${UNINSTALL_FIELDS.map(([field, valueName]) => `          ${field} = [string]$child.GetValue('${valueName}')`).join('\n')}
+        }
+        $child.Close()
+      } else {
+        $rootStatus = 'incomplete'
+        $rootReason = "无法打开注册表子键：$sub"
       }
-      $child.Close()
     }
-  }
-}`,
-    )
-    .join('\n')
+  } else { $rootStatus = 'unsupported'; $rootReason = '注册表键不存在' }
+} catch {
+  $rootReason = $_.Exception.Message
+  if ($_.FullyQualifiedErrorId -match 'PathNotFound|ItemNotFound') { $rootStatus = 'unsupported' } else { $rootStatus = 'inaccessible' }
+}
+$coverage += [pscustomobject]@{ root = '${rootLiteral}'; status = $rootStatus; reason = $rootReason }`
+  }).join('\n')
   return [
-    "$ErrorActionPreference = 'SilentlyContinue'",
+    "$ErrorActionPreference = 'Stop'",
     '$out = @()',
+    '$coverage = @()',
     blocks,
-    'ConvertTo-Json -InputObject @($out) -Compress -Depth 4',
+    'ConvertTo-Json -InputObject ([pscustomobject]@{ entries = @($out); coverage = @($coverage) }) -Compress -Depth 4',
   ].join('\n')
 }
 
 /** 安全解析 PowerShell 输出的 JSON（单个对象 / 数组 / 空输出都能处理） */
-function parseJsonResult(text: string): unknown[] {
+function parseJsonResult(text: string): any {
   const trimmed = text.trim()
-  if (!trimmed) return []
+  if (!trimmed) return undefined
   try {
-    const parsed = JSON.parse(trimmed)
-    if (Array.isArray(parsed)) return parsed
-    return parsed ? [parsed] : []
+    return JSON.parse(trimmed)
   } catch {
-    return []
+    return undefined
   }
 }
 
@@ -310,18 +336,6 @@ function toEntry(raw: any): UninstallEntry | undefined {
     displayIcon: str(raw?.displayIcon).trim(),
   }
   return entry
-}
-
-/** 用 PowerShell 读取全部卸载项 */
-async function collectWithPowerShell(roots: string[]): Promise<UninstallEntry[]> {
-  const result = await powershell(buildEnumerationScript(roots), { timeout: 60_000 })
-  if (!result.ok) return []
-  const entries: UninstallEntry[] = []
-  for (const raw of parseJsonResult(result.stdout)) {
-    const entry = toEntry(raw)
-    if (entry) entries.push(entry)
-  }
-  return entries
 }
 
 /** 用 reg.exe 读取单个卸载根（PowerShell 不可用时的兜底） */
@@ -351,19 +365,58 @@ function looksGarbled(entry: UninstallEntry): boolean {
   return /\uFFFD/.test(entry.displayName + entry.publisher + entry.installLocation)
 }
 
+/** 用 PowerShell 读取全部卸载项 */
+async function collectWithPowerShell(roots: string[]): Promise<{
+  entries: UninstallEntry[]
+  rootCoverage: UninstallCollection['rootCoverage']
+} | undefined> {
+  const result = await powershell(buildEnumerationScript(roots), { timeout: 60_000 })
+  if (!result.ok) return undefined
+  const parsed = parseJsonResult(result.stdout)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined
+  const entries: UninstallEntry[] = []
+  const rawEntries = Array.isArray(parsed.entries) ? parsed.entries : parsed.entries ? [parsed.entries] : []
+  for (const raw of rawEntries) {
+    const entry = toEntry(raw)
+    if (entry) entries.push(entry)
+  }
+  const rawCoverage = Array.isArray(parsed.coverage) ? parsed.coverage : parsed.coverage ? [parsed.coverage] : []
+  const rootCoverage = rawCoverage.flatMap((item: any) => {
+    const root = typeof item?.root === 'string' ? item.root : ''
+    const status = item?.status
+    if (!root || !['scanned', 'inaccessible', 'unsupported', 'incomplete'].includes(status)) return []
+    return [{ root, status, ...(typeof item?.reason === 'string' && item.reason ? { reason: item.reason } : {}) }]
+  }) as UninstallCollection['rootCoverage']
+  return { entries, rootCoverage }
+}
+
 /**
  * 读取注册表卸载项（PowerShell 优先，reg.exe 兜底）。
- *
- * 导出给自测脚本使用，便于在扫描之外单独验证「到底解析到了多少个卸载项」。
+ * 空列表不再自动等同读取失败：只有拿到逐根状态后，才能确认键为空或不存在。
  */
 export async function collectUninstallEntries(options: { roots?: string[] } = {}): Promise<UninstallCollection> {
   const roots = options.roots?.length ? options.roots : UNINSTALL_ROOTS
   const warnings: string[] = []
+  let powerShellCoverage: UninstallCollection['rootCoverage'] = []
 
   try {
-    const entries = await collectWithPowerShell(roots)
-    if (entries.length) return { entries, source: 'powershell', warnings }
-    warnings.push('PowerShell 未返回任何卸载项，已回退到 reg.exe')
+    const result = await collectWithPowerShell(roots)
+    if (result) {
+      powerShellCoverage = result.rootCoverage
+      if (powerShellCoverage.length !== roots.length) {
+        warnings.push('PowerShell 卸载项枚举的逐根覆盖证据数量不完整')
+        for (const root of roots) {
+          if (!powerShellCoverage.some((item) => item.root.toLowerCase() === root.toLowerCase())) {
+            powerShellCoverage.push({ root, status: 'incomplete', reason: '未取得该注册表根的枚举状态' })
+          }
+        }
+      }
+      const failedRoots = powerShellCoverage.filter((item) => item.status === 'inaccessible' || item.status === 'incomplete')
+      for (const failed of failedRoots) warnings.push(`${failed.root}：${failed.reason || failed.status}`)
+      if (!warnings.length) return { entries: result.entries, source: 'powershell', rootCoverage: powerShellCoverage, warnings }
+    } else {
+      warnings.push('PowerShell 读取注册表失败，未取得逐根覆盖证据')
+    }
   } catch (error) {
     warnings.push(`PowerShell 读取注册表失败：${errorMessage(error)}`)
   }
@@ -378,7 +431,11 @@ export async function collectUninstallEntries(options: { roots?: string[] } = {}
   }
   const garbled = collected.some(looksGarbled)
   if (garbled) warnings.push('reg.exe 输出的中文出现乱码（GBK 编码），建议启用 PowerShell 读取路径')
-  return { entries: collected, source: 'reg', warnings }
+  const rootCoverage = roots.map((root) => {
+    const existing = powerShellCoverage.find((item) => item.root.toLowerCase() === root.toLowerCase())
+    return existing && existing.status !== 'scanned' ? existing : { root, status: 'incomplete' as const, reason: 'reg.exe 兜底没有逐根覆盖证明' }
+  })
+  return { entries: collected, source: 'reg', rootCoverage, warnings }
 }
 
 /* ------------------------------------------------------------------ */
@@ -447,15 +504,52 @@ function extractExePath(raw: string, env: TaskEnv): string | undefined {
  * - B 类：UninstallString / DisplayIcon 指向的 exe 不存在。
  * 同一卸载项只会返回一种结论（避免同一个键路径被上报两次）。
  */
-export async function detectResidual(entry: UninstallEntry, env: TaskEnv): Promise<ResidualHint | undefined> {
+export interface ResidualPathProbeResult {
+  status: 'exists' | 'missing' | 'unknown'
+  error?: unknown
+}
+
+export interface DetectResidualOptions {
+  /** 注入式只读探测器；便于测试权限拒绝/IO 错误语义。 */
+  probe?: (target: string) => Promise<ResidualPathProbeResult>
+  /** 无法确认路径状态时回报缺口；未知绝不能等同于不存在。 */
+  onUnverifiable?: (target: string, error: unknown) => void
+}
+
+/** 只有 ENOENT/ENOTDIR 才能证明路径缺失；权限/IO/其它错误一律返回 unknown。 */
+export async function probeResidualPath(target: string): Promise<ResidualPathProbeResult> {
+  try {
+    await fs.lstat(toLongPath(target))
+    return { status: 'exists' }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { status: 'missing', error }
+    return { status: 'unknown', error }
+  }
+}
+
+export async function detectResidual(
+  entry: UninstallEntry,
+  env: TaskEnv,
+  options: DetectResidualOptions = {},
+): Promise<ResidualHint | undefined> {
+  const probe = options.probe ?? probeResidualPath
+  const inspect = async (target: string): Promise<'exists' | 'missing' | 'unknown'> => {
+    const result = await probe(target)
+    if (result.status === 'unknown') options.onUnverifiable?.(target, result.error ?? new Error('路径状态未知'))
+    return result.status
+  }
+
   const installDir = cleanPathValue(entry.installLocation, env)
-  if (installDir && !(await exists(installDir))) {
-    return { kind: 'install-dir', detail: installDir }
+  if (installDir) {
+    const state = await inspect(installDir)
+    if (state === 'missing') return { kind: 'install-dir', detail: installDir }
   }
   for (const raw of [entry.uninstallString, entry.displayIcon]) {
     const exe = extractExePath(raw, env)
     if (!exe) continue
-    if (!(await exists(exe))) return { kind: 'uninstaller', detail: exe }
+    const state = await inspect(exe)
+    if (state === 'missing') return { kind: 'uninstaller', detail: exe }
   }
   return undefined
 }
@@ -542,31 +636,60 @@ export async function findSuspectDirectories(options: SuspectDirectoryOptions): 
 
   for (const root of roots) {
     if (!root.path) continue
-    const rootStat: SuspectRootStat = { label: root.label, path: root.path, readable: false, candidates: 0, suspects: 0 }
+    const rootStat: SuspectRootStat = { label: root.label, path: root.path, readable: false, candidates: 0, suspects: 0, skippedLinks: 0, skippedLinkSamples: [], unreadableEntries: 0, unreadableSamples: [] }
     let dirents
     try {
-      dirents = await fs.readdir(root.path, { withFileTypes: true })
+      const rootInfo = await fs.lstat(toLongPath(root.path))
+      if (rootInfo.isSymbolicLink()) {
+        rootStat.excluded = true
+        rootStat.error = '扫描根为符号链接/重解析点，不跟随扫描'
+        rootStat.skippedLinks++
+        rootStat.skippedLinkSamples.push(root.path)
+        stats.roots.push(rootStat)
+        continue
+      }
+      if (!rootInfo.isDirectory()) {
+        rootStat.unsupported = true
+        rootStat.errorCode = 'ENOTDIR'
+        rootStat.error = '扫描根目标不是目录'
+        stats.roots.push(rootStat)
+        continue
+      }
+      dirents = await fs.readdir(toLongPath(root.path), { withFileTypes: true })
       rootStat.readable = true
-    } catch {
-      // 不存在的扫描根（例如没有 %PROGRAMDATA% 的精简系统）静默跳过
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      rootStat.errorCode = code
+      rootStat.error = errorMessage(error)
       stats.roots.push(rootStat)
       continue
     }
     for (const dirent of dirents) {
+      if (dirent.isSymbolicLink()) {
+        countSkip('link')
+        rootStat.skippedLinks++
+        if (rootStat.skippedLinkSamples.length < 20) rootStat.skippedLinkSamples.push(path.join(root.path, dirent.name))
+        continue
+      }
       if (!dirent.isDirectory()) continue
       rootStat.candidates++
       const full = path.join(root.path, dirent.name)
       const key = pathKey(full)
       if (seen.has(key)) continue
       seen.add(key)
-      if (dirent.isSymbolicLink()) {
-        countSkip('link')
+      let stat
+      try {
+        stat = await fs.lstat(toLongPath(full))
+      } catch (error) {
+        rootStat.unreadableEntries++
+        if (rootStat.unreadableSamples.length < 20) rootStat.unreadableSamples.push({ path: full, error: errorMessage(error) })
         continue
       }
-      const stat = await safeLstat(full)
-      // 复核：readdir 的类型在部分网络盘/重解析点上不可靠；lstat 失败或发现链接一律不进入
-      if (!stat || !stat.isDirectory() || stat.isSymbolicLink()) {
+      // 复核：readdir 的类型在部分网络盘/重解析点上不可靠；发现链接一律不进入
+      if (!stat.isDirectory() || stat.isSymbolicLink()) {
         countSkip('link')
+        rootStat.skippedLinks++
+        if (rootStat.skippedLinkSamples.length < 20) rootStat.skippedLinkSamples.push(full)
         continue
       }
       const decision = judgeSuspectDirectory(
@@ -649,8 +772,19 @@ export default defineCleanerPlugin<LeftoversConfig>({
           // 因此只要有一项功能开启，就需要读取一次注册表卸载项。
           const collection: UninstallCollection = includeRegistry() || includeDirectories()
             ? await collectUninstallEntries()
-            : { entries: [], source: 'powershell', warnings: [] }
-          for (const warning of collection.warnings) scan.logger.warn(warning)
+            : { entries: [], source: 'powershell', rootCoverage: [], warnings: [] }
+          for (const warning of collection.warnings) {
+            scan.logger.warn(warning)
+            scan.markIncomplete(`卸载项注册表枚举存在警告：${warning}`)
+          }
+          if (includeRegistry() || includeDirectories()) {
+            for (const root of collection.rootCoverage) {
+              scan.reportRoot(root.root, root.status, root.reason)
+              if (root.status === 'inaccessible' || root.status === 'incomplete') scan.markIncomplete(`卸载项注册表根枚举不完整：${root.reason ?? root.root}`, root.root)
+            }
+          } else {
+            for (const root of UNINSTALL_ROOTS) scan.reportRoot(root, 'excluded', '应用残留注册表数据源未启用')
+          }
           if (includeRegistry() || includeDirectories()) {
             scan.logger.info(
               `已解析 ${collection.entries.length} 个注册表卸载项（来源：${collection.source === 'powershell' ? 'PowerShell' : 'reg.exe'}）`,
@@ -661,7 +795,15 @@ export default defineCleanerPlugin<LeftoversConfig>({
           if (includeRegistry()) {
             for (const entry of collection.entries) {
               scan.throwIfAborted()
-              const residual = await detectResidual(entry, scan.env)
+              const residual = await detectResidual(entry, scan.env, {
+                onUnverifiable: (target, error) => {
+                  const code = (error as NodeJS.ErrnoException)?.code
+                  const message = `无法确认安装/卸载路径是否存在，已跳过残留判定：${errorMessage(error)}`
+                  // 将未知文件路径关联到其注册表卸载项根，保证该来源不会显示为完整扫描。
+                  scan.markIncomplete(message, entry.key)
+                  scan.addError({ path: target, message, code })
+                },
+              })
               if (!residual) continue
               const meta = {
                 displayName: entry.displayName || entry.key.slice(entry.key.lastIndexOf('\\') + 1),
@@ -696,12 +838,18 @@ export default defineCleanerPlugin<LeftoversConfig>({
           }
 
           // ② 疑似残留目录：只报告、不可清理
+          if (!includeDirectories()) {
+            for (const root of defaultSuspectRoots(scan.env)) scan.reportRoot(root.path, 'excluded', '配置已关闭疑似残留目录扫描')
+          }
           if (includeDirectories()) {
             scan.throwIfAborted()
+            const suspectRoots = defaultSuspectRoots(scan.env)
+            if (!suspectRoots.length) scan.markIncomplete('当前环境未提供任何可用的应用残留目录扫描根')
             let stats: SuspectDirectoryStats | undefined
             const suspects = await findSuspectDirectories({
               env: scan.env,
               entries: collection.entries,
+              roots: suspectRoots,
               // 多取一条用于判断是否超上限（真实上报仍按 SUSPECT_MAX_ITEMS 截断）
               maxItems: SUSPECT_MAX_ITEMS + 1,
               onStats: (value) => {
@@ -710,13 +858,32 @@ export default defineCleanerPlugin<LeftoversConfig>({
             })
             // 把「扫了哪些根、比对了多少软件、跳过了什么」如实写进日志，便于用户/审计判断结果可信度
             if (stats) {
+              for (const root of stats.roots) {
+                if (root.excluded) {
+                  scan.reportRoot(root.path, 'excluded', root.error ?? '扫描根被安全策略排除')
+                } else if (root.unsupported || root.errorCode === 'ENOENT' || root.errorCode === 'ENOTDIR') {
+                  scan.reportRoot(root.path, 'unsupported', root.error ?? '可选残留扫描根在本机不存在')
+                } else if (root.readable) {
+                  scan.reportRoot(root.path, root.unreadableEntries ? 'incomplete' : 'scanned', root.unreadableEntries ? `${root.unreadableEntries} 个子目录元数据无法读取` : undefined)
+                  if (root.unreadableEntries) {
+                    scan.markIncomplete(`残留目录根有 ${root.unreadableEntries} 个子目录无法读取`, root.path)
+                    for (const sample of root.unreadableSamples) scan.addError({ path: sample.path, message: `无法读取残留候选目录元数据：${sample.error}` })
+                    if (root.unreadableEntries > root.unreadableSamples.length) scan.addErrorCount(root.unreadableEntries - root.unreadableSamples.length)
+                  }
+                } else {
+                  scan.reportRoot(root.path, 'inaccessible', root.error ?? '扫描根无法访问')
+                  scan.markIncomplete(`残留目录扫描根无法访问：${root.error ?? root.path}`, root.path)
+                }
+                for (const linkPath of root.skippedLinkSamples) scan.markExcluded(linkPath, '链接/重解析点不跟随扫描')
+                if (root.skippedLinks > root.skippedLinkSamples.length) scan.markExcludedCount(root.skippedLinks - root.skippedLinkSamples.length)
+              }
               scan.logger.info(
                 `目录比对索引（已去重）：软件名 ${stats.index.displayNames} 个，发布者 ${stats.index.publishers} 个，安装目录 ${stats.index.installDirs} 个`,
               )
               for (const root of stats.roots) {
                 scan.logger.info(
                   `  扫描根 ${root.label}：候选目录 ${root.candidates} 个，命中 ${root.suspects} 个${
-                    root.readable ? '' : '（不存在或不可读，已跳过）'
+                    root.excluded ? '（链接根已排除）' : root.readable ? '' : '（不存在或不可读，已跳过）'
                   }`,
                 )
               }
@@ -731,8 +898,9 @@ export default defineCleanerPlugin<LeftoversConfig>({
               )
             }
             if (suspects.length > SUSPECT_MAX_ITEMS) {
+              scan.markIncomplete(`疑似残留目录超过 ${SUSPECT_MAX_ITEMS} 个，结果已截断`)
               scan.addError({
-                path: defaultSuspectRoots(scan.env)[0]?.path ?? scan.env.programFiles,
+                path: suspectRoots[0]?.path ?? scan.env.programFiles,
                 message: `疑似残留目录超过 ${SUSPECT_MAX_ITEMS} 个，仅上报最旧的 ${SUSPECT_MAX_ITEMS} 个`,
               })
             }

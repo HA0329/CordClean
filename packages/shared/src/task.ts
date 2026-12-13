@@ -12,6 +12,7 @@ import type {
   CleanItemResult,
   RiskLevel,
   ScanError,
+  ScanRootStatus,
 } from './index.ts'
 
 /** 任务可用的环境信息（由内核注入，避免插件直接依赖 process） */
@@ -80,10 +81,20 @@ export interface TaskScanContext {
   readonly env: TaskEnv
   /** 流式上报一个清理项（引擎会自动补全 id / category / risk 等字段） */
   emit(draft: CleanItemDraft): void
-  /** 仅累计统计，不产出清理项（例如扫描到但不建议清理的大量文件） */
-  count(kind: 'file' | 'directory', bytes?: number): void
+  /** 仅累计统计，不产出清理项；amount 用于批量上报数量，默认 1。 */
+  count(kind: 'file' | 'directory', bytes?: number, amount?: number): void
   /** 记录一个非致命错误（权限不足、文件被占用等） */
   addError(error: { path: string; message: string; code?: string }): void
+  /** 当上游只能提供汇总时补充未展开的错误数量。 */
+  addErrorCount(count: number): void
+  /** 登记扫描根目录状态；phase=progress 表示过程态，最终缺口不得被后续成功状态覆盖。 */
+  reportRoot(path: string, status: ScanRootStatus, reason?: string, phase?: 'progress' | 'final'): void
+  /** 登记主动排除的路径；主动排除不自动视为错误，但会在覆盖报告中透明展示。 */
+  markExcluded(path: string, reason: string): void
+  /** 补充未保留路径样本的主动排除数量。 */
+  markExcludedCount(count: number): void
+  /** 登记无法由内核自动发现的扫描覆盖缺口；会阻止完整状态。 */
+  markIncomplete(reason: string, path?: string): void
   /** 主动检查取消信号，已取消时抛出异常终止扫描 */
   throwIfAborted(): void
 }

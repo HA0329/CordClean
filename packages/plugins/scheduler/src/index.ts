@@ -13,7 +13,7 @@
  */
 import { createHash } from 'node:crypto'
 import Schema from 'schemastery'
-import { defineCleanerPlugin } from '@cordclean/shared'
+import { defineCleanerPlugin, getScanCompleteness } from '@cordclean/shared'
 import { errorMessage } from '@cordclean/utils'
 import {
   APP_RUNNING_ONLY,
@@ -94,7 +94,7 @@ export const Config: Schema<SchedulerConfig> = Schema.object({
 const CATCHUP_DEBOUNCE_MS = 400
 const CATCHUP_FALLBACK_MS = 2_000
 
-/** 规则 + 计划范围指纹：规则开关或统计变化、以及计划的任务范围/删除模式变化，都会让授权失效 */
+/** 自动清理授权指纹：规则、任务描述/目标、插件配置及计划范围变化都会使授权失效。 */
 export interface RulesHashScope {
   id?: string
   taskIds?: string[]
@@ -102,23 +102,65 @@ export interface RulesHashScope {
   everyMinutes?: number
 }
 
+/** 将配置/规则对象规范化为稳定 JSON 值；只在内存中参与哈希，不输出原始配置。 */
+function stableFingerprintValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => stableFingerprintValue(item))
+  if (!value || typeof value !== 'object') return value
+  const record = value as Record<string, unknown>
+  const result: Record<string, unknown> = {}
+  for (const key of Object.keys(record).sort()) {
+    const item = record[key]
+    if (typeof item === 'function' || item === undefined) continue
+    result[key] = stableFingerprintValue(item)
+  }
+  return result
+}
+
+/**
+ * 自动清理授权指纹：不仅绑定全局开关，还绑定规则内容、任务描述/目标及其所属插件配置。
+ * 这样即使规则数量不变，只要规则内容、扫描目标或插件配置变化，也必须重新授权。
+ * 插件配置可能含 API Key；这里只在内存中哈希，绝不把明文配置放入事件或日志。
+ */
 export function rulesHash(ctx: any, scope: RulesHashScope = {}): string {
   const settings = ctx.settings.get()
-  const stats = ctx.rules?.stats?.() ?? {}
-  return createHash('sha1')
-    .update(JSON.stringify({
+  const requestedIds = [...(scope.taskIds ?? [])].sort()
+  const allTasks = ctx.cleaner?.list?.() ?? []
+  const tasks = (requestedIds.length ? allTasks.filter((task: any) => requestedIds.includes(task.id)) : allTasks)
+    .map((task: any) => ({
+      id: task.id,
+      pluginId: task.pluginId ?? 'builtin',
+      name: task.name,
+      description: task.description,
+      category: task.category,
+      risk: task.risk,
+      requiresAdmin: task.requiresAdmin,
+      defaultSelected: task.defaultSelected,
+      targets: [...(task.targets ?? [])].sort(),
+      tips: [...(task.tips ?? [])].sort(),
+    }))
+    .sort((a: any, b: any) => a.id.localeCompare(b.id))
+  const pluginIds = new Set(tasks.map((task: any) => task.pluginId))
+  const plugins = (ctx.plugins?.list?.() ?? [])
+    .filter((plugin: any) => pluginIds.has(plugin.id))
+    .map((plugin: any) => ({ id: plugin.id, version: plugin.version, config: plugin.config }))
+    .sort((a: any, b: any) => a.id.localeCompare(b.id))
+  const rules = (ctx.rules?.list?.() ?? []).map((rule: any) => stableFingerprintValue(rule))
+  return createHash('sha256')
+    .update(JSON.stringify(stableFingerprintValue({
       includeRisky: settings.rules.includeRisky,
       includeDeep: settings.rules.includeDeep,
       includeCustom: settings.rules.includeCustom,
-      stats,
-      // 把计划范围纳入指纹：只授权「这些任务 + clean 模式」，改范围后必须重新授权
+      rules,
+      tasks,
+      plugins,
+      // 绑定计划范围与执行模式。
       plan: {
         id: scope.id ?? '',
-        taskIds: [...(scope.taskIds ?? [])].sort(),
+        taskIds: requestedIds,
         mode: scope.mode ?? 'scan',
         everyMinutes: scope.everyMinutes ?? 0,
       },
-    }))
+    })))
     .digest('hex')
     .slice(0, 16)
 }
@@ -189,7 +231,7 @@ export default defineCleanerPlugin<SchedulerConfig>({
   name: 'scheduler',
   version: '2.2.0',
   description: '多计划定时扫描；启动补跑错过的计划，授权后可自动清理安全项，规则一变授权失效',
-  inject: ['cleaner', 'settings', 'rules'],
+  inject: ['cleaner', 'settings', 'rules', 'plugins'],
   Config,
   setup(ctx, config) {
     /** 本插件实例是否仍处于激活状态（fiber 销毁后排队中的旧任务不再执行） */
@@ -209,9 +251,12 @@ export default defineCleanerPlugin<SchedulerConfig>({
       ctx.settings.set('scheduler.lastRuns', next)
     }
 
-    // lastRuns 的清理放在读取时做（readLastRuns）和写回时做（markRun），
-    // 不要在本插件 apply 阶段直接 set：此时 settings/plans 可能尚未完成加载，
-    // 会把合法的 lastRuns 覆盖成空对象，导致启动补跑丢失。
+    // 插件启用时立即清理已删除计划的历史运行时间；不改变任何有效计划的触发时间。
+    const compactedRuns = readLastRuns()
+    const storedRuns = ctx.settings.get().scheduler?.lastRuns ?? {}
+    if (JSON.stringify(compactedRuns) !== JSON.stringify(storedRuns)) {
+      ctx.settings.set('scheduler.lastRuns', compactedRuns)
+    }
 
     /**
      * 发出 scheduler/scan 事件：保留原有 payload 字段，额外补上
@@ -245,34 +290,52 @@ export default defineCleanerPlugin<SchedulerConfig>({
     const runPlan = async (plan: SchedulePlan, catchup = false): Promise<void> => {
       if (!active) return
       try {
-        const report: any = await (ctx.cleaner as any).scan(plan.taskIds.length ? { taskIds: plan.taskIds } : {})
+        const rawReport: any = await (ctx.cleaner as any).scan(plan.taskIds.length ? { taskIds: plan.taskIds } : {})
+        const report: any = rawReport && typeof rawReport === 'object' ? rawReport : {}
+        const reportItems: any[] = Array.isArray(report.items) ? report.items : []
+        const reportErrors: any[] = Array.isArray(report.errors) ? report.errors : []
         let totalBytes = 0
-        for (const item of report.items as any[]) totalBytes += item.size
+        for (const item of reportItems) if (Number.isFinite(item?.size) && item.size > 0) totalBytes += item.size
         // 本次运行结束后的「上次运行时间」近似值：用于事件里的 nextAt，使之指向未来时间
         const runAt = Date.now()
         emitScan(plan, {
           planId: plan.id,
           planName: plan.name,
-          items: report.items.length,
+          items: reportItems.length,
           bytes: totalBytes,
           elapsedMs: report.elapsedMs,
-          errors: report.errors.length,
+          errors: report.stats?.errors ?? reportErrors.length,
           ...(catchup ? { catchup: true } : {}),
         }, runAt)
 
         if (plan.mode === 'clean') {
           const hash = rulesHash(ctx, plan)
-          if (!plan.authorizedHash || plan.authorizedHash !== hash) {
-            // 授权失效：payload 字段保持不变（blocked + reason），只由 emitScan 统一补 nextAt/appRunningOnly
+          // 不能直接信任报告携带的 completeness.status；统一交叉核验任务、错误、截断和覆盖证据。
+          const completeness = getScanCompleteness(report as any)
+          const incomplete = completeness.status !== 'complete'
+          const incompleteReason = incomplete
+            ? `扫描不完整：${completeness.reasons.join('；') || `状态 ${completeness.status}；任务或覆盖证据未通过核验`}，本次自动清理已阻止`
+            : ''
+          if (incomplete) {
             emitScan(plan, {
               planId: plan.id,
               planName: plan.name,
               blocked: true,
-              reason: '规则已变化，自动清理授权失效，请重新授权',
+              reason: incompleteReason,
+              scanIncomplete: true,
+              errors: completeness.errorCount,
+            }, runAt)
+          } else if (!plan.authorizedHash || plan.authorizedHash !== hash) {
+            // 授权失效：规则、任务范围、插件配置或目标变化都必须重新授权。
+            emitScan(plan, {
+              planId: plan.id,
+              planName: plan.name,
+              blocked: true,
+              reason: '清理规则、任务范围、插件配置或扫描目标已变化，自动清理授权失效，请重新授权',
             }, runAt)
           } else {
-            // 与手动/常规触发一致：只清理未被保护且风险为 safe 的项
-            const safeItems = (report.items as any[]).filter((item) => !item.protected && item.risk === 'safe')
+            // 与手动/常规触发一致：只清理未被保护且风险为 safe 的项。
+            const safeItems = reportItems.filter((item) => item && typeof item === 'object' && !item.protected && item.risk === 'safe')
             if (safeItems.length) {
               const cleaned: any = await (ctx.cleaner as any).clean({ items: safeItems })
               emitScan(plan, {

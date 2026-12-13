@@ -52,8 +52,31 @@ beforeAll(async () => {
         res.end(JSON.stringify({ data: [{ id: 'mock-model', context_window: 1_000_000, max_output_tokens: 384_000 }] }))
         return
       }
+      // 新一轮工坊先请求工程计划，再请求代码；mock 必须分别响应，否则旧测试会
+      // 把代码误当成计划。计划请求不计入 captured（测试只检查代码请求）。
+      if (raw.includes('插件架构规划器') || raw.includes('工程规划阶段')) {
+        const multi = raw.includes('生成多文件插件')
+        const plan = {
+          schemaVersion: 1,
+          summary: multi ? '生成带独立页面的多文件清理插件' : '生成只扫描临时目录的清理插件',
+          kind: 'cleaner',
+          services: ['cleaner'],
+          permissions: { network: false, subprocess: false },
+          dependencies: [],
+          files: multi
+            ? [{ path: 'index.mjs', purpose: '插件入口' }, { path: 'client/index.html', purpose: '插件页面' }]
+            : [{ path: 'index.mjs', purpose: '插件入口' }],
+          scanScope: ['系统临时目录'],
+          ui: multi ? 'page' : 'none',
+          risks: ['扫描结果需由用户确认'],
+          tests: ['验证扫描只上报候选，不自行删除'],
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: JSON.stringify(plan) } }], usage: {} }))
+        return
+      }
       captured = raw
-      if (raw.includes('多文件插件')) {
+      if (raw.includes('生成多文件插件')) {
         const args = {
           name: 'multi-demo',
           kind: 'cleaner',

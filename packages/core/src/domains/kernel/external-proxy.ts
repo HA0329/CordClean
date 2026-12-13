@@ -13,7 +13,7 @@
  *
  * 协议：
  *   describe  → { name, version, capabilities, tasks }
- *   scan      → 候选数组
+ *   scan      → 候选项 + 错误 + 覆盖范围证据（旧 scan() 调用仍只返回候选数组）
  *   configure → 重新校验配置并重跑 setup，返回新的任务元数据（不销毁 worker）
  */
 import { Worker } from 'node:worker_threads'
@@ -108,9 +108,16 @@ const envGet = (name) => env[String(name).toUpperCase()] ?? undefined
 const noop = () => {}
 const state = { plugin: null, tasks: [], ctx: null, config: {} }
 
-function makeScanContext(items) {
+function makeScanContext(result) {
   return {
-    emit(item) { if (items.length < MAX_ITEMS) items.push(item) },
+    emit(item) { if (result.items.length < MAX_ITEMS) result.items.push(item); else result.itemOutputTruncated = true },
+    addError(error) { const key = String(error.code || '') + '|' + String(error.path || '') + '|' + String(error.message || ''); if (result.errorKeys.has(key)) return; result.errorKeys.add(key); if (result.errors.length < 200) result.errors.push(error); else result.errorsTruncated = true; result.errorCount++ },
+    addErrorCount(count) { const n = Math.max(0, Math.trunc(Number(count) || 0)); result.errorCount += n; if (n) result.errorsTruncated = true },
+    reportRoot(path, status, reason, phase = 'final') { const key = String(path || '').replace(/\\/g, '/').toLowerCase(); if (!key) return; if (!result.rootKeys.has(key)) { result.rootKeys.add(key); result.rootCount++ } const existing = result.rootRecords.get(key); const provisional = result.provisionalRootKeys.has(key); if (existing && !provisional) { if (result.incompleteRootKeys.has(key) && status !== 'incomplete') return; if (existing.status === 'inaccessible' && status !== 'inaccessible') return; if (existing.status === 'scanned' && status === 'excluded') return; if ((existing.status === 'unsupported' || existing.status === 'incomplete') && (status === 'scanned' || status === 'excluded')) return } if (phase === 'progress') result.provisionalRootKeys.add(key); else result.provisionalRootKeys.delete(key); if (status === 'incomplete' && phase !== 'progress') result.incompleteRootKeys.add(key); if (status === 'inaccessible' || status === 'unsupported') result.incompleteRootKeys.add(key); result.rootRecords.set(key, { path, status, reason }) },
+    markExcluded(path, reason) { result.excludedCount++; if (result.excludedSamples.length < 200) result.excludedSamples.push({ path, reason }); else result.samplesTruncated = true },
+    markExcludedCount(count) { const n = Math.max(0, Math.trunc(Number(count) || 0)); result.excludedCount += n; if (n) result.samplesTruncated = true },
+    markIncomplete(reason, path) { if (result.incompleteReasons.length < 100) result.incompleteReasons.push({ reason, path }); else result.samplesTruncated = true; if (path) { const target = String(path).replace(/\\/g, '/').toLowerCase(); const ancestor = [...result.rootRecords.keys()].filter((key) => target === key || target.startsWith(key.endsWith('/') ? key : key + '/')).sort((a, b) => b.length - a.length)[0]; if (ancestor) { result.incompleteRootKeys.add(ancestor); result.provisionalRootKeys.delete(ancestor); const root = result.rootRecords.get(ancestor); result.rootRecords.set(ancestor, { ...root, status: root.status === 'inaccessible' ? 'inaccessible' : 'incomplete', reason }) } } },
+    count(kind, bytes = 0, amount = 1) { const n = Math.max(0, Math.trunc(Number(amount) || 0)); if (kind === 'file') result.files += n; else result.dirs += n; result.bytes += Math.max(0, Number(bytes) || 0) },
     logger: { info: noop, warn: noop, debug: noop, error: noop },
     env: { get: envGet, userProfile: env.USERPROFILE, localAppData: env.LOCALAPPDATA, windowsDir: env.WINDIR, temp: env.TEMP },
     pathPolicy: { addRoot: noop, addClearRoot: noop, check: () => ({ allowed: true }), checkClear: () => ({ allowed: true }), containsProtected: () => false },
@@ -203,9 +210,16 @@ parentPort.on('message', async (message) => {
       const s = await load()
       const task = s.tasks.find((item) => item.id === message.taskId)
       if (!task || typeof task.scan !== 'function') throw new Error('插件没有任务 ' + message.taskId)
-      const items = []
-      await task.scan(makeScanContext(items))
-      parentPort.postMessage({ id: message.id, ok: true, value: items })
+      const result = { items: [], itemOutputTruncated: false, errors: [], errorKeys: new Set(), errorCount: 0, errorsTruncated: false, roots: [], rootKeys: new Set(), rootRecords: new Map(), incompleteRootKeys: new Set(), provisionalRootKeys: new Set(), rootCount: 0, excludedCount: 0, excludedSamples: [], incompleteReasons: [], samplesTruncated: false, files: 0, dirs: 0, bytes: 0 }
+      await task.scan(makeScanContext(result))
+      result.roots = [...result.rootRecords.values()].slice(0, 200)
+      if (result.rootCount > result.roots.length) result.samplesTruncated = true
+      delete result.errorKeys
+      delete result.rootKeys
+      delete result.rootRecords
+      delete result.incompleteRootKeys
+      delete result.provisionalRootKeys
+      parentPort.postMessage({ id: message.id, ok: true, value: result })
       return
     }
     throw new Error('未知指令 ' + message.type)
@@ -214,6 +228,23 @@ parentPort.on('message', async (message) => {
   }
 })
 `
+
+export interface ExternalScanResult {
+  items: Array<Record<string, unknown>>
+  itemOutputTruncated: boolean
+  errors: Array<{ path: string; message: string; code?: string }>
+  errorCount: number
+  errorsTruncated: boolean
+  roots: Array<{ path: string; status: 'scanned' | 'inaccessible' | 'excluded' | 'unsupported' | 'incomplete'; reason?: string }>
+  rootCount: number
+  excludedCount: number
+  excludedSamples: Array<{ path: string; reason: string }>
+  incompleteReasons: Array<{ reason: string; path?: string }>
+  samplesTruncated: boolean
+  files: number
+  dirs: number
+  bytes: number
+}
 
 interface Pending {
   resolve: (value: any) => void
@@ -270,8 +301,13 @@ export class ExternalPluginProxy {
     })
   }
 
-  scan(taskId: string, timeoutMs = 60_000): Promise<Array<Record<string, unknown>>> {
-    return this.call({ type: 'scan', taskId }, timeoutMs) as Promise<Array<Record<string, unknown>>>
+  scanWithCoverage(taskId: string, timeoutMs = 60_000): Promise<ExternalScanResult> {
+    return this.call({ type: 'scan', taskId }, timeoutMs) as Promise<ExternalScanResult>
+  }
+
+  /** 兼容旧调用方：仅返回清理项数组。内核注册的扫描任务应使用 scanWithCoverage。 */
+  async scan(taskId: string, timeoutMs = 60_000): Promise<Array<Record<string, unknown>>> {
+    return (await this.scanWithCoverage(taskId, timeoutMs)).items
   }
 
   /** 执行插件自定义清理（仅声明并获批 customClean 的插件可用） */

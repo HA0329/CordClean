@@ -49,7 +49,7 @@ export interface SuspectEnvLike {
  *
  * 在原有 Program Files / Program Files (x86) / %LOCALAPPDATA% / %APPDATA% 基础上，
  * 追加 `%LOCALAPPDATA%\Programs`（用户级安装的程序）与 `%PROGRAMDATA%`（发布者级数据）。
- * 不存在的根由扫描函数在 readdir 失败时静默跳过，因此这里只做路径拼接。
+ * 不存在的根由扫描器报告为 unsupported；无法访问的根报告为 inaccessible，因此这里只做路径拼接。
  */
 export function defaultSuspectRoots(env: SuspectEnvLike): SuspectRoot[] {
   const roots: SuspectRoot[] = [

@@ -19,6 +19,7 @@
  *   防止在几万个同尺寸文件上跑出不可接受的时间。
  */
 import Schema from 'schemastery'
+import { promises as fs } from 'node:fs'
 import type { TaskScanContext } from '@cordclean/shared'
 import { basename, defineCleanerPlugin, formatBytes } from '@cordclean/shared'
 import { errorMessage, exists, hashFile, mapLimit, normalizePath, pathKey, walk } from '@cordclean/utils'
@@ -52,7 +53,7 @@ const EMIT_CHUNK = 200
 const FALLBACK_MIN_SIZE = 1024 ** 2
 
 /** 候选文件 */
-interface Candidate {
+export interface Candidate {
   path: string
   /** 去重键：规范化 + 小写后的路径，避免多个扫描根重叠时把同一文件当成自己的副本 */
   key: string
@@ -79,6 +80,37 @@ interface ScanStats {
 }
 
 /** 具有相同「体积 + 内容哈希」的一组文件 */
+export interface DuplicateFileSnapshot {
+  size: number
+  mtimeMs: number
+  ctimeMs: number
+  ino: number
+  dev: number
+  isFile: boolean
+  isSymbolicLink: boolean
+}
+
+/**
+ * 哈希前后快照校验：扫描枚举后文件可能被替换、修改或变成符号链接。
+ * 只有仍是普通文件、大小/枚举时间匹配且哈希期间身份与时间戳未变化，才接受哈希。
+ */
+export function isStableDuplicateSnapshot(
+  candidate: Pick<Candidate, 'size' | 'mtimeMs'>,
+  before: DuplicateFileSnapshot,
+  after: DuplicateFileSnapshot,
+): boolean {
+  if (!before.isFile || before.isSymbolicLink || !after.isFile || after.isSymbolicLink) return false
+  if (before.size !== candidate.size || after.size !== candidate.size) return false
+  if (Math.abs(before.mtimeMs - candidate.mtimeMs) > 1) return false
+  return (
+    before.size === after.size &&
+    before.mtimeMs === after.mtimeMs &&
+    before.ctimeMs === after.ctimeMs &&
+    before.ino === after.ino &&
+    before.dev === after.dev
+  )
+}
+
 interface HashGroup {
   /** 该组文件的内容哈希（第三级为完整 SHA-256） */
   hash: string
@@ -130,16 +162,30 @@ async function collectBySize(
   for (const root of roots) {
     scan.throwIfAborted()
     if (remaining <= 0) break
-    if (!options.shouldEnter(root) || !(await exists(root))) {
-      scan.logger.warn(`扫描根不可用或已被排除，跳过：${root}`)
+    if (!options.shouldEnter(root)) {
+      scan.reportRoot(root, 'excluded', '扫描根命中排除规则')
       continue
     }
+    if (!(await exists(root))) {
+      scan.reportRoot(root, 'inaccessible', '扫描根不存在或无法访问')
+      scan.addError({ path: root, message: `扫描根不存在或无法访问：${root}` })
+      continue
+    }
+    scan.reportRoot(root, 'scanned')
     for await (const entry of walk(root, {
       signal: scan.signal,
       maxDepth: options.maxDepth,
       maxEntries: remaining,
       shouldEnter: options.shouldEnter,
-      onError: (target, error) => scan.addError({ path: target, message: errorMessage(error) }),
+      onError: (target, error) => {
+        const message = errorMessage(error)
+        scan.addError({ path: target, message })
+        scan.markIncomplete(`目录或文件无法读取：${message}`, target)
+      },
+      onSkip: (target, reason) => {
+        if (reason === 'link') scan.markExcluded(target, '符号链接/联接点不跟随扫描')
+        else scan.markIncomplete(reason === 'max-depth' ? `达到最大扫描深度 ${options.maxDepth}` : '达到目录条目扫描上限', target)
+      },
     })) {
       remaining--
       if (entry.isDirectory) {
@@ -163,6 +209,7 @@ async function collectBySize(
   }
 
   if (remaining <= 0) {
+    scan.markIncomplete(`重复文件遍历达到条目上限（${options.maxEntries}）`)
     scan.addError({
       path: roots.join(', '),
       message: `遍历条目数达到上限（${options.maxEntries}），重复文件结果可能不完整`,
@@ -184,7 +231,34 @@ async function hashAndGroup(
   const hashes = await mapLimit(files, HASH_CONCURRENCY, async (file) => {
     scan.throwIfAborted()
     try {
-      return await hashFile(file.path, sampleBytes)
+      const beforeStat = await fs.lstat(file.path)
+      const before: DuplicateFileSnapshot = {
+        size: beforeStat.size,
+        mtimeMs: beforeStat.mtimeMs,
+        ctimeMs: beforeStat.ctimeMs,
+        ino: beforeStat.ino,
+        dev: beforeStat.dev,
+        isFile: beforeStat.isFile(),
+        isSymbolicLink: beforeStat.isSymbolicLink(),
+      }
+      if (!before.isFile || before.isSymbolicLink || before.size !== file.size || Math.abs(before.mtimeMs - file.mtimeMs) > 1) {
+        throw new Error('文件在枚举后发生变化或不再是普通文件，已跳过本次重复判定')
+      }
+      const hash = await hashFile(file.path, sampleBytes)
+      const afterStat = await fs.lstat(file.path)
+      const after: DuplicateFileSnapshot = {
+        size: afterStat.size,
+        mtimeMs: afterStat.mtimeMs,
+        ctimeMs: afterStat.ctimeMs,
+        ino: afterStat.ino,
+        dev: afterStat.dev,
+        isFile: afterStat.isFile(),
+        isSymbolicLink: afterStat.isSymbolicLink(),
+      }
+      if (!isStableDuplicateSnapshot(file, before, after)) {
+        throw new Error('文件在哈希期间被修改、替换或类型发生变化，已跳过本次重复判定')
+      }
+      return hash
     } catch (error) {
       stats.hashErrors++
       scan.addError({ path: file.path, message: errorMessage(error) })
@@ -210,8 +284,8 @@ async function hashAndGroup(
 
 export default defineCleanerPlugin<DuplicatesConfig>({
   name: 'duplicates',
-  version: '1.0.0',
-  description: '按「体积 → 头部哈希 → 全量 SHA-256」三级策略找出重复文件（只报告）',
+  version: '1.1.0',
+  description: '按「体积 → 头部哈希 → 全量 SHA-256」三级策略找出重复文件（只报告），并校验哈希期间文件稳定性',
   tasks: ['duplicates'],
   inject: ['cleaner', 'pathPolicy', 'system', 'settings'],
   Config,
@@ -294,11 +368,11 @@ export default defineCleanerPlugin<DuplicatesConfig>({
           // 依赖/版本库/回收站等目录永远是噪声，不参与重复文件比较
           const skipNames = new Set(['node_modules', '.git', '$recycle.bin', 'system volume information'])
           const shouldEnter = (dir: string): boolean => {
-            if (skipNames.has(basename(dir).toLowerCase())) return false
+            if (skipNames.has(basename(dir).toLowerCase())) { scan.markExcluded(dir, '系统/依赖噪声目录'); return false }
             if (excludes.length) {
               const haystack = '\\' + pathKey(dir) + '\\'
               for (const fragment of excludes) {
-                if (containsSegments(haystack, fragment)) return false
+                if (containsSegments(haystack, fragment)) { scan.markExcluded(dir, `用户排除规则：${fragment}`); return false }
               }
             }
             return true
@@ -318,6 +392,7 @@ export default defineCleanerPlugin<DuplicatesConfig>({
           const skipFile = (target: string): boolean => {
             if (shouldExcludeDuplicateFile(target, env)) {
               excludedFiles++
+              scan.markExcluded(target, '文件类型或应用保护排除规则')
               return true
             }
             return false
@@ -332,6 +407,7 @@ export default defineCleanerPlugin<DuplicatesConfig>({
           stats.candidates = selected.length
           stats.dropped = candidates.length - selected.length
           if (stats.dropped > 0) {
+            scan.markIncomplete(`哈希候选预算不足：${stats.dropped} 个候选未参与哈希`)
             // 超出上限的候选只计数、不做哈希（对应设置项「重复文件最多参与哈希的候选数量」）
             for (let i = selected.length; i < candidates.length; i++) scan.count('file')
             scan.logger.warn(

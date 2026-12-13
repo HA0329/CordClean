@@ -122,6 +122,8 @@ export interface RegistryProbe {
   checkedOrphanPaths: number
   /** 孤儿判定中因网络路径/环境变量/命令形式无法验证而跳过的字段数量 */
   skippedOrphanFields: number
+  /** 每个注册表根的枚举状态；旧版/兜底读取无法证明覆盖时必须标为 incomplete。 */
+  rootCoverage: Array<{ root: string; status: 'scanned' | 'inaccessible' | 'unsupported' | 'incomplete'; reason?: string }>
   warnings: string[]
 }
 
@@ -144,6 +146,19 @@ function toPsRegistryPath(key: string): string {
 /** 统一键路径为 HKEY_ 长格式 */
 function normalizeKeyPath(key: string): string {
   return key.trim().replace(/[\\/]+$/, '').replace(/^HKLM\\/i, 'HKEY_LOCAL_MACHINE\\').replace(/^HKCU\\/i, 'HKEY_CURRENT_USER\\')
+}
+
+/** 只允许清理受支持根目录下的直接子键，拒绝根键本身、深层路径和路径注入。 */
+export function isSupportedRegistryCleanupKey(input: string): boolean {
+  const key = normalizeKeyPath(input)
+  if (!key || /[\\/]/.test(key.slice(key.lastIndexOf('\\') + 1))) return false
+  const roots = [...UNINSTALL_ROOTS, ...APP_PATH_ROOTS].map(normalizeKeyPath)
+  return roots.some((root) => {
+    const prefix = `${root}\\`
+    if (!key.toLowerCase().startsWith(prefix.toLowerCase())) return false
+    const child = key.slice(prefix.length)
+    return !!child && !/[\\/]/.test(child) && child !== '.' && child !== '..'
+  })
 }
 
 /** 展开 %VAR%（插件不直接读 process.env，统一走 TaskEnv.get） */
@@ -179,16 +194,11 @@ function str(value: unknown): string {
  * 这样即使键里一个值都没有，也一定能拿到键路径，不会漏掉空键。
  */
 function buildProbeScript(uninstallRoots: string[], appPathRoots: string[]): string {
-  const uninstallBlocks = uninstallRoots
-    .map(
-      (root) => `
-$key = Get-Item -LiteralPath '${toPsRegistryPath(root)}' -ErrorAction SilentlyContinue
-if ($key) {
-  foreach ($sub in $key.GetSubKeyNames()) {
-    $child = $null
-    try { $child = $key.OpenSubKey($sub) } catch { continue }
-    if ($child) {
-      $valueNames = @($child.GetValueNames())
+  const buildRootBlock = (root: string, collection: 'uninstall' | 'appPaths') => {
+    const psPath = toPsRegistryPath(root).replace(/'/g, "''")
+    const rootLiteral = root.replace(/'/g, "''")
+    const rows = collection === 'uninstall'
+      ? `$valueNames = @($child.GetValueNames())
       $uninstall += [pscustomobject]@{
         key = $key.Name + '\\' + $sub
         displayName = [string]$child.GetValue('DisplayName')
@@ -196,40 +206,49 @@ if ($key) {
         installLocation = [string]$child.GetValue('InstallLocation')
         valueCount = $valueNames.Count
         valueNames = ($valueNames -join '|')
-      }
-      $child.Close()
-    }
-  }
-}`,
-    )
-    .join('\n')
-  const appPathBlocks = appPathRoots
-    .map(
-      (root) => `
-$key = Get-Item -LiteralPath '${toPsRegistryPath(root)}' -ErrorAction SilentlyContinue
-if ($key) {
-  foreach ($sub in $key.GetSubKeyNames()) {
-    $child = $null
-    try { $child = $key.OpenSubKey($sub) } catch { continue }
-    if ($child) {
-      $appPaths += [pscustomobject]@{
+      }`
+      : `$appPaths += [pscustomobject]@{
         key = $key.Name + '\\' + $sub
         name = $sub
         exe = [string]$child.GetValue('')
+      }`
+    return `
+$rootStatus = 'scanned'
+$rootReason = ''
+try {
+  $key = Get-Item -LiteralPath '${psPath}' -ErrorAction Stop
+  if ($key) {
+    foreach ($sub in $key.GetSubKeyNames()) {
+      $child = $null
+      try { $child = $key.OpenSubKey($sub) } catch { $rootStatus = 'incomplete'; $rootReason = $_.Exception.Message; continue }
+      if ($child) {
+        ${rows}
+        $child.Close()
+      } else {
+        $rootStatus = 'incomplete'
+        $rootReason = "无法打开注册表子键：$sub"
       }
-      $child.Close()
     }
+  } else {
+    $rootStatus = 'unsupported'
+    $rootReason = '注册表键不存在'
   }
-}`,
-    )
-    .join('\n')
+} catch {
+  $rootReason = $_.Exception.Message
+  if ($_.FullyQualifiedErrorId -match 'PathNotFound|ItemNotFound') { $rootStatus = 'unsupported' } else { $rootStatus = 'inaccessible' }
+}
+$coverage += [pscustomobject]@{ root = '${rootLiteral}'; status = $rootStatus; reason = $rootReason }`
+  }
+  const uninstallBlocks = uninstallRoots.map((root) => buildRootBlock(root, 'uninstall')).join('\n')
+  const appPathBlocks = appPathRoots.map((root) => buildRootBlock(root, 'appPaths')).join('\n')
   return [
-    "$ErrorActionPreference = 'SilentlyContinue'",
+    "$ErrorActionPreference = 'Stop'",
     '$uninstall = @()',
     '$appPaths = @()',
+    '$coverage = @()',
     uninstallBlocks,
     appPathBlocks,
-    'ConvertTo-Json -InputObject ([pscustomobject]@{ uninstall = @($uninstall); appPaths = @($appPaths) }) -Compress -Depth 4',
+    'ConvertTo-Json -InputObject ([pscustomobject]@{ uninstall = @($uninstall); appPaths = @($appPaths); coverage = @($coverage) }) -Compress -Depth 4',
   ].join('\n')
 }
 
@@ -285,13 +304,19 @@ export function isJunkUninstall(valueNames: string[], valueCount = valueNames.le
 async function probeWithPowerShell(
   uninstallRoots: string[],
   appPathRoots: string[],
-): Promise<{ uninstall: any[]; appPaths: any[] } | undefined> {
+): Promise<{ uninstall: any[]; appPaths: any[]; coverage: Array<{ root: string; status: 'scanned' | 'inaccessible' | 'unsupported' | 'incomplete'; reason?: string }> } | undefined> {
   const result = await powershell(buildProbeScript(uninstallRoots, appPathRoots), { timeout: 60_000 })
   if (!result.ok) return undefined
   const parsed = parseJsonResult(result.stdout)
   if (!parsed || typeof parsed !== 'object') return undefined
   const toArray = (value: unknown): any[] => (Array.isArray(value) ? value : value ? [value] : [])
-  return { uninstall: toArray(parsed.uninstall), appPaths: toArray(parsed.appPaths) }
+  const coverage = toArray(parsed.coverage).flatMap((item) => {
+    const root = typeof item?.root === 'string' ? item.root : ''
+    const status = item?.status
+    if (!root || !['scanned', 'inaccessible', 'unsupported', 'incomplete'].includes(status)) return []
+    return [{ root, status, ...(typeof item?.reason === 'string' && item.reason ? { reason: item.reason } : {}) }]
+  })
+  return { uninstall: toArray(parsed.uninstall), appPaths: toArray(parsed.appPaths), coverage }
 }
 
 /** PowerShell 结果 → 无效卸载项 */
@@ -467,6 +492,7 @@ export async function probeRegistryProblems(env: TaskEnv, options: RegistryProbe
       checkedAppPaths: 0,
       checkedOrphanPaths: 0,
       skippedOrphanFields: 0,
+      rootCoverage: [],
       warnings,
     }
   }
@@ -480,6 +506,7 @@ export async function probeRegistryProblems(env: TaskEnv, options: RegistryProbe
   let appPathCandidates: Array<{ key: string; name: string; exe: string }> = []
   let checkedUninstall = 0
   let checkedAppPaths = 0
+  let rootCoverage: RegistryProbe['rootCoverage'] = []
 
   const viaPowerShell = await probeWithPowerShell(uninstallRoots, appPathRoots).catch((error) => {
     warnings.push(`PowerShell 读取注册表失败：${errorMessage(error)}`)
@@ -492,8 +519,16 @@ export async function probeRegistryProblems(env: TaskEnv, options: RegistryProbe
     appPathCandidates = buildAppPathCandidates(viaPowerShell.appPaths, env)
     checkedUninstall = viaPowerShell.uninstall.length
     checkedAppPaths = viaPowerShell.appPaths.length
+    rootCoverage = viaPowerShell.coverage
+    if (rootCoverage.length !== uninstallRoots.length + appPathRoots.length) {
+      warnings.push('PowerShell 注册表覆盖证明数量与请求根目录数量不一致')
+      for (const root of [...uninstallRoots, ...appPathRoots]) {
+        if (!rootCoverage.some((item) => item.root.toLowerCase() === root.toLowerCase())) rootCoverage.push({ root, status: 'incomplete', reason: '未取得该注册表根的枚举状态' })
+      }
+    }
   } else {
-    warnings.push('PowerShell 不可用，已回退到 reg.exe（中文路径可能乱码）')
+    warnings.push('PowerShell 不可用，已回退到 reg.exe（该回退路径暂不能提供逐根覆盖证据）')
+    rootCoverage = [...uninstallRoots, ...appPathRoots].map((root) => ({ root, status: 'incomplete', reason: 'reg.exe 回退尚未提供可验证的逐根枚举证据' }))
     if (uninstallRoots.length) {
       const result = await collectUninstallViaReg(uninstallRoots)
       junkUninstall = result.junk
@@ -545,6 +580,7 @@ export async function probeRegistryProblems(env: TaskEnv, options: RegistryProbe
     checkedAppPaths,
     checkedOrphanPaths,
     skippedOrphanFields,
+    rootCoverage,
     warnings,
   }
 }
@@ -565,7 +601,7 @@ function resolveBackupDir(env: TaskEnv, configured: string): string {
 
 export default defineCleanerPlugin<RegistryConfig>({
   name: 'registry',
-  version: '1.0.0',
+  version: '1.1.0',
   description: '清理无效/孤儿卸载项与失效的 App Paths（删除前自动导出 .reg 备份）',
   tasks: ['registry'],
   inject: ['cleaner', 'system'],
@@ -609,7 +645,28 @@ export default defineCleanerPlugin<RegistryConfig>({
             checkUninstall: checkUninstall(),
             checkAppPaths: checkAppPaths(),
           })
-          for (const warning of probe.warnings) scan.logger.warn(warning)
+          const allUninstallRoots = [...UNINSTALL_ROOTS]
+          const allAppPathRoots = [...APP_PATH_ROOTS]
+          if (!checkUninstall()) for (const root of allUninstallRoots) scan.reportRoot(root, 'excluded', '配置已关闭卸载项检查')
+          if (!checkAppPaths()) for (const root of allAppPathRoots) scan.reportRoot(root, 'excluded', '配置已关闭 App Paths 检查')
+          for (const root of probe.rootCoverage) {
+            scan.reportRoot(root.root, root.status, root.reason)
+            if (root.status === 'inaccessible' || root.status === 'incomplete') scan.markIncomplete(`注册表根枚举不完整：${root.reason ?? root.root}`, root.root)
+          }
+          if (!elevated) {
+            const privilegeLimitedRoots = [
+              ...(checkUninstall() ? allUninstallRoots : []),
+              ...(checkAppPaths() ? allAppPathRoots : []),
+            ].filter((item) => /^HKLM\\/i.test(item))
+            for (const root of privilegeLimitedRoots) {
+              scan.reportRoot(root, 'inaccessible', '当前非管理员，仅检查 HKCU；HKLM 范围未覆盖')
+              scan.markIncomplete('当前非管理员，HKLM 注册表范围未扫描', root)
+            }
+          }
+          for (const warning of probe.warnings) {
+            scan.logger.warn(warning)
+            scan.markIncomplete(`注册表探测警告：${warning}`)
+          }
           scan.logger.info(
             `注册表检查完成：${probe.checkedUninstall} 个卸载项（无效 ${probe.junkUninstall.length} 个、孤儿 ${probe.orphanUninstall.length} 个，` +
               `孤儿候选实际验证路径 ${probe.checkedOrphanPaths} 条 / 跳过 ${probe.skippedOrphanFields} 条）、` +
@@ -678,11 +735,32 @@ export default defineCleanerPlugin<RegistryConfig>({
           const backupDir = resolveBackupDir(cleanCtx.env, config?.backupDir)
           const stamp = Date.now()
           let index = 0
+          // 清理前重新扫描一次，避免用户确认后注册表状态变化，仍按过期结果删除。
+          // 仅把当前仍符合原分类的候选键放行；扫描失败/无法确认时 fail closed。
+          const fresh = await probeRegistryProblems(cleanCtx.env, {
+            includeHklm: cleanCtx.env.elevated,
+            checkUninstall: true,
+            checkAppPaths: true,
+          })
+          const freshCandidates = new Map<string, string>()
+          for (const candidate of fresh.junkUninstall) freshCandidates.set(normalizeKeyPath(candidate.key).toLowerCase(), 'uninstall')
+          for (const candidate of fresh.orphanUninstall) freshCandidates.set(normalizeKeyPath(candidate.key).toLowerCase(), 'uninstall-orphan')
+          for (const candidate of fresh.brokenAppPaths) freshCandidates.set(normalizeKeyPath(candidate.key).toLowerCase(), 'app-path')
 
           for (const item of items) {
             if (cleanCtx.signal.aborted) break
             if (item.kind !== 'registry') {
               results.push({ itemId: item.id, path: item.path, ok: false, bytes: 0, error: '仅支持注册表项清理' })
+              continue
+            }
+            if (!isSupportedRegistryCleanupKey(item.path)) {
+              results.push({ itemId: item.id, path: item.path, ok: false, bytes: 0, error: '目标不在允许清理的注册表根目录直接子项范围内，已拒绝' })
+              continue
+            }
+            const expectedKind = typeof item.meta?.kind === 'string' ? item.meta.kind : ''
+            const currentKind = freshCandidates.get(normalizeKeyPath(item.path).toLowerCase())
+            if (!currentKind || currentKind !== expectedKind) {
+              results.push({ itemId: item.id, path: item.path, ok: false, bytes: 0, error: '注册表项已变化或不再符合原扫描分类，已跳过；请重新扫描确认' })
               continue
             }
             if (cleanCtx.dryRun) {

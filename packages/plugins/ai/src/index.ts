@@ -12,12 +12,12 @@
  */
 import { defineCleanerPlugin } from '@cordclean/shared'
 import { Config, normalizeConfig, type AiConfig } from './config.ts'
-import { AiService } from './service.ts'
+import { AiService, toAiEvaluatorResult } from './service.ts'
 
 export { Config, normalizeConfig, resolveModelAlias, LEGACY_MODEL_ALIASES, applyEffort, resolveChatUrl, resolveModelsUrl, DEFAULT_PATHS, DEFAULT_BASE_URLS, API_SHAPES, EFFORT_LEVELS } from './config.ts'
 export { buildRequest, parseResponse, parseSseDelta, sseFinishReason, isTruncatedFinish, authHeaders, mergeHeaders } from './adapters.ts'
 export { FALLBACK_MODELS, fetchModelList } from './models.ts'
-export { AiService, createAiService, estimateTokens, fitContextSectionsToBudget, extractJsonObject, normalizeRuleEvalResults, countUsableRuleEvalRows, hasUsableRuleEvalRows, normalizeRuleSuggestions, extractPluginCode, extractToolArgsFromText, normalizeSuggestions, sanitizeSuggestionTasks, normalizePluginFiles, normalizePluginManifest, normalizeDependencies, preparePluginDraft, toPackagePath, PLUGIN_TOOL, PLUGIN_SYSTEM_PROMPT, PLUGIN_USER_PREFIX, PLUGIN_KINDS, pickPluginKind, checkPluginSyntax } from './service.ts'
+export { AiService, createAiService, estimateTokens, fitContextSectionsToBudget, extractJsonObject, normalizeRuleEvalResults, normalizeRuleSuggestions, extractPluginCode, extractToolArgsFromText, normalizeSuggestions, sanitizeAiDisplayText, sanitizeSuggestionTasks, toAiEvaluatorResult, normalizePluginFiles, normalizePluginManifest, normalizeDependencies, preparePluginDraft, toPackagePath, PLUGIN_TOOL, PLUGIN_SYSTEM_PROMPT, PLUGIN_USER_PREFIX, PLUGIN_KINDS, pickPluginKind, checkPluginSyntax } from './service.ts'
 export { AiError, requestJson, requestSse, isRetryableAiCode, retryAfterMs, retryDelayMs, extractErrorMessage } from './http.ts'
 export type { AiConfig } from './config.ts'
 export type { RuleEvalInput, RuleEvalResult } from './service.ts'
@@ -89,16 +89,9 @@ export default defineCleanerPlugin<Partial<AiConfig>>({
           )
           return inputs.map((input) => {
             const hit = results.get(input.rule.id)
-            if (!hit) {
-              // 模型漏掉的规则：保守回落到启发式结果，不让整批失败
-              return {
-                suggest: input.rule.risk === 'safe' && !input.protected,
-                risk: input.rule.risk,
-                reason: 'AI 未给出该规则的结论，已回落到默认判断',
-                strategy: 'ai',
-              }
-            }
-            return { ...hit, strategy: 'ai' }
+            // AI 返回缺项时 fail-closed：不将「没有结论」转换成默认勾选。
+            // 整体请求异常仍由宿主 EvaluatorService 按既有策略回退启发式。
+            return { ...toAiEvaluatorResult({ risk: input.rule.risk, protected: input.protected }, hit), strategy: 'ai' }
           })
         },
       }),

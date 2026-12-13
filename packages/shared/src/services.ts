@@ -491,6 +491,7 @@ declare module 'cordis' {
     'cleaner/scan-progress'(event: ScanProgressEvent): void
     'cleaner/scan-done'(report: ScanReport): void
     'cleaner/clean-progress'(event: CleanProgressEvent): void
+    'cleaner/session-journal'(event: { phase: 'start' | 'item-start' | 'item-done' | 'finish'; sessionId: string; startedAt?: number; taskIds?: string[]; items?: Array<{ itemId: string; taskId: string; snapshot?: { path: string; kind: 'file' | 'directory' | 'symlink' | 'other'; size: number; mtimeMs: number; ctimeMs: number; dev: number; ino: number; mode: number } }>; itemId?: string; taskId?: string; status?: 'success' | 'failed' | 'skipped' | 'vanished'; message?: string; outcome?: 'completed' | 'interrupted' }): void
     'cleaner/clean-done'(report: CleanReport): void
     'plugins/changed'(): void
     'history/changed'(): void
@@ -566,39 +567,10 @@ export interface RecycleLike {
   }>
 }
 
-/** 进程探测结果（executable / command line）；null 表示探测不可用 */
-export interface RunningProcessInfo {
-  exe: string
-  cmd: string
-}
-
-/** 文件句柄占用状态；unknown 表示查询失败，调用方必须保守跳过。 */
-export interface FileOccupancyProcess {
-  pid: number
-  appName: string
-  serviceName?: string
-  restartable: boolean
-}
-
-export interface FileOccupancyResult {
-  path: string
-  state: 'busy' | 'clear' | 'unknown'
-  processes: FileOccupancyProcess[]
-  error?: string
-}
-
 /** 补偿链能力（`ctx.compensate`） */
 export interface CompensateLike {
   issue(request: { items: CleanItem[]; mode: CleanMode; signal?: AbortSignal }): Promise<any>
-  /** 取一次进程快照，供执行器在一轮清理中复用；探测不可用返回 null */
-  snapshotProcesses(): Promise<RunningProcessInfo[] | null>
-  /** 取一次文件句柄快照；非 Windows 返回 null，查询失败时条目为 unknown */
-  snapshotFileOccupancy(paths: readonly string[]): Promise<Map<string, FileOccupancyResult> | null>
-  recheck(
-    item: any,
-    processes?: RunningProcessInfo[] | null,
-    fileOccupancy?: ReadonlyMap<string, FileOccupancyResult> | null,
-  ): Promise<{ itemId: string; path: string; reason: string; message: string } | undefined>
+  recheck(item: any, restartManagerChecks?: Map<string, any>): Promise<{ itemId: string; path: string; reason: string; message: string } | undefined>
   /**
    * 消费一次性令牌：执行器在真正删除前同步调用。
    * 过期（`TICKET_TTL_MS`）或重复消费（重放）必须拒绝。

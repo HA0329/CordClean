@@ -13,6 +13,7 @@ import {
   buildStartupFolderDraft,
   changeScheduledTaskState,
   disableScheduledTaskItem,
+  isProtectedScheduledTask,
   normalizeTaskPath,
   restoreScheduledTask,
   scheduledTaskFullName,
@@ -88,17 +89,17 @@ function taskItem(overrides: Partial<CleanItem> = {}): CleanItem {
   return {
     id: 'startup:task-1',
     taskId: 'startup',
-    title: 'BitLocker Encrypt All Drives',
-    path: 'task:\\Microsoft\\Windows\\BitLocker\\BitLocker Encrypt All Drives',
+    title: 'Vendor Update',
+    path: 'task:\\Vendor\\Product\\Vendor Update',
     kind: 'entry',
     size: 0,
     risk: 'risky',
     category: 'startup',
     defaultSelected: false,
     meta: {
-      taskName: 'BitLocker Encrypt All Drives',
-      taskPath: '\\Microsoft\\Windows\\BitLocker\\',
-      taskFullName: '\\Microsoft\\Windows\\BitLocker\\BitLocker Encrypt All Drives',
+      taskName: 'Vendor Update',
+      taskPath: '\\Vendor\\Product\\',
+      taskFullName: '\\Vendor\\Product\\Vendor Update',
       kind: 'scheduled-task',
       action: 'disable',
       restorable: true,
@@ -119,6 +120,13 @@ const STANDARD_SUCCESS: Partial<CommandResult> = {
 /* ------------------------------------------------------------------ */
 
 describe('计划任务禁用 / 恢复（注入 command runner）', () => {
+  it('保护 Windows 系统维护任务，但不误伤第三方任务', () => {
+    expect(isProtectedScheduledTask({ taskName: 'Schedule Scan', taskPath: '\\Microsoft\\Windows\\Windows Defender\\' })).toBe(true)
+    expect(isProtectedScheduledTask({ taskName: 'Update', taskPath: 'microsoft/windows/updateorchestrator' })).toBe(true)
+    expect(isProtectedScheduledTask({ taskName: 'Vendor Update', taskPath: '\\Vendor\\Product\\' })).toBe(false)
+    expect(isProtectedScheduledTask({ taskName: 'Windows Helper', taskPath: '\\Vendor\\Windows Helper\\' })).toBe(false)
+  })
+
   it('成功禁用：调用 schtasks /Change /TN <完整任务名> /DISABLE', async () => {
     const { runner, calls } = createRunner(() => STANDARD_SUCCESS)
     const change = await changeScheduledTaskState(
@@ -220,6 +228,26 @@ describe('计划任务禁用 / 恢复（注入 command runner）', () => {
 
     expect(change.ok).toBe(true)
     expect(calls[0].args).toEqual(['/Change', '/TN', '\\Microsoft\\Windows\\Windows Update\\Scheduled Start', '/ENABLE'])
+  })
+
+  it('执行阶段二次保护 Windows 系统维护任务，旧扫描结果也不能绕过', async () => {
+    const { runner, calls } = createRunner(() => STANDARD_SUCCESS)
+    const protectedItem = taskItem({
+      title: 'Windows Defender Scheduled Scan',
+      path: 'task:\\Microsoft\\Windows\\Windows Defender\\Windows Defender Scheduled Scan',
+      meta: {
+        taskName: 'Windows Defender Scheduled Scan',
+        taskPath: '\\Microsoft\\Windows\\Windows Defender\\',
+        kind: 'scheduled-task',
+        action: 'disable',
+        restorable: true,
+        requiresAdmin: true,
+      },
+    })
+    const result = await disableScheduledTaskItem(protectedItem, fakeCleanContext(false, true), runner)
+    expect(result.ok).toBe(false)
+    expect(result.error).toContain('Windows 系统维护计划任务受保护')
+    expect(calls).toHaveLength(0)
   })
 
   it('dryRun：只返回 ok，绝不调用执行器（无副作用）', async () => {

@@ -11,6 +11,8 @@ coverage/
 .env.local
 
 .run/
+# SDK 生成时间戳属于非确定元数据；内容产物（d.ts/schema/knowledge/baseline）仍入库
+/sdk/generated/meta.json
 
 # 本地 IDE 配置（不入库）
 .idea/

@@ -5,11 +5,27 @@
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createApp, type App } from '@cordclean/core'
 import { cleanRecycleItems } from '@cordclean/plugin-recycle'
 import startupPlugin from '@cordclean/plugin-startup'
 import { createSandbox, manifestOf } from './helpers.ts'
+
+// 只让测试中显式标记的假回收站路径“存在”，其余路径仍委托真实实现，
+// 从而在不创建真实 $Recycle.Bin 文件的前提下覆盖「$R 消失、$I 仍在」分支。
+const fakeStatPaths = vi.hoisted(() => new Set<string>())
+vi.mock('@cordclean/utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@cordclean/utils')>()
+  return {
+    ...actual,
+    safeLstat: async (target: string) => {
+      if (fakeStatPaths.has(target.toLowerCase())) {
+        return { size: 123, isDirectory: () => false, isFile: () => true, isSymbolicLink: () => false } as any
+      }
+      return actual.safeLstat(target)
+    },
+  }
+})
 
 const sandbox = createSandbox()
 const apps: App[] = []
@@ -128,8 +144,9 @@ describe('recycle / startup 走执行器', () => {
         return { ok: true, bytes: 123 }
       },
     }
+    // $R 在临时环境里不存在、$I 仍在：走「数据文件已不存在，顺手清 $I」分支，仍经内部通道
+    fakeStatPaths.add('C:\\$Recycle.Bin\\S-1-5-21-1000-1001-1002-1003\\$IABCDEF.lnk'.toLowerCase())
     const results = await cleanRecycleItems([item], cleanCtx)
-    // $R 在临时环境里不存在：走「数据文件已不存在，顺手清 $I」分支，仍经内部通道
     expect(results[0]).toMatchObject({ ok: true, bytes: 0 })
     expect(calls.map((call) => call.reason)).toEqual(['recycle-bin'])
     expect(calls[0].path).toContain('$I')

@@ -34,6 +34,8 @@ export interface WalkOptions {
   shouldEnter?(dir: string, depth: number): boolean
   /** 非致命错误回调 */
   onError?(path: string, error: unknown): void
+  /** 显式报告遍历器主动跳过的范围，供调用方形成覆盖率证据。 */
+  onSkip?(path: string, reason: 'link' | 'max-depth' | 'max-entries'): void
   /** 每个目录内 stat 并发度，默认 24 */
   concurrency?: number
 }
@@ -69,10 +71,10 @@ export async function* walk(root: string, options: WalkOptions = {}): AsyncGener
     const files: Dirent[] = []
     const subdirs: string[] = []
     for (const entry of entries) {
-      if (isLink(entry) && !options.followLinks) continue
+      if (isLink(entry) && !options.followLinks) { options.onSkip?.(dir + '\\' + entry.name, 'link'); continue }
       const full = dir + '\\' + entry.name
       if (entry.isDirectory()) {
-        if (depth + 1 > maxDepth) continue
+        if (depth + 1 > maxDepth) { options.onSkip?.(full, 'max-depth'); continue }
         if (options.shouldEnter && !options.shouldEnter(full, depth + 1)) continue
         subdirs.push(full)
       } else if (entry.isFile()) {
@@ -81,15 +83,18 @@ export async function* walk(root: string, options: WalkOptions = {}): AsyncGener
     }
 
     const stats = await mapLimit(files, concurrency, async (entry) => {
+      const target = dir + '\\' + entry.name
       try {
-        return await fs.lstat(toLongPath(dir + '\\' + entry.name))
-      } catch {
+        return await fs.lstat(toLongPath(target))
+      } catch (error) {
+        // 文件在 readdir 后、lstat 前被删除或变得不可访问时不能悄悄变成 size=0。
+        options.onError?.(target, error)
         return null
       }
     })
 
     for (let i = 0; i < files.length; i++) {
-      if (produced++ >= maxEntries) return
+      if (produced++ >= maxEntries) { options.onSkip?.(dir + '\\' + files[i].name, 'max-entries'); return }
       const stat = stats[i]
       yield {
         path: dir + '\\' + files[i].name,
@@ -102,7 +107,7 @@ export async function* walk(root: string, options: WalkOptions = {}): AsyncGener
     }
 
     for (let i = 0; i < subdirs.length; i++) {
-      if (produced++ >= maxEntries) return
+      if (produced++ >= maxEntries) { options.onSkip?.(subdirs[i], 'max-entries'); return }
       yield {
         path: subdirs[i],
         name: subdirs[i].slice(subdirs[i].lastIndexOf('\\') + 1),
@@ -132,14 +137,17 @@ export interface FolderSize {
 /** 统计一个目录的占用大小（不跟随链接） */
 export async function folderSize(root: string, options: WalkOptions = {}): Promise<FolderSize> {
   const result: FolderSize = { bytes: 0, files: 0, dirs: 0, errors: 0, truncated: false }
-  const maxEntries = options.maxEntries
-  let seen = 0
   try {
     for await (const entry of walk(root, {
       ...options,
       onError: (path, error) => {
         result.errors++
         options.onError?.(path, error)
+      },
+      onSkip: (path, reason) => {
+        // 链接是明确排除，不代表遍历失败；深度/数量上限则意味着统计范围不完整。
+        if (reason !== 'link') result.truncated = true
+        options.onSkip?.(path, reason)
       },
     })) {
       if (entry.isDirectory) {
@@ -148,10 +156,6 @@ export async function folderSize(root: string, options: WalkOptions = {}): Promi
       }
       result.files++
       result.bytes += entry.size
-      if (maxEntries && ++seen >= maxEntries) {
-        result.truncated = true
-        break
-      }
     }
   } catch (error) {
     result.errors++

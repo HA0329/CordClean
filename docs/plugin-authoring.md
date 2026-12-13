@@ -1,6 +1,6 @@
 # CordClean 插件开发规范
 
-> 本文档定义「清理插件」的标准写法。新增一个清理能力 = 新增一个插件包，**不需要修改内核任何代码**。
+> 本文档定义「清理插件」的标准写法。新增一个清理能力 = 新增一个插件包；清理业务实现保持独立，但当前版本仍需在 `packages/core/src/manifest.ts` 登记懒加载入口与元数据。该清单装配耦合是后续动态发现改造的目标，不应误称为完全零内核改动。
 >
 > 外部插件（用户/AI 生成、以目录形式安装）的包结构与 `plugin.json` 清单见 [插件包规范 v2](./plugin-package-v2.md)。本文档描述的是仓库内置的 workspace 清理插件。
 
@@ -24,7 +24,7 @@ packages/plugins/<id>/
   "dependencies": {
     "@cordclean/shared": "workspace:*",
     "@cordclean/utils": "workspace:*",
-    "schemastery": "^3.17.2"
+    "schemastery": "^3.18.0"
   }
 }
 ```

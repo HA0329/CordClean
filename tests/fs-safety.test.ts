@@ -19,7 +19,7 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { deletePath, exists, inspectPath, measurePath, walk } from '@cordclean/utils'
+import { deletePath, exists, folderSize, inspectPath, measurePath, walk } from '@cordclean/utils'
 import { createSandbox } from './helpers.ts'
 
 const sandbox = createSandbox()
@@ -75,6 +75,46 @@ describe('链接与联接点（防止越界删除）', () => {
     expect(existsSync(outside)).toBe(true)
     expect(existsSync(precious)).toBe(true)
     expect(readFileSync(precious, 'utf8')).toBe('USER DATA')
+  })
+
+  it('遍历器通过 onSkip 显式报告深度限制与条目上限', async () => {
+    const root = sandbox.dir('walk-coverage')
+    mkdirSync(path.join(root, 'nested'), { recursive: true })
+    writeFileSync(path.join(root, 'first.txt'), '1')
+    writeFileSync(path.join(root, 'second.txt'), '2')
+    writeFileSync(path.join(root, 'nested', 'deep.txt'), '3')
+
+    const depthSkips: string[] = []
+    for await (const _entry of walk(root, { maxDepth: 0, onSkip: (target, reason) => {
+      if (reason === 'max-depth') depthSkips.push(target)
+    } })) { /* consume */ }
+    expect(depthSkips.some((target) => target.endsWith('nested'))).toBe(true)
+
+    const limitSkips: string[] = []
+    for await (const _entry of walk(root, { maxEntries: 1, onSkip: (target, reason) => {
+      if (reason === 'max-entries') limitSkips.push(target)
+    } })) { /* consume */ }
+    expect(limitSkips.length).toBeGreaterThan(0)
+  })
+
+
+  it('folderSize 将深度/条目上限反映为 truncated', async () => {
+    const root = sandbox.dir('folder-size-limits')
+    mkdirSync(path.join(root, 'nested'), { recursive: true })
+    writeFileSync(path.join(root, 'root.txt'), 'root')
+    writeFileSync(path.join(root, 'nested', 'child.txt'), 'child')
+
+    const depthLimited = await folderSize(root, { maxDepth: 0 })
+    expect(depthLimited.truncated).toBe(true)
+
+    const entryLimited = await folderSize(root, { maxEntries: 1 })
+    expect(entryLimited.truncated).toBe(true)
+
+    const exactRoot = sandbox.dir('folder-size-exact-limit')
+    writeFileSync(path.join(exactRoot, 'only.txt'), 'one')
+    const exactLimit = await folderSize(exactRoot, { maxEntries: 1 })
+    expect(exactLimit.files).toBe(1)
+    expect(exactLimit.truncated).toBe(false)
   })
 
   it('遍历器不进入 junction，避免重复计数', async () => {

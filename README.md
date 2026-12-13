@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.6.17`；12 个内置插件（8 个默认启用）、默认 38 个清理任务、76 个 RPC 方法；116 个测试文件 / 998 个用例。
+当前版本 `0.7.0`；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -52,7 +52,7 @@ pnpm start:desktop    # Electron 桌面应用
 - **界面**：Vue 3 + Vite + Element Plus
 - **传输层**：JSON-RPC 2.0（WebSocket / Electron IPC 双实现，`ApiMap` 共 73 个方法）
 - **桌面外壳**：Electron 38（`sandbox: true` + `contextIsolation: true`）
-- **测试**：Vitest（998 个用例 / 116 个文件；口径见 [项目事实表](docs/project-facts.md)）
+- **测试**：Vitest（测试规模以 [项目事实表](docs/project-facts.md) 为准）
 - **构建**：esbuild（主进程）+ Vite（界面）
 
 ## 3. 架构总览
@@ -66,7 +66,7 @@ pnpm start:desktop    # Electron 桌面应用
                             │ JSON-RPC │
 ┌───────────────────────────▼──────────▼───────────────────────────────┐
 │                     传输层 packages/host                             │
-│   api.ts：76 个 RPC 方法（与传输无关）   server.ts：静态资源 + WS      │
+│   api.ts：82 个 RPC 方法（与传输无关）   server.ts：静态资源 + WS      │
 │   Host/Origin/token 校验、CSP 注入、WS 1MB 上限、畸形 URL → 400       │
 └───────────────────────────┬──────────────────────────────────────────┘
                             │ 直接调用
@@ -103,7 +103,7 @@ pnpm start:desktop    # Electron 桌面应用
 │   ├── host/                 # 传输层：RPC 方法 + WebSocket/HTTP 宿主
 │   ├── ui/                   # 界面：Vue 3 单页应用
 │   └── plugins/              # 12 个清理插件（每个是一个独立包）
-├── tests/                    # Vitest 测试（116 个文件 / 998 用例）
+├── tests/                    # Vitest 测试（规模以项目事实表为准）
 ├── bench/                    # 性能基准脚本
 ├── scripts/                  # 构建、冒烟测试、插件自测、Mock LLM、真实模型验证、用户场景矩阵、E2E
 └── docs/                     # 架构、威胁模型、插件规范、验证记录、论文素材
@@ -270,7 +270,10 @@ PC-Cleaner v0.9.11 的即时通讯数据保护（`WeChat Files` / `Tencent Files
 ## 8. 测试与性能
 
 ```bash
-pnpm test          # 998 个用例 / 116 个文件
+pnpm test          # 运行当前仓库收集到的全部用例
+pnpm test:sdk      # 第48轮 SDK 生成器/基线/五态/工坊闸门专项
+pnpm sdk:generate  # 从真实 TypeScript 源码生成 SDK 声明/Schema/知识/基线
+pnpm sdk:check     # CI 漂移检查：只检查，不自动改写生成物
 pnpm bench         # 性能基准 → docs/benchmark.md + docs/benchmark.json
 pnpm smoke         # 内核冒烟
 pnpm exec tsx scripts/audit-plugins.ts   # 内置插件的真实扫描审计（只读）
@@ -297,6 +300,8 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `ai-plugin-workshop` / `ai-workshop-plugin` | 工坊生成链路：清单字段修复、inject/commands 自动补全、多文件包、独立接口配置、真实模型生成-校验-安装-调用 |
 | `plugin-v2-e2e` / `ai-plugin-package` | v2 安装事务生命周期、client 资源、AI 草稿包安装、失败回滚 |
 | `rule-pack-evaluator` / `plugin-rules` | 规则评估与引擎 protected 语义对齐、回收站 `$I` 解析、注册表垃圾键判定 |
+| `sdk-generator` / `sdk-baseline` / `sdk-context` | 第48轮：白名单 TypeChecker 提取、确定性生成、六类基线差异、五态完整性检查 |
+| `ai-workshop-context-check` | 工坊生成前强制上下文检查；RPC、批准计划/定点修复入口不可绕过 |
 
 实测（2026-11-23 重跑，Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1，详见 [性能基准](docs/benchmark.md)）：
 
@@ -356,6 +361,9 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [侧边栏与功能区域](docs/ui-navigation.md) —— 导航基底（分组/搜索/快捷键/深链接/状态徽标）、扩展步骤与分区域升级清单
 - [内置插件独立验证记录](docs/plugin-audits.md) —— 12 个内置插件的真实扫描审计、独立契约测试与复现命令
 - [架构设计](docs/architecture.md) —— 分层结构、Cordis 用法、清理引擎与安全模型，论文第 3、4 章可直接引用
+- [第48轮 SDK 工程上下文实现](docs/sdk-implementation-round48.md) —— TypeChecker SDK 生成、基线差异、五态检查、工坊强制闸门、CI 漂移门禁
+- [第48轮 SDK 上下文验收记录](docs/verification/round48-sdk-context-2026-12-13.md) —— 生成物、专项/全量测试、Electron 上下文检查与限制
+- [第48轮 SDK 自动同步设计](docs/sdk-auto-generation-design-round48.md) —— 设计目标、阶段划分与安全边界
 - [威胁模型与信任边界](docs/threat-model.md) —— 本地服务鉴权、插件信任模型、已知残余风险
 - [插件开发规范](docs/plugin-authoring.md)
 - [v2 插件包规范](docs/plugin-package-v2.md) —— 目录 + `plugin.json`、权限与兼容检查、安装事务、`client/` 自定义协议、AI 工坊产出 v2 包
@@ -366,8 +374,9 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
-- [v0.6.17 发布说明](docs/release-notes-v0.6.17.md) —— Restart Manager 文件句柄占用、目录票据子项授权、AI 预算与工坊 v2 多文件包
-- [v0.6.16 发布说明](docs/release-notes-v0.6.16.md) —— 规则库 395、隔离区 fail-closed、skipIfInUse 三态与 AI 规则评估加固
+- [v0.7.0 发布说明](docs/release-notes-v0.7.0.md) —— 第48轮 SDK 工程上下文系统、扫描覆盖/Windows 集成、实机清理链路修复
+- [v0.6.17 发布说明](docs/release-notes-v0.6.17.md) —— Restart Manager、目录票据子项授权、AI 预算与工坊 v2 多文件包
+- [v0.6.16 发布说明](docs/release-notes-v0.6.16.md) —— 规则库 395 条、删除安全链与 AI 规则评估加固
 - [v0.6.15 发布说明](docs/release-notes-v0.6.15.md) —— AI 两插件真实模型深度测试修复 D1/D2；发布后规则库参考 PC-Cleaner v0.9.19 扩展
 - [v0.6.14 发布说明](docs/release-notes-v0.6.14.md) —— 修复 v0.6.13 CI 红：文档计数、AI 流式超时/截断/取消回退与隐式扫描可取消限时
 - [v0.6.13 发布说明](docs/release-notes-v0.6.13.md) —— 真实用户模拟 + 真实模型全链路验证补做与配置文案修复

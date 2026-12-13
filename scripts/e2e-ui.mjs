@@ -166,7 +166,7 @@ try {
   console.log('侧边栏：', navNames.join(' / '))
 
   const expected = [
-    { page: 'overview', title: '概览' },
+    { page: 'overview', title: '系统体检' },
     { page: 'clean', title: '扫描与清理' },
     { page: 'plugins', title: '插件' },
     { page: 'workshop', title: 'AI 插件工坊', selector: '.workshop-page' },
@@ -192,6 +192,41 @@ try {
     console.log(`✓ ${item.title.padEnd(8)} hash=${await evaluate('location.hash')}  截图=${path.relative(root, file)}`)
     void title
   }
+
+  // 2.1 第48轮：工坊工程上下文检查面板（无需真实 API Key；只读本地生成事实）
+  await evaluate(`document.querySelector('[data-area="workshop"]').click()`)
+  await waitFor('工坊上下文面板', async () => evaluate('!!document.querySelector(".sdk-context-card, .context-check-row")'))
+  const enabledWorkshop = await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('.workshop-page .el-button')].find((el) => el.textContent.trim() === '启用插件')
+    if (!btn) return false
+    btn.click()
+    return true
+  })()`)
+  if (enabledWorkshop) {
+    await waitFor('工坊插件启用', async () => evaluate(`!([...document.querySelectorAll('.workshop-page .el-button')].some((el) => el.textContent.trim() === '启用插件'))`), 20_000)
+    console.log('✓ AI 插件工坊已启用，可执行上下文检查')
+  }
+  const filled = await evaluate(`(() => {
+    const textarea = document.querySelector('.workshop-controls textarea')
+    if (!textarea) return false
+    textarea.value = '写一个清理临时文件的插件'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    return true
+  })()`)
+  if (!filled) throw new Error('未找到工坊需求输入框')
+  const clickedContext = await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('.workshop-controls button')].find((el) => el.textContent.includes('检查工程上下文'))
+    if (!btn) return false
+    btn.click()
+    return true
+  })()`)
+  if (!clickedContext) throw new Error('未找到「检查工程上下文」按钮')
+  await waitFor('工程上下文检查结果', async () => evaluate(`document.querySelector('.sdk-context-card')?.textContent?.includes('工程上下文：complete') ?? false`), 30_000)
+  const contextText = await evaluate(`document.querySelector('.sdk-context-card')?.textContent?.replace(/\\s+/g, ' ').trim().slice(0, 400) ?? ''`)
+  console.log('✓ 工程上下文检查：', contextText)
+  await evaluate(`document.querySelector('.sdk-context-card')?.scrollIntoView({ block: 'center' }); 'ok'`)
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  await capture('workshop-context')
 
   // 3. 真实扫描（只扫描，不清理）
   await evaluate(`document.querySelector('[data-area="clean"]').click()`)

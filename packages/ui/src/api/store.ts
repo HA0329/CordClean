@@ -11,7 +11,9 @@ import type {
   AiPluginDraft,
   AiPluginFile,
   AiWorkshopStatus,
+  AiWorkshopEngineeringPlan,
   AiWorkshopProfile,
+  SdkContextCheckReport,
   AiProbeResult,
   AiRuntimeStatus,
   AppInfo,
@@ -135,7 +137,7 @@ export async function init(): Promise<void> {
         return
       }
       if (event.blocked) {
-        ElNotification({ title: '自动清理已跳过', message: event.reason ?? '规则已变化，请重新授权', type: 'warning', duration: 8000 })
+        ElNotification({ title: event.scanIncomplete ? '扫描不完整，已跳过自动清理' : '自动清理已跳过', message: event.reason ?? '规则或任务配置已变化，请重新授权', type: 'warning', duration: 8000 })
         return
       }
       if (event.autoCleaned) {
@@ -346,6 +348,22 @@ export async function startClean(itemIds: string[], options: { dryRun?: boolean;
   } finally {
     state.cleaning = false
   }
+}
+
+export async function fetchCleanAuditList(): Promise<Array<{ sessionId: string; startedAt: number; elapsedMs: number; cleaned: number; failed: number; skipped: number; vanished: number; freedBytes: number; mode: string; cancelled: boolean; itemCount: number; truncated: boolean }>> {
+  return requireTransport().request('clean/audit-list', undefined)
+}
+
+export async function fetchCleanAudit(sessionId: string): Promise<CleanReport | null> {
+  return requireTransport().request('clean/audit-get', { sessionId })
+}
+
+export async function fetchCleanRecoveryJournal(): Promise<Array<{ sessionId: string; startedAt: number; status: 'interrupted'; taskIds: string[]; pending: number; running: number; completed: number; failed: number; uncertainItemIds: string[] }>> {
+  return requireTransport().request('clean/recovery-list', undefined)
+}
+
+export async function inspectCleanRecovery(sessionId: string): Promise<{ sessionId: string; startedAt: number; items: Array<{ itemId: string; taskId: string; state: string; recovery: string; journalState: string; auditStatus?: string; path?: string }> }> {
+  return requireTransport().request('clean/recovery-inspect', { sessionId })
 }
 
 export async function cancelClean(): Promise<void> {
@@ -573,8 +591,17 @@ export async function importInstalledAiPlugin(pluginId: string): Promise<AiPlugi
 }
 
 /** 通过独立插件生成 v2 插件包草稿 */
-export async function draftAiWorkshopPlugin(requirement: string, profile: AiWorkshopProfile = 'auto'): Promise<AiPluginDraft> {
-  return requireTransport().request('ai/workshop/draft', { requirement, profile })
+export async function checkAiWorkshopContext(requirement: string, profile: AiWorkshopProfile = 'auto'): Promise<SdkContextCheckReport> {
+  return requireTransport().request('ai/workshop/context-check', { requirement, profile })
+}
+
+export async function planAiWorkshopPlugin(requirement: string, profile: AiWorkshopProfile = 'auto'): Promise<AiWorkshopEngineeringPlan> {
+  return requireTransport().request('ai/workshop/plan', { requirement, profile })
+}
+
+/** 用户审阅计划后，将计划交给宿主重新校验并生成插件。 */
+export async function draftAiWorkshopPlugin(requirement: string, profile: AiWorkshopProfile = 'auto', plan?: AiWorkshopEngineeringPlan): Promise<AiPluginDraft> {
+  return requireTransport().request('ai/workshop/draft', { requirement, profile, plan })
 }
 
 /** 基于当前插件草稿继续迭代，返回完整新版本供逐文件 Diff 审阅。 */

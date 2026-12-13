@@ -331,11 +331,14 @@ export interface ShortcutScanSink {
   emit(draft: CleanItemDraft): void
   addError(error: { path: string; message: string; code?: string }): void
   throwIfAborted(): void
+  reportRoot?(path: string, status: 'scanned' | 'inaccessible' | 'excluded' | 'unsupported' | 'incomplete', reason?: string): void
+  markExcluded?(path: string, reason: string): void
+  markIncomplete?(reason: string, path?: string): void
 }
 
 /** 扫描选项 */
 export interface ScanShortcutsOptions {
-  /** 待扫描目录（由 candidateDirs + 存在性过滤得到） */
+  /** 待扫描候选根；包含不存在的可选目录，以便报告 unsupported */
   dirs: readonly string[]
   /** 是否进入「启动」文件夹 */
   includeStartup: boolean
@@ -370,63 +373,121 @@ async function scanDirectory(
   targetExists: (target: string) => Promise<boolean>,
   stats: ShortcutScanStats,
 ): Promise<void> {
-  for await (const entry of walk(dir, {
-    maxDepth: MAX_SCAN_DEPTH,
-    maxEntries: options.maxEntries ?? MAX_ENTRIES,
-    signal: options.signal,
-    shouldEnter: (target) => shouldEnter(target, options.includeStartup),
-    onError: (target, error) => sink.addError({ path: target, message: errorMessage(error) }),
-  })) {
-    if (entry.isDirectory) continue
-    // 只处理 .lnk / .url：其它文件（桌面上的文档、图片等）与本任务无关
-    const name = entry.name.toLowerCase()
-    const isLnk = name.endsWith('.lnk')
-    const isUrl = name.endsWith('.url')
-    if (!isLnk && !isUrl) continue
-    const maxBytes = isLnk ? MAX_LNK_BYTES : MAX_URL_BYTES
-    if (entry.size > maxBytes) {
-      stats.tooLarge++
-      continue
+  let incompleteReason: string | undefined
+  let completed = false
+  let rootStat
+  try {
+    rootStat = await fs.lstat(toLongPath(dir))
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    sink.reportRoot?.(dir, code === 'ENOENT' || code === 'ENOTDIR' ? 'unsupported' : 'inaccessible', `快捷方式扫描根不可用：${errorMessage(error)}`)
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+      incompleteReason = `扫描根无法访问：${errorMessage(error)}`
+      sink.markIncomplete?.(incompleteReason, dir)
+      sink.addError({ path: dir, message: incompleteReason, code })
     }
+    return
+  }
+  if (rootStat.isSymbolicLink()) {
+    sink.reportRoot?.(dir, 'excluded', '快捷方式扫描根为符号链接/重解析点，不跟随扫描')
+    sink.markExcluded?.(dir, '快捷方式扫描根为符号链接/重解析点，不跟随扫描')
+    return
+  }
+  if (!rootStat.isDirectory()) {
+    sink.reportRoot?.(dir, 'unsupported', '快捷方式扫描根不是目录')
+    return
+  }
+  sink.reportRoot?.(dir, 'incomplete', '快捷方式目录扫描进行中')
+  try {
+    for await (const entry of walk(dir, {
+      maxDepth: MAX_SCAN_DEPTH,
+      maxEntries: options.maxEntries ?? MAX_ENTRIES,
+      signal: options.signal,
+      shouldEnter: (target) => {
+        const should = shouldEnter(target, options.includeStartup)
+        if (!should) sink.markExcluded?.(target, '启动目录/快捷方式目录过滤规则')
+        return should
+      },
+      onError: (target, error) => {
+        incompleteReason = `快捷方式目录读取失败：${errorMessage(error)}`
+        sink.markIncomplete?.(incompleteReason, target)
+        sink.addError({ path: target, message: errorMessage(error) })
+      },
+      onSkip: (target, reason) => {
+        if (reason === 'link') sink.markExcluded?.(target, '符号链接/联接点不跟随扫描')
+        else {
+          incompleteReason = reason === 'max-depth' ? `快捷方式扫描达到最大深度 ${MAX_SCAN_DEPTH}` : `快捷方式扫描达到条目上限 ${options.maxEntries ?? MAX_ENTRIES}`
+          sink.markIncomplete?.(incompleteReason, target)
+        }
+      },
+    })) {
+      sink.throwIfAborted()
+      if (entry.isDirectory) continue
+      // 只处理 .lnk / .url：其它文件（桌面上的文档、图片等）与本任务无关
+      const name = entry.name.toLowerCase()
+      const isLnk = name.endsWith('.lnk')
+      const isUrl = name.endsWith('.url')
+      if (!isLnk && !isUrl) continue
+      const maxBytes = isLnk ? MAX_LNK_BYTES : MAX_URL_BYTES
+      if (entry.size > maxBytes) {
+        stats.tooLarge++
+        incompleteReason = `快捷方式文件超过解析大小上限：${entry.path}`
+        sink.markIncomplete?.(incompleteReason, dir)
+        continue
+      }
 
-    let buffer: Buffer
-    try {
-      buffer = await fs.readFile(toLongPath(entry.path))
-    } catch (error) {
-      sink.addError({ path: entry.path, message: `读取快捷方式失败：${errorMessage(error)}` })
-      continue
-    }
-    if (buffer.length > maxBytes) {
-      stats.tooLarge++
-      continue
-    }
+      let buffer: Buffer
+      try {
+        buffer = await fs.readFile(toLongPath(entry.path))
+      } catch (error) {
+        incompleteReason = `快捷方式读取失败：${errorMessage(error)}`
+        sink.markIncomplete?.(incompleteReason, entry.path)
+        sink.addError({ path: entry.path, message: `读取快捷方式失败：${errorMessage(error)}` })
+        continue
+      }
+      if (buffer.length > maxBytes) {
+        stats.tooLarge++
+        incompleteReason = `快捷方式文件超过解析大小上限：${entry.path}`
+        sink.markIncomplete?.(incompleteReason, dir)
+        continue
+      }
 
-    const result = isLnk
-      ? await classifyShortcut({ buffer, lnkPath: entry.path, env: options.env, exists: targetExists })
-      : await classifyInternetShortcut({
-          content: buffer,
-          urlPath: entry.path,
-          env: options.env,
-          exists: targetExists,
-        })
-    if (result.verdict === 'skip') {
-      stats.skipped[result.reason] = (stats.skipped[result.reason] ?? 0) + 1
-      continue
-    }
+      const result = isLnk
+        ? await classifyShortcut({ buffer, lnkPath: entry.path, env: options.env, exists: targetExists })
+        : await classifyInternetShortcut({
+            content: buffer,
+            urlPath: entry.path,
+            env: options.env,
+            exists: targetExists,
+          })
+      if (result.verdict === 'skip') {
+        stats.skipped[result.reason] = (stats.skipped[result.reason] ?? 0) + 1
+        if (result.reason === 'unknown' || result.reason === 'unresolved-env') {
+          incompleteReason = `快捷方式目标无法可靠解析（${result.reason}）：${entry.path}`
+          sink.markIncomplete?.(incompleteReason, dir)
+        } else if (result.reason !== 'target-exists') {
+          sink.markExcluded?.(entry.path, `目标类型不纳入失效判定：${result.reason}`)
+        }
+        continue
+      }
 
-    sink.throwIfAborted()
-    stats.broken++
-    // 只上报快捷方式文件本身（kind: 'file'，.lnk 与 .url 一致）；meta.target 仅用于
-    // 界面展示/审计，真正的删除目标永远是 item.path，绝不会是目标路径
-    sink.emit({
-      path: entry.path,
-      kind: 'file',
-      size: entry.size,
-      risk: 'risky',
-      defaultSelected: false,
-      note: `目标不存在：${result.target}`,
-      meta: { target: result.target, action: 'delete' },
-    })
+      sink.throwIfAborted()
+      stats.broken++
+      // 只上报快捷方式文件本身（kind: 'file'，.lnk 与 .url 一致）；meta.target 仅用于
+      // 界面展示/审计，真正的删除目标永远是 item.path，绝不会是目标路径
+      sink.emit({
+        path: entry.path,
+        kind: 'file',
+        size: entry.size,
+        risk: 'risky',
+        defaultSelected: false,
+        note: `目标不存在：${result.target}`,
+        meta: { target: result.target, action: 'delete' },
+      })
+    }
+    completed = true
+  } finally {
+    sink.reportRoot?.(dir, completed && !incompleteReason ? 'scanned' : 'incomplete', incompleteReason)
   }
 }
 
@@ -463,13 +524,13 @@ export default defineCleanerPlugin<ShortcutsConfig>({
       includeDesktop: config?.includeDesktop ?? true,
     }
 
-    // 只保留真实存在的目录：不存在时既不登记清理辖区，也不出现在 targets 里
-    const dirs: string[] = []
-    for (const dir of candidateDirs(env, settings)) {
+    // 保留全部候选根：即使当前系统没有某个可选目录，也要在覆盖报告中显示 unsupported，
+    // 不能因为 setup 阶段过滤目录而让用户误以为该范围已检查。
+    const dirs = candidateDirs(env, settings)
+    for (const dir of dirs) {
       if (!(await exists(dir))) continue
-      // 声明清理辖区：只有这些目录下的文件才允许被本插件删除
+      // 声明清理辖区：只有真实存在的目录下的文件才允许被本插件删除
       ctx.effect(() => ctx.pathPolicy.addRoot(dir, 'shortcuts'))
-      dirs.push(dir)
     }
 
     ctx.effect(() =>

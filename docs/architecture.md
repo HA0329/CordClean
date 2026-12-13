@@ -3,9 +3,8 @@
 > 本文档对应论文第 3 章（系统设计）与第 4 章（系统实现），包含分层结构、Cordis 的具体用法、
 > 关键流程、安全模型与工程折中。所有结论均可在源码中找到对应实现。
 >
-> 事实基准：12 个内置插件（8 个默认启用）、默认 38 个清理任务、76 个 RPC 方法、
-> 116 个测试文件 / 998 个用例、规则库 37 类/395 条（catalog 28 类/265 条 + extra 9 类/130 条）。数字由
-> [`pnpm facts`](../scripts/collect-facts.ts) 生成，口径见 [项目事实表](project-facts.md)。
+> 事实基准：插件、任务、RPC、测试与规则数量以重新生成的 [项目事实表](project-facts.md) 为准。
+> `pnpm facts` 可从当前源码与 Vitest 收集结果生成事实表；不要在本文复制维护数字。
 > 安全边界与残余风险另见 [威胁模型与信任边界](threat-model.md)。
 
 ## 1. 设计目标与约束
@@ -35,9 +34,7 @@ ui（界面：只依赖 shared 的类型与 RPC 协议）
 ```
 
 依赖方向严格单向，`plugins` 与 `core` 之间只有「运行时通过 ctx 拿能力」的关系，不存在 import 依赖，
-这保证了 G1：**内核编译产物中不包含任何插件实现细节，插件也不 import 内核**。
-
-> 唯一的例外是 `core/manifest.ts` 用动态 `import()` 引用插件包（懒加载），这属于「装配信息」而非「实现依赖」。
+插件实现不 import 内核，清理业务逻辑独立于引擎；但新增/移除内置插件仍需更新 `core/manifest.ts` 的动态 import 装配清单，并更新 workspace 依赖。这意味着当前实现达成了「业务实现解耦」，尚未达成「插件零内核登记的动态发现」。后者应作为插件平台后续改造目标。
 
 ## 3. Cordis 框架的使用方式
 
@@ -327,7 +324,7 @@ ctx.effect(() => {
 
 | 层次 | 方式 | 覆盖 |
 | --- | --- | --- |
-| 单元 / 集成 | Vitest（116 个测试文件 / **998 个用例**，口径见 [项目事实表](project-facts.md)） | 路径策略与攻击面、文件系统安全、长路径/UNC、引擎、插件管理、外部插件边界、隔离区、设置/历史、Host/Origin 鉴权、RPC、AI、规则纯逻辑 |
+| 单元 / 集成 | Vitest（规模以 [项目事实表](project-facts.md) 为准） | 路径策略与攻击面、文件系统安全、长路径/UNC、引擎、插件管理、外部插件边界、隔离区、设置/历史、Host/Origin 鉴权、RPC、AI、规则纯逻辑 |
 | 设计属性 | `tests/e7-unload.test.ts` / `tests/e8-dependency.test.ts` | E7 卸载无残留；E8 provider/consumer 依赖挂起与自动恢复（见 [E7](experiments/e7-unload-residue.md) / [E8](experiments/e8-dependency-response.md)） |
 | 插件审计 | `scripts/audit-plugins.ts` | 12 个内置插件真实扫描 + 清理项契约不变量（只读） |
 | 插件自测 | `scripts/check-*.ts` | 现有插件的定向验证（只扫描，清理只用 dryRun） |
