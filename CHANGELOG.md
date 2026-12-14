@@ -1,3 +1,18 @@
+## v0.13.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.13.0.md](docs/release-notes-v0.13.0.md)
+
+主题：**插件包本地测试套件 testkit——插件作者的安装前自检工具**。
+
+- 新增 `pnpm plugin:test <插件包目录> [--json] [--no-stage]`（CLI：`scripts/plugin-testkit-cli.ts`；库：`scripts/plugin-testkit.ts`）：
+  - 复用安装端 `inspectPluginPackage`：清单/兼容性/入口静态契约；
+  - 扫描包内全部 `.mjs/.js`（client/ 除外）：`checkPluginSource` 未声明依赖、危险 API、inject 缺失等；
+  - 包内相对导入解析校验（`validatePluginRelativeImports`）；
+  - 暂存演练：`stagePluginPackage` 真实复制到临时目录，校验路径/文件数/总字节/深度/入口体积，不执行插件代码、不安装依赖、不落盘正式 plugins；完成后清理临时目录；
+  - 拒绝符号链接/联接点；输出人类可读或 `--json` 报告，非 0 退出码表示未通过。
+- 新增 `docs/plugin-testkit.md` 使用说明与边界声明；`tests/plugin-testkit.test.ts` 4 个用例覆盖合法包、危险入口、其他脚本危险 API/断链相对导入、非法 nav/缺失入口、关闭暂存。
+- 版本/发布说明/事实表更新到 0.13.0；签名包与插件市场仍不做。
+
 ## v0.12.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.12.0.md](docs/release-notes-v0.12.0.md)
