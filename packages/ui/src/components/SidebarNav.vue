@@ -13,6 +13,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { openDataDir, state } from '../api/store.ts'
+import { buildPluginNavEntries, parsePluginPageRoute } from '../plugin-nav.ts'
 import AreaIcon from './AreaIcon.vue'
 import {
   NAV_STORAGE_KEYS,
@@ -33,7 +34,10 @@ import {
 } from '../navigation.ts'
 
 const props = defineProps<{ page: string }>()
-const emit = defineEmits<{ navigate: [page: PageId] }>()
+const emit = defineEmits<{ navigate: [page: PageId | string] }>()
+
+/** 插件贡献的宿主侧边栏页面（v0.9.0）：只读 state，禁用/卸载自动消失。 */
+const pluginEntries = computed(() => buildPluginNavEntries(state.plugins, state.uiEntries))
 
 function readPreference(key: string): string | null {
   try {
@@ -60,7 +64,7 @@ const status = computed<NavStatus>(() => ({
   aiConfigured: Boolean(state.aiStatus?.configured),
 }))
 
-const currentArea = computed(() => activeAreaId(props.page))
+const currentArea = computed(() => (parsePluginPageRoute(props.page) ? '' : activeAreaId(props.page)))
 const filteredAreas = computed(() => filterAreas(query.value))
 const grouped = computed(() => groupedAreas(filteredAreas.value))
 
@@ -86,7 +90,7 @@ function toggleGroup(groupId: string): void {
 }
 
 function navigate(target: PageId | string): void {
-  emit('navigate', target as PageId)
+  emit('navigate', target)
   // 跳转后清空搜索，避免用户下次打开侧边栏还停留在过滤态
   query.value = ''
   highlighted.value = -1
@@ -213,6 +217,27 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
       </div>
 
       <nav class="nav" aria-label="功能区域" @keydown="onNavKeydown">
+        <template v-if="pluginEntries.length">
+          <div v-if="!collapsed" class="nav-group-label nav-section-label">插件页面</div>
+          <button
+            v-for="entry in pluginEntries"
+            :key="entry.key"
+            class="nav-item plugin-nav-item"
+            :class="{ active: page === entry.route }"
+            :data-plugin-route="entry.route"
+            :aria-current="page === entry.route ? 'page' : undefined"
+            :aria-label="collapsed ? entry.label : undefined"
+            :title="entry.description"
+            type="button"
+            @click="navigate(entry.route)"
+          >
+            <AreaIcon name="puzzle" />
+            <span v-if="!collapsed" class="nav-label">{{ entry.label }}</span>
+            <span v-if="!collapsed" class="nav-badge tone-info plugin-nav-badge">插件</span>
+          </button>
+          <div v-if="!collapsed" class="nav-divider" aria-hidden="true" />
+        </template>
+
         <template v-for="entry in grouped" :key="entry.group.id">
           <button
             v-if="!collapsed && grouped.length > 1"
@@ -270,7 +295,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
           </button>
         </template>
 
-        <div v-if="!collapsed && !filteredAreas.length && !transientEntries.length" class="nav-empty">
+        <div v-if="!collapsed && !filteredAreas.length && !transientEntries.length && !pluginEntries.length" class="nav-empty">
           <p>没有匹配「{{ query }}」的功能区域</p>
           <button type="button" @click="query = ''">清除搜索</button>
         </div>
@@ -458,6 +483,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 }
 .nav-group-label:hover {
   color: var(--cc-text-dim);
+}
+.nav-section-label {
+  display: block;
+  margin-top: 2px;
+  cursor: default;
+  letter-spacing: 0.9px;
+}
+.plugin-nav-item .nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plugin-nav-badge {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  padding: 0 5px;
+  opacity: .85;
 }
 .nav-group-caret {
   font-size: 10px;

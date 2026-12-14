@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.8.1（AI 提示词可编辑与页面导航指引；v0.8.0 可信清理深化），自 2026-10 起持续迭代 | `package.json` 0.8.1；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.9.0（宿主侧边栏插件页面扩展点；v0.8.1 AI 提示词可编辑；v0.8.0 可信清理深化），自 2026-10 起持续迭代 | `package.json` 0.9.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -77,6 +77,15 @@
 - 现状：`manifest.jsonl` 行结构校验；`storedName` 必须是单层文件名且解析后位于会话目录内，非法记录丢弃并告警；`restore()` 校验原路径必须是绝对路径且不在隔离区内。
 - 证据：`tests/quarantine.test.ts` 3 条篡改用例（相对路径穿越、绝对路径、非法恢复目标）。
 - 残余：恢复目标已加路径策略校验（D-75：系统目录/辖区外一律拒绝）；同用户仍可篡改清单把目标指向「当前允许清理范围内」的其他位置；清单 HMAC 签名仍未做（密钥与清单同目录同用户可读，收益有限，留作后续）。
+### ✅ D8. 插件页面进入宿主左侧边栏（2026-12-14 v0.9.0 补强）
+
+- 现状：宿主侧边栏新增独立「插件页面」分组（位于侧边栏顶部），由 `state.plugins` + `state.uiEntries` 动态驱动：
+  - v2 插件包声明 `manifest.client = {"mode":"page","entry":"client/index.html"}`，启用后自动挂载入口（标题取 `manifest.name`）；
+  - 运行时 `contributes.pages[]` 也可贡献多个入口（标题取 `page.title`）；
+  - 插件页面在主内容区以 `sandbox="allow-scripts"` iframe 渲染，支持 `cordclean/plugin-page` bridge；禁用/卸载后入口自动消失。
+- 架构边界：核心导航（概览/扫描与清理/插件/AI 插件工坊/AI 清理顾问/历史与隔离区/设置）不可被插件替换或修改；插件只能追加独立分组的页面入口，不能注入宿主 DOM。AI 插件工坊提示词已同步指引生成带页面的插件。
+- 证据：`tests/plugin-nav.test.ts`（路由/贡献纯函数）、`tests/ui-template-integrity.test.ts`（宿主接线与 sandbox）、Electron E2E 临时 v2 插件包安装→侧边栏出现→主内容区 iframe→禁用后移除；`docs/ai-prompts.md` 与 `docs/release-notes-v0.9.0.md`。
+
 ## 4. 论文里建议怎么写
 
 - 已对齐的部分：直接引用 [project-facts.md](project-facts.md) 与 [benchmark.md](benchmark.md)，不要在各章手抄数字。

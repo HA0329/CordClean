@@ -21,6 +21,17 @@ const dataDir = mkdtempSync(path.join(os.tmpdir(), 'cordclean-e2e-'))
 const shotDir = path.join(root, 'docs', 'screenshots')
 mkdirSync(shotDir, { recursive: true })
 
+// v0.9.0 侧边栏扩展点回归：临时 v2 插件包（独立数据目录中安装，不触碰正式配置）
+const demoPkg = path.join(os.tmpdir(), `cordclean-e2e-sidebar-${process.pid}`)
+mkdirSync(path.join(demoPkg, 'client'), { recursive: true })
+writeFileSync(path.join(demoPkg, 'plugin.json'), JSON.stringify({
+  id: 'e2e-sidebar', name: '侧边栏演示插件', version: '1.0.0', description: '验证插件页面自动进入宿主侧边栏', apiVersion: 2,
+  engines: { cordclean: '>=0.8.0 <1.0.0' }, kind: 'integration', entry: 'index.mjs',
+  client: { mode: 'page', entry: 'client/index.html' }, permissions: { services: [], network: false, subprocess: false },
+}, null, 2), 'utf8')
+writeFileSync(path.join(demoPkg, 'index.mjs'), "export const name = 'e2e-sidebar'\nexport const kind = 'integration'\nexport const inject = []\nexport function apply() {}\n", 'utf8')
+writeFileSync(path.join(demoPkg, 'client', 'index.html'), '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>侧边栏演示</title><style>body{margin:0;font-family:system-ui;display:flex;min-height:100vh}aside{width:180px;padding:20px;background:#eef4ff;color:#225}main{padding:24px}p{color:#567}</style></head><body><aside><b>插件页面内导航</b><p>这是插件自己的左侧边栏</p></aside><main><h1>侧边栏演示插件</h1><p>宿主侧边栏的「插件页面」分组已挂载本页面。</p></main></body></html>', 'utf8')
+
 const electronBin = path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe')
 const mainFile = path.join(root, 'apps', 'desktop', 'dist', 'main.mjs')
 
@@ -103,6 +114,11 @@ function shutdown(code) {
   }
   try {
     rmSync(dataDir, { recursive: true, force: true })
+  } catch {
+    /* ignore */
+  }
+  try {
+    rmSync(demoPkg, { recursive: true, force: true })
   } catch {
     /* ignore */
   }
@@ -208,6 +224,33 @@ try {
   await capture('quit-confirm')
   await evaluate(`([...document.querySelectorAll('.el-message-box__btns button')].find((el) => el.textContent.includes('继续使用')))?.click()`)
   await waitFor('退出确认取消', async () => evaluate(`!document.querySelector('.el-message-box')`), 10_000)
+
+  // 1.2 v0.9.0：安装一个带 client.mode=page 的临时 v2 插件包，验证宿主侧边栏插件入口
+  const installedDemo = await evaluate(`window.cordclean.invoke('plugins/install-package', { path: ${JSON.stringify(demoPkg)} })`, true)
+  console.log('✓ 侧边栏演示插件安装：', installedDemo?.id ?? installedDemo?.result?.id ?? 'ok')
+  const pluginEntry = await waitFor('侧边栏插件页面入口', async () => evaluate(`(() => {
+    const el = [...document.querySelectorAll('.sidebar .plugin-nav-item')].find((node) => node.textContent.includes('侧边栏演示插件'))
+    return el ? { text: el.textContent.trim(), route: el.getAttribute('data-plugin-route'), hash: location.hash } : undefined
+  })()`), 20_000)
+  await evaluate(`([...document.querySelectorAll('.sidebar .plugin-nav-item')].find((node) => node.textContent.includes('侧边栏演示插件')))?.click()`)
+  await waitFor('插件页面主内容区 iframe', async () => evaluate(`!!document.querySelector('.plugin-page-view .plugin-page-frame')`), 20_000)
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  const pluginPage = await evaluate(`(() => {
+    const frame = document.querySelector('.plugin-page-view .plugin-page-frame')
+    return { hash: location.hash, title: document.querySelector('.plugin-page-view h1')?.textContent?.trim() ?? '', src: frame?.getAttribute('src') ?? '', sandbox: frame?.getAttribute('sandbox') ?? '', activeCore: document.querySelectorAll('.sidebar .nav-item.active[data-area]').length }
+  })()`)
+  if (!pluginPage.hash.startsWith('#plugin-page/')) throw new Error(`插件页面 hash 异常：${pluginPage.hash}`)
+  if (!pluginPage.title.includes('侧边栏演示插件')) throw new Error(`插件页面标题异常：${pluginPage.title}`)
+  if (pluginPage.sandbox !== 'allow-scripts') throw new Error(`插件页面 iframe 沙箱异常：${pluginPage.sandbox}`)
+  if (!/\/plugin-assets\/e2e-sidebar\/|cordclean-plugin:/.test(pluginPage.src)) throw new Error(`插件页面地址异常：${pluginPage.src}`)
+  if (pluginPage.activeCore !== 0) throw new Error('插件页面激活时核心导航不应被误高亮')
+  console.log(`✓ 宿主侧边栏插件页面：${pluginPage.title} · hash=${pluginPage.hash} · sandbox=${pluginPage.sandbox}`)
+  await capture('plugin-sidebar')
+  await evaluate(`window.cordclean.invoke('plugins/disable', { id: 'external:e2e-sidebar' })`, true)
+  await waitFor('禁用插件后侧边栏入口移除', async () => evaluate(`![...document.querySelectorAll('.sidebar .plugin-nav-item')].some((node) => node.textContent.includes('侧边栏演示插件'))`), 20_000)
+  const disabledNotice = await evaluate(`document.querySelector('.plugin-page-view .plugin-page-empty')?.textContent?.trim() ?? ''`)
+  if (!disabledNotice.includes('插件已停用')) throw new Error(`禁用插件后的页面提示异常：${disabledNotice}`)
+  console.log('✓ 禁用插件后侧边栏入口自动移除，停留页面展示可恢复提示')
 
   // 2.1 第48轮：工坊工程上下文检查面板（无需真实 API Key；只读本地生成事实）
   await evaluate(`document.querySelector('[data-area="workshop"]').click()`)

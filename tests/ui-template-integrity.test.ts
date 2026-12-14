@@ -131,6 +131,22 @@ describe('UI 模板完整性', () => {
     expect(clean).not.toContain('text-decoration: underline;')
   })
 
+  it('宿主侧边栏由插件页面贡献驱动，页面在沙箱 iframe 主内容区打开', () => {
+    const sidebar = readFileSync(path.join(UI_SRC, 'components', 'SidebarNav.vue'), 'utf8')
+    expect(sidebar).toContain('buildPluginNavEntries(state.plugins, state.uiEntries)')
+    expect(sidebar).toContain('data-plugin-route')
+    expect(sidebar).toContain('pluginEntries.length')
+    const app = readFileSync(path.join(UI_SRC, 'App.vue'), 'utf8')
+    expect(app).toContain('PluginPageView')
+    expect(app).toContain('parsePluginPageRoute(state.page)')
+    const page = readFileSync(path.join(UI_SRC, 'views', 'PluginPageView.vue'), 'utf8')
+    expect(page).toContain('sandbox="allow-scripts"')
+    expect(page).toContain('pluginClientUrl')
+    expect(page).toContain('resolvePluginUi')
+    expect(page).toContain('parsePluginPageRoute')
+    expect(readFileSync(path.join(UI_SRC, 'api', 'store.ts'), 'utf8')).toContain('refreshUiContributions')
+  })
+
   it('所有页面的 h1-h4 标题都不再用 emoji 当图标', () => {
     const problems: string[] = []
     for (const file of vueFiles) {

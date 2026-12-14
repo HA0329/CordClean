@@ -1,3 +1,18 @@
+## v0.9.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.9.0.md](docs/release-notes-v0.9.0.md) · 提示词说明：[docs/ai-prompts.md](docs/ai-prompts.md)
+
+主题：**宿主左侧边栏的一等插件页面扩展点**（修复“插件化只到业务逻辑、外壳仍静态硬编码”的架构缺口）。
+
+- 宿主左侧新增独立「插件页面」分组：v2 插件包声明 `manifest.client = { mode: "page", entry: "client/index.html" }` 后，启用即自动挂载入口（标题取 `manifest.name`）；运行时 `contributes.pages[]` 也可贡献多个入口（标题取 `page.title`）。
+- 新增 `plugin-nav.ts` 路由与贡献模型：`plugin-page/<encoded-pluginId>[/<encoded-pageId>]`，支持 hash 深链接、返回/前进与页面标题；纯函数回归覆盖非法路径/编码。
+- 新增 `PluginPageView.vue`：在主内容区以 `sandbox="allow-scripts"` iframe 渲染插件页面，支持 `cordclean/plugin-page` postMessage bridge；禁用/卸载插件后入口自动移除，停留路由展示可恢复提示。
+- `App.vue` 路由解析支持插件页面；`SidebarNav.vue` 由 `state.plugins + state.uiEntries` 动态构建插件页面分组（置于侧边栏顶部，禁用/卸载同步消失）；核心导航仍不可被插件替换/修改。
+- `store.ts` 初始化与 `refreshPlugins` 同步 `ui/contributions`，插件启停/重载后侧边栏与页面状态保持一致。
+- 两个 AI 插件提示词同步更新：AI 工坊现在明确指导生成带 `client.mode=page` 的插件以获得宿主侧边栏入口，页面内部可自建多 section 左侧导航；AI 顾问契约版本 3 保持不变。
+- E2E 新增临时 v2 插件包安装 → 宿主侧边栏入口出现 → 主内容区 iframe 渲染 → 禁用后入口移除的完整回归；实机截图确认。
+- 文档新增/更新 `docs/release-notes-v0.9.0.md`、`docs/ai-prompts.md`、`docs/plugin-package-v2.md`、proposal alignment 与 README。
+
 ## v0.8.1 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.8.1.md](docs/release-notes-v0.8.1.md) · 提示词说明：[docs/ai-prompts.md](docs/ai-prompts.md)

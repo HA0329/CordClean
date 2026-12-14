@@ -65,6 +65,8 @@ export interface UiState {
   cleaning: boolean
   lastClean?: CleanReport | null
   plugins: UiPluginRuntime[]
+  /** 运行时 UI 贡献（插件页面等）；由 refreshPlugins / init 同步 */
+  uiEntries: UiContributionEntry[]
   /** 插件主动推送事件的递增序号，组件可 watch 它刷新 */
   pluginEventSeq: number
   lastPluginEvent?: PluginUiEvent
@@ -98,6 +100,7 @@ export const state = reactive<UiState>({
   scanning: false,
   cleaning: false,
   plugins: [],
+  uiEntries: [],
   pluginEventSeq: 0,
   history: [],
   totals: { sessions: 0, freedBytes: 0, cleaned: 0 },
@@ -213,7 +216,7 @@ export async function init(): Promise<void> {
       if (state.logs.length > 300) state.logs.pop()
     })
 
-    const [app, system, tasks, plugins, settings, totals, aiStatus, lastScan, lastAi] = await Promise.all([
+    const [app, system, tasks, plugins, settings, totals, aiStatus, lastScan, lastAi, uiContributions] = await Promise.all([
       requireTransport().request('app/info', undefined),
       requireTransport().request('system/info', undefined),
       requireTransport().request('tasks/list', undefined),
@@ -223,11 +226,13 @@ export async function init(): Promise<void> {
       requireTransport().request('ai/status', undefined).catch(() => state.aiStatus),
       requireTransport().request('scan/last', undefined).catch(() => null),
       requireTransport().request('ai/last', undefined).catch(() => null),
+      requireTransport().request('ui/contributions', undefined).catch(() => []),
     ])
     state.app = app
     state.system = system
     state.tasks = tasks
     state.plugins = plugins as UiPluginRuntime[]
+    state.uiEntries = uiContributions as UiContributionEntry[]
     state.settings = settings
     state.totals = totals
     state.aiStatus = aiStatus
@@ -283,6 +288,16 @@ export async function refreshTasks(): Promise<void> {
 
 export async function refreshPlugins(): Promise<void> {
   state.plugins = (await requireTransport().request('plugins/list', undefined)) as UiPluginRuntime[]
+  await refreshUiContributions()
+}
+
+/** 同步插件页面等运行时 UI 贡献（供侧边栏/插件页面宿主使用）。失败时保留上一次可用列表。 */
+export async function refreshUiContributions(): Promise<void> {
+  try {
+    state.uiEntries = (await requireTransport().request('ui/contributions', undefined)) as UiContributionEntry[]
+  } catch {
+    /* 插件热重载瞬间可能短暂失败：保留现有条目，等待下一次 plugins/changed */
+  }
 }
 
 export async function refreshHistory(): Promise<void> {

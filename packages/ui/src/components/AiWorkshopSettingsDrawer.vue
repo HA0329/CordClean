@@ -128,7 +128,7 @@ const showAdvanced = ref(false)
           placeholder="例如：需要页面时在 client/index.html 内做页面级左侧导航；代码风格简洁；优先零依赖"
         />
         <div class="cc-hint">
-          会追加到工坊工程规划与生成提示词的安全基线和插件包契约之后，只影响领域知识、编码偏好与交互布局；不能覆盖安全规则、扩大权限或修改宿主主侧边栏。修改后点击「保存接口设置」生效。
+          会追加到工坊工程规划与生成提示词的安全基线和插件包契约之后，只影响领域知识、编码偏好与交互布局；不能覆盖安全规则、扩大权限或修改宿主核心导航。带独立页面的插件会自动出现在宿主左侧「插件页面」分组。修改后点击「保存接口设置」生效。
         </div>
         <el-button text size="small" :disabled="!config.systemPrompt" @click="config.systemPrompt = ''">清空自定义提示词</el-button>
       </el-form-item>
