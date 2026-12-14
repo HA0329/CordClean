@@ -21,7 +21,7 @@ export const AI_WORKSHOP_PROFILES: readonly AiWorkshopProfileInfo[] = [
 const PROFILE_GUIDANCE: Record<AiWorkshopProfile, string> = {
   auto: '根据用户需求选择唯一最合适的 kind；不要为了展示能力而混合多个插件类型。',
   cleaner: '本次 kind 固定为 cleaner。只通过 ctx.cleaner.define 注册任务；扫描只读并 scan.emit 候选，绝不直接删除、移动或修改文件。风险默认 caution，默认不勾选；targets 与 pathPolicy 必须明确。',
-  widget: '本次 kind 固定为 widget。优先使用 contributes.overviewCards + ctx.ui.resolve；数据结构必须匹配 metric/text/list/progress。只有确实需要复杂交互时才创建 client/index.html。',
+  widget: '本次 kind 固定为 widget。优先使用 contributes.overviewCards + ctx.ui.resolve；数据结构必须匹配 metric/text/list/progress。只有确实需要复杂交互或页面级左侧导航时才创建 client/index.html；宿主主侧边栏不可扩展，侧边栏只能在插件独立页面内自建。',
   active: '本次 kind 固定为 active。后台逻辑必须放入 ctx.effect，并返回 clear 函数（清理函数）用于释放订阅、计时器和资源；提供至少一个可手动触发的 command；避免无界轮询、重复监听和常驻高频任务。',
   desktop: '本次 kind 固定为 desktop。使用 ctx.window 前声明 inject；明确说明仅 Electron 可用，Web 壳必须优雅降级；窗口和托盘资源必须随插件停用而释放。',
   integration: '本次 kind 固定为 integration。优先复用 CordClean 已注入服务和事件；网络/子进程默认不需要，若确实需要必须在 manifest 权限中声明并解释用途；不得收集或外传密钥。',

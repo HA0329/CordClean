@@ -85,6 +85,7 @@ const form = reactive({
   timeoutMs: 90000,
   apiKey: '',
   asEvaluator: false,
+  systemPrompt: '',
   contextProviders: [] as string[],
   extraBody: '',
   extraHeaders: '',
@@ -283,6 +284,7 @@ function syncFromConfig() {
     form.timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : 90000
     form.apiKey = String(config.apiKey ?? '')
     form.asEvaluator = config.asEvaluator === true
+    form.systemPrompt = String(config.systemPrompt ?? '')
     const configuredContext = Array.isArray(config.contextProviders) ? [...config.contextProviders] : []
     const defaultContext = (state.aiStatus.contextAvailable ?? []).filter((item) => item.defaultEnabled).map((item) => item.id)
     let savedContext: string[] = []
@@ -377,6 +379,7 @@ async function saveForm(silent = false): Promise<boolean> {
       timeoutMs: Number(form.timeoutMs),
       apiKey: form.apiKey.trim(),
       asEvaluator: form.asEvaluator,
+      systemPrompt: form.systemPrompt.trim(),
       contextProviders: form.contextProviders,
       extraBody,
       extraHeaders,

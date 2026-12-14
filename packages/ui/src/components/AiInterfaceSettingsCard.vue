@@ -134,6 +134,22 @@ defineEmits<{
       <el-form-item label="API Key" id="ai-api-key">
         <el-input v-model="form.apiKey" type="password" show-password placeholder="留空则读取环境变量 DEEPSEEK_API_KEY" />
       </el-form-item>
+
+      <el-form-item label="自定义补充提示词（可选）" id="ai-system-prompt">
+        <el-input
+          v-model="form.systemPrompt"
+          type="textarea"
+          :rows="4"
+          maxlength="20000"
+          show-word-limit
+          spellcheck="false"
+          placeholder="例如：优先关注开发工具缓存；建议标题用更精炼的中文；先解释判断依据再给建议"
+        />
+        <div class="cc-hint">
+          会追加到内置安全基线和 JSON 输出契约之后，只影响关注重点、领域知识和表达偏好；不能覆盖安全规则、授予删除权限或绕过输出契约。修改后点击「保存并热重载」生效。
+        </div>
+        <el-button text size="small" :disabled="!form.systemPrompt" @click="form.systemPrompt = ''">清空自定义提示词</el-button>
+      </el-form-item>
     </el-form>
 
     <div v-if="showAdvanced" class="advanced">

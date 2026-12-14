@@ -104,6 +104,33 @@ describe('UI 模板完整性', () => {
     }
   })
 
+  it('两个 AI 页面都提供可手动编辑并清空的自定义补充提示词', () => {
+    const advisor = readFileSync(path.join(UI_SRC, 'components', 'AiInterfaceSettingsCard.vue'), 'utf8')
+    expect(advisor).toContain('v-model="form.systemPrompt"')
+    expect(advisor).toContain('自定义补充提示词')
+    expect(advisor).toContain('清空自定义提示词')
+    expect(advisor).toContain('maxlength="20000"')
+    expect(advisor).toContain('不能覆盖安全规则')
+    const view = readFileSync(path.join(UI_SRC, 'views', 'AiView.vue'), 'utf8')
+    expect(view).toContain('systemPrompt: form.systemPrompt.trim()')
+    const workshop = readFileSync(path.join(UI_SRC, 'components', 'AiWorkshopSettingsDrawer.vue'), 'utf8')
+    expect(workshop).toContain('v-model="config.systemPrompt"')
+    expect(workshop).toContain('自定义补充提示词')
+    expect(workshop).toContain('清空自定义提示词')
+    expect(workshop).toContain('maxlength="20000"')
+    expect(workshop).toContain('不能覆盖安全规则')
+  })
+
+  it('扫描结果的明细/详情操作按钮使用统一的软按钮样式', () => {
+    const clean = readFileSync(path.join(UI_SRC, 'views', 'CleanView.vue'), 'utf8')
+    expect(clean).toContain('查看明细')
+    expect(clean).toContain('class="mini-btn detail-btn"')
+    expect(clean).toContain('.mini-btn,\n.link {')
+    expect(clean).toContain('.mini-btn.detail-btn,')
+    expect(clean).toContain('height: 28px;')
+    expect(clean).not.toContain('text-decoration: underline;')
+  })
+
   it('所有页面的 h1-h4 标题都不再用 emoji 当图标', () => {
     const problems: string[] = []
     for (const file of vueFiles) {
