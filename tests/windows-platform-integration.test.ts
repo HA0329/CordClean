@@ -9,6 +9,19 @@ import type { TaskEnv } from '@cordclean/shared'
 
 const onWindows = process.platform === 'win32'
 
+// ACL 撤销与新权限生效之间也有短暂窗口；同样做有限重试，避免环境时序导致偶发 EBUSY/EPERM。
+async function rmDirWithRetry(dir: string, attempts = 6): Promise<void> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      await rm(dir, { recursive: true, force: true })
+      return
+    } catch (error) {
+      if (attempt === attempts - 1) throw error
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)))
+    }
+  }
+}
+
 function run(command: string, args: string[]) {
   const result = spawnSync(command, args, { encoding: 'utf8', windowsHide: true, timeout: 20_000 })
   if (result.error) throw result.error
@@ -80,7 +93,7 @@ describe('Windows platform integration (read-only or isolated temporary resource
     } finally {
       if (aclApplied) run('icacls.exe', [denied, '/remove:d', `*${sid}`, '/T', '/C'])
       await expect(readFile(path.join(denied, 'sentinel.txt'), 'utf8')).resolves.toBe('must-survive')
-      await rm(root, { recursive: true, force: true })
+      await rmDirWithRetry(root)
     }
   })
 })

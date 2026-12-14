@@ -5,6 +5,20 @@ import { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { createWindowsFileSafetyProvider, windowsNativeFsStatus, windowsDeleteFileByHandle, WINDOWS_FILE_SAFETY_CONTRACT_VERSION } from '@cordclean/utils'
 
+// Windows 上句柄释放与目录删除之间有短暂窗口：独占句柄的宿主进程刚退出时，
+// `rm` 仍可能拿到 EBUSY/EPERM（CI 上偶发）。这里做有限重试，避免把环境时序当成产品缺陷。
+async function rmDirWithRetry(dir: string, attempts = 6): Promise<void> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      await rm(dir, { recursive: true, force: true })
+      return
+    } catch (error) {
+      if (attempt === attempts - 1) throw error
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)))
+    }
+  }
+}
+
 describe('optional Windows native filesystem adapter', () => {
   it('exposes a stable provider contract independent of the addon ABI', () => {
     const provider = createWindowsFileSafetyProvider()
@@ -50,7 +64,7 @@ describe('optional Windows native filesystem adapter', () => {
       expect(result?.status).toBe('deleted')
       await expect(readFile(target)).rejects.toMatchObject({ code: 'ENOENT' })
     } finally {
-      await rm(root, { recursive: true, force: true })
+      await rmDirWithRetry(root)
     }
   })
 
@@ -82,7 +96,7 @@ describe('optional Windows native filesystem adapter', () => {
           holder!.kill()
         })
       }
-      await rm(root, { recursive: true, force: true })
+      await rmDirWithRetry(root)
     }
   })
 
@@ -101,7 +115,7 @@ describe('optional Windows native filesystem adapter', () => {
       expect(result?.status).toBe('changed')
       await expect(readFile(target, 'utf8')).resolves.toBe('keep-this-file')
     } finally {
-      await rm(root, { recursive: true, force: true })
+      await rmDirWithRetry(root)
     }
   })
 
@@ -121,7 +135,7 @@ describe('optional Windows native filesystem adapter', () => {
       expect(result?.status).toBe('parent-chain-unsafe')
       await expect(readFile(target, 'utf8')).resolves.toBe('junction-target-must-survive')
     } finally {
-      await rm(root, { recursive: true, force: true })
+      await rmDirWithRetry(root)
     }
   })
 
@@ -144,7 +158,7 @@ describe('optional Windows native filesystem adapter', () => {
       await expect(readFile(target, 'utf8')).resolves.toBe('shared-file-object')
       await expect(readFile(alias, 'utf8')).resolves.toBe('shared-file-object')
     } finally {
-      await rm(root, { recursive: true, force: true })
+      await rmDirWithRetry(root)
     }
   })
 
