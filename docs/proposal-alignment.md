@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.13.0（插件包 testkit 自检；v0.12.0 client.nav 入口元数据；v0.11.0 两个 AI 插件全流程体验），自 2026-10 起持续迭代 | `package.json` 0.13.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.14.0（插件能力边界加固：全包脚本静态契约；v0.13.0 testkit 自检；v0.12.0 client.nav 入口元数据），自 2026-10 起持续迭代 | `package.json` 0.14.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -114,6 +114,13 @@
 - 报告列出错误/警告与检查项，退出码 0/1/2；`--json` 供 CI/工具消费；`--no-stage` 可关闭暂存演练。
 - 边界：静态检查与暂存演练不是运行时沙箱、安全认证或安装授权；最终安装仍需人工确认与宿主校验；签名包/市场不做。
 - 证据：`tests/plugin-testkit.test.ts` 4 用例（合法包/危险入口/隐藏 helper 危险 API/断链相对导入/非法 nav/缺失入口/关闭暂存）；`docs/plugin-testkit.md`。
+
+### ✅ D13. 插件能力边界加固阶段一：全包源码静态契约（2026-12-14 v0.14.0）
+
+- 现状：新增 `auditPluginPackageSources`，检查包内全部服务端 `.mjs/.js`（排除 `client/`）与相对导入；helper 使用 `checkPluginSource(..., { entryShape: false })` 只做危险 API/import 画像，不要求独立插件形状；`checkPluginSource` 新增可选 `entryShape`（默认 true 兼容）。
+- 接入：`inspectPluginPackage` 报告 helper 错误/警告；`stagePluginPackage` 复制前与暂存副本各审计一次（`package-source-check-failed`/`staged-source-check-failed`）；`PluginManager.loadModule` 启用/重载前复核 helper，防止安装后替换。
+- 边界：静态检查不是 OS 沙箱；不实现 fs/network/subprocess 运行时拦截，native 插件仍以宿主权限运行；签名包/市场不做。
+- 证据：`tests/plugin-source-audit.test.ts`（helper 未声明 fetch、入口断链相对导入、合法 helper 无误报）；`plugin-testkit` 复用同一 inspect 审计。
 
 ## 4. 论文里建议怎么写
 

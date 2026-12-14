@@ -26,6 +26,7 @@ import {
   type PluginManifestIssue,
   type PluginPackageReview,
 } from '@cordclean/shared'
+import { auditPluginPackageSources } from './plugin-source-audit.ts'
 import {
   PLUGIN_PACKAGES_DIR,
   PLUGIN_STAGING_DIR,
@@ -278,6 +279,11 @@ export async function inspectPluginPackage(options: InspectPluginPackageOptions)
     }
   }
 
+  // v0.14.0：不只是入口，包内全部服务端脚本都做静态契约与相对导入检查。
+  const sourceAudit = await auditPluginPackageSources(sourceDir, manifest, { skipEntry: true })
+  errors.push(...sourceAudit.errors)
+  warnings.push(...sourceAudit.warnings)
+
   return { sourceDir, manifest, errors, warnings }
 }
 
@@ -331,6 +337,16 @@ export async function stagePluginPackage(options: StagePluginPackageOptions): Pr
 
   await assertEntrySource(sourceDir, manifest, limits)
 
+  const preAudit = await auditPluginPackageSources(sourceDir, manifest, { skipEntry: true })
+  warnings.push(...preAudit.warnings)
+  if (preAudit.errors.length > 0) {
+    throw new PluginInstallError(
+      'package-source-check-failed',
+      '插件包内脚本未通过静态契约检查：' + preAudit.errors.map((item) => item.message).join('；'),
+      preAudit.errors,
+    )
+  }
+
   const stagingRoot = path.join(path.resolve(options.pluginsDir), PLUGIN_STAGING_DIR)
   await mkdir(stagingRoot, { recursive: true })
   const stagingDir = path.join(stagingRoot, `${manifest.id}-${stageTimestamp()}`)
@@ -353,6 +369,15 @@ export async function stagePluginPackage(options: StagePluginPackageOptions): Pr
     if (!entry.path) {
       throw new PluginInstallError('staged-entry-missing', '暂存副本缺少入口文件')
     }
+    const stagedAudit = await auditPluginPackageSources(stagingDir, staged.validation.manifest, { skipEntry: true })
+    if (stagedAudit.errors.length > 0) {
+      throw new PluginInstallError(
+        'staged-source-check-failed',
+        '暂存副本的脚本未通过静态契约检查：' + stagedAudit.errors.map((item) => item.message).join('；'),
+        stagedAudit.errors,
+      )
+    }
+    warnings.push(...stagedAudit.warnings)
     if (options.prepareStaging) await options.prepareStaging(stagingDir, staged.validation.manifest)
   } catch (error) {
     await cleanupDir(stagingDir).catch(() => {})

@@ -1,3 +1,16 @@
+## v0.14.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.14.0.md](docs/release-notes-v0.14.0.md)
+
+主题：**插件能力边界加固（阶段一）：全包服务端脚本静态契约统一复核**。
+
+- 新增 `packages/core/src/domains/kernel/plugin-source-audit.ts`：`auditPluginPackageSources(packageDir, manifest)` 扫描包内全部 `.mjs/.js`（`client/` 页面脚本除外）与相对导入；helper 模块使用 `checkPluginSource(..., { entryShape: false })` 只检查危险 API/import 画像，不要求 helper 重复导出 apply/name。
+- `checkPluginSource` 新增可选 `entryShape?: boolean`（默认 true，向后兼容）；设为 false 时跳过入口形状/inject/未使用依赖提示。
+- **检查阶段**：`inspectPluginPackage` 把 helper 的静态错误/警告加入审阅结果；**暂存阶段**：`stagePluginPackage` 在复制前与暂存副本各做一次全包审计，失败抛 `package-source-check-failed` / `staged-source-check-failed`；**启用阶段**：`PluginManager.loadModule` 每次加载/重载外部 v2 包前复核 helper，防止安装后被替换绕过。
+- 新增 `tests/plugin-source-audit.test.ts`（入口合法但 helper 含未声明 fetch 被 inspect 报告/stage 拒绝；入口相对导入断链被发现；合法 helper 无误报）。
+- `plugin-testkit` 复用同一 inspect 审计，报告检查项合并为清单/入口/全包脚本/相对导入。
+- 边界：仍为静态检查，不是 OS 沙箱；不改变运行时 API，签名包/市场仍不做。
+
 ## v0.13.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.13.0.md](docs/release-notes-v0.13.0.md)

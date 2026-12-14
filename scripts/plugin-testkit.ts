@@ -17,7 +17,7 @@ import { lstat, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkPluginSource, validatePluginRelativeImports, type PluginManifest, type PluginManifestIssue } from '@cordclean/shared'
+import type { PluginManifest, PluginManifestIssue } from '@cordclean/shared'
 import { PluginInstallError, inspectPluginPackage, stagePluginPackage } from '@cordclean/core'
 
 export interface PluginTestkitOptions {
@@ -102,34 +102,15 @@ export async function runPluginTestkit(sourceDir: string, options: PluginTestkit
   pushIssues(report.errors, errorSeen, review.errors)
   pushIssues(report.warnings, warningSeen, review.warnings)
   report.manifest = review.manifest
-  report.checks.push('manifest + compatibility + entry static contract')
+  report.checks.push('manifest + compatibility + all package scripts static contract + relative imports')
 
-  // ② 包内全部脚本静态检查 + 相对导入解析
+  // ② 包文件统计 + 符号链接自检（源码静态契约已由 inspectPluginPackage 覆盖全部服务端脚本）
   try {
     const { files, symlinks } = await readPackageFiles(report.sourceDir)
     report.files = { count: files.length, bytes: files.reduce((sum, file) => sum + file.bytes, 0), scripts: files.filter((file) => /\.(mjs|js|cjs)$/i.test(file.path)).map((file) => file.path) }
     for (const link of symlinks) {
       pushIssues(report.errors, errorSeen, [{ code: 'package-symlink', message: `插件包不允许包含符号链接/联接点：${link}` }])
     }
-    const manifest = report.manifest
-    if (manifest) {
-      // 入口由 inspect 检查；这里检查其余包内脚本，避免重复报同一入口错误。
-      for (const file of files) {
-        if (!/\.(mjs|js)$/i.test(file.path) || file.path.startsWith('client/')) continue
-        if (file.path === manifest.entry) continue
-        const check = checkPluginSource(file.content, {
-          mode: 'native',
-          allowRelativeImports: true,
-          dependencies: manifest.dependencies ?? {},
-        })
-        for (const message of check.errors) pushIssues(report.errors, errorSeen, [{ code: `source-check:${file.path}`, message }])
-        for (const message of check.warnings) pushIssues(report.warnings, warningSeen, [{ code: `source-warning:${file.path}`, message }])
-      }
-      const scriptFiles = files.filter((file) => /\.(mjs|js)$/i.test(file.path) && file.content)
-      const relativeErrors = validatePluginRelativeImports(scriptFiles.map((file) => ({ path: file.path, content: file.content })))
-      for (const message of relativeErrors) pushIssues(report.errors, errorSeen, [{ code: 'relative-import', message }])
-    }
-    report.checks.push('all package scripts static contract + relative imports')
   } catch (error) {
     pushIssues(report.errors, errorSeen, [{ code: 'file-scan-failed', message: `读取插件包失败：${(error as Error).message}` }])
   }

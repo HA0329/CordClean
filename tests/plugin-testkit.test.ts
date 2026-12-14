@@ -39,7 +39,7 @@ describe('plugin testkit（v0.13.0）', () => {
     expect(report.stagePerformed).toBe(true)
     expect(report.manifest?.client?.nav).toEqual({ label: '测试入口', icon: 'sparkles', order: -3 })
     expect(report.files?.scripts).toContain('index.mjs')
-    expect(report.checks.length).toBeGreaterThanOrEqual(3)
+    expect(report.checks.length).toBeGreaterThanOrEqual(2)
   })
 
   it('入口直接删除/危险 API 被入口静态契约拒绝', async () => {

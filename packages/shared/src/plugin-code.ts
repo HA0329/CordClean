@@ -26,6 +26,12 @@ export interface PluginCodeOptions {
    * 旧版单文件插件保持禁止（false）。相对路径的越界由安装事务的 realpath 检查兜底。
    */
   allowRelativeImports?: boolean
+  /**
+   * 是否要求入口形状（apply/name 或 default/setup）。默认 true。
+   * 包内 helper 模块可设为 false：只做危险 API / import 画像等通用契约检查，
+   * 不把 helper 当成独立 Cordis 插件，也不要求它重复导出 inject/name。
+   */
+  entryShape?: boolean
 }
 
 export type PluginDependencyMap = Record<string, string>
@@ -121,6 +127,7 @@ export function checkPluginSource(code: string, options: PluginCodeOptions = {})
 
   errors.push(...validatePluginDependencies(dependencies))
 
+  if (options.entryShape !== false) {
   if (mode === 'native') {
     // 原生 Cordis 插件契约：apply(ctx) / 命名导出 name；可直接使用 ctx 服务
     if (!/export\s+(?:async\s+)?function\s+apply\s*\(/.test(text) && !(/export\s+default\b/.test(text) && /\bapply\s*\(/.test(text))) {
@@ -185,6 +192,7 @@ export function checkPluginSource(code: string, options: PluginCodeOptions = {})
       warnings.push('dependencies 为空对象；如果不需要第三方包，可以省略该字段')
     }
   }
+  }
 
   // 外部插件契约：直接导出对象/模块，不能使用项目内部 helper
   if (/\bdefineCleanerPlugin\b/.test(text)) {
@@ -232,9 +240,11 @@ export function checkPluginSource(code: string, options: PluginCodeOptions = {})
   if (/\bprocess\.env\b/.test(text)) {
     warnings.push('建议用 ctx.system.env.get(...) 读取环境变量，而不是 process.env')
   }
-  for (const dep of Object.keys(dependencies)) {
-    const imported = importSpecifiers(text).some((specifier) => dependencyPackageName(specifier) === dep)
-    if (!imported) warnings.push(`依赖 ${dep} 已声明但代码里没有 import，安装后可能用不到`)
+  if (options.entryShape !== false) {
+    for (const dep of Object.keys(dependencies)) {
+      const imported = importSpecifiers(text).some((specifier) => dependencyPackageName(specifier) === dep)
+      if (!imported) warnings.push(`依赖 ${dep} 已声明但代码里没有 import，安装后可能用不到`)
+    }
   }
 
   return { ok: errors.length === 0, errors, warnings }
