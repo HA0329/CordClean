@@ -36,7 +36,7 @@ jobs:
       # rpc.test.ts 的静态资源/SPA 回退用例需要 packages/ui/dist；先构建再收集/跑测试
       - name: Build UI
         run: pnpm build:ui
-      # 文档门禁读「已提交」的事实表：pnpm docs:check 只比对文档与 docs/project-facts.*。
+      # 文档门禁读「已提交」的事实表：docs:check 只比对文档与 docs/project-facts.*，
       # 不先跑 pnpm facts，因为用例收集数依赖运行环境（平台、原生 addon 是否可用），
       # 在 CI 里重生成会与提交口径差几条，导致门禁误红（v0.8.0 的 1124 vs 1129 即此原因）。
       - name: Docs consistency
