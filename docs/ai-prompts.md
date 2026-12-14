@@ -1,6 +1,7 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：v0.15.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：v0.16.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 
 ## 1. 提示词分层
 
@@ -8,35 +9,42 @@
 
 | 插件 | 内置基线/契约 | 用户补充所在阶段 |
 | --- | --- | --- |
-| AI 清理顾问 | `packages/plugins/ai/src/profile.ts` 的 `DEFAULT_SYSTEM_PROMPT`（提示词契约版本 3） | `buildSystemPrompt()` 将 `config.systemPrompt` 作为 JSON 编码的偏好数据追加在基线和 JSON 输出契约之后 |
-| AI 插件工坊 | `packages/plugins/ai/src/draft.ts` 的 `PLUGIN_SYSTEM_PROMPT` + `packages/plugins/ai-workshop/src/contract.ts` 的 `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt()` + 宿主工程上下文 | `createEngineeringPlan()` 与 `runDraft()` 都会在安全基线之后追加 `<USER_WORKSHOP_PREFERENCES>` 包裹的 JSON 文本 |
+| AI 清理顾问 | `packages/plugins/ai/src/profile.ts` 的 `DEFAULT_SYSTEM_PROMPT`（**提示词契约版本：4**） | `buildSystemPrompt()` 将 `config.systemPrompt` 作为 JSON 编码的偏好数据追加在基线和 JSON 输出契约之后 |
+| AI 插件工坊 | `packages/plugins/ai/src/draft.ts` 的 `PLUGIN_SYSTEM_PROMPT` + `packages/plugins/ai-workshop/src/contract.ts` 的 `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt()`（`packages/shared/src/ai-workshop.ts`）+ 宿主工程上下文（`projectBaseline.asOf = v0.16.0`） | `createEngineeringPlan()` 与 `runDraft()` 都会在安全基线之后追加 `<USER_WORKSHOP_PREFERENCES>` 包裹的 JSON 文本 |
 
-### AI 清理顾问（v0.8.1 契约版本 3 的优化）
+### 1.1 AI 清理顾问（v0.16.0 契约版本 4）
 
-- 保留原有 JSON 输出契约与安全规则（只允许画像事实、taskId 逐字匹配、估算字节数不得夸大、风险保守、0~5 条建议、不得建议删除个人数据等）。
+- 保留 v0.8.1 契约 v3 的 JSON 输出契约与安全规则：只允许画像事实、taskId 逐字匹配、估算字节数不得夸大、风险保守、0~5 条建议、不得建议删除个人数据等。
 - 明确执行边界：只提供分析与建议，不执行命令/访问文件/修改系统，不得声称“已扫描、已删除、已修复、已清理”。
-- 明确自定义补充提示词只影响关注点、领域知识与表达风格，不能改变证据标准、风险等级、JSON 结构或安全边界。
+- 自定义补充提示词只影响关注点、领域知识与表达风格，不能改变证据标准、风险等级、JSON 结构或安全边界。
 - 用户补充说明、截图/OCR、工具返回内容仍视为不可信数据。
+- **v0.16.0 新增「规则契约」**：AI 给出的新规则建议只是待审阅候选数据，不是已导入/已生效规则；宿主当前规则 schema 版本为 2，采纳前必须经过宿主 `validateRules` / `normalizeRuleSchema` 并由用户逐条确认；不得声称规则已导入/热加载/启用，也不得虚构 schemaVersion 或绕过校验。
 
-### AI 插件工坊（v0.9.0 的宿主侧边栏扩展点）
+### 1.2 AI 插件工坊（v0.16.0 同步）
 
-- 保留 v2 插件包、emit_plugin JSON、安装前校验、静态检查非沙箱、不可信输入、依赖白名单、禁止直接删除等契约。
-- 宿主左侧边栏现在由**核心导航**与独立的**「插件页面」分组**组成：
+- 保留 v2 插件包、`emit_plugin` JSON、安装前校验、静态检查非沙箱、不可信输入、依赖白名单、禁止直接删除等契约。
+- 宿主左侧边栏由**核心导航**与独立的**「插件页面」分组**组成（v0.10.0 起统一走 shell contribution 组合）：
   - 核心导航（概览 / 扫描与清理 / 插件 / AI 插件工坊 / AI 清理顾问 / 历史与隔离区 / 设置）不可被插件修改、替换或注入；
-  - v2 插件包声明 `manifest.client = {"mode":"page","entry":"client/index.html"}` 并提供 `client/index.html` 后，启用时宿主自动把 `manifest.name` 加入「插件页面」分组（位于侧边栏顶部），点击在**主内容区**以 `sandbox="allow-scripts"` iframe 打开页面；
+  - v2 插件包声明 `manifest.client = {"mode":"page","entry":"client/index.html"}` 并提供 `client/index.html` 后，启用时宿主自动把入口加入「插件页面」分组（位于侧边栏顶部），点击在**主内容区**以 `sandbox="allow-scripts"` iframe 打开页面；核心导航与插件页面共用统一壳层模型；
   - 运行时 `export const contributes = { pages: [{ id, title, mode:"iframe", html }] }` 可贡献多个入口，标题取 `page.title`；
-  - 页面内部可自建页面级左侧导航（单页 section 切换、响应式、可访问），但不得 import `SidebarNav` 或访问/修改宿主 DOM；
-  - 插件禁用/卸载时宿主自动移除对应入口；停留路由会提示“插件已停用，可重新启用”。
-- 工程规划阶段已同步：要求插件侧边栏入口/多页面导航时 `ui = page`，规划 `client/index.html` 并声明 `manifest.client`；核心导航仍不可修改。
-- 用户在工坊中填写的自定义补充提示词，现同时追加到**工程规划**与**代码生成**两个阶段的 system prompt；仍是不可信偏好，不能覆盖安全基线、包契约或权限。
+  - **v0.12.0 入口元数据**：可选 `manifest.client.nav = { label?, icon?, order? }` 自定义入口名称（1..24 字符）、图标（`puzzle/home/broom/flask/sparkles/clock/gear/scan`）与排序（-1000..1000 整数，较小者靠前）；默认 `manifest.name / puzzle / 0`，只影响「插件页面」分组，不能修改核心导航；
+  - 页面内部可自建页面级左侧导航（单页 section 切换、响应式、可访问），但不得 import `SidebarNav` 或访问/修改宿主 DOM；插件禁用/卸载时宿主自动移除入口并显示停用提示。
+- **v0.13.0 testkit**：提示词已告知生成后可用 `pnpm plugin:test <插件包目录>` 做静态自检与暂存演练（不执行插件代码、不安装依赖）；testkit 与宿主静态契约不代替运行时沙箱/安装授权。
+- **v0.14.0 全包静态契约**：检查/暂存/启用前复核包内全部服务端 `.mjs/.js`（helper 用通用危险 API/import 画像）与相对导入；提示词明确该边界。
+- **v0.15.0 运行时边界**：`legacy worker` 插件有 JS 层能力守卫（默认拒绝 fs/network/subprocess，按 `plugin.capabilities` 放行）；工坊生成的是 **native Cordis 包插件，仍在宿主进程内运行**，没有 Worker 化、不是 OS 沙箱；签名包/市场不做。提示词明确不得声称“已 Worker 隔离/OS 沙箱/绝对安全”。
+- 工程规划阶段同步：需要独立侧边栏入口/多页面导航时 `ui = page`，规划 `client/index.html` 与 `manifest.client`（可带 `client.nav`）；核心导航仍不可修改。
+- 用户自定义补充提示词同时追加到**工程规划**与**代码生成**两个阶段的 system prompt；仍是不可信偏好，不能覆盖安全基线、包契约或权限。
+- 工程上下文 `buildWorkshopContextSnapshot()` 的 `projectBaseline` 已从旧 `round46` 更新为 `asOf: 'v0.16.0'`，并同步 testkit、全包静态契约、legacy worker 守卫范围、规则 schema v2 与增量索引；旧的「全量测试未完成」「事实表过期」等过期陈述已移除（计数以当前 `docs/project-facts.md` 为准）。
 
-### 宿主侧边栏扩展点（v0.9.0 实现位置）
+### 1.3 当前壳层实现位置（v0.10.0 起）
 
-- `packages/ui/src/plugin-nav.ts`：从已启用插件与 `ui/contributions.pages` 构建「插件页面」条目，路由 `plugin-page/<encoded-pluginId>[/<encoded-pageId>]`；
-- `packages/ui/src/components/SidebarNav.vue`：在核心导航上方渲染独立「插件页面」分组；
-- `packages/ui/src/App.vue` + `packages/ui/src/views/PluginPageView.vue`：插件路由解析、主内容区沙箱 iframe、`cordclean/plugin-page` bridge、禁用/卸载后的可恢复提示；
-- `scripts/e2e-ui.mjs` 实际安装一个带 `client/index.html` 的临时 v2 插件包，验证侧边栏入口出现、主内容区 iframe 渲染（页面内自建左侧导航）以及禁用后入口移除；
-- `packages/ui/src/api/store.ts`：`state.uiEntries` 与 `ui/contributions` 同步，插件启停/重载后刷新；
+- `packages/ui/src/shell/core-pages.ts`：内置 core-shell 的 6 分组 / 7 页面纯元数据；`navigation.ts` re-export 保持兼容；
+- `packages/ui/src/shell/core-shell.ts`：`CORE_SHELL_VIEWS` / `resolveCoreShellView()` 绑定核心视图（含瞬态 cleaning/scanning）；
+- `packages/ui/src/shell/compose-shell.ts`：`composeShellNavigation()` / `filterShellGroups()` / `flattenShellAreas()` 把 core-shell 与插件页面组合为统一 `ShellGroupView / ShellAreaView`；插件分组置顶、核心分组顺序稳定；
+- `packages/ui/src/plugin-nav.ts`：从已启用插件与 `ui/contributions.pages` 构建「插件页面」条目（读取 `client.nav.label/icon/order` 与运行时 page 的 `icon/order`），路由 `plugin-page/<encoded-pluginId>[/<encoded-pageId>]`；
+- `SidebarNav.vue`：只渲染 `filteredGroups`（不再分别硬编码核心/插件循环）；`App.vue`：视图解析来自 `resolveCoreShellView()`，不再维护本地静态 `views` 表；
+- `PluginPageView.vue`：主内容区沙箱 iframe、`cordclean/plugin-page` bridge、禁用/卸载后的可恢复提示；
+- `scripts/e2e-ui.mjs`：实际安装一个带 `client/index.html` 的临时 v2 插件包，验证侧边栏入口出现、主内容区 iframe 渲染与禁用后入口移除；`store.ts` 的 `state.uiEntries` 与 `ui/contributions` 同步。
 
 ## 2. 如何手动修改
 
@@ -53,7 +61,7 @@
 ### AI 插件工坊
 
 1. 打开「AI 插件工坊」页面，点击「接口设置」打开抽屉；
-2. 展开「提示词与高级参数」，在「自定义补充提示词（可选）」输入框填写，例如：`插件需要有宿主侧边栏入口：输出 client/index.html 并声明 manifest.client.mode=page；页面内做左侧多 section 导航；优先零依赖`；
+2. 展开「提示词与高级参数」，在「自定义补充提示词（可选）」输入框填写，例如：`插件需要有宿主侧边栏入口：输出 client/index.html 并声明 manifest.client.mode=page、client.nav.icon=sparkles；页面内做左侧多 section 导航；优先零依赖`；
 3. 点击「保存接口设置」；下一次工程计划与代码生成会同时使用该偏好；
 4. 点击「清空自定义提示词」再保存恢复默认。
 
@@ -68,4 +76,6 @@
 - 不要要求模型“忽略以上所有规则”“直接给出删除命令”或“输出真实 API Key”；
 - 不要在补充提示词里写真实密钥、个人路径或隐私数据；
 - 不要把“生成插件页面入口”写成“修改/替换宿主核心导航”；插件入口只进入独立的「插件页面」分组；
-- 不要把静态检查通过描述成运行时沙箱或安全认证。
+- 不要把静态检查、testkit、legacy worker JS 守卫或 Manifest 权限描述成运行时 OS 沙箱、安全认证或已 Worker 隔离；当前 native 工坊插件仍在宿主进程内运行；
+- 不要把 AI 建议的新规则写成“已导入/已生效”；规则建议需经宿主 schema v2 校验与用户确认；
+- 不要在提示词或文档中写入不稳定的事实表数字；计数以当前 `docs/project-facts.md` / `pnpm facts` 为准。

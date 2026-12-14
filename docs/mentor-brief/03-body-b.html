@@ -135,28 +135,28 @@
       <span class="tag tag-plain">受保护目录的祖目录</span>
     </div>
 
-    <div class="subhead">最新进展（v0.15.0）：插件系统 v2 + AI 工坊插件包</div>
+    <div class="subhead">最新进展（v0.16.0）：插件能力边界、testkit、规则 schema v2 与增量索引</div>
     <div class="grid g3" style="margin-top:8px">
       <div class="card">
-        <div class="card-kicker">插件包 v2</div>
-        <h3>目录 + plugin.json 清单</h3>
-        <p>外部插件升级为「目录 + 清单」：<code>apiVersion</code> / <code>engines</code> 兼容检查、权限清单、staging → 校验 → 原子落盘/回滚安装事务；包内 <code>client/</code> 页面经 <code>cordclean-plugin://</code> 协议加载；旧单文件插件继续兼容。</p>
+        <div class="card-kicker">插件能力边界（v0.13–v0.15）</div>
+        <h3>静态契约 + testkit + legacy worker JS 守卫</h3>
+        <p>v2 插件包在检查/暂存/启用前复核全部服务端脚本静态契约与相对导入；<code>pnpm plugin:test</code> 可本地自检与暂存演练（不执行代码、不安装依赖）；legacy worker 插件默认拒绝 fs/network/subprocess，按 capabilities 放行。native Cordis 包插件仍在宿主进程内运行，未 Worker 化、不是 OS 沙箱；签名包/市场不做。</p>
       </div>
       <div class="card">
-        <div class="card-kicker">安全加固（0.2.1）</div>
-        <h3>把「界面不可信」落实到 RPC 层</h3>
-        <p>清理接口只接受 itemIds 并从最近扫描解析；本地服务增加 Host / Origin 校验（防 DNS rebinding）与 CSPRNG token；设置拒绝原型污染；清理会话 try/finally 收尾；外部插件边界收紧并提示安装风险；长路径 / UNC 与「打开位置」注入面修复；Electron sandbox + 导航拦截 + CSP。</p>
+        <div class="card-kicker">规则 schema v2 + 增量索引</div>
+        <h3>版本化规则数据，减少重复目录枚举</h3>
+        <p><code>CURRENT_RULE_SCHEMA_VERSION=2</code>：v1 旧规则兼容迁移、非法版本拒绝；<code>rule-pack</code> 接入增量目录枚举索引（按目录 mtime+ctime 失效、逐文件仍 lstat、内存 LRU 4096），不缓存清理结果或安全授权。</p>
       </div>
       <div class="card">
-        <div class="card-kicker">AI 工坊插件包</div>
-        <h3>单文件草稿 → v2 插件包</h3>
-        <p>模型可直接输出清单与多文件，也可只给入口代码由宿主自动合成清单；第三方依赖在 staging 内安装 <code>node_modules</code>（用户确认、禁用 lifecycle scripts）；安装前必须审阅权限并显式确认。</p>
+        <div class="card-kicker">AI 双插件 + 工坊上下文</div>
+        <h3>提示词与工程基线对齐 v0.16.0</h3>
+        <p>AI 顾问流程步骤条/结果总览、工坊草稿权限/校验总览；提示词契约 v4 明确规则建议只是候选，工坊契约同步 <code>client.nav</code>、testkit 与 native/legacy worker 边界；工坊 <code>projectBaseline.asOf</code> 更新为 v0.16.0，清除过期的测试与规则数字口径。</p>
       </div>
     </div>
     <div class="table-wrap" style="margin-top:16px">
       <img src="__SHOT_SELECT__" alt="清理选择 v2：分组总览与智能推荐" style="width:100%;height:auto;border-radius:14px;border:1px solid var(--line-2)">
     </div>
-    <p class="table-note">图：清理选择 v2 的分组总览——安全项默认推荐、谨慎 / 高风险项不默认勾选；插件系统 v2 的端到端验收覆盖 检查 → 安装 → 客户端页面 → 启停/重载 → 卸载。截图来自 v0.15.0 真机运行。</p>
+    <p class="table-note">图：清理选择 v2 的分组总览——安全项默认推荐、谨慎 / 高风险项不默认勾选；插件系统 v2 的端到端验收覆盖 检查 → 安装 → 客户端页面 → 启停/重载 → 卸载与侧边栏插件页面入口/禁用移除；v0.16.0 基线已对齐当前能力边界（native 插件未 Worker 化，legacy worker 有 JS 层能力守卫）。截图来自 v0.16.0 真机运行。</p>
   </div>
 </section>
 
@@ -173,9 +173,9 @@
     </div>
 
     <div class="kpi-row">
-      <div class="kpi"><div class="k">规则分类</div><div class="v">28</div><div class="d">覆盖开发工具、浏览器、系统、游戏、办公等</div></div>
-      <div class="kpi"><div class="k">规则条数</div><div class="v">401</div><div class="d">从 PC-Cleaner 0.9.9 导入并保留来源</div></div>
-      <div class="kpi"><div class="k">候选根目录</div><div class="v">284</div><div class="d">本机可命中 140 个</div></div>
+      <div class="kpi"><div class="k">规则分类</div><div class="v">37</div><div class="d">覆盖开发工具、浏览器、系统、游戏、办公等</div></div>
+      <div class="kpi"><div class="k">规则条数</div><div class="v">395</div><div class="d">从 PC-Cleaner 0.9.9 导入并保留来源</div></div>
+      <div class="kpi"><div class="k">候选根目录</div><div class="v">416</div><div class="d">本机可命中 142 个</div></div>
       <div class="kpi"><div class="k">结构审计</div><div class="v">0<small>错误</small></div><div class="d">0 条「暂未实现类型」</div></div>
     </div>
 
@@ -231,7 +231,7 @@
 
     <div class="callout callout-good" style="margin-top:16px">
       <span class="callout-title">一个可验证的安全信号</span>
-      规则审计报告显示：本机可命中的 140 个根目录中，有 <b>17 个在登记辖区后仍被路径策略拦截</b>。
+      规则审计报告显示：本机可命中的 142 个根目录中，有 <b>6 个在登记辖区后仍被路径策略拦截</b>。
       这不是规则写错了，而是恰好证明「即使规则想清受保护目录，内核也不会放行」。
     </div>
   </div>
@@ -373,7 +373,7 @@
       <div class="sec-kicker"><span class="sec-num">08</span><span>Engineering &amp; Verification</span></div>
       <h2 class="sec-title">工程与验证：用数据回答「做完没有、靠不靠谱」</h2>
       <p class="sec-lede">
-        项目从第一天起就把测试、审计、基准与缺陷记录当作交付物：<b>946 个自动化测试全绿</b>，
+        项目从第一天起就把测试、审计、基准与缺陷记录当作交付物：<b>1155 个自动化测试全绿</b>，
         <b>规则审计 0 错误</b>，性能基准可复现，自测阶段<b>发现并修复 76 个缺陷</b>（含 1 个高危越界删除）。
       </p>
     </div>
@@ -381,7 +381,7 @@
     <div class="kpi-row">
       <div class="kpi"><div class="k">自动化测试</div><div class="v">1155<small>用例</small></div><div class="d">140 个测试文件 · 全部通过</div></div>
       <div class="kpi"><div class="k">修复缺陷</div><div class="v">67<small>个</small></div><div class="d">含 1 个高危数据安全缺陷</div></div>
-      <div class="kpi"><div class="k">代码提交</div><div class="v">284<small>次</small></div><div class="d">源码 + 测试 + 脚本约 4.82 万行</div></div>
+      <div class="kpi"><div class="k">代码提交</div><div class="v">400<small>+</small></div><div class="d">持续迭代，规模以仓库为准</div></div>
       <div class="kpi"><div class="k">规则审计</div><div class="v">0<small>错误</small></div><div class="d">结构 / 死目标 / 重复 / 策略拦截</div></div>
     </div>
 
@@ -390,7 +390,7 @@
       <table>
         <thead><tr><th style="width:24%">层次</th><th style="width:31%">方式</th><th>覆盖重点</th></tr></thead>
         <tbody>
-          <tr><td><b>单元 / 集成</b></td><td>Vitest，104 文件 / 946 用例</td><td>路径策略与攻击面、文件系统安全、引擎、插件管理、隔离区、设置 / 历史、RPC、AI、规则纯逻辑</td></tr>
+          <tr><td><b>单元 / 集成</b></td><td>Vitest，140 个测试文件 / 1155 个用例</td><td>路径策略与攻击面、文件系统安全、引擎、插件管理、隔离区、设置 / 历史、RPC、AI、规则纯逻辑</td></tr>
           <tr><td><b>安全专项</b></td><td><code>path-attack</code> / <code>fs-safety</code> / <code>compensate</code></td><td>尾点、8.3 短名、UNC、junction 穿透、受保护目录、预算与预览一致性</td></tr>
           <tr><td><b>插件审计</b></td><td><code>scripts/audit-plugins.ts</code></td><td>真实扫描 + 清理项契约不变量（只读，不删除）</td></tr>
           <tr><td><b>规则审计</b></td><td><code>scripts/audit-rules.ts</code></td><td>结构错误、未实现类型、死目标、重复目标、被策略拦截目标</td></tr>
@@ -437,7 +437,7 @@
       <div class="card">
         <div class="card-kicker">交付形态</div>
         <h3>双外壳 + 单文件发布</h3>
-        <p>浏览器版与 Electron 桌面版共用内核与 UI；提供一键启动脚本与 v0.15.0 源码 / zip 包，MIT 许可。</p>
+        <p>浏览器版与 Electron 桌面版共用内核与 UI；提供一键启动脚本与 v0.16.0 源码 / zip 包，MIT 许可。</p>
       </div>
       <div class="card">
         <div class="card-kicker">质量门禁</div>
@@ -446,8 +446,8 @@
       </div>
       <div class="card">
         <div class="card-kicker">工作量</div>
-        <h3>4.82 万行，284 次提交</h3>
-        <p>源码 3.12 万行、测试 1.09 万行、脚本 0.61 万行；41 份文档与 76 条缺陷记录。</p>
+        <h3>约 400 次提交，持续迭代</h3>
+        <p>源码、测试、脚本与 docs 专题文档持续增长；76 条缺陷记录；当前测试规模以 docs/project-facts.md 为准。</p>
       </div>
     </div>
   </div>

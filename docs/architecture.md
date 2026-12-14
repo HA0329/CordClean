@@ -278,7 +278,7 @@ ctx.effect(() => {
 - `app/open-path` 改用 `explorer` 参数数组（不经 shell），消除路径拼接导致的命令注入面；
 - 外部插件分两种加载路径：
   - **原生 Cordis 插件（P1 默认）**：由 `PluginManager.installNativePlugin()` 通过 `ctx.plugin()` 加载，拥有完整 ctx（服务/事件/UI/窗口），与内置插件同权；持久化 `externalPath`，重启自动加载；
-  - **旧式 worker cleaner 插件（兼容）**：worker 只提供故障隔离，不获得清空白名单（`addClearRoot`），`targets` 必须落在能力声明的 `fsRoots` 内，仅白名单环境变量经 `workerData.env` 暴露；
+  - **旧式 worker cleaner 插件（兼容）**：v0.15.0 起 worker 内由 `worker-capability-guard.ts` 做 JS 层运行时能力守卫（默认拒绝 fs/network/subprocess，按 `plugin.capabilities` 在 setup 前放行；fsRoots 做 realpath/fd 校验；包装网络/子进程 API；清理 worker `process.env` 副本）；不获得清空白名单（`addClearRoot`），`targets` 必须落在能力声明的 `fsRoots` 内，仅白名单环境变量经 `workerData.env` 暴露；详见 [runtime-capability-guard.md](runtime-capability-guard.md)。
 - 原生插件贡献 UI 时，卡片由宿主固定组件渲染，自定义页面走 sandbox iframe；插件窗口是独立 BrowserWindow（`nodeIntegration=false`/`contextIsolation=true`/`sandbox=true`，禁止导航）。
 
 > 完整威胁模型（谁在防谁、插件信任模型、TOCTOU 等残余风险）见 [威胁模型与信任边界](threat-model.md)。
@@ -287,11 +287,17 @@ ctx.effect(() => {
 
 - **内置插件 = 可信代码**：与内核同进程，安全依赖路径策略/补偿链等约定，而非沙箱；
 - **原生外部插件 = 可信代码**：通过 `ctx.plugin()` 加载，拥有完整 Cordis/Node 权限，可注册服务、UI、窗口；持久化后随启动自动加载；
-- **旧式 worker 外部插件**：worker 只提供**故障隔离**（崩溃/超时不影响主线程），不是安全沙箱 ——
-  插件仍可访问文件系统、`process.env` 与 `child_process`；能力声明只是安装时静态校验，运行时并不强制；
-  安装外部插件等同于允许其执行本机代码，界面会给出风险警告；
-- 插件 iframe 页面/BrowserWindow 只是 UI 隔离，不改变“插件代码本身是可信代码”的事实；
-- 因此本系统的安全目标是「能力收窄 + 故障隔离 + 风险提示 + 删除链唯一入口」，不是「不可信插件沙箱」。
+- **旧式 worker 外部插件**：v0.15.0 起在 worker 线程内有 **JS 层运行时能力守卫**（`worker-capability-guard.ts`）：
+  - 默认拒绝 fs/network/subprocess；模块导入完成后、setup 前按 `plugin.capabilities` 更新策略；
+  - 包装 `fs/fs.promises` 路径 API（fsRoots 规范化 + realpath 最近存在祖先、双路径、fd 白名单）、
+    `http/https/http2/net/tls/dgram/dns` 与 `fetch/WebSocket` 等网络入口、`child_process` 各入口；
+    清理 worker `process.env` 副本中的非白名单键；禁用 `process.binding` / `dlopen` / `worker_threads.Worker`；
+  - 仍**不是 OS 沙箱**：无法防御原生扩展、Node 内部实现漏洞、CPU/内存耗尽或绕过 JS 层的攻击；
+  - **只覆盖 legacy worker 插件**：v2 `plugin.json` 的 native Cordis 包插件仍在宿主进程内加载，只有 v0.14.0
+    全包服务端脚本静态契约（检查/暂存/启用前复核），没有 Worker 化、也未经本守卫；
+- 插件 iframe 页面/BrowserWindow 只是 UI 隔离，不改变“native 插件代码本身拥有宿主权限”的事实；
+- 因此本系统的安全目标是「能力收窄 + 故障隔离 + 风险提示 + 删除链唯一入口」，**不是**「不可信 native 插件沙箱」；
+  v0.15 的 worker 守卫不能宣传为 native 插件隔离或 OS 沙箱。下一阶段基线见 [current-baseline.md](current-baseline.md)。
 
 ## 7. 界面实现
 
@@ -311,6 +317,7 @@ ctx.effect(() => {
 | 链接祖先检查按目录缓存 | `core/domains/engine/cleaner.ts` | 同目录文件只检查一次，避免重复 lstat（删除吞吐见性能基准） |
 | 8.3 短名懒解析 + 模块级缓存 | `core/short-names.ts` | 每次启动不再付 35 ms；多实例复用结果 |
 | 任务级并发（默认 3） | `core/domains/engine/cleaner.ts` | 38 个任务并行调度，完整扫描耗时见性能基准 |
+| 增量目录枚举索引（v0.15.0，rule-pack 内存 LRU 4096） | `utils/walk-index.ts` + `plugins/rule-pack` | 复用未变目录的直接子项列表（目录 mtime+ctime 失效）；逐文件仍 lstat；减少重复 readdir，不缓存清理结果/规则判断 |
 | 进度事件 120 ms 节流 | `core/domains/engine/cleaner.ts` | 避免 IPC/WS 洪泛 |
 | 插件懒加载（`import()`） | `core/manifest.ts` | 启动只加载启用的插件 |
 | 重复文件三级筛选 | `plugins/duplicates` | 只对同尺寸+同前缀文件做全量哈希，实测 342 MB/s |

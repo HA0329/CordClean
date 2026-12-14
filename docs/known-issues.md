@@ -1,5 +1,15 @@
 # 已知问题（环境/工具链）
 
+## 当前能力边界（v0.16.0，非环境问题）
+
+在下一阶段 native Cordis Worker-first + OS 级隔离之前，以下边界是已知且明确未完成的（详见 [current-baseline.md](current-baseline.md) 与 [threat-model.md](threat-model.md)）：
+
+- v2 `plugin.json` 的 native Cordis 包插件仍在宿主进程内运行，拥有宿主用户权限；v0.14 全包静态契约、v0.13 testkit 不是运行时沙箱；
+- v0.15 Worker 运行时能力守卫（fs/network/subprocess JS 层实际拦截）只覆盖 legacy worker 插件，不能防原生扩展、Node 内部漏洞、CPU/内存耗尽或绕过 JS 层的攻击；
+- 增量目录索引仅在 rule-pack 生命周期内存中，依赖文件系统更新目录 mtime/ctime，不缓存清理结果或安全授权；
+- 签名包、发布者信任、插件市场未实现且近期不做；
+- 规则 schema v2 版本化不等于规则安全审查；删除仍必须经路径策略、补偿链、执行器复核与用户确认。
+
 ## 2026-11-24：PAT HTTPS 推送偶发挂死（本机 GitHub 加速环境）
 
 **现象**：`git push https://<PAT>@github.com/...` 在本机多次出现命令长时间无输出（首次约 6 分钟、后续一次 300 秒被看门狗终止），但远端有时已实际收到推送。

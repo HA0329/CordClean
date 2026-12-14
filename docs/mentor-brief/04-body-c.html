@@ -6,7 +6,7 @@
       <div class="sec-kicker"><span class="sec-num">09</span><span>Interface</span></div>
       <h2 class="sec-title">界面演示：六个页面，一套内核</h2>
       <p class="sec-lede">
-        截图来自 v0.15.0 真机运行（Windows 11 · Electron 外壳）。界面数据流单向：RPC 请求 → store → 视图，
+        截图来自 v0.16.0 真机运行（Windows 11 · Electron 外壳）。界面数据流单向：RPC 请求 → store → 视图，
         进度靠事件推送更新，不做轮询。点击任意截图可放大查看。
       </p>
     </div>
@@ -62,7 +62,7 @@
           <tr><td><b>第 3 章 需求分析</b></td><td>功能需求、非功能需求、用例</td><td>12 个插件 / 38 个任务清单；安全性与性能指标</td></tr>
           <tr><td><b>第 4 章 系统设计</b></td><td>分层架构、插件机制、引擎、安全模型</td><td>本页 02–05；<code>architecture.md</code> §5、§12（补偿链七步）</td></tr>
           <tr><td><b>第 5 章 系统实现</b></td><td>内核、引擎、插件、界面、外壳</td><td>源码 <code>packages/core</code>、<code>packages/plugins/*</code>、<code>packages/ui</code>；插件开发规范</td></tr>
-          <tr><td><b>第 6 章 系统测试</b></td><td>功能 / 安全 / 设计属性 / 缺陷改进</td><td>946 个测试、E7 卸载残留与 E8 依赖响应实验、<code>docs/defect-log.md</code>（76 个缺陷）、<code>docs/benchmark.md</code></td></tr>
+          <tr><td><b>第 6 章 系统测试</b></td><td>功能 / 安全 / 设计属性 / 缺陷改进</td><td>1155 个测试、E7 卸载残留与 E8 依赖响应实验、<code>docs/defect-log.md</code>（76 个缺陷）、<code>docs/benchmark.md</code></td></tr>
           <tr><td><b>第 7 章 总结与展望</b></td><td>局限、后续工作</td><td>本页「局限与后续」；<code>architecture.md</code> §13 工程折中</td></tr>
         </tbody>
       </table>
@@ -85,8 +85,8 @@
       <div class="card">
         <div class="card-kicker">创新点 3</div>
         <h3>规则即数据</h3>
-        <p>规则库与代码分离：37 个分类、395 条规则由数据驱动；新增清理域可以只加 JSON，不需要改内核或插件。</p>
-        <div class="tags"><span class="tag tag-caution">审计 0 错误</span><span class="tag tag-caution">17 个目标被策略拦截</span></div>
+        <p>规则库与代码分离：37 个分类、395 条规则由数据驱动；规则 schema v2 与 v1 兼容归一化，新增清理域可以只加 JSON，不需要改内核或插件；rule-pack 增量为目录枚举索引（目录时间戳失效、逐文件 lstat）。</p>
+        <div class="tags"><span class="tag tag-caution">审计 0 错误</span><span class="tag tag-caution">6 个目标被策略拦截</span><span class="tag tag-ai">schema v2</span></div>
       </div>
       <div class="card">
         <div class="card-kicker">创新点 4</div>
@@ -102,7 +102,7 @@
         <thead><tr><th style="width:34%">当前局限</th><th>后续可做</th></tr></thead>
         <tbody>
           <tr><td>仅支持 Windows（路径策略、回收站、注册表均针对 Windows）</td><td>抽象平台层，评估 Linux / macOS 适配成本</td></tr>
-          <tr><td>Node 没有真正的插件沙箱：加载即全权限，需人工审阅</td><td>插件签名、权限声明、安装前静态扫描</td></tr>
+          <tr><td>native Cordis 插件仍在宿主进程内运行（全包静态契约 + testkit，不是运行时沙箱）；legacy worker 插件仅 JS 层能力守卫，不能防原生扩展/Node 内部漏洞/资源耗尽</td><td>下一阶段：native Cordis 包插件 Worker-first + OS 级隔离与资源限制；签名包/发布者信任/市场按用户要求不做</td></tr>
           <tr><td>逐项删除失败时返回部分结果并如实计量（不再静默跳过）</td><td>更细粒度的临时快照 / 文件级日志</td></tr>
           <tr><td>AI 依赖外网 API，离线不可用</td><td>本地小模型或离线规则建议作为兜底</td></tr>
           <tr><td>无代码签名与安装包；计划任务型启动项只报告</td><td>electron-builder 打包、签名、自动更新</td></tr>
@@ -166,7 +166,7 @@
           <div class="tl-item">
             <div class="tl-time">4:15 – 5:00</div>
             <div class="tl-title">安全链与测试：证明而不是宣称</div>
-            <div class="tl-desc">七步链动画 + 946 个测试 + 76 个缺陷（尤其 D-01 越界删除）收尾。</div>
+            <div class="tl-desc">七步链动画 + 1155 个测试 + 76 个缺陷（尤其 D-01 越界删除）收尾。</div>
           </div>
         </div>
       </div>
@@ -206,7 +206,7 @@
           <details>
             <summary><span class="q">Q5</span>这个题的工作量够吗？<span class="plus">+</span></summary>
             <div class="qa-body">
-              <p>可量化：源码约 3.12 万行、测试 1.09 万行、脚本 0.61 万行；284 次提交；12 个插件、38 个任务、395 条规则；41 份文档、76 条缺陷记录；946 个自动化测试 + 端到端 + 性能基准。核心贡献集中在「插件化 + 安全链 + 规则库 + AI 边界」，不是 CRUD 堆量。</p>
+              <p>可量化：约 400 次提交；12 个插件、38 个任务、395 条规则；docs 专题文档与 76 条缺陷记录；1155 个自动化测试 + 端到端 + 性能基准。核心贡献集中在「插件化 + 安全链 + 规则库 + AI 边界」，不是 CRUD 堆量。</p>
             </div>
           </details>
           <details>
@@ -224,7 +224,7 @@
           <details>
             <summary><span class="q">Q8</span>有哪些没做完的？下一步做什么？<span class="plus">+</span></summary>
             <div class="qa-body">
-              <p>仅 Windows；插件没有真正沙箱（加载即全权限，需签名 / 审阅）；永久删除下目录仍可能部分完成；AI 离线不可用；没有代码签名安装包；计划任务型启动项只报告。后续：插件签名与市场、多计划调度、句柄占用主动探测、低配机性能与兼容性评测。</p>
+              <p>仅 Windows；native Cordis 包插件仍在宿主进程内运行，全包静态契约与 testkit 不是运行时沙箱；legacy worker 插件已有 JS 层能力守卫（默认拒绝 fs/network/subprocess，按 capabilities 放行），但不能防原生扩展、Node 内部漏洞或资源耗尽。后续：native Cordis Worker-first + OS 级隔离与资源限制、插件签名/市场（按用户要求暂不做）、多计划调度、句柄占用主动探测；永久删除下目录仍可能部分完成；AI 离线不可用；计划任务型启动项只报告。</p>
             </div>
           </details>
         </div>
@@ -244,11 +244,11 @@
     <div>
       <h4>CordClean · Windows 安全清理工具</h4>
       <p>本科毕业设计项目说明（导师版） · 基于 Cordis 插件框架 · MIT License</p>
-      <p class="footer-tag">版本 <b>v0.15.0</b> · 页面生成于 2026-12 · 单文件离线 HTML</p>
+      <p class="footer-tag">版本 <b>v0.16.0</b> · 页面生成于 2026-12 · 单文件离线 HTML</p>
     </div>
     <div style="text-align:right">
       <p class="footer-tag">数据来源：<b>docs/benchmark.md</b> · <b>docs/rules-report.md</b> · 自动化测试实测</p>
-      <p class="footer-tag">截图：v0.15.0 真机运行（Electron 外壳）</p>
+      <p class="footer-tag">截图：v0.16.0 真机运行（Electron 外壳）</p>
       <p class="footer-tag">按 Ctrl+P 可导出 A4 PDF；深色模式在右上角切换</p>
     </div>
   </div>

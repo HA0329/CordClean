@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "projectVersion": "0.15.0",
-  "sdkVersion": "sdk-1fcb7b0935a23204",
+  "projectVersion": "0.16.0",
+  "sdkVersion": "sdk-f9c81436a19e710b",
   "typescriptVersion": "5.9.3",
   "generatorVersion": "48.1.0",
-  "knowledgeHash": "e9a7acbec6247e94855864fd122b9dfb9157b374ca4e96768ff1b611ce884520",
+  "knowledgeHash": "e2dbe157d044ae20a8cb35e9d3eaf59b24bce1db6c852b324cd0f51d79e471ed",
   "types": [
     {
       "symbol": "AiWorkshopEngineeringPlan",
       "sourcePath": "packages/shared/src/ai-workshop.ts",
-      "sourceHash": "28ad44d903725b76d126b60529fe3d50124dbf424507c9973738d90c871bb7cd",
+      "sourceHash": "1e409fb9387b2bf91cfb142be2b1683ad4008772be60d0ac3aa91252246c8a51",
       "signatureHash": "8abf11fa78bc60622e9fe186846570e08e587b63ef13b33e070218f8d6f15c63",
       "topic": "ai-workshop",
       "risk": "high"

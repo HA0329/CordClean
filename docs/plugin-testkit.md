@@ -38,7 +38,7 @@ pnpm plugin:test .\plugin-a --no-stage
 | --- | --- | --- |
 | 清单与兼容性 | `inspectPluginPackage`（core）→ `validatePluginManifest` / 兼容检查 | `plugin.json` 必填字段、`apiVersion=2`、`engines.cordclean` 与当前宿主版本兼容、权限/服务/依赖、`client.nav` 合法性等 |
 | 入口静态契约 | `inspectPluginPackage` → `checkPluginSource` | `apply(ctx)`、`name`、`inject` 声明、未声明依赖、禁止网络/子进程/直接删除/框架内部包等 |
-| 包内其他脚本 | `checkPluginSource` 对全部 `.mjs/.js`（`client/` 下页面脚本除外） | 避免入口合法但被引用的 helper 偷偷 `fetch` / `rmSync` / 未声明依赖等 |
+| 包内其他脚本 | `inspectPluginPackage` → `auditPluginPackageSources`（v0.14.0 起；helper 使用 `checkPluginSource(..., { entryShape: false })`） | 对全部 `.mjs/.js`（`client/` 下页面脚本除外）检查危险 API/import 画像与相对导入；避免入口合法但被引用的 helper 偷偷 `fetch` / `rmSync` / 未声明依赖等 |
 | 相对导入 | `validatePluginRelativeImports` | 包内相对模块路径必须精确可解析（ESM 不自动补扩展名） |
 | 包结构 | 遍历 + `lstat` | 拒绝符号链接/联接点；统计文件数与字节数（不跟随链接） |
 | 暂存演练（默认开启） | `stagePluginPackage` | 真实复制到临时 `plugins/.staging` 等价目录，校验路径越界、文件数、总字节、深度、入口大小、复制后清单复核；完成后清理临时目录。**不调用 `prepareStaging`，不执行插件代码，不安装依赖** |

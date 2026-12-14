@@ -37,7 +37,7 @@ export function buildWorkshopProfilePrompt(profile: AiWorkshopProfile): string {
     PROFILE_GUIDANCE[selected],
     '输出必须遵循 Cordis 原生插件生命周期：export const name/kind/inject/contributes + export function apply(ctx)；注册、监听、定时器等副作用使用 ctx.effect 管理；不得使用旧式 defineCleanerPlugin/setup worker 契约。',
     '模型可以采用更强推理或多模态能力，但必须以当前宿主实际声明的服务、插件清单和 bridge 契约为准；不要臆造未来 API。遇到版本/能力不明时，将假设写入 notes，并避免调用未知接口。',
-    '生成代码默认按不可信代码处理：静态检查不等于沙箱；不得声称插件被安全隔离。所有异步工作必须有取消/超时/并发上限，所有订阅、计时器、窗口和资源必须在 dispose 时释放。',
+    '生成代码默认按不可信代码处理：静态检查与 testkit（pnpm plugin:test <目录>，只做静态检查/暂存演练，不执行代码、不安装依赖）不等于运行时沙箱；当前生成的是宿主进程内的原生 Cordis 包插件，不得声称已被 Worker 化、OS 沙箱隔离或“绝对安全”。所有异步工作必须有取消/超时/并发上限，所有订阅、计时器、窗口和资源必须在 dispose 时释放。',
   ].join('\n')
 }
 

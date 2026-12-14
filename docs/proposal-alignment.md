@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.15.0（Worker 运行时能力守卫、规则 schema v2、增量目录索引；v0.14.0 全包静态契约；v0.13.0 testkit），自 2026-10 起持续迭代 | `package.json` 0.15.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.16.0（大架构前置基线同步：提示词契约 v4、工坊上下文/文档/导师简报/测试口径对齐最新版本；v0.15.0 Worker 运行时能力守卫、规则 schema v2、增量目录索引），自 2026-10 起持续迭代 | `package.json` 0.16.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -128,6 +128,13 @@
 - **规则 schema v2**：`CURRENT_RULE_SCHEMA_VERSION=2`、`normalizeRuleSchema()` v1 兼容迁移、非法版本拒绝；RulesService 接入；内置规则包声明 schemaVersion 2。
 - **增量目录枚举索引**：`createWalkIndex()` + `walk({ index })` 目录列表缓存（mtime+ctime 失效、逐文件 lstat、4096 LRU）；rule-pack 跨规则/扫描复用；测试覆盖命中、大小更新、增删失效。
 - 证据：`tests/worker-capability-guard.test.ts`、`tests/rule-schema.test.ts`、`tests/walk-index.test.ts`；`docs/runtime-capability-guard.md`、`docs/rule-schema-and-scan-index.md`。
+
+### ✅ D15. 大架构改造前置基线同步（2026-12-14 v0.16.0）
+
+- 新增 [docs/current-baseline.md](current-baseline.md) 作为下一阶段（native Cordis Worker-first + OS 级隔离）前的统一现状入口：能力矩阵、信任边界（native 仅静态契约；legacy worker 有 JS 层守卫但非 OS 沙箱）、文档/提示词地图、未完成边界与下一阶段验收前置。
+- AI 提示词同步：AI 清理顾问 `DEFAULT_SYSTEM_PROMPT` 升级到契约 v4（新增规则建议只是候选、需 schema v2 校验/人工确认）；AI 工坊 `PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、profile 指引、工程规划 prompt 同步 `pnpm plugin:test`、client.nav、全包静态契约与 legacy worker/native 边界；工坊 `projectBaseline.asOf` 从 `round46` 更新为 `v0.16.0`，删除过期的测试/事实表陈述；测试断言同步。
+- 文档/导师简报同步：修正 `external-proxy.ts` / `worker-host.ts` 过期边界注释，重写 `docs/architecture.md` / `docs/threat-model.md` 的外部插件信任边界；更新 `docs/plugin-package-v2.md` 的权限/安装/检查流程；README/导师简报中的 82 RPC、395 规则、1155 测试、候选根 416/命中 142/拦截 6 等当前口径，以及过时安全声明；`docs/plugin-testkit.md`、`docs/runtime-capability-guard.md`、`docs/rule-schema-and-scan-index.md` 与 `docs/ai-prompts.md` 保持同步。
+- 边界：本轮只做基线对齐，**不实施** native Worker-first、OS 沙箱、签名包或插件市场；不夸大旧版 worker JS 守卫。
 
 ## 4. 论文里建议怎么写
 

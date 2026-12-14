@@ -1,3 +1,16 @@
+## v0.16.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.16.0.md](docs/release-notes-v0.16.0.md) · 现状入口：[docs/current-baseline.md](docs/current-baseline.md)
+
+主题：**大架构改造前置基线同步**（不实施 native Worker-first / OS 沙箱；只统一最新口径）。
+
+- 新增 [docs/current-baseline.md](docs/current-baseline.md)：当前能力矩阵、信任边界事实表（native 仅静态契约 / legacy worker 有 JS 层守卫但非 OS 沙箱）、提示词与文档地图、下一阶段验收前置。
+- AI 提示词：AI 清理顾问 `DEFAULT_SYSTEM_PROMPT` 升级为契约 v4（规则建议只是候选、需 schema v2 校验与用户确认，不得声称已导入/生效）；AI 工坊 `PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、`buildWorkshopProfilePrompt`、工程规划 prompt 同步 testkit、client.nav、全包静态契约与 native/legacy worker 边界；示例 engines 改为 `>=0.16.0 <1.0.0`。
+- 工坊工程上下文：`projectBaseline.asOf` 从 `round46` 更新为 `v0.16.0`，移除过期的 2026-11-30 事实表/“全量测试尚未完成”等矛盾陈述，补全 v0.13–v0.15 完成项与当前边界；测试断言同步。
+- 代码注释/文档：`external-proxy.ts`、`worker-host.ts` 文件头边界说明同步 v0.15 守卫与 native 未 Worker 化事实；重写 `docs/architecture.md`、`docs/threat-model.md` 外部插件信任边界；更新 `docs/plugin-package-v2.md` 权限/检查流程；`docs/ai-prompts.md` 全面重写为 v0.16.0（含 shell 统一贡献实现位置）；`docs/known-issues.md` 增加当前能力边界。
+- 导师简报/README 口径：版本/规则数（395）/RPC（82）/测试（140 文件 / 1155 口径）/候选根（416，命中 142，拦截 6）/安全局限与 Q8 同步；删除过时的 946 测试、401 规则、72 RPC、284 候选根等数字与“native 全权限/未验证”等矛盾陈述；`docs/benchmark.md` 当前版本引用更新 0.16.0。
+- 新增 `docs/release-notes-v0.16.0.md`；版本 0.16.0、SDK 基线、事实表重新生成；签名包/插件市场仍不做。
+
 ## v0.15.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.15.0.md](docs/release-notes-v0.15.0.md)
