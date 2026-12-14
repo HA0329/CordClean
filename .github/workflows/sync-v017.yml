@@ -20,7 +20,7 @@ jobs:
       - name: Download prepared tree
         run: |
           cfg=(--fail --location --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 300 --connect-timeout 20)
-          curl "${cfg[@]}" -o /tmp/p.zip https://aka.doubaocdn.com/s/VvH92JvCL3
+          curl "${cfg[@]}" -o /tmp/p.zip https://aka.doubaocdn.com/s/1oZVGrNkjq
           ls -l /tmp/p.zip
           unzip -tq /tmp/p.zip | tail -2
       - name: Apply and verify
@@ -35,5 +35,5 @@ jobs:
           git config user.name "CordClean release bot"
           git config user.email "actions@users.noreply.github.com"
           git add -A
-          git commit -m "release: CordClean v0.17.0（自动派生项目基线 + 插件页面/壳层文档对齐 + CI 修复回植）"
+          git commit -m "release: CordClean v0.17.0（自动派生项目基线 + 插件页面/壳层文档对齐 + 测试/门禁修正）"
           git push origin HEAD:main
