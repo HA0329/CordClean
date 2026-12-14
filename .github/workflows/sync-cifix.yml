@@ -16,7 +16,7 @@ jobs:
           ref: main
       - name: Apply fix
         run: |
-          curl -fL -o /tmp/p.zip "https://aka.doubaocdn.com/s/43YNqueXbk"
+          curl -fL -o /tmp/p.zip "https://aka.doubaocdn.com/s/4QsFhm3WkB"
           python3 - <<'PY'
           import zipfile, pathlib
           with zipfile.ZipFile('/tmp/p.zip') as z:
@@ -34,5 +34,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "test: 修正独占句柄用例的 target 作用域（finally 需要访问）"
+          git commit -m "test: UI 模板断言先归一换行；新增 .gitattributes 固定 LF（.bat 保留 CRLF）"
           git push origin HEAD:main
