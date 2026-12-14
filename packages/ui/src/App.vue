@@ -15,6 +15,7 @@ import SettingsView from './views/SettingsView.vue'
 import CleaningView from './views/CleaningView.vue'
 import ScanningView from './views/ScanningView.vue'
 import PluginStatusItems from './components/PluginStatusItems.vue'
+import { quitConfirmationCopy } from './quit-confirmation.ts'
 import {
   NAV_STORAGE_KEYS,
   activeAreaId,
@@ -169,10 +170,13 @@ onMounted(() => {
 })
 
 async function quitCordClean() {
+  const copy = quitConfirmationCopy({ scanning: state.scanning, cleaning: state.cleaning })
   try {
-    await ElMessageBox.confirm('退出后后台服务/桌面进程会立即结束，正在进行的扫描或清理会被中断。', '退出 CordClean', {
-      type: 'warning',
-      confirmButtonText: '退出',
+    await ElMessageBox.confirm(copy.message, copy.title, {
+      type: copy.type,
+      confirmButtonText: copy.confirmButtonText,
+      cancelButtonText: copy.cancelButtonText,
+      distinguishCancelAndClose: true,
     })
   } catch {
     return

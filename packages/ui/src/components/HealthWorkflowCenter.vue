@@ -1,34 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { RISK_META, type CategoryId, type RiskLevel } from '@cordclean/shared'
 import { startScan, state } from '../api/store.ts'
+import { buildHealthWorkflowModel } from './health-workflow.ts'
 
 const busy = ref(false)
 
-interface Workflow {
-  id: string
-  title: string
-  description: string
-  categoryIds: CategoryId[]
-  icon: string
-}
-
-const workflows: Workflow[] = [
-  { id: 'maintenance', title: '系统维护', description: '整理系统缓存、临时文件及常见维护数据。', categoryIds: ['system', 'apps', 'dev'], icon: '🛠️' },
-  { id: 'storage', title: '磁盘空间', description: '定位大文件、重复文件和可释放的磁盘空间。', categoryIds: ['disk'], icon: '💽' },
-  { id: 'privacy', title: '隐私整理', description: '检查浏览器数据与隐私痕迹，逐项确认处理范围。', categoryIds: ['privacy', 'browser'], icon: '🛡️' },
-  { id: 'startup', title: '启动与应用', description: '检查启动项及应用残留相关任务。', categoryIds: ['startup'], icon: '🚀' },
-]
-
-const activeTasks = computed(() => state.tasks.filter((task) => state.plugins.some((plugin) => plugin.id === task.pluginId && plugin.enabled)))
-const cards = computed(() => workflows.map((workflow) => {
-  const tasks = activeTasks.value.filter((task) => workflow.categoryIds.includes(task.category))
-  const riskWeight = Math.max(0, ...tasks.map((task) => RISK_META[task.risk as RiskLevel]?.weight ?? 0))
-  const risk: RiskLevel = riskWeight >= 2 ? 'risky' : riskWeight === 1 ? 'caution' : 'safe'
-  return { ...workflow, tasks, risk, available: tasks.length > 0 }
-}))
-const availableTaskIds = computed(() => activeTasks.value.map((task) => task.id))
+const workflowModel = computed(() => buildHealthWorkflowModel(state.tasks, state.plugins))
+const cards = computed(() => workflowModel.value.cards)
+const availableTaskIds = computed(() => workflowModel.value.availableTaskIds)
 
 async function scanWorkflow(taskIds: string[]): Promise<void> {
   if (busy.value || state.scanning || state.cleaning) {
