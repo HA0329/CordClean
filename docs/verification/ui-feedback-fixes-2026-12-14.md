@@ -41,9 +41,21 @@
 - 回归测试：`tests/health-workflow.test.ts` 3 例；
 - Electron E2E 实机截图：系统维护 29、磁盘空间 3、隐私整理 5、启动与应用 1 个可用任务，完整系统扫描 38 个任务。
 
+## 4. 退出确认框被全局样式撑满窗口（追加修复）
+
+**原因**：`styles.css` 的全局 `.el-message-box { max-width: calc(100vw - 32px) }` 覆盖了 Element Plus
+默认的 `--el-messagebox-width: 420px`；消息框本身 `width: 100%`，于是空闲退出确认框被拉成近乎整屏宽，
+显得笨重。
+
+**修复**：
+
+- 改为 `max-width: min(var(--el-messagebox-width, 420px), calc(100vw - 32px))`，保留窄屏适配，同时恢复桌面端 420px 紧凑宽度；
+- E2E 增加退出确认回归：弹出标题/按钮检查、宽度必须 ≤460px、截图、取消关闭后继续后续用例；
+- 实测确认框宽 **420px**，标题“要退出 CordClean 吗？”，按钮“继续使用 / 退出”。
+
 ## 验证
 
-- 定向测试：`health-workflow` 3、`quit-confirmation` 3、`ui-template-integrity` 9 全部通过；
+- 定向测试：`health-workflow` 3、`quit-confirmation` 3、`ui-template-integrity` 10 全部通过；
 - `pnpm typecheck` / `pnpm typecheck:ui`：通过；
 - `pnpm build`：通过；
 - Electron E2E：7 页面正常，系统体检卡片与任务卡片截图核验通过；

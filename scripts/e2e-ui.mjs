@@ -193,6 +193,22 @@ try {
     void title
   }
 
+  // 1.1 退出确认框应保持紧凑（全局 CSS 不能把 420px 对话框撑满窗口）
+  await evaluate(`document.querySelector('.quit-btn').click()`)
+  await waitFor('退出确认框', async () => evaluate(`!!document.querySelector('.el-message-box')`), 10_000)
+  const quitBox = await evaluate(`(() => {
+    const box = document.querySelector('.el-message-box')
+    const title = box?.querySelector('.el-message-box__title')?.textContent?.trim() ?? ''
+    const buttons = [...(box?.querySelectorAll('.el-message-box__btns button') ?? [])].map((el) => el.textContent.trim())
+    return { width: Math.round(box?.getBoundingClientRect().width ?? 0), title, buttons }
+  })()`)
+  if (quitBox.width > 460) throw new Error(`退出确认框过宽：${quitBox.width}px`)
+  if (!quitBox.title.includes('要退出 CordClean 吗')) throw new Error(`退出确认标题异常：${quitBox.title}`)
+  console.log(`✓ 退出确认框：${quitBox.width}px · ${quitBox.title} · ${quitBox.buttons.join('/')}`)
+  await capture('quit-confirm')
+  await evaluate(`([...document.querySelectorAll('.el-message-box__btns button')].find((el) => el.textContent.includes('继续使用')))?.click()`)
+  await waitFor('退出确认取消', async () => evaluate(`!document.querySelector('.el-message-box')`), 10_000)
+
   // 2.1 第48轮：工坊工程上下文检查面板（无需真实 API Key；只读本地生成事实）
   await evaluate(`document.querySelector('[data-area="workshop"]').click()`)
   await waitFor('工坊上下文面板', async () => evaluate('!!document.querySelector(".sdk-context-card, .context-check-row")'))
