@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.7.1（第49轮工程加固），自 2026-10 起持续迭代 | `package.json` 0.7.1；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.8.0（可信清理深化：分析/清理分权 + 删除授权持久化账本），自 2026-10 起持续迭代 | `package.json` 0.8.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -38,18 +38,20 @@
 
 ## 3. 已补 / 待补差异（开题后优先）
 
-### ✅ D1. 一次性令牌与执行前复核（2026-11-23 已补齐）
+### ✅ D1. 一次性令牌、执行前复核与持久化消费账本（2026-12-14 v0.8.0 深化）
 
-- 现状：CleanTicket 增加 
-once + 5 分钟 TTL；执行器在真正删除前同步 consume()，同一票据第二次执行、超时执行都直接拒绝。echeck() 现在按签发时记录的 size/mtimeMs 复核，签发后同路径文件被替换会被跳过（eason=changed）。dryRun 预览不消费票据。
-- 证据：	ests/safety-hardening.test.ts（重放/过期/替换/mtime 变化/dryRun 不烧票）；功能探针复测：重放返回「令牌已被使用过（重放）」，替换后 reedBytes=0 且文件仍在。
-- 残余：消费记录在进程内存，票据本身不落盘，因此没有跨进程重放窗口；若要跨重启审计，需要把票据/消费记录落盘（未做）。
+- 现状：CleanTicket 增加 once + 5 分钟 TTL；执行器在真正删除前同步 consume()，同一票据第二次执行、超时执行都直接拒绝。
+  check() 按签发时记录的 size/mtimeMs 复核，签发后同路径文件被替换会被跳过（reason=changed）。dryRun 预览不消费票据。
+- v0.8.0 补强：消费记录同步追加到 `dataDir/audit/ticket-consumed.jsonl` 并 fsync；进程重启后已消费 nonce 仍被拒绝（`tests/ticket-ledger.test.ts`）；账本损坏/不可写时 fail-closed（`ledger-unavailable`）。
+- 证据：`tests/safety-hardening.test.ts`（重放/过期/替换/mtime 变化/dryRun 不烧票）、`tests/ticket-ledger.test.ts`（跨重启重放/损坏账本）。
+- 残余：桌面端按单实例运行，账本不是多进程并发事务锁，也不防同一用户拥有数据目录写权限后的恶意篡改；票据本身仍不落盘，只持久化消费记录。
 
-### 🟡 D2. AI 根建议的扩权闸门（部分补齐）
+### ✅ D2. AI 根建议的扩权闸门与只读分析范围（v0.8.0 分权）
 
-- 现状：AI 建议的宽目录（AppData/Desktop/Downloads 等）**默认不勾选**，必须由用户显式选择；pathPolicy.addRoot/addUserRoot 拒绝把驱动器根登记为清理辖区/用户扫描根（AI 建议、外部插件 targets、用户分析范围三条入口都经过这里）。仍未做：nalysis.roots 与「清理辖区」仍复用一套设置，AI roots 没有逐条走 pathPolicy.check（用户手动确认后仍可能把系统目录/用户根加进分析范围）。
-- 证据：packages/core/src/domains/safety/path-policy.ts 的盘符根拒绝；packages/ui/src/views/AiView.vue 的默认勾选逻辑；	ests/safety-hardening.test.ts「驱动器根目录不能被登记为清理辖区」。
-- 建议：下一步把「分析范围」和「清理辖区」拆成两个概念，AI roots 只进分析范围。
+- 现状：AI 建议不再写入 `analysis.roots`，只写入新增的 `analysis.readOnlyRoots`；`large-files` / `duplicates` / `empty-dirs` 可扫描只读根，但不为其声明清理辖区，清理时由路径策略以 outside 拒绝。
+- 宽目录（AppData/Desktop/Downloads/Windows/Program Files 等）在 AI 根建议中禁用且提交时过滤；盘符根不可选。
+- 证据：`tests/analysis-root-separation.test.ts`（只读根不进入清理 roots/rootOf）；设置页扫描范围拆成两组展示，只读根可即时移除。
+- 兼容边界：手动 `analysis.roots` 仍沿用既有行为，可被内置分析插件声明为清理辖区；本轮是兼容式分权，并未把所有手动扫描根自动视为只读。手动根的授权仍由用户在设置页显式添加。
 
 ### ✅ D3. preflightDirectory 不再让大目录整体跳过（2026-11-23 已修）
 

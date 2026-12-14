@@ -158,7 +158,6 @@ const workshopConfig = reactive({
   extraHeadersText: '',
 })
 const workshopModels = ref<AiModelInfo[]>([])
-const modelsSource = ref<'remote' | 'fallback'>('fallback')
 const modelsLoading = ref(false)
 const savingConfig = ref(false)
 const enabling = ref(false)
@@ -457,13 +456,12 @@ async function loadModels(showFeedback = true): Promise<void> {
   try {
     const result = await fetchAiWorkshopModels(true)
     workshopModels.value = result.models
-    modelsSource.value = result.source
     if (!result.models.some((item) => item.id === workshopConfig.model) && result.models[0]) {
       workshopConfig.model = result.models[0].id
     }
     if (showFeedback) {
       if (result.source === 'remote') ElMessage.success(`已从接口拉取 ${result.models.length} 个模型`)
-      else ElMessage.warning('接口没有返回模型列表，已使用内置候选（可检查 API Key / baseUrl / 模型列表路径）')
+      else ElMessage.warning('未能从接口获取模型列表；可手动输入模型名，或检查 API Key / baseUrl / 模型列表路径')
     }
   } catch (err) {
     ElMessage.error('拉取模型失败：' + (sanitizeErrorMessage(err) || '未知原因'))
@@ -1679,7 +1677,6 @@ onUnmounted(() => {
       :models-loading="modelsLoading"
       :key-source-label="keySourceLabel"
       :model-options="modelOptions"
-      :models-source="modelsSource"
       :token-capacity-hint="tokenCapacityHint"
       :shapes="SHAPES"
       @save="saveConfig"

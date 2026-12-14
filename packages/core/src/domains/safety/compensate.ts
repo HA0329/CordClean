@@ -16,6 +16,7 @@ import { Service, type Context } from 'cordis'
 import type { CleanItem, CleanMode } from '@cordclean/shared'
 import { canonicalizePath, findLinkAncestor, normalizePath, powershell, queryRestartManagerFiles, toLongPath } from '@cordclean/utils'
 import type { PathPolicyLike } from '@cordclean/shared'
+import { TicketLedger } from './ticket-ledger.ts'
 
 export type RejectReason =
   | 'normalize'
@@ -187,10 +188,13 @@ async function buildDirectoryTicketChildren(
 }
 
 export class CompensateService extends Service {
-  static inject = ['pathPolicy', 'settings', 'recycleBin']
+  static inject = ['pathPolicy', 'settings', 'recycleBin', 'system']
+
+  private readonly ledger: TicketLedger
 
   constructor(ctx: Context) {
     super(ctx, 'compensate')
+    this.ledger = new TicketLedger(ctx.system.env.dataDir)
   }
 
   /** 执行七步链，通过则签发令牌 */
@@ -454,30 +458,27 @@ export class CompensateService extends Service {
    * 消费令牌（同步、原子）：执行器在真正删除前调用。
    *
    * - 过期令牌拒绝（签发后超过 `TICKET_TTL_MS` 未执行）；
-   * - 已消费令牌拒绝（同一张票不能执行第二次，防重放）。
+   * - 已消费令牌拒绝（同一张票不能执行第二次，防重放）；
+   * - v0.8.0：消费记录 fsync 到 dataDir/audit/ticket-consumed.jsonl，进程重启后仍拒绝重放；
+   *   账本读取/写入失败时 fail-closed，返回 ledger-unavailable。
    *
-   * 进程内单线程执行，`has` + `set` 之间没有 await，天然原子。
+   * 进程内单线程执行，消费检查与持久化之间没有 await，保持进程内原子性。
    */
-  consume(ticket: CleanTicket): { ok: true } | { ok: false; reason: 'replay' | 'expired'; message: string } {
+  consume(ticket: CleanTicket): { ok: true } | { ok: false; reason: 'replay' | 'expired' | 'ledger-unavailable'; message: string } {
     const now = Date.now()
     if (now > ticket.expiresAt) {
       return { ok: false, reason: 'expired', message: `令牌已过期（有效期 ${Math.round(TICKET_TTL_MS / 1000)} 秒），拒绝执行` }
     }
-    if (this.consumed.has(ticket.nonce)) {
-      return { ok: false, reason: 'replay', message: '令牌已被使用过（重放），拒绝执行' }
+    if (!ticket.nonce) {
+      return { ok: false, reason: 'ledger-unavailable', message: '令牌缺少一次性身份，无法写入删除授权审计账本，拒绝执行' }
     }
-    this.consumed.set(ticket.nonce, ticket.expiresAt)
-    // 顺手清理过期记录，避免长时间运行内存增长
-    if (this.consumed.size > 64) {
-      for (const [nonce, expiry] of this.consumed) {
-        if (expiry < now) this.consumed.delete(nonce)
-      }
-    }
-    return { ok: true }
+    return this.ledger.consume({
+      nonce: ticket.nonce,
+      ticketId: ticket.id,
+      expiresAt: ticket.expiresAt,
+      consumedAt: now,
+    })
   }
-
-  /** 已消费令牌：nonce → 过期时间（只用于防重放，进程内存储） */
-  private readonly consumed = new Map<string, number>()
 
   /**
    * 执行前的逐项复核（不信任令牌内容，论文 5.3 "令牌化入口"）。

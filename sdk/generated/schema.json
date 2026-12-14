@@ -8561,6 +8561,12 @@
                         true
                       ]
                     },
+                    "readOnlyRoots": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "roots": {
                       "type": "array",
                       "items": {
@@ -8571,6 +8577,7 @@
                   "required": [
                     "excludes",
                     "includeSystem",
+                    "readOnlyRoots",
                     "roots"
                   ],
                   "additionalProperties": false
@@ -8888,6 +8895,12 @@
                         true
                       ]
                     },
+                    "readOnlyRoots": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "roots": {
                       "type": "array",
                       "items": {
@@ -8898,6 +8911,7 @@
                   "required": [
                     "excludes",
                     "includeSystem",
+                    "readOnlyRoots",
                     "roots"
                   ],
                   "additionalProperties": false
@@ -9219,6 +9233,12 @@
                         true
                       ]
                     },
+                    "readOnlyRoots": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "roots": {
                       "type": "array",
                       "items": {
@@ -9229,6 +9249,7 @@
                   "required": [
                     "excludes",
                     "includeSystem",
+                    "readOnlyRoots",
                     "roots"
                   ],
                   "additionalProperties": false
@@ -10903,7 +10924,7 @@
       "properties": {
         "consume": {
           "description": "function",
-          "x-typescript-signature": "(ticket: unknown) => { ok: true; } | { ok: false; reason: \"replay\" | \"expired\"; message: string; }"
+          "x-typescript-signature": "(ticket: unknown) => { ok: true; } | { ok: false; reason: \"replay\" | \"expired\" | \"ledger-unavailable\"; message: string; }"
         },
         "issue": {
           "description": "function",

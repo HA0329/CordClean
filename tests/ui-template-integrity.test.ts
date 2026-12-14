@@ -90,6 +90,20 @@ describe('UI 模板完整性', () => {
     expect(styles).not.toContain('.el-message-box { max-width: calc(100vw - 32px); }')
   })
 
+  it('AI 界面不展示模型来源“内置目录/内置候选”等内部兜底提示', () => {
+    const aiFiles = [
+      path.join(UI_SRC, 'views', 'AiView.vue'),
+      path.join(UI_SRC, 'views', 'AiWorkshopView.vue'),
+      path.join(UI_SRC, 'components', 'AiInterfaceSettingsCard.vue'),
+      path.join(UI_SRC, 'components', 'AiWorkshopSettingsDrawer.vue'),
+      path.join(UI_SRC, 'api', 'store.ts'),
+    ]
+    for (const file of aiFiles) {
+      const text = readFileSync(file, 'utf8')
+      expect(text, `${path.relative(process.cwd(), file)} 仍含模型来源/内置兜底展示`).not.toMatch(/模型来源|内置目录|内置兜底|内置候选/)
+    }
+  })
+
   it('所有页面的 h1-h4 标题都不再用 emoji 当图标', () => {
     const problems: string[] = []
     for (const file of vueFiles) {

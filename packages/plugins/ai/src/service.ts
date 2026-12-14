@@ -746,7 +746,8 @@ export class AiService extends Service implements AiLike {
     }
 
     const rootMap = new Map(rootCandidates.map((item) => [item.id, item]))
-    const configuredRoots = new Set((this.ctx.settings.get().analysis.roots ?? []).map((item) => String(item).toLowerCase()))
+    const analysisSettings = this.ctx.settings.get().analysis
+    const configuredRoots = new Set([...analysisSettings.roots, ...(analysisSettings.readOnlyRoots ?? [])].map((item) => String(item).toLowerCase()))
     const rootSuggestions = (Array.isArray(data?.roots) ? data.roots : [])
       .map((entry: any) => ({ rootId: String(entry?.rootId ?? ''), reason: sanitizeAiDisplayText(entry?.reason ?? '', 160) }))
       .map((entry: any) => ({ ...entry, candidate: rootMap.get(entry.rootId) }))

@@ -773,7 +773,7 @@ export interface CompensateLike {
         ok: true;
     } | {
         ok: false;
-        reason: 'replay' | 'expired';
+        reason: 'replay' | 'expired' | 'ledger-unavailable';
         message: string;
     };
 }

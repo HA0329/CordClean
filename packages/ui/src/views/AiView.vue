@@ -214,7 +214,7 @@ function aiConfigFingerprint(): string {
 /**
  * 静默自动拉取模型候选（进页面 / 插件启用 / 凭据就绪时各一次）。
  * - 加载期间不清空已有候选（fetchAiModels 只在成功后整体替换）；
- * - 失败静默回退内置目录，不打扰用户；手动「获取模型」仍可强制刷新。
+ * - 失败静默保留已有候选与默认模型，不打扰用户；手动「获取模型」仍可强制刷新。
  */
 async function autoLoadModels(): Promise<void> {
   if (!configured.value || loadingModels.value) return
@@ -225,7 +225,7 @@ async function autoLoadModels(): Promise<void> {
   try {
     await fetchAiModels(false)
   } catch {
-    /* 静默失败：保留现有候选与内置目录 */
+    /* 静默失败：保留现有候选与默认模型 */
   } finally {
     loadingModels.value = false
   }
@@ -235,7 +235,7 @@ async function autoLoadModels(): Promise<void> {
 /* 生命周期：状态刷新与自动预取                                        */
 /* ------------------------------------------------------------------ */
 
-// 打开页面：刷新 AI 状态；凭据已就绪则静默预取一次模型候选（失败回退内置目录）
+// 打开页面：刷新 AI 状态；凭据已就绪则静默预取一次模型候选（失败时保留默认候选）
 onMounted(() => {
   refreshAiStatus().catch(() => undefined)
   if (configured.value) void autoLoadModels()
@@ -339,7 +339,7 @@ async function loadModels() {
     const result = await fetchAiModels(true)
     // 手动刷新成功即视为「当前配置已拉取过」，避免自动预取重复请求
     autoModelsKey = aiConfigFingerprint()
-    ElMessage.success(`获取到 ${result.count} 个模型（来源：${result.source === 'remote' ? '接口' : '内置目录'}）`)
+    ElMessage.success(`获取到 ${result.count} 个模型`)
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : String(error))
   } finally {
@@ -580,9 +580,12 @@ const selectedRootPaths = ref<string[]>([])
 watch(
   rootSuggestions,
   (items) => {
-    const existing = new Set(state.settings?.analysis.roots ?? [])
-    // 宽目录（AppData/Desktop/Downloads 等）默认不勾选：扩大清理辖区必须由用户显式选择，
-    // 不能因为 AI 建议而默认扩大删除范围。
+    const existing = new Set([
+      ...(state.settings?.analysis.roots ?? []),
+      ...(state.settings?.analysis.readOnlyRoots ?? []),
+    ])
+    // v0.8.0：AI 建议只进入「只读分析范围」，不授予清理权限。
+    // 宽目录（AppData/Desktop/Downloads 等）默认不勾选，避免模型把分析范围扩得过大。
     selectedRootPaths.value = items
       .filter((item) => !existing.has(item.path))
       .filter((item) => !isBroadSuggestedRoot(item.path))
@@ -602,27 +605,29 @@ function isBroadSuggestedRoot(value: string): boolean {
 const broadRootCount = computed(() => rootSuggestions.value.filter((item) => isBroadSuggestedRoot(item.path)).length)
 
 async function addSuggestedRoots() {
-  // 盘符根永远不允许写入分析范围（扩大清理辖区）；宽目录必须用户手动勾选
+  // 盘符根不允许写入分析范围；AI 建议只写 readOnlyRoots，绝不写入具备清理授权的 roots。
   const selected = rootSuggestions.value.filter(
-    (item) => selectedRootPaths.value.includes(item.path) && !/^[a-zA-Z]:\\?$/.test(String(item.path).trim()),
+    (item) => selectedRootPaths.value.includes(item.path) &&
+      !/^[a-zA-Z]:\\?$/.test(String(item.path).trim()) &&
+      !isBroadSuggestedRoot(item.path),
   )
   if (!selected.length) return
-  const existing = state.settings?.analysis.roots ?? []
-  const roots = [...existing]
+  const existing = state.settings?.analysis.readOnlyRoots ?? []
+  const readOnlyRoots = [...existing]
   for (const suggestion of selected) {
-    if (!roots.includes(suggestion.path)) roots.push(suggestion.path)
+    if (!readOnlyRoots.includes(suggestion.path)) readOnlyRoots.push(suggestion.path)
   }
   const broad = selected.filter((item) => isBroadSuggestedRoot(item.path))
   try {
     await ElMessageBox.confirm(
-      `将新增 ${selected.length} 个扫描根，这会扩大后续扫描范围（磁盘遍历更慢）。` +
-        (broad.length ? `\n\n其中 ${broad.length} 个是范围较大的目录（如整个 AppData），请确认确实需要。` : '') +
-        `\n\n${selected.map((item) => item.path).join('\n')}`,
-      '添加 AI 建议的扫描根',
+      `将新增 ${selected.length} 个只读分析根，后续扫描会读取这些目录（磁盘遍历可能更慢），但不会因此获得清理权限。` +
+        (broad.length ? `\n\n其中 ${broad.length} 个是范围较大的目录（如整个 AppData），请确认确实需要分析。` : '') +
+        `\n\n${selected.map((item) => item.path).join('\n')}\n\n如需清理这些目录，请到「设置 → 扫描范围」手动添加并确认清理授权。`,
+      '添加 AI 建议的只读分析根',
       { type: 'warning', confirmButtonText: '确认添加', cancelButtonText: '取消' },
     )
-    await patchSettings({ analysis: { roots } })
-    ElMessage.success(`已添加 ${selected.length} 个扫描根，下次扫描生效`)
+    await patchSettings({ analysis: { readOnlyRoots } })
+    ElMessage.success(`已添加 ${selected.length} 个只读分析根，下次扫描生效`)
   } catch (error) {
     if (error === 'cancel') return
     ElMessage.error(error instanceof Error ? error.message : String(error))
@@ -1044,10 +1049,6 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         <span v-if="probe" class="cc-pill" :class="{ 'status-active': probe.ok, 'status-error': !probe.ok }" :title="probe.ok ? '' : redactSensitiveText(probe.error)">
           探测：{{ probe.ok ? `${probe.latencyMs} ms` : '失败' }}
         </span>
-        <span v-if="state.aiModelsSource" class="cc-pill">
-          模型来源：{{ state.aiModelsSource === 'remote' ? '接口' : '内置目录' }}
-        </span>
-        <span v-if="state.aiModelsSource === 'fallback' && hasKey" class="cc-pill status-suspended">模型列表走内置目录（可能是 Key/网络/地址问题）</span>
       </div>
 
       <!-- 分析失败：结构化原因 + 可执行动作 + 已接收的流式输出兜底 -->
@@ -1220,12 +1221,12 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         <div v-if="rootSuggestions.length" class="cc-card">
         <div class="cc-card-title">
           <h3><SectionIcon name="folder" /> AI 建议新增的扫描根</h3>
-          <span class="cc-faint">只来自用户目录一级目录，确认后才写入设置</span>
+          <span class="cc-faint">只来自用户目录一级目录，确认后仅加入只读分析范围</span>
         </div>
-        <p class="cc-faint">AI 建议的扫描根可逐项选择；整个 AppData 等宽目录会标注范围较大，添加前会再次确认。</p>
+        <p class="cc-faint">AI 建议的扫描根可逐项选择；整个 AppData、Desktop、系统目录等范围较大的目录不会加入分析范围。这里只授权分析读取，不会授予清理权限。</p>
         <el-checkbox-group v-model="selectedRootPaths" class="root-suggestion-list">
           <div v-for="suggestion in rootSuggestions" :key="suggestion.path" class="root-suggestion">
-            <el-checkbox :value="suggestion.path" />
+            <el-checkbox :value="suggestion.path" :disabled="isBroadSuggestedRoot(suggestion.path)" />
             <div>
               <div class="root-path">{{ suggestion.path }}</div>
               <div class="cc-faint">{{ formatBytes(suggestion.sizeBytes) }} · {{ suggestion.reason }}</div>
@@ -1233,9 +1234,9 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
             <span v-if="isBroadSuggestedRoot(suggestion.path)" class="cc-pill">范围较大</span>
           </div>
         </el-checkbox-group>
-        <p v-if="broadRootCount" class="cc-hint">其中 {{ broadRootCount }} 个为范围较大的目录，默认不勾选；确认确实需要后再手动选择。</p>
+        <p v-if="broadRootCount" class="cc-hint">其中 {{ broadRootCount }} 个为范围较大的目录，已禁止由 AI 建议加入；如需分析整个目录，请自行评估风险后在设置中手动配置。</p>
         <el-button type="primary" plain :disabled="!selectedRootPaths.length" @click="addSuggestedRoots">
-          添加选中的扫描根（{{ selectedRootPaths.length }}）
+          添加选中的只读分析根（{{ selectedRootPaths.length }}）
         </el-button>
       </div>
 

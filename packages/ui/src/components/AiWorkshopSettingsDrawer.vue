@@ -11,7 +11,6 @@ defineProps<{
   modelsLoading: boolean
   keySourceLabel: string
   modelOptions: ReadonlyArray<{ id: string; name?: string }>
-  modelsSource: 'remote' | 'fallback'
   tokenCapacityHint: string
   shapes: ReadonlyArray<{ value: string; label: string }>
 }>()
@@ -77,7 +76,7 @@ const showAdvanced = ref(false)
             <span v-if="item.name" class="option-hint">{{ item.name }}</span>
           </el-option>
         </el-select>
-        <div class="cc-hint">候选来源：{{ modelsSource === 'remote' ? '接口 /models' : '内置兜底列表' }}；生成长代码建议 deepseek-flash。</div>
+        <div class="cc-hint">生成长代码建议 deepseek-flash。</div>
       </el-form-item>
       <div class="form-section-title">生成参数</div>
       <div class="config-grid">

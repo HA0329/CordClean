@@ -75,9 +75,8 @@ export interface UiState {
   quarantineStats: { count: number; bytes: number }
   ai?: AiAnalysis | null
   aiStatus: AiRuntimeStatus
-  /** 模型列表（来自 /models 或内置兜底） */
+  /** 模型列表（来自当前接口；接口不可用时保留默认候选） */
   aiModels: AiModelInfo[]
-  aiModelsSource?: 'remote' | 'fallback'
   /** 最近一次连通性探测结果 */
   aiProbe?: AiProbeResult
   logs: LogEntry[]
@@ -233,13 +232,12 @@ export async function init(): Promise<void> {
     state.totals = totals
     state.aiStatus = aiStatus
     state.aiModels = aiStatus.models ?? []
-    // 已配置凭据时后台预取模型列表（失败静默，界面仍可用内置目录）
+    // 已配置凭据时后台预取模型列表（失败静默，界面仍保留默认候选）
     if (aiStatus.configured && !state.aiModels.length) {
       void requireTransport()
         .request('ai/models', { refresh: false })
         .then((result) => {
           state.aiModels = result.models
-          state.aiModelsSource = result.source
         })
         .catch(() => {})
     }
@@ -564,7 +562,6 @@ export async function refreshAiStatus(): Promise<void> {
 export async function fetchAiModels(refresh = true): Promise<{ source: string; count: number; error?: string }> {
   const result = await requireTransport().request('ai/models', { refresh })
   state.aiModels = result.models
-  state.aiModelsSource = result.source
   await refreshAiStatus()
   return { source: result.source, count: result.models.length }
 }

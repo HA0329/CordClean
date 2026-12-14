@@ -79,7 +79,7 @@ defineEmits<{
           />
         </el-select>
         <div class="cc-hint">
-          候选来自接口或内置目录（「获取模型」失败时自动回退）；默认使用 <code>deepseek-flash</code>。
+          候选来自当前接口；「获取模型」失败时可重试或手动输入模型名。默认使用 <code>deepseek-flash</code>。
           <el-button text size="small" @click="$emit('update:manualModel', !manualModel)">
             {{ manualModel ? '从候选列表选择' : '手动输入模型名' }}
           </el-button>

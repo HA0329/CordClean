@@ -342,7 +342,8 @@ export default defineCleanerPlugin<EmptyDirsConfig>({
      * 为空时回退到「本地应用数据 + 下载」两个默认目录。
      */
     const scanRoots = (): string[] => {
-      const configured = (ctx.settings.get().analysis.roots ?? [])
+      const analysis = ctx.settings.get().analysis
+      const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
         .filter((root): root is string => typeof root === 'string' && root.trim().length > 0)
         .map((root) => normalizePath(root))
       const raw = configured.length
@@ -351,6 +352,18 @@ export default defineCleanerPlugin<EmptyDirsConfig>({
       const unique = [...new Set(raw.filter(Boolean))]
       // 去掉被其它扫描根包含的重复范围（例如同时配置了 D:\Data 与 D:\Data\Cache）
       return unique.filter((root) => !unique.some((other) => other !== root && isSubPath(other, root)))
+    }
+
+    /** v0.8.0：只读分析根只参与扫描，不登记清理辖区；默认主目录行为在未配置只读根时保留。 */
+    const cleanupRoots = (): string[] => {
+      const analysis = ctx.settings.get().analysis
+      const configured = (analysis.roots ?? [])
+        .filter((root): root is string => typeof root === 'string' && root.trim().length > 0)
+        .map((root) => normalizePath(root))
+      if (configured.length) return configured
+      return (analysis.readOnlyRoots ?? []).some((root) => typeof root === 'string' && root.trim().length > 0)
+        ? []
+        : [normalizePath(env.userProfile)]
     }
 
     /** 安全兜底：盘符根与系统目录不参与空目录清理 */
@@ -373,14 +386,14 @@ export default defineCleanerPlugin<EmptyDirsConfig>({
       }
       for (const [key, root] of wanted) {
         if (declared.has(key)) continue
-        declared.set(key, [ctx.pathPolicy.addRoot(root, 'empty-dirs'), ctx.pathPolicy.addUserRoot(root)])
+        declared.set(key, [ctx.pathPolicy.addRoot(root, 'empty-dirs')])
       }
     }
 
     ctx.effect(() => {
-      syncRoots(scanRoots())
+      syncRoots(cleanupRoots())
       // 用户在设置里修改扫描范围后实时生效，无需重载插件
-      const off = ctx.settings.onChange(() => syncRoots(scanRoots()))
+      const off = ctx.settings.onChange(() => syncRoots(cleanupRoots()))
       return () => {
         off()
         for (const disposers of declared.values()) disposers.forEach((dispose) => dispose())
@@ -405,7 +418,7 @@ export default defineCleanerPlugin<EmptyDirsConfig>({
           '默认跳过 node_modules、.git、系统卷信息与回收站等目录，以及所有符号链接/联接点',
           '父子目录都为空时只上报最外层目录，删除一次即可',
           'AppData、Program Files、Windows、ProgramData 与 CordClean 自身数据目录已列入白名单，不会上报',
-          '可以在「设置 - 分析范围」中自定义要扫描的目录',
+          '可以在「设置 - 扫描范围」中自定义要扫描与清理的目录；只读分析范围只参与扫描，不授权清理',
         ],
         async scan(scan) {
           const maxDepth = clampInt(config.maxDepth, 1, 32, 8)

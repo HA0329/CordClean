@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.7.1`；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准。
+当前版本 `0.8.0`（可信清理深化：分析/清理分权 + 删除授权持久化账本）；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -378,6 +378,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
+- [v0.8.0 发布说明](docs/release-notes-v0.8.0.md) —— 可信清理深化：只读分析范围与清理辖区分权、删除授权持久化账本、设置/扫描页交互优化
 - [v0.7.1 发布说明](docs/release-notes-v0.7.1.md) —— 第49轮工程加固：插件清单自动生成、故障注入框架、SDK 覆盖扩展、渐进拆分
 - [v0.7.0 发布说明](docs/release-notes-v0.7.0.md) —— 第48轮 SDK 工程上下文系统、扫描覆盖/Windows 集成、实机清理链路修复
 - [v0.6.17 发布说明](docs/release-notes-v0.6.17.md) —— Restart Manager、目录票据子项授权、AI 预算与工坊 v2 多文件包

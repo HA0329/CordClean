@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "projectVersion": "0.7.1",
-  "sdkVersion": "sdk-f43e4c6e2bfa0807",
+  "projectVersion": "0.8.0",
+  "sdkVersion": "sdk-089d996b53db567f",
   "typescriptVersion": "5.9.3",
   "generatorVersion": "48.1.0",
-  "knowledgeHash": "5fc845b48effb8a84f4708e9a61f7e8ed9734a2e777f842c748670acad3c3364",
+  "knowledgeHash": "60e3af7060fad3991263f9071a2ba39d545fb42ba2345109ae873d6a46a37264",
   "types": [
     {
       "symbol": "AiWorkshopEngineeringPlan",
@@ -73,7 +73,7 @@
     {
       "symbol": "CleanOptions",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signatureHash": "c3c1949439ed4658becbdb98bd39dd4ee6ee09f0e9374de8f30d6488b8a36cc2",
       "topic": "executor",
       "risk": "medium"
@@ -89,7 +89,7 @@
     {
       "symbol": "CompensateLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signatureHash": "b26ffbad849ba83821cea5c7fa67f208ad2af37951054ad226b29a3ce5c7c6de",
       "topic": "compensation",
       "risk": "high"
@@ -97,7 +97,7 @@
     {
       "symbol": "ExecutorLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signatureHash": "a0e03d04e1084e3b47fcae66cd0dd0ab67aebebbb1aae54f67aefb3b15d3b578",
       "topic": "executor",
       "risk": "high"
@@ -145,7 +145,7 @@
     {
       "symbol": "PluginManagerLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signatureHash": "d9b545c982467944a45d80d2dee48f4c1d2fef6563b01b9ce7d4e72f03a30e0c",
       "topic": "plugin-lifecycle",
       "risk": "high"
@@ -201,7 +201,7 @@
     {
       "symbol": "PluginRuntimeInfo",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signatureHash": "eb139073b36db6947917545bd8da062d8010ff09c4ba8dec3e2a6aeb9b0a31e3",
       "topic": "plugin-lifecycle",
       "risk": "high"
@@ -225,7 +225,7 @@
     {
       "symbol": "QuarantineLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signatureHash": "055919a7e88beb05e66bd5457c2d0932eaaea4ecedfde50aceae772e2d4a74c7",
       "topic": "quarantine",
       "risk": "high"
@@ -241,7 +241,7 @@
     {
       "symbol": "QuarantineSessionLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signatureHash": "ae49da5f2eedff3292030d783ec6c8acbb6c2740a8e61ba1cbee91fe14042a1a",
       "topic": "quarantine",
       "risk": "high"
@@ -1173,21 +1173,21 @@
     {
       "name": "CleanerLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signature": "CleanerLike",
       "risk": "high"
     },
     {
       "name": "CompensateLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signature": "CompensateLike",
       "risk": "high"
     },
     {
       "name": "ExecutorLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "29fb31dd98ecb830a4e5fb7ab6cc788d6ae0618ff63b29df3c9a2c802e4f3ded",
+      "sourceHash": "a7426a70048927cce1d16afde29d6f2bc702f92d38ba3102c7724b2ab1c16f15",
       "signature": "ExecutorLike",
       "risk": "high"
     },
