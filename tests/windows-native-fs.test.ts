@@ -71,8 +71,8 @@ describe('optional Windows native filesystem adapter', () => {
   it.skipIf(process.platform !== 'win32' || !windowsNativeFsStatus().available)('reports a file held by an exclusive Windows handle as unavailable for deletion', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'cordclean-native-locked-'))
     let holder: ReturnType<typeof spawn> | undefined
+    const target = path.join(root, 'locked.tmp')
     try {
-      const target = path.join(root, 'locked.tmp')
       await writeFile(target, 'exclusive-handle')
       const script = `$f=[System.IO.File]::Open('${target.replace(/'/g, "''")}',[System.IO.FileMode]::Open,[System.IO.FileAccess]::ReadWrite,[System.IO.FileShare]::None); Start-Sleep -Seconds 20`
       holder = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: 'ignore' })
