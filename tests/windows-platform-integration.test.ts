@@ -9,19 +9,6 @@ import type { TaskEnv } from '@cordclean/shared'
 
 const onWindows = process.platform === 'win32'
 
-// ACL 撤销与新权限生效之间也有短暂窗口；同样做有限重试，避免环境时序导致偶发 EBUSY/EPERM。
-async function rmDirWithRetry(dir: string, attempts = 6): Promise<void> {
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    try {
-      await rm(dir, { recursive: true, force: true })
-      return
-    } catch (error) {
-      if (attempt === attempts - 1) throw error
-      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)))
-    }
-  }
-}
-
 function run(command: string, args: string[]) {
   const result = spawnSync(command, args, { encoding: 'utf8', windowsHide: true, timeout: 20_000 })
   if (result.error) throw result.error
@@ -42,6 +29,20 @@ function taskEnv(): TaskEnv {
     localAppData: env.LOCALAPPDATA ?? path.join(userProfile, 'AppData', 'Local'),
     userProfile, dataDir: path.join(os.tmpdir(), 'cordclean-windows-integration'),
     drives: [env.SystemDrive ?? 'C:'], get: (name: string) => env[name],
+  }
+}
+
+// Windows 上句柄释放与目录删除之间有短暂窗口：独占句柄的宿主进程刚退出时，
+// `rm` 仍可能拿到 EBUSY/EPERM（CI 上偶发）。这里做有限重试，避免把环境时序当成产品缺陷。
+async function rmDirWithRetry(dir: string, attempts = 6): Promise<void> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      await rm(dir, { recursive: true, force: true })
+      return
+    } catch (error) {
+      if (attempt === attempts - 1) throw error
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)))
+    }
   }
 }
 

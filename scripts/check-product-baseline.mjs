@@ -2,8 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 const root = process.cwd()
-const read = (file) => readFileSync(path.join(root, file), 'utf8')
-const manifest = read('packages/core/src/manifest.ts').replace(/\r\n/g, '\n')
+// Git 在 Windows 检出可能给文本带上 CRLF；manifest 的正则按 \n 写，先归一再判定。
+const read = (file) => readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
+const manifest = read('packages/core/src/manifest.ts')
 const errors = []
 const warnings = []
 const entries = [...manifest.matchAll(/^  \{\n([\s\S]*?)^  \},?$/gm)].map((match) => match[1])

@@ -11,6 +11,7 @@
  */
 export * from './paths.ts'
 export * from './walk.ts'
+export * from './walk-index.ts'
 export * from './utils.ts'
 export * from './fs-ops.ts'
 export * from './sqlite.ts'

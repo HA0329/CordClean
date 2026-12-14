@@ -1,19 +1,32 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T14:00:46.961Z",
-  "commit": "b664385",
-  "version": "0.11.0",
+  "generatedAt": "2026-12-14T15:28:04.351Z",
+  "commit": "43ab13a",
+  "version": "0.17.0",
   "plugins": {
     "total": 12,
     "defaultEnabled": 8,
     "activeAtRuntime": 8,
-    "ids": []
+    "ids": [
+      "rule-pack",
+      "scheduler",
+      "shortcuts",
+      "recycle",
+      "large-files",
+      "duplicates",
+      "empty-dirs",
+      "leftovers",
+      "startup",
+      "registry",
+      "ai-workshop",
+      "ai"
+    ]
   },
   "tasks": 38,
   "rpcMethods": 82,
   "tests": {
-    "files": 134,
-    "cases": 1137
+    "files": 140,
+    "cases": 1155
   },
   "rules": {
     "catalogCategories": 28,

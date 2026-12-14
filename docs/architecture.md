@@ -25,21 +25,16 @@
 ```
 shared（契约：纯类型/纯函数，零 Node 依赖）
   └─ utils（工具：路径、遍历、文件操作、命令、哈希）
-       ├─ utils/native/windows-fs（N-API 原生插件：ACL/独占句柄/回收站）
        ├─ core（内核：Cordis 服务与引擎）
        │    └─ plugins/*（清理插件，反向只依赖 shared+utils）
        └─ host（传输：RPC 方法与 WebSocket 宿主）
             ├─ apps/web（HTTP + WS 外壳）
             └─ apps/desktop（Electron IPC 外壳）
-sdk/generated（生成物：SDK 声明/JSON Schema/知识分块/项目基线）
 ui（界面：只依赖 shared 的类型与 RPC 协议）
 ```
 
 依赖方向严格单向，`plugins` 与 `core` 之间只有「运行时通过 ctx 拿能力」的关系，不存在 import 依赖，
-插件实现不 import 内核，清理业务逻辑独立于引擎。v0.7.1 起，`core/manifest.ts` 不再手写：它由
-`scripts/plugins/builtin-plugins.json` 信任清单与各插件包版本生成（`pnpm plugins:generate`），
-CI 用 `plugins:check` 检查漂移。新增内置插件仍需在信任清单显式登记——这是故意的信任控制，
-目录扫描只报未登记项，不会自动注册或执行。当前实现达成了「业务实现解耦」，尚未达成「任意目录自动发现的插件市场」。
+插件实现不 import 内核，清理业务逻辑独立于引擎；但新增/移除内置插件仍需更新 `core/manifest.ts` 的动态 import 装配清单，并更新 workspace 依赖。这意味着当前实现达成了「业务实现解耦」，尚未达成「插件零内核登记的动态发现」。后者应作为插件平台后续改造目标。
 
 ## 3. Cordis 框架的使用方式
 
@@ -79,7 +74,7 @@ record.taskIds = [...after].filter(id => !before.has(id))
 
 代价是**插件必须顺序加载**（并发加载会互相污染差分结果），换取插件零感知。
 `packages/core/src/domains/kernel/plugins.ts` 中的 `loadAll()` 因此是串行的；12 个插件顺序加载的开销
-相对完整启动（见 [性能基准](benchmark.md) 的启动指标）很小，可接受。
+相对完整启动（167.6 ms，含服务初始化）很小，可接受。
 
 ## 4. 清理引擎设计（CleanerService）
 
@@ -283,7 +278,7 @@ ctx.effect(() => {
 - `app/open-path` 改用 `explorer` 参数数组（不经 shell），消除路径拼接导致的命令注入面；
 - 外部插件分两种加载路径：
   - **原生 Cordis 插件（P1 默认）**：由 `PluginManager.installNativePlugin()` 通过 `ctx.plugin()` 加载，拥有完整 ctx（服务/事件/UI/窗口），与内置插件同权；持久化 `externalPath`，重启自动加载；
-  - **旧式 worker cleaner 插件（兼容）**：worker 只提供故障隔离，不获得清空白名单（`addClearRoot`），`targets` 必须落在能力声明的 `fsRoots` 内，仅白名单环境变量经 `workerData.env` 暴露；
+  - **旧式 worker cleaner 插件（兼容）**：v0.15.0 起 worker 内由 `worker-capability-guard.ts` 做 JS 层运行时能力守卫（默认拒绝 fs/network/subprocess，按 `plugin.capabilities` 在 setup 前放行；fsRoots 做 realpath/fd 校验；包装网络/子进程 API；清理 worker `process.env` 副本）；不获得清空白名单（`addClearRoot`），`targets` 必须落在能力声明的 `fsRoots` 内，仅白名单环境变量经 `workerData.env` 暴露；详见 [runtime-capability-guard.md](runtime-capability-guard.md)。
 - 原生插件贡献 UI 时，卡片由宿主固定组件渲染，自定义页面走 sandbox iframe；插件窗口是独立 BrowserWindow（`nodeIntegration=false`/`contextIsolation=true`/`sandbox=true`，禁止导航）。
 
 > 完整威胁模型（谁在防谁、插件信任模型、TOCTOU 等残余风险）见 [威胁模型与信任边界](threat-model.md)。
@@ -292,17 +287,23 @@ ctx.effect(() => {
 
 - **内置插件 = 可信代码**：与内核同进程，安全依赖路径策略/补偿链等约定，而非沙箱；
 - **原生外部插件 = 可信代码**：通过 `ctx.plugin()` 加载，拥有完整 Cordis/Node 权限，可注册服务、UI、窗口；持久化后随启动自动加载；
-- **旧式 worker 外部插件**：worker 只提供**故障隔离**（崩溃/超时不影响主线程），不是安全沙箱 ——
-  插件仍可访问文件系统、`process.env` 与 `child_process`；能力声明只是安装时静态校验，运行时并不强制；
-  安装外部插件等同于允许其执行本机代码，界面会给出风险警告；
-- 插件 iframe 页面/BrowserWindow 只是 UI 隔离，不改变“插件代码本身是可信代码”的事实；
-- 因此本系统的安全目标是「能力收窄 + 故障隔离 + 风险提示 + 删除链唯一入口」，不是「不可信插件沙箱」。
+- **旧式 worker 外部插件**：v0.15.0 起在 worker 线程内有 **JS 层运行时能力守卫**（`worker-capability-guard.ts`）：
+  - 默认拒绝 fs/network/subprocess；模块导入完成后、setup 前按 `plugin.capabilities` 更新策略；
+  - 包装 `fs/fs.promises` 路径 API（fsRoots 规范化 + realpath 最近存在祖先、双路径、fd 白名单）、
+    `http/https/http2/net/tls/dgram/dns` 与 `fetch/WebSocket` 等网络入口、`child_process` 各入口；
+    清理 worker `process.env` 副本中的非白名单键；禁用 `process.binding` / `dlopen` / `worker_threads.Worker`；
+  - 仍**不是 OS 沙箱**：无法防御原生扩展、Node 内部实现漏洞、CPU/内存耗尽或绕过 JS 层的攻击；
+  - **只覆盖 legacy worker 插件**：v2 `plugin.json` 的 native Cordis 包插件仍在宿主进程内加载，只有 v0.14.0
+    全包服务端脚本静态契约（检查/暂存/启用前复核），没有 Worker 化、也未经本守卫；
+- 插件 iframe 页面/BrowserWindow 只是 UI 隔离，不改变“native 插件代码本身拥有宿主权限”的事实；
+- 因此本系统的安全目标是「能力收窄 + 故障隔离 + 风险提示 + 删除链唯一入口」，**不是**「不可信 native 插件沙箱」；
+  v0.15 的 worker 守卫不能宣传为 native 插件隔离或 OS 沙箱。下一阶段基线见 [current-baseline.md](current-baseline.md)。
 
 ## 7. 界面实现
 
 - Vue 3 `<script setup>` + 轻量响应式 store（`packages/ui/src/api/store.ts`），不引入 Pinia；
 - 数据流单向：RPC 请求 → store → 视图；进度靠事件推送更新，不做轮询；
-- 页面：概览 / 清理 / 插件 / 历史与隔离区 / AI 建议 / 设置；
+- 页面：概览 / 清理 / 插件 / 历史与隔离区 / AI 建议 / 设置，以及插件自带的「插件页面」（沙箱 iframe，见 §14）；
 - 结果表格分页（默认 100 条/页，可选 200/500）以避免上万行渲染卡顿；分组总览按「分类 → 任务」聚合，只渲染任务级行；
 - 通过 URL hash 同步页面，便于深链接与自动化截图。
 
@@ -316,6 +317,7 @@ ctx.effect(() => {
 | 链接祖先检查按目录缓存 | `core/domains/engine/cleaner.ts` | 同目录文件只检查一次，避免重复 lstat（删除吞吐见性能基准） |
 | 8.3 短名懒解析 + 模块级缓存 | `core/short-names.ts` | 每次启动不再付 35 ms；多实例复用结果 |
 | 任务级并发（默认 3） | `core/domains/engine/cleaner.ts` | 38 个任务并行调度，完整扫描耗时见性能基准 |
+| 增量目录枚举索引（v0.15.0，rule-pack 内存 LRU 4096） | `utils/walk-index.ts` + `plugins/rule-pack` | 复用未变目录的直接子项列表（目录 mtime+ctime 失效）；逐文件仍 lstat；减少重复 readdir，不缓存清理结果/规则判断 |
 | 进度事件 120 ms 节流 | `core/domains/engine/cleaner.ts` | 避免 IPC/WS 洪泛 |
 | 插件懒加载（`import()`） | `core/manifest.ts` | 启动只加载启用的插件 |
 | 重复文件三级筛选 | `plugins/duplicates` | 只对同尺寸+同前缀文件做全量哈希，实测 342 MB/s |
@@ -331,17 +333,10 @@ ctx.effect(() => {
 | --- | --- | --- |
 | 单元 / 集成 | Vitest（规模以 [项目事实表](project-facts.md) 为准） | 路径策略与攻击面、文件系统安全、长路径/UNC、引擎、插件管理、外部插件边界、隔离区、设置/历史、Host/Origin 鉴权、RPC、AI、规则纯逻辑 |
 | 设计属性 | `tests/e7-unload.test.ts` / `tests/e8-dependency.test.ts` | E7 卸载无残留；E8 provider/consumer 依赖挂起与自动恢复（见 [E7](experiments/e7-unload-residue.md) / [E8](experiments/e8-dependency-response.md)） |
-| SDK 基础设施 | `vitest.sdk.config.ts`（`pnpm test:sdk`） | 白名单 TypeChecker 提取、确定性生成、六域基线差异、五态完整性、工坊四入口闸门 |
-| 内置插件清单 | `tests/builtin-manifest.test.ts`（`pnpm test:plugins`） | 信任清单生成一致性、版本校验、未登记目录拒绝、漂移检测不写回 |
-| 故障注入 | `tests/fault-injection.test.ts` | 清理崩溃、隔离区写入失败、磁盘不足、插件死循环/崩溃、票据重放、配置损坏、安装中断、文件替换、权限异常 |
-| 删除授权账本 | `tests/ticket-ledger.test.ts` | 跨重启重放拒绝、账本损坏/不可写 fail-closed、原文件保留 |
-| 分析与清理分权 | `tests/analysis-root-separation.test.ts` | 只读根不进入 `pathPolicy.roots()`/`rootOf()`、旧配置缺字段归一 |
-| 插件页面路由 | `tests/plugin-nav.test.ts` | v2 `client.mode=page` 与运行时 `contributes.pages[]` 条目构建、路由编解码、非法/越界路径拒绝、页面标题 |
-| 壳层组合 | `tests/shell-composition.test.ts` | 核心页贡献完整性（6 分组 / 7 页面）、插件分组置顶、搜索过滤不产生空分组 |
 | 插件审计 | `scripts/audit-plugins.ts` | 12 个内置插件真实扫描 + 清理项契约不变量（只读） |
 | 插件自测 | `scripts/check-*.ts` | 现有插件的定向验证（只扫描，清理只用 dryRun） |
 | 冒烟 | `scripts/smoke.ts` | 内核启动 + 全插件加载 + 扫描 |
-| 端到端 | `scripts/e2e-ui.mjs` | 启动真实 Electron，CDP 点击 7 个页面、触发真实扫描、收集 JS 异常 |
+| 端到端 | `scripts/e2e-ui.mjs` | 启动真实 Electron，CDP 点击 6 个页面、触发真实扫描、收集 JS 异常 |
 | 性能 | `bench/scan.bench.ts` | 启动/扫描/删除/隔离/哈希/内存 |
 
 安全类用例（`path-attack`、`fs-safety`、`paths-normalize`、`host-server`、`batch1-hardening`）覆盖：
@@ -524,10 +519,6 @@ catalog.json / 用户规则（数据）
 令牌是模块私有 `Symbol` 标记的类实例：`isCleanTicket()` 做运行期身份校验，
 类型标注挡不住 `any`，所以执行器在每次执行前还会逐项 `recheck()`（规范化 + 策略 + 存在性）。
 
-v0.8.0 起，`consume()` 的“已消费”状态从进程内存升级为**持久化账本**：记录 `fsync` 到
-`dataDir/audit/ticket-consumed.jsonl` 后才报告消费成功，进程重启后同一 nonce 仍被拒绝；
-账本损坏或不可写时返回 `ledger-unavailable` 并拒绝执行（fail-closed）。实现见 §16.2。
-
 ### 12.2 诚实计量
 
 | 指标 | 含义 | 计量方式 |
@@ -546,7 +537,7 @@ v0.8.0 起，`consume()` 的“已消费”状态从进程内存升级为**持�
 | 论文 | 本实现 |
 | --- | --- |
 | 表 5-2 补偿链七步 | `packages/core/src/domains/safety/compensate.ts` |
-| 令牌化唯一入口 | `CleanTicket` + `isCleanTicket()` + `executor.recheck()` + `TicketLedger`（跨重启消费账本） |
+| 令牌化唯一入口 | `CleanTicket` + `isCleanTicket()` + `executor.recheck()` |
 | 回收站批量执行 | `domains/safety/recycle-bin.ts`（JSON 清单 + PowerShell 批量 + 逐项回执） |
 | 诚实计量 | `CleanReport.recycledBytes / quarantinedBytes / vanished / skipped` |
 | 高风险进隔离区 | `settings.clean.highRiskQuarantine`，引擎按风险拆两批执行 |
@@ -559,188 +550,34 @@ v0.8.0 起，`consume()` 的“已消费”状态从进程内存升级为**持�
 5. **未做插件市场**：目前插件为内置包，`PluginManifestEntry` 已预留 `source: 'external'` 字段，
    后续可通过扫描插件目录加载第三方包（需配合签名校验）。
 
-## 14. SDK 工程上下文生成（v0.7.0 / v0.7.1）
+## 14. 插件页面与壳层自托管
 
-### 14.1 为什么需要
+### 14.1 插件页面的两个入口来源
 
-AI 工坊生成插件时，模型依赖的 SDK 说明如果靠手写，会随源码演进而漂移：模型可能调用已删除的 API、传错参数，或按旧契约生成与当前宿主不兼容的代码。第 48 轮把「模型看到的 SDK 知识」改为**源码的确定性投影**，并在生成前做一致性检查；第 49 轮把公开白名单从 10 个符号扩展到 45 个类型。
-
-### 14.2 流水线
-
-```
-scripts/sdk/whitelist.ts（显式登记 file + symbol + topic + risk + scopes）
-        │
-        ▼
-TypeChecker 提取（类型闭包 / 签名 / JSDoc / 源码哈希）
-        │  pnpm sdk:generate
-        ▼
-sdk/generated/{sdk.d.ts, schema.json, knowledge.json, baseline.json}
-        │  pnpm sdk:check（CI 只检查、不改写）
-        ▼
-基线差异（types/rpc/manifest/permissions/execution/knowledge 六域）
-        ▼
-五态检查（complete / partial / stale / conflict / insufficient）
-        ▼
-AI 工坊四个强制入口 → 人工审批 → 静态检查 → 宿主复核 → 安装
-```
-
-生成器是纯离线工具：只读源码与白名单，不启动应用、不探测运行时，产物排序与序列化确定；时间戳只写入不参与比较的 `meta.json`。JSDoc 换行会归一化，避免 Windows CRLF 检出导致哈希漂移。
-
-### 14.3 白名单与生成物
-
-TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。v0.7.1 首批规模：**45 个知识分块、45 个公开类型、82 个 RPC、16 个 Manifest 字段、4 个权限、4 个执行契约**，TypeScript 5.9.3 提取。 v0.8.0 随删除授权账本重新生成基线（`consume()` 的返回原因新增 `ledger-unavailable`）；v0.9.0～v0.11.0 未改动公开契约（仍是 45 类型 / 45 知识分块 / 82 RPC / 16 字段 / 4 权限 / 4 执行契约），基线在 v0.10.0 重生成后 `sdk:check` 通过。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
-
-覆盖范围包括路径策略、扫描/清理项、执行器、补偿/恢复、隔离区、插件生命周期与安装、事件/UI、RPC 错误码、Windows 原生能力与 AI 工坊工程计划。人工安全语义维护在 `packages/shared/src/sdk-manual-safety.ts`（`round49.3`），与机器生成事实分文件、分版本。
-
-### 14.4 基线与五态
-
-基线覆盖六个域：类型、RPC、Manifest、权限、执行契约、知识索引；差异类型为新增、删除、签名变化、源码变化、知识过期。五态按优先级判定：`conflict` > `insufficient` > `stale` > `partial` > `complete`。`conflict` / `insufficient` / `stale` 一律禁止代码生成；cleaner 在非 `complete` 状态下禁止 `cleanup-execution`。
-
-### 14.5 闸门与边界
-
-工坊的计划生成、代码生成、批准计划回传、定点修复四个入口都不能绕过检查；不通过时返回结构化 issue（category/severity/message），而不是让模型重试。上下文通过**不等于**安全授权：权限清单、人工审批、静态检查与执行器复核仍然保留。SDK 知识只覆盖白名单内的静态契约，动态行为与原生调用仍依赖 `test:windows` 与实机验证。实现细节见 [第48轮实现](sdk-implementation-round48.md)、[第49轮工程加固](engineering-hardening-round49.md) 与 [验收记录](verification/round48-sdk-context-2026-12-13.md)。
-
-## 15. 第49轮工程加固（v0.7.1）
-
-### 15.1 内置插件清单生成
-
-`packages/core/src/manifest.ts` 不再手写，而是由 `scripts/plugins/builtin-plugins.json` 信任清单 + 各插件 `package.json` + 入口 `version` 元数据生成。生成器校验重复 id、未登记目录、包名/版本/运行时版本不一致、未知分类与缺失入口；生成内容稳定（LF、无时间戳），只生成懒加载 `import()`。CI 在 SDK 门禁之后执行 `pnpm plugins:check`，只检查不写回。
-
-边界：新增内置插件仍必须在信任清单显式登记；目录扫描只用于发现未登记目录并报错，不会自动注册或执行。这保留了“内置 = 可信代码”的信任模型。
-
-### 15.2 系统级故障注入
-
-测试专用 `tests/helpers/fault-injection.ts` 通过 `FaultInjector.fail(point, error, times)` / `delay(...)` 在真实边界对象（执行器、隔离区、Worker、安装事务）上注入故障，`wrapAsync` / `wrapSync` 绑定故障点，`restoreAll()` 保证用例隔离；生产代码不保留 `TEST_FAULT` 环境变量后门。
-
-覆盖十类场景：清理中进程崩溃（journal interrupted，不确定项不自动重放）、隔离区写入失败（原文件保留）、磁盘空间不足（安全中止）、插件无限循环（Worker 超时终止）、插件进程崩溃（宿主继续）、票据重复提交（重放拒绝）、配置损坏（备份后回退默认）、安装/升级中断（staging 清理、不半安装）、文件被外部替换（执行前复核拒绝）、权限复核异常（fail-closed）。每个用例都断言故障确实触发（`firedCount`），避免“注入没生效但测试仍绿”。
-
-### 15.3 渐进拆分
-
-原则是先保留行为测试，再移动逻辑；原模块保留 re-export 或页面组合层，避免调用方同时改动。v0.7.1 完成首批：
-
-- `packages/plugins/ai/src/service.ts`（1518 行）拆出 `response.ts` / `draft.ts` / `service-context.ts`，`service.ts` 约 779 行并 re-export 原公共 API；
-- `AiWorkshopView.vue` 抽出上下文卡、计划弹窗、定点修复弹窗、准备项引导、设置抽屉 5 个组件；
-- `ai-workshop-view-model.ts` 拆出 common / history / validation / analysis，主文件约 428 行；
-- `CleanView` / `SettingsView` / `AiView` / `HistoryView` 各抽出任务选择、设置卡片、接口设置、恢复总览等首批组件。
-
-剩余拆分按行为回归测试逐步推进，清单见 [第49轮工程加固](engineering-hardening-round49.md) 的“后续拆分清单”。类型检查、view-model 用例与 Electron E2E 保持通过。
-
-## 16. 可信清理深化（v0.8.0）
-
-v0.8.0 不增加规则数量，收紧三个边界：谁可以读（分析范围）、谁可以删（清理辖区）、删了怎么证明（授权消费账本）。
-
-### 16.1 分析范围与清理辖区分权（D2）
-
-**问题**：v0.7.x 中 AI 根建议直接写入 `analysis.roots`，而该字段同时被 `large-files` / `duplicates` / `empty-dirs` 当作可清理辖区。模型推荐的目录因此可能获得删除授权——这是「建议」越过「授权」的典型路径。
-
-**实现**：设置结构拆成两个字段。
-
-| 字段 | 写入方 | 扫描 | 清理辖区 |
-| --- | --- | --- | --- |
-| `analysis.roots` | 用户在设置页手动添加 | 是 | 内置分析插件可为它 `addRoot()` |
-| `analysis.readOnlyRoots` | AI 根建议（v0.8.0 新增） | 是 | **不声明**，清理时被路径策略以 `outside` 拒绝 |
-
-三个分析插件的公共逻辑：扫描范围取 `roots + readOnlyRoots`（都为空时回退用户主目录），但 `cleanupRoots()` 只从 `roots` 派生；仅有只读根时返回空数组，不注册任何清理辖区。AI 侧另有两道过滤：盘符根不可选；AppData / Desktop / Documents / Downloads / Windows / Program Files / ProgramData 等宽目录标记 `disabled` 并在提交时再次过滤。
-
-设置页把「扫描范围」拆成两组显示，并在只读组旁注明“仅分析，不授予清理权限”；只读根可即时移除（`patchSettings({ analysis: { readOnlyRoots } })`）。旧配置缺该字段时归一为 `[]`，`analysis.roots` 行为不变——这是兼容式分权，不是“所有分析根一刀切只读”。
-
-### 16.2 删除授权消费账本（D1）
-
-**问题**：`CleanTicket` 已有一次性 nonce、5 分钟 TTL、执行前复核，但“已消费”记录只在进程内存。进程退出重启后，未过期票据的内存防重放记录消失，同一票据可以被再次执行。
-
-**实现**（`packages/core/src/domains/safety/ticket-ledger.ts`）：
-
-```
-compensate.consume(ticket)
-   │
-   ├─ ledger.loadError? ──────────────► ledger-unavailable（fail-closed）
-   ├─ nonce 已消费且未过期? ───────────► replay
-   ├─ 追加 JSONL 到 dataDir/audit/ticket-consumed.jsonl
-   │     writeSync → fsyncSync → closeSync
-   ├─ 写失败? ────────────────────────► ledger-unavailable，不记内存、不报告成功
-   └─ ok: true（先落盘，后删除）
-```
-
-设计要点：
-
-- **落盘先于执行**：`fsync` 完成后才向执行器报告消费成功，避免“删了但审计没落盘”；
-- **记录最小化**：只存 `nonce` / `ticketId` / `expiresAt` / `consumedAt`，不落盘待删除文件路径，降低审计文件本身的隐私风险；
-- **启动即加载**：构造时读取历史记录，行结构不合法即整体标记不可用（不跳过坏行）；
-- **过期不拒绝**：过期 nonce 从内存移除，拒绝交给票据 TTL，避免账本无限增长影响旧票据；
-- **单实例边界**：桌面端按单实例运行；账本防跨重启重放，不是多进程并发事务锁，也不防同一用户对数据目录的恶意篡改。
-
-`CompensateLike.consume()` 的失败原因因此新增 `ledger-unavailable`，SDK 生成物与基线同步重新生成。
-
-### 16.3 交互回归模型（v0.8.0）
-
-三个实机反馈的界面缺陷被抽成可测的纯函数/组件，而不是只改样式：
-
-- `CleanTaskPicker.vue` 恢复拆分前的完整卡片样式（纵向布局、标题单行省略、描述两行截断、底部对齐），删除 `CleanView.vue` 中的重复 scoped 死样式；
-- `packages/ui/src/quit-confirmation.ts`：按 `idle / scanning / cleaning` 生成标题、说明与按钮文案，空闲态不再警告“扫描或清理会被中断”；
-- `packages/ui/src/components/health-workflow.ts`：内置任务 `pluginId='builtin'` 不再被 `plugin.id === task.pluginId` 误过滤，系统体检与维护卡片能正确计数并启用按钮；
-- 全局 `.el-message-box` 宽度被收敛，确认框实测 420px（回归断言 ≤460px）。
-
-对应测试：`tests/health-workflow.test.ts`、`tests/quit-confirmation.test.ts`、`ui-template-integrity` 的宽度断言与 Electron E2E 的退出确认断言。记录见 [界面反馈修复记录](verification/ui-feedback-fixes-2026-12-14.md)。
-
-## 17. 插件页面与壳层自托管（v0.9.0 ～ v0.11.0）
-
-v0.9.0～v0.11.0 解决的是同一类问题：**插件化此前只到业务逻辑，外壳仍由静态表决定**。三个版本分别改扩展点、改组合方式、改 AI 页面的信息结构，都不触碰删除安全链与插件包协议。
-
-### 17.1 插件页面成为一等导航（v0.9.0）
-
-入口有两个来源，最终都汇成一份条目列表：
-
-| 来源 | 判定 | 入口标题 | 内容 |
-| --- | --- | --- | --- |
-| v2 插件包 | `manifest.client = { mode: "page", entry: "client/index.html" }` 且插件已启用 | `manifest.name` | `cordclean-plugin://<pluginId>/client/index.html` |
-| 运行时贡献 | `contributes.pages[] = { id, title, mode: "iframe", html }` | `page.title` | 直接给出 html 字符串 |
-
-路由与渲染：
-
-```
-#plugin-page/<encodedPluginId>[/<encodedPageId>]
-        │  plugin-nav.ts（纯函数）
-        ▼
-pluginPageEntries(state.plugins, state.uiEntries)   → 侧边栏「插件页面」分组
-        │
-        ▼
-PluginPageView.vue  iframe sandbox="allow-scripts"（无 allow-same-origin）
-        │  postMessage: cordclean/plugin-page
-        ▼
-宿主只接受契约内 type，未知消息丢弃；不回传凭据
-```
+- **清单 `ui.pages`**：插件包内声明页面（v0.7.0 起），宿主按 `id` 路由到 `#plugin/<plugin>/<page>`；
+- **`client.nav` 入口元数据**（v0.12.0）：插件可声明侧边栏分组、`label`、`icon`、`order`，宿主只做排序、去重与启用态过滤，不在宿主代码里写死插件名。
 
 四条硬约束：
 
-1. **核心导航不可被替换**：插件只能新增自己的页面入口，7 个核心页仍来自宿主的贡献表；
-2. **生命周期绑定**：插件停用/卸载后条目立即消失；停留原路由时显示「插件已停用」的可恢复提示，不保留页面状态；
-3. **隔离靠 sandbox**：iframe 无 `allow-same-origin`，读不到宿主 DOM/localStorage；页面内部可自建多 section 导航，但那是页面自己的事；
-4. **路由可深链接**：`hash` 变化即导航，刷新可恢复，浏览器前进/后退与 `document.title` 同步更新。
+1. 页面只在沙箱 iframe（`sandbox="allow-scripts"`，无 `allow-same-origin`）里渲染，页面拿不到宿主存储与 Node 能力；
+2. 页面与宿主只走 `postMessage` 契约，宿主只认已登记 `resolverId` 与已知 `type`；
+3. 深链接进入前校验插件 id、启用态与页面声明，任一不满足即回落默认页；
+4. 插件停用/卸载后页面失效，不保留可继续调用的通道。
 
-### 17.2 壳层自托管（v0.10.0）
+```
+#plugin/<pluginId>/<pageId>
+  → parsePluginPageRoute → 校验启用态/页面声明 → PluginPageView(iframe)
+  → 页面 postMessage(cordclean/plugin-page) → 宿主 resolve → plugin-page-result
+```
 
-把「哪些页面存在」从组件里的静态表变成可组合的数据：
+### 14.2 核心页面也走贡献：core-pages / core-shell / compose-shell
 
-- `shell/core-pages.ts`：核心页贡献表（6 个分组 / 7 个页面），给出 id、标题、图标、分组与顺序；
-- `shell/core-shell.ts`：核心视图绑定（`CORE_SHELL_VIEWS` / `resolveCoreShellView`），`App.vue` 不再持有 `views` 表；
-- `shell/compose-shell.ts`：`composeShellNavigation()` 把核心贡献与插件页面合成一份导航模型；`filterShellGroups()` 做搜索过滤并丢弃空分组；`flattenShellAreas()` 统一 area 结构；
-- `SidebarNav.vue` 退化为纯渲染：不再分别硬编码核心循环与插件循环，核心页与插件页共用选中态、键盘焦点、徽标与搜索路径；
-- `navigation.ts` 保留 re-export，既有 API 与单测不用改。
+- `shell/core-pages.ts`：核心页面以数据形式声明（id/title/icon/分组/顺序），`NAV_AREAS` 由它派生，不再在 `App.vue` 里维护 `views` 映射；
+- `shell/core-shell.ts`：`CORE_SHELL_VIEWS` 解析视图组件，`CORE_SHELL_PAGE_META` 提供标题与图标；
+- `shell/compose-shell.ts`：`composeShellNavigation(核心分组, 核心页面, 插件入口)` 把两类来源合成一个导航模型，`filterShellGroups` 负责搜索过滤。
 
-这一步的意义不是「少写几个数组」，而是让「页面属于谁」变成可测试的数据：核心页少一个、插件分组顺序变化、搜索过滤出空分组，都会在 `shell-composition` 用例里红。
+这样核心页面与插件页面在导航层是同一等公民：新增核心页只改数据，新增插件页只改插件清单。
 
-### 17.3 AI 页面的全流程可见（v0.11.0）
+### 14.3 AI 全流程步骤条的状态来源
 
-两个 AI 插件此前把状态散在状态栏、卡片与日志里，用户看不出「现在卡在哪一步」。v0.11.0 抽出共享组件 `AiFlowSteps.vue`：
-
-| 页面 | 步骤 | 状态来源 |
-| --- | --- | --- |
-| AI 清理顾问 | 配置接口 → 准备输入 → 发起分析 → 审阅建议 | 接口启用/Key/隐私开关、上下文与截图数量、流式状态与错误、结果是否存在 |
-| AI 插件工坊 | 启用与接口 → 描述需求 → 工程计划 → 生成与校验 → 人工审阅安装 | 启用与 Key、需求字数与插件类型、计划审阅状态、草稿与校验结果、安装闸门 |
-
-- 四种状态（done / active / todo / error）由真实表单与结果推导，不是固定文案；当前步带 `aria-current="step"`；
-- 响应式：宽屏横向、中屏两列换行、窄屏纵向；步骤说明在窄屏自动省略；
-- 配套信息：顾问状态栏显示「提示词：默认安全基线 / 自定义 N 字」与「上下文 x/y · 截图 N 张」，结果卡片新增四项概览（清理建议 / 新规则建议 / 推荐清理项 / 扫描根建议）；工坊审阅区新增草稿总览（文件与体积、类型与界面、权限声明、校验状态）；
-- 边界：这些总览都是**展示层摘要**，不构成执行或安装授权——清理仍要人工确认并走补偿链与执行器，安装仍要静态校验、人工确认与宿主安装事务。
-
-对应记录见 [v0.9.0](release-notes-v0.9.0.md)、[v0.10.0](release-notes-v0.10.0.md)、[v0.11.0](release-notes-v0.11.0.md) 发布说明与 [提示词说明](ai-prompts.md)。
+`AiFlowSteps` 只负责呈现，状态全部来自真实流程：AI 顾问为「选择目标 → 采集上下文 → 调用模型 → 审阅建议 → 执行/回滚」，工坊为「描述需求 → 生成草稿 → 静态检查 → 安装/试运行」；`aria-current` 标记当前步，`is-done` / `is-error` 由 RPC 结果与静态检查报告驱动，不做假进度。

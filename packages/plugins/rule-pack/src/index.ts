@@ -28,8 +28,8 @@ import type {
   TaskEnv,
   TaskScanContext,
 } from '@cordclean/shared'
-import { SUPPORTED_RULE_TYPES } from '@cordclean/shared'
-import { folderSize, mapLimit, normalizePath, pathKey, toLongPath, walk } from '@cordclean/utils'
+import { CURRENT_RULE_SCHEMA_VERSION, SUPPORTED_RULE_TYPES, normalizeRuleSchema } from '@cordclean/shared'
+import { createWalkIndex, folderSize, mapLimit, normalizePath, pathKey, toLongPath, walk } from '@cordclean/utils'
 import type { WalkOptions } from '@cordclean/utils'
 import catalogJson from '../rules/catalog.json' with { type: 'json' }
 import extraJson from '../rules/extra.json' with { type: 'json' }
@@ -71,6 +71,7 @@ interface CatalogRule {
   risk: RiskLevel
   source?: CleanRule['source']
   version?: number
+  schemaVersion?: number
   note?: string
   enabled?: boolean
 }
@@ -86,9 +87,14 @@ interface CatalogCategory {
 
 interface Catalog {
   version: number
+  /** v0.15.0：规则包 schema 版本；缺省按 v1 旧数据兼容读取 */
+  schemaVersion?: number
   generatedFrom?: string
   categories: CatalogCategory[]
 }
+
+/** v0.15.0：同一插件生命周期内跨规则/跨扫描复用的增量目录枚举索引（按目录 mtime+ctime 失效）。 */
+const sharedWalkIndex = createWalkIndex()
 
 const CATALOG: Catalog = {
   ...(catalogJson as unknown as Catalog),
@@ -153,6 +159,7 @@ async function* walkWithCoverage(root: string, scan: TaskScanContext, options: W
   try {
     for await (const entry of walk(root, {
       ...options,
+      index: options.index ?? sharedWalkIndex,
       shouldEnter: (dir, depth) => {
         const should = options.shouldEnter?.(dir, depth) ?? true
         if (!should) scan.markExcluded(dir, '规则目录过滤条件')
@@ -506,6 +513,12 @@ export default defineCleanerPlugin<RulePackConfig>({
   setup(ctx, config) {
     const settings = ctx.settings.get()
     if (!CATALOG?.categories?.length) return
+    // v0.15.0：规则包 schema 版本校验；v1 旧包仍兼容，但内置包已升级为 v2。
+    const catalogSchema = normalizeRuleSchema(CATALOG)
+    if (catalogSchema.issues.length) {
+      for (const issue of catalogSchema.issues) ctx.logger.warn('规则包 schema 问题：%s', issue.message)
+      if (!catalogSchema.schemaVersion) return
+    }
 
     // 用户/AI 自定义规则（只有经 importRules 管线通过后才会写入 settings.rules.custom）
     const customCategories: CatalogCategory[] = []
@@ -549,6 +562,7 @@ export default defineCleanerPlugin<RulePackConfig>({
           categoryNote: category.note,
           source: rule.source ?? 'imported',
           version: rule.version ?? 1,
+          schemaVersion: rule.schemaVersion ?? CURRENT_RULE_SCHEMA_VERSION,
         }))
       if (!rules.length) continue
 

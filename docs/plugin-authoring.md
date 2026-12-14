@@ -178,7 +178,7 @@ import {
 
 1. **不要删除**：`System32`、`WinSxS`、`Program Files`、`ProgramData`、用户文档/桌面/图片/视频/音乐/下载、`AppData\Roaming`、回收站目录本身。这些路径由 `pathPolicy` 拦截，插件不要试图绕过。
 2. **不要跟随符号链接/联接点**：`walk()` 默认跳过；自行遍历时也必须用 `lstat` 判断。
-3. **不要递归删除未声明的目录**：只上报自己 `addRoot()` 过的目录下的内容。v0.8.0 起分析类插件还要区分根来源：扫描可用 `analysis.roots + analysis.readOnlyRoots`，但**只能为 `analysis.roots` 声明清理辖区**；只读分析根下的项由路径策略以 `outside` 拒绝（参考 `large-files` / `duplicates` / `empty-dirs` 的 `cleanupRoots()`）。
+3. **不要递归删除未声明的目录**：只上报自己 `addRoot()` 过的目录下的内容。
 4. **默认不勾选**：风险等级为 `caution` / `risky` 的项要设置 `defaultSelected: false`。
 5. **需要管理员权限的操作**（清空回收站、写 HKLM、Prefetch）要在 `note` 中说明，并在 `env.elevated === false` 时降级处理而不是抛错。
 6. **所有清理都必须幂等、可跳过**：文件被占用时返回失败而不是让整个任务崩溃。
@@ -207,24 +207,6 @@ AI 工坊生成的 v2 插件包可以包含多个入口/辅助模块。包内相
 **残留清理**：依赖安装、静态校验或插件加载任一步失败，宿主会卸载已部分注册的插件并删除本次生成的 `generated-plugins/<name>/`（含 `node_modules`）；卸载外部插件时也会删除对应文件/目录；原生插件路径持久化到 `settings.plugins[id].externalPath`，重启自动加载；启动时会清理没有持久化记录的工坊残留。npm/pnpm 自身的全局下载缓存不会删除——它是共享缓存，不属于某个插件。
 
 校验规则在 `packages/shared/src/plugin-code.ts`（`mode: 'native' | 'worker'`），生成端、安装端、测试共用同一套。
-
-### 7.1 让插件出现在宿主侧边栏（v0.9.0 起）
-
-插件页面是一等导航参与者，有两种声明方式，效果都是「启用后在侧边栏『插件页面』分组出现入口，点击在主内容区打开」：
-
-| 方式 | 声明 | 入口标题 |
-| --- | --- | --- |
-| v2 插件包页面 | `plugin.json` 里 `client: { "mode": "page", "entry": "client/index.html" }` | `manifest.name` |
-| 运行时贡献 | `export const contributes = { pages: [{ id, title, mode: "iframe", html }] }` | `page.title` |
-
-约束（越界会被宿主拒绝或直接不渲染）：
-
-1. 页面运行在 `sandbox="allow-scripts"` 的 iframe 内，**没有** `allow-same-origin`：读不到宿主 DOM/localStorage/cookie，也不能直接调 RPC；
-2. 与宿主通信只走 `postMessage` 的 `cordclean/plugin-page` 消息，type 必须在契约内，未知消息会被丢弃；
-3. 只能新增自己的页面入口，**不能注册、修改、隐藏或重排核心导航**（概览 / 扫描与清理 / 插件 / AI 插件工坊 / AI 清理顾问 / 历史与隔离区 / 设置）；需要多 section 导航时在页面内部自己实现；
-4. 插件停用/卸载后入口立即消失，原路由只显示「插件已停用」的可恢复提示，不保留页面状态；
-5. 页面内不要假设自己能拿到宿主的样式或组件：Element Plus 的样式不会注入 iframe，请自带样式。
-
 
 ## 8. 自测方式
 
@@ -287,3 +269,20 @@ await app.dispose()
 - 高风险清理（浏览器 Cookie/密码、用户文档下的内容）请放到 `risky` 分类，
   它默认不装载，需要 `settings.rules.includeRisky = true`；
 - 只想在"深度模式"生效的规则加 `"deepOnly": true`。
+
+## 10. 让插件出现在宿主侧边栏（`client.nav`）
+
+v0.12.0 起，插件可以在清单里声明导航入口，宿主据此在侧边栏生成「插件页面」分组；不需要改宿主代码。
+
+```json
+{
+  "ui": {
+    "pages": [{ "id": "dashboard", "title": "清理面板", "entry": "client/index.html" }],
+    "nav": { "group": "插件页面", "label": "清理面板", "icon": "sparkle", "order": 30 }
+  }
+}
+```
+
+- `label`/`icon`/`order` 只影响展示，页面路由仍是 `#plugin/<pluginId>/<pageId>`；
+- 图标名必须来自宿主的 `SectionIcon` 路径表，未定义的名字会被静态检查拦下；
+- 页面运行在沙箱 iframe 内，需要宿主数据时用 §7 的 bridge 契约，不要假设同源。

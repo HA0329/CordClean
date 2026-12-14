@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 2,
   "version": 1,
   "generatedFrom": "手工补充（2026-10）",
   "description": "在 271 条基础规则上补充的常见应用缓存规则",

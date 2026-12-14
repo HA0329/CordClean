@@ -55,7 +55,7 @@ export function composeShellNavigation(
         id: entry.route,
         label: entry.label,
         shortLabel: entry.label,
-        icon: 'puzzle',
+        icon: entry.icon ?? 'puzzle',
         description: entry.description,
         keywords: ['插件', '插件页面', 'plugin', 'page', entry.label.toLowerCase()],
         route: entry.route,

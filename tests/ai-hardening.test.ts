@@ -12,6 +12,7 @@ import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '@cordclean/core'
+import { PROJECT_BASELINE } from '@cordclean/shared'
 import aiPlugin from '@cordclean/plugin-ai'
 import {
   AiError,
@@ -44,7 +45,11 @@ describe('提示词输出契约', () => {
     expect(DEFAULT_SYSTEM_PROMPT).toContain('不得建议删除用户文档')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('caution')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('0~5 条')
-    expect(DEFAULT_SYSTEM_PROMPT).toContain('提示词契约版本：3')
+    expect(DEFAULT_SYSTEM_PROMPT).toContain('提示词契约版本：5')
+    expect(DEFAULT_SYSTEM_PROMPT).toContain(`CordClean ${PROJECT_BASELINE.asOf}`)
+    expect(DEFAULT_SYSTEM_PROMPT).toContain(`宿主规则 schema 版本：${PROJECT_BASELINE.capabilities.ruleSchemaVersion}`)
+    expect(DEFAULT_SYSTEM_PROMPT).toContain('normalizeRuleSchema')
+    expect(DEFAULT_SYSTEM_PROMPT).toContain('不得声称规则已经导入')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('能力与证据边界')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('不可信数据')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('只提供分析与建议')
@@ -90,7 +95,12 @@ describe('提示词输出契约', () => {
     expect(PLUGIN_SYSTEM_PROMPT).toContain('「插件页面」分组')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('核心导航不可被插件修改或替换')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('manifest.client={"mode":"page","entry":"client/index.html"}')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('client.nav')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('puzzle/home/broom/flask/sparkles/clock/gear/scan')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('不要 import SidebarNav')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('pnpm plugin:test')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('legacy worker')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('OS 沙箱')
     const exampleLine = PLUGIN_SYSTEM_PROMPT.split('\n').find((line) => line.includes('示例骨架'))
     expect(exampleLine).toBeTruthy()
     const jsonText = exampleLine!.slice(exampleLine!.indexOf('{'))

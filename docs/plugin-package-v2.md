@@ -45,7 +45,7 @@ plugins/<id>/
 | `name` | string | 展示名，≤64 字符 |
 | `version` | string | 严格 semver（`1.2.0`、`1.2.0-beta.1`） |
 | `apiVersion` | number | 必须为 `2`（旧版单文件插件走兼容模式，不写清单） |
-| `engines.cordclean` | string | 宿主版本范围，semver range，如 `>=0.11.0 <2.0.0` |
+| `engines.cordclean` | string | 宿主版本范围，semver range，如 `>=0.16.0 <2.0.0` |
 | `kind` | enum | `cleaner` / `widget` / `active` / `desktop` / `integration` |
 | `entry` | string | 包内相对路径，`.mjs`/`.js`，不能指向 `client/` |
 | `permissions` | object | 见第 4 节 |
@@ -61,6 +61,7 @@ plugins/<id>/
 | `author` / `license` / `homepage` | string | 元信息；`homepage` 仅 http(s) |
 | `client.mode` | enum | `none` / `declarative`（默认能力）/ `page` |
 | `client.entry` | string | `page` 模式必填，必须在 `client/` 下，`.html/.htm/.js` |
+| `client.nav` | object | v0.12.0：`page` 模式的宿主侧边栏入口元数据：`label`（1..24 字符，默认 `manifest.name`）、`icon`（`puzzle/home/broom/flask/sparkles/clock/gear/scan`，默认 `puzzle`）、`order`（-1000..1000 整数，较小者靠前，默认 0） |
 | `configSchema` | string | 包内 `.json` 相对路径 |
 | `contributes` | object | `tasks` / `overviewCards` / `pages` / `statusItems` / `commands`，每项为 kebab-case id 数组（每类 ≤64） |
 | `dependencies` | object | 插件自己的 npm 依赖，名称 → semver 范围（沿用 `plugin-code.ts` 的校验：≤8 个、不能是路径/git/URL、不能依赖框架内部包） |
@@ -76,7 +77,7 @@ plugins/<id>/
   "author": "CordClean",
   "license": "MIT",
   "apiVersion": 2,
-  "engines": { "cordclean": ">=0.11.0 <2.0.0" },
+  "engines": { "cordclean": ">=0.16.0 <2.0.0" },
   "kind": "cleaner",
   "entry": "index.mjs",
   "client": { "mode": "declarative" },
@@ -97,14 +98,15 @@ plugins/<id>/
 
 - `services`：允许的宿主服务集合，与 `plugin-code.ts` 的 inject 白名单一致：`ui`、`cleaner`、`window`、`settings`、`system`、`pathPolicy`、`rules`、`evaluator`、`history`、`quarantine`、`compensate`、`executor`、`recycleBin`、`ai`、`aiContext`、`egress`。未知服务直接拒绝。
 - `fsRoots`：worker/清理类插件的可访问目录根（绝对路径或 `%VAR%` 模板；≤20 项；拒绝盘符根与 `..`）。
-- `network` / `subprocess`：v2 **默认不允许**；声明为 `true` 时清单校验只给警告，安装事务必须要求用户显式确认（后续步骤实现）。
-- 权限声明是**安装前审阅**与**管理页展示**的依据；运行时的强制（native 插件）在 Step 3 接入。
+- `client.nav`（`page` 模式可选，v0.12.0）：`label`（1..24 字符，默认 `manifest.name`）、`icon`（白名单 `puzzle/home/broom/flask/sparkles/clock/gear/scan`，默认 `puzzle`）、`order`（-1000..1000 整数，较小者靠前，默认 0）；非法值使清单校验失败，非 page 模式声明只警告并忽略。
+- `network` / `subprocess`：v2 **默认 false**；声明为 `true` 时会进入权限审阅/管理页展示，安装事务必须要求用户显式确认（`acknowledgePermissions`）。静态源码契约仍禁止网络/子进程代码模式；是否允许由安装端与人工审阅共同决定。
+- 权限声明是**安装前审阅**与**管理页展示**的依据。**v2 native Cordis 包插件的权限不是运行时强制**：它们仍在宿主进程内运行并拥有宿主用户权限（见 §8 与 [current-baseline.md](current-baseline.md)）。v0.15.0 的运行时能力守卫只覆盖 legacy worker 插件（`ExternalPluginProxy` / `installExternal`），不覆盖本节的 native 包插件；签名/OS 沙箱未实现。
 
 ## 5. 兼容性
 
 - 清单 `apiVersion` 必须等于宿主当前支持的 `PLUGIN_API_VERSION`（当前为 2）；
 - `engines.cordclean` 在安装/启用时用 `checkPluginManifestCompatibility()` 对照宿主版本；
-- 不兼容时拒绝加载并给出可读原因（例如 `插件 dev-cache 要求 CordClean >=2.0.0 <3.0.0，当前版本 0.11.0`）；
+- 不兼容时拒绝加载并给出可读原因（例如 `插件 dev-cache 要求 CordClean >=2.0.0 <3.0.0，当前版本 0.16.0`）；
 - 旧版单文件插件合成为 `apiVersion=1`、`engines=*`，不参与 v2 兼容检查。
 
 ## 6. 客户端资源（Step 4 已实现）
@@ -123,7 +125,7 @@ plugins/<id>/
 - 解析入口 `resolvePluginClientAsset()`（`packages/core/src/domains/kernel/plugin-package.ts`）：校验插件 id → 读清单确认 `client.mode=page` → 解码路径并拒绝 `..`/反斜杠/控制字符 → realpath 必须仍在 `client/` 内 → 必须是文件；
 - 响应头：`Content-Type`、`Content-Security-Policy`（清单未声明 `network` 时 `connect-src 'none'`）、`X-Content-Type-Options: nosniff`、`Cache-Control: no-cache`；
 - UI：`plugins/client-url` RPC 按外壳返回 URL；插件页用 `sandbox="allow-scripts"` 的 iframe 打开，页面脚本通过 `postMessage` 与宿主通信；
-- **v0.9.0 宿主侧边栏入口**：启用 `client.mode=page` 的 v2 插件包后，宿主自动在左侧边栏顶部新增独立「插件页面」分组（条目标题取 `manifest.name`）；点击在主内容区以 iframe 打开 `client/index.html`，路由为 `#plugin-page/<encoded-pluginId>`，支持 hash 深链接/刷新/前进后退。插件禁用或卸载时入口自动消失，停留路由显示可恢复提示。插件只能追加到该分组，不能修改/替换核心导航（概览/清理/插件/工坊/AI/历史/设置），不能注入宿主 DOM；运行时 `contributes.pages[]` 也会自动进入同一分组（标题取 `page.title`，路由 `#plugin-page/<pluginId>/<pageId>`）。
+- **v0.9.0 宿主侧边栏入口**：启用 `client.mode=page` 的 v2 插件包后，宿主自动在左侧边栏顶部新增独立「插件页面」分组（条目标题默认取 `manifest.name`；v0.12.0 起可用 `client.nav.label/icon/order` 自定义入口展示，仍只影响「插件页面」分组，不能修改核心导航）；点击在主内容区以 iframe 打开 `client/index.html`，路由为 `#plugin-page/<encoded-pluginId>`，支持 hash 深链接/刷新/前进后退。插件禁用或卸载时入口自动消失，停留路由显示可恢复提示。插件只能追加到该分组，不能修改/替换核心导航（概览/清理/插件/工坊/AI/历史/设置），不能注入宿主 DOM；运行时 `contributes.pages[]` 也会自动进入同一分组（标题取 `page.title`，路由 `#plugin-page/<pluginId>/<pageId>`）。
 - 父页面 CSP `frame-src` 已加入 `cordclean-plugin:`；Electron 主进程在 app ready 前注册 scheme 权限，随后 `protocol.handle()` 提供资源。
 
 ## 7. 旧版单文件插件
@@ -137,8 +139,9 @@ plugins/<id>/
 选择包目录
   → 读取并校验 plugin.json（语法 + 契约 + apiVersion/engines 兼容）
   → 静态检查入口源码（体积上限 + 不支持子进程/网络/直删等）
+  → v0.14.0：全包审计全部服务端 .mjs/.js（helper 用 entryShape:false 的通用危险 API/import 画像）与相对导入
   → 复制到 plugins/.staging/<id>-<ts>/（拒绝符号链接；限制文件数/体积/深度）
-  → 复查暂存副本
+  → 复查暂存副本（清单 + 入口 + 全包审计）
   → 原子 rename 到 plugins/<id>/（同盘）
   → 任一步失败：清理暂存目录；升级失败恢复旧版本
 ```
@@ -148,7 +151,8 @@ plugins/<id>/
 - 已存在同 id 时默认拒绝（`already-installed`）；显式 `upgrade: true` 才替换，旧版本移到 `plugins/.trash/<id>-<ts>/`，可人工回滚；
 - 卸载默认移入 `.trash`（`backup: false` 才直接删除）；
 - 启动时扫描 `dataDir/plugins` 并登记为 `external:<id>` 记录，按 settings 的 `enabled` 自动启用；
-- 启用前再做一次 `apiVersion`/`engines` 兼容检查与入口源码静态复查（防止安装后文件被替换）；
+- v0.14.0 起启用/重载前除入口复查外，还会重新审计包内全部服务端脚本与相对导入（防止安装后 helper 被替换绕过）；这只属于 native 插件的静态边界，不是运行时沙箱；
+- v0.13.0 起可用 `pnpm plugin:test <插件包目录>` 在安装前本地自检（静态审计 + 临时暂存演练；不执行代码、不安装依赖；`--no-stage` 可跳过暂存演练）；testkit 与安装端共用 `inspectPluginPackage`。详见 [plugin-testkit.md](plugin-testkit.md)；
 - 卸载/禁用会丢弃模块缓存；reload 会重新 import（生产 Node 用 `?v=` 缓存穿透，Vitest 的 Vite 模块缓存不穿透，仅测试环境差异）；
 - 预留 `prepareStaging()` 钩子：Step 5 的依赖安装/冒烟测试在 stage 与 commit 之间执行。
 
@@ -181,8 +185,8 @@ RPC（`packages/shared/src/rpc.ts` + `packages/host/src/api.ts`）：
 - 启动扫描失败时页面顶部显示“有插件包未能加载”横幅；
 - 卸载 v2 插件包走 `uninstall-package`（保留 `.trash`），与旧工坊插件卸载区分。
 
-兼容/权限检查出现在：启动扫描、启用前（`loadModule`）、安装前（inspect/stage）、管理页展示。
-权限清单是**声明 + 审阅 + 展示**，不是运行时沙箱：native 插件在宿主进程内运行，仍以用户权限执行。
+兼容/权限/全包静态契约检查出现在：启动扫描、启用前（`loadModule`）、安装前（inspect/stage）、管理页展示与 `pnpm plugin:test`。
+权限清单是**声明 + 审阅 + 展示**，不是运行时沙箱：v2 native 包插件在宿主进程内运行，仍以用户权限执行。v0.15.0 的 JS 层运行时能力守卫仅覆盖 legacy worker 插件；native Worker-first 与 OS 级隔离属于下一阶段，见 [current-baseline.md](current-baseline.md)。
 
 ## 9. AI 工坊产出 v2 插件包（Step 5 已实现）
 
@@ -208,8 +212,10 @@ AI 工坊的产物从“单文件”升级为“v2 插件包”，但保留旧�
 | 4 | 自定义协议 / HTTP 路由加载 `client/` 资源 | ✅ 已完成 |
 | 5 | AI 工坊产出 v2 插件包 + 审阅 | ✅ 已完成 |
 | 6 | UI、文档、测试、发布 | ✅ 已完成 |
+| 7 | 入口元数据 `client.nav`、壳层统一贡献、全包静态契约、testkit、legacy worker 运行时守卫 | ✅ v0.9–v0.15（详见 [current-baseline.md](current-baseline.md)） |
+| 8 | native Cordis 包插件 Worker-first + OS 级隔离 | ⏳ 下一阶段，未开始；当前 native 包插件仍在宿主进程内 |
 
-## 11. 验收记录（v0.6.0）
+## 11. 验收记录（v0.6.0 历史快照）
 
 - 自动化测试：**69 个文件 / 489 个用例全部通过**（新增 v2 相关 31+16+6+5+8+4 个用例，含端到端生命周期与旧版插件重启兼容）；
 - 类型检查：`tsc -p tsconfig.json --noEmit`、`vue-tsc -p tsconfig.ui.json --noEmit` 均 0 错误；

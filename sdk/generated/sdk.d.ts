@@ -843,9 +843,21 @@ export interface PluginClientDeclaration {
     mode: PluginClientMode;
     /** page 模式必填：相对包目录的入口（必须在 client/ 下，.html/.htm/.js） */
     entry?: string;
+    /** 可选：宿主左侧「插件页面」分组的入口标题/图标/顺序（仅 page 模式有效） */
+    nav?: PluginClientNav;
 }
 
 export type PluginClientMode = (typeof PLUGIN_CLIENT_MODES)[number];
+
+/** v0.12.0：客户端页面的宿主侧边栏入口展示元数据（均为可选，默认使用 manifest.name / puzzle / 0）。 */
+export interface PluginClientNav {
+    /** 侧边栏入口显示名（最多 24 字符；默认 manifest.name） */
+    label?: string;
+    /** 图标名，必须来自 PLUGIN_NAV_ICONS；默认 puzzle */
+    icon?: PluginNavIcon;
+    /** 排序权重（整数 -1000..1000，较小者靠前；默认 0） */
+    order?: number;
+}
 
 export interface PluginCompatibilityContext {
     /** 宿主版本，例如 cordclean 的 package.json version */
@@ -925,6 +937,8 @@ export interface PluginManagerLike {
     /** 启动时加载全部已启用插件 */
     loadAll(): Promise<void>;
 }
+
+export type PluginNavIcon = (typeof PLUGIN_NAV_ICONS)[number];
 
 /** 客户端收到的插件通知 */
 export interface PluginNotifyEvent {
@@ -1287,7 +1301,10 @@ export interface UiContributionEntry {
 export interface UiPageContribution {
     id: string;
     title: string;
+    /** 可选：宿主侧边栏「插件页面」分组图标（puzzle/home/broom/flask/sparkles/clock/gear/scan，默认 puzzle） */
     icon?: string;
+    /** 可选：宿主侧边栏「插件页面」分组排序权重（整数 -1000..1000，较小者靠前；默认 0） */
+    order?: number;
     /** declarative=宿主固定组件；iframe=插件资源页面 */
     mode: 'declarative' | 'iframe';
     /** iframe 模式下由宿主从插件目录安全解析的入口文件（预留） */

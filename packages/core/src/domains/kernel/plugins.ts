@@ -13,6 +13,7 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { ExternalPluginProxy } from './external-proxy.ts'
+import { auditPluginPackageSources } from './plugin-source-audit.ts'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Service, type Context, type Fiber } from 'cordis'
@@ -435,6 +436,15 @@ export class PluginManagerService extends Service implements PluginManagerLike {
           })
           if (!check.ok) throw new Error('插件入口校验失败：' + check.errors.join('；'))
         }
+      }
+      // v0.14.0：启用前复核包内全部服务端脚本，防止安装后 helper 被替换绕过入口检查。
+      const packageDir = (record as any).externalPath as string | undefined
+      if (packageDir) {
+        const sourceAudit = await auditPluginPackageSources(packageDir, manifest, { skipEntry: true })
+        if (sourceAudit.errors.length > 0) {
+          throw new Error('插件包脚本校验失败：' + sourceAudit.errors.map((item) => item.message).join('；'))
+        }
+        for (const warning of sourceAudit.warnings) this.ctx.logger?.warn?.(`插件 ${manifest.id}：${warning.message}`)
       }
     }
     const namespace = await record.entry.load()

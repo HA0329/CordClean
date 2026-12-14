@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "projectVersion": "0.11.0",
-  "sdkVersion": "sdk-902f680c5b007671",
+  "projectVersion": "0.17.0",
+  "sdkVersion": "sdk-410cf533f4a2089f",
   "typescriptVersion": "5.9.3",
   "generatorVersion": "48.1.0",
-  "knowledgeHash": "fbd926d65388174a73c62327ade1c38237a1d17e523c716c1fb6950c120117f3",
+  "knowledgeHash": "02bfe2b6dc02680f18ab5106d56400184b0c28b3ab892ab3e41b25d7565adb96",
   "types": [
     {
       "symbol": "AiWorkshopEngineeringPlan",
       "sourcePath": "packages/shared/src/ai-workshop.ts",
-      "sourceHash": "25365cb56473574615840bd43e9fb6b759858d987beeb5243bedbc0ccdc2ff5f",
+      "sourceHash": "1e409fb9387b2bf91cfb142be2b1683ad4008772be60d0ac3aa91252246c8a51",
       "signatureHash": "8abf11fa78bc60622e9fe186846570e08e587b63ef13b33e070218f8d6f15c63",
       "topic": "ai-workshop",
       "risk": "high"
@@ -25,7 +25,7 @@
     {
       "symbol": "CleanAuditItem",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "8c572301d2b69e6eff3e41e235ebe477802c82a8393cffedb9b92184a3b1cfe1",
       "topic": "compensation",
       "risk": "high"
@@ -33,7 +33,7 @@
     {
       "symbol": "CleanItem",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "004becf90718c54ea644ed47f206221b24d5bfd3999b8c0da62cd33d153f1887",
       "topic": "clean-item",
       "risk": "high"
@@ -41,7 +41,7 @@
     {
       "symbol": "CleanItemChildResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "775f0a65fda98c9238de92ed30953d96ad2f8cede2568aa7e870f06d823cd440",
       "topic": "executor",
       "risk": "high"
@@ -49,7 +49,7 @@
     {
       "symbol": "CleanItemDraft",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "06c115e858d871a81a61fa069356d43258572cd5d05ad8d2de368a763510a2d5",
       "topic": "clean-item",
       "risk": "medium"
@@ -57,7 +57,7 @@
     {
       "symbol": "CleanItemResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "91181bd107ab63577018d8e434e517d3ced6ace50dd606fad368e131bddb60a4",
       "topic": "executor",
       "risk": "high"
@@ -65,7 +65,7 @@
     {
       "symbol": "CleanMode",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "dd09f1c6c85f2f9cdf96e3a9ab50e9165ce57b77210664fd18cdfefe6ebea834",
       "topic": "executor",
       "risk": "medium"
@@ -81,7 +81,7 @@
     {
       "symbol": "CleanReport",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "b6954fde87ff41c01f8b746a3d58da63013b08e95d5bc86358a474df470ed2c0",
       "topic": "executor",
       "risk": "high"
@@ -129,7 +129,7 @@
     {
       "symbol": "PluginCompatibilityContext",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "signatureHash": "8e3e1c344f2e8d130d421a8bafb3156e6b4eda0ef79083fa8440a5ba0c077e0b",
       "topic": "plugin-install",
       "risk": "medium"
@@ -137,7 +137,7 @@
     {
       "symbol": "PluginInfo",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "d6e9ef069f5814e78f90de590a7d3b9651cbaa8ae57ed44fd81f16069f614ce5",
       "topic": "plugin-lifecycle",
       "risk": "medium"
@@ -153,7 +153,7 @@
     {
       "symbol": "PluginManifest",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "signatureHash": "8e43a824e4ce738e59b5aa77c419d97a42b92d2b32bf8477c605c9da45199be0",
       "topic": "manifest",
       "risk": "high"
@@ -161,7 +161,7 @@
     {
       "symbol": "PluginManifestIssue",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "signatureHash": "3956590ef79ca7917febdf4b57c17a8c4145f19beb508d8b9dd93ee9a042e473",
       "topic": "plugin-install",
       "risk": "medium"
@@ -169,7 +169,7 @@
     {
       "symbol": "PluginNotifyEvent",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+      "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
       "signatureHash": "aa61fadd0422a6165225dbb564de7a08ee3b98ddb683c7552ec8dac2c9007b57",
       "topic": "events",
       "risk": "low"
@@ -177,7 +177,7 @@
     {
       "symbol": "PluginPackageIssue",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "signatureHash": "5264b9751608dc17933b486ca77131328e721b096cb0448d5c71b477c463335e",
       "topic": "plugin-install",
       "risk": "medium"
@@ -185,7 +185,7 @@
     {
       "symbol": "PluginPackageReview",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "signatureHash": "eda108ab4091d43a5fba1ff86561a9164b977d684db2026c2398d2b22be8eb18",
       "topic": "plugin-install",
       "risk": "medium"
@@ -193,7 +193,7 @@
     {
       "symbol": "PluginPermissions",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "signatureHash": "1406c3812daf83193d0384ddd48f769f3bbc6339bc14769ae1334f3ad76d51bf",
       "topic": "manifest",
       "risk": "high"
@@ -209,7 +209,7 @@
     {
       "symbol": "PluginUiContributions",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+      "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
       "signatureHash": "ea17274db4f3a06e2a6eeefe76849459150320f44f1675689143159ab1306cda",
       "topic": "ui",
       "risk": "medium"
@@ -217,7 +217,7 @@
     {
       "symbol": "PluginUiEvent",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+      "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
       "signatureHash": "7a5f92820a6f4b2fad71826ce433d97d67997cd21cfd360e87141e33a4995c6f",
       "topic": "events",
       "risk": "low"
@@ -233,7 +233,7 @@
     {
       "symbol": "QuarantineRecord",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "37624c7a4859627f297170cf4b1276caaf809b05e96688476af840b1b1390dce",
       "topic": "quarantine",
       "risk": "high"
@@ -273,7 +273,7 @@
     {
       "symbol": "ScanCompleteness",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "af2938979c03bd2b84075f4afd9e1363de916569e9566ac73f94606ba45deeec",
       "topic": "scan",
       "risk": "high"
@@ -281,7 +281,7 @@
     {
       "symbol": "ScanCoverage",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "6ebbf769eba527f4edac7618a4cefd601ab01d96c639817678e52bdbaa209f1f",
       "topic": "scan",
       "risk": "high"
@@ -289,7 +289,7 @@
     {
       "symbol": "ScanError",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "08b97e88741948a341b024114bb8bfa23b6784ea93c6468e20ebdc57d04c4a20",
       "topic": "scan",
       "risk": "medium"
@@ -297,7 +297,7 @@
     {
       "symbol": "ScanReport",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "7b77abb1273618694b15cfa9fb521d33d497dc102fcf8a80bcd1e43674e4ae4d",
       "topic": "scan",
       "risk": "high"
@@ -305,7 +305,7 @@
     {
       "symbol": "ScanRootCoverage",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "dc61552a77dabd56c06f21d6eecb308e1b9730394e3b044f8c972b82ec7bd724",
       "topic": "scan",
       "risk": "medium"
@@ -313,7 +313,7 @@
     {
       "symbol": "ScanRootStatus",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "5468aa96fcccec7b90f1d2fd6b0c5a0b31ca21ea92371b0f0bc5ee361c72a84f",
       "topic": "scan",
       "risk": "medium"
@@ -345,7 +345,7 @@
     {
       "symbol": "TaskScanResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "0aa672539c5c62647b3c36fe754e548e46a35062b76199b31cf666d55b0f29f2",
       "topic": "scan",
       "risk": "medium"
@@ -353,7 +353,7 @@
     {
       "symbol": "UiContributionApi",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "02eed305edb720c6d611bbb0069833d29351cf036101bd640452cb86e9d58962",
+      "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
       "signatureHash": "a63c0fd547d1317d6342e310e7a1a0375378e3802aec2e814aa3d41df5de536c",
       "topic": "ui",
       "risk": "medium"
@@ -1029,112 +1029,112 @@
     {
       "field": "apiVersion",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": true,
       "risk": "high"
     },
     {
       "field": "author",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": false,
       "risk": "high"
     },
     {
       "field": "client",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": false,
       "risk": "high"
     },
     {
       "field": "configSchema",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": false,
       "risk": "high"
     },
     {
       "field": "contributes",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": false,
       "risk": "high"
     },
     {
       "field": "dependencies",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": false,
       "risk": "high"
     },
     {
       "field": "description",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": false,
       "risk": "high"
     },
     {
       "field": "engines",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": true,
       "risk": "high"
     },
     {
       "field": "entry",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": true,
       "risk": "high"
     },
     {
       "field": "homepage",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": false,
       "risk": "high"
     },
     {
       "field": "id",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": true,
       "risk": "high"
     },
     {
       "field": "kind",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": true,
       "risk": "high"
     },
     {
       "field": "license",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": false,
       "risk": "high"
     },
     {
       "field": "name",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": true,
       "risk": "high"
     },
     {
       "field": "permissions",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": true,
       "risk": "high"
     },
     {
       "field": "version",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "required": true,
       "risk": "high"
     }
@@ -1143,28 +1143,28 @@
     {
       "name": "fsRoots",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "effect": "Array<string> | undefined",
       "risk": "high"
     },
     {
       "name": "network",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "effect": "boolean",
       "risk": "high"
     },
     {
       "name": "services",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "effect": "Array<\"quarantine\" | \"system\" | \"ai\" | \"cleaner\" | \"ui\" | \"window\" | \"settings\" | \"pathPolicy\" | \"rules\" | \"evaluator\" | \"history\" | \"compensate\" | \"executor\" | \"recycleBin\" | \"aiContext\" | \"egress\">",
       "risk": "high"
     },
     {
       "name": "subprocess",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "7cf04a3b297b73b25faeda56469deaf8109ab1ea7fdbe31c361ed3dbdda06761",
+      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
       "effect": "boolean",
       "risk": "high"
     }

@@ -6,10 +6,18 @@
  * - 支持取消（AbortSignal）、深度限制、条目上限、目录过滤；
  * - 按目录批量并发 `lstat`，在机械盘/SSD 上均能获得较好吞吐。
  */
-import type { Dirent } from 'node:fs'
 import { promises as fs } from 'node:fs'
 import { normalizePath, toLongPath } from './paths.ts'
 import { errorMessage, mapLimit } from './utils.ts'
+import { touchWalkIndexEntry, walkIndexKey, type WalkIndex } from './walk-index.ts'
+
+/** readdir 返回的 Dirent 或缓存还原出的最小结构；只使用 name 与三个类型判断。 */
+interface WalkDirentLike {
+  name: string
+  isDirectory(): boolean
+  isFile(): boolean
+  isSymbolicLink(): boolean
+}
 
 /** 遍历得到的条目 */
 export interface WalkEntry {
@@ -38,10 +46,15 @@ export interface WalkOptions {
   onSkip?(path: string, reason: 'link' | 'max-depth' | 'max-entries'): void
   /** 每个目录内 stat 并发度，默认 24 */
   concurrency?: number
+  /**
+   * v0.15.0：可选的增量目录枚举索引。只复用未变化目录的直接子项列表（按目录 mtime+ctime 判断），
+   * 文件大小/mtime 与清理结果仍每次重新获取；不传则保持原有逐目录 readdir 行为。
+   */
+  index?: WalkIndex
 }
 
 /** 判断某个 Dirent 是否应被视为链接（符号链接/联接点） */
-function isLink(entry: Dirent): boolean {
+function isLink(entry: WalkDirentLike): boolean {
   return entry.isSymbolicLink()
 }
 
@@ -60,15 +73,55 @@ export async function* walk(root: string, options: WalkOptions = {}): AsyncGener
   while (stack.length) {
     if (options.signal?.aborted) return
     const { dir, depth } = stack.pop()!
-    let entries: Dirent[]
-    try {
-      entries = await fs.readdir(toLongPath(dir), { withFileTypes: true })
-    } catch (error) {
-      options.onError?.(dir, error)
-      continue
+    let entries: WalkDirentLike[]
+    const index = options.index
+    if (index) {
+      const key = walkIndexKey(dir)
+      const info = await fs.stat(toLongPath(dir)).catch(() => undefined)
+      const cached = info ? index.dirs.get(key) : undefined
+      if (cached && info && cached.mtimeMs === info.mtimeMs && cached.ctimeMs === info.ctimeMs) {
+        index.hits++
+        touchWalkIndexEntry(index, key, cached)
+        entries = cached.dirs.map((entry) => ({
+          name: entry.name,
+          isDirectory: () => entry.isDirectory,
+          isFile: () => entry.isFile,
+          isSymbolicLink: () => entry.isSymbolicLink,
+        }))
+      } else {
+        try {
+          const raw = await fs.readdir(toLongPath(dir), { withFileTypes: true })
+          if (info) {
+            if (cached) index.invalidations++
+            index.misses++
+            touchWalkIndexEntry(index, key, {
+              mtimeMs: info.mtimeMs,
+              ctimeMs: info.ctimeMs,
+              dirs: raw.map((entry) => ({
+                name: entry.name,
+                isDirectory: entry.isDirectory(),
+                isFile: entry.isFile(),
+                isSymbolicLink: entry.isSymbolicLink(),
+              })),
+              touchedAt: Date.now(),
+            })
+          }
+          entries = raw
+        } catch (error) {
+          options.onError?.(dir, error)
+          continue
+        }
+      }
+    } else {
+      try {
+        entries = await fs.readdir(toLongPath(dir), { withFileTypes: true })
+      } catch (error) {
+        options.onError?.(dir, error)
+        continue
+      }
     }
 
-    const files: Dirent[] = []
+    const files: WalkDirentLike[] = []
     const subdirs: string[] = []
     for (const entry of entries) {
       if (isLink(entry) && !options.followLinks) { options.onSkip?.(dir + '\\' + entry.name, 'link'); continue }

@@ -60,9 +60,6 @@ jobs:
       - name: 确保 tag 存在（缺失则创建并推送）
         shell: pwsh
         run: |
-          # annotated tag 需要提交者身份；runner 默认没有全局 git 身份，必须先显式配置。
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --tags --force
           if (git rev-parse -q --verify "refs/tags/$env:TAG") {
             $tagCommit = git rev-list -n 1 $env:TAG
@@ -70,8 +67,7 @@ jobs:
           } else {
             Write-Output "tag $env:TAG 不存在，创建 annotated tag 并推送…"
             git tag -a $env:TAG -m "CordClean $env:TAG"
-            if ($LASTEXITCODE -ne 0) { throw "创建 tag 失败" }
-            git push origin "refs/tags/$env:TAG"
+            git push origin $env:TAG
             if ($LASTEXITCODE -ne 0) { throw "推送 tag 失败" }
           }
 

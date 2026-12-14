@@ -12,6 +12,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import os from 'node:os'
 import path from 'node:path'
 import { createApp } from '@cordclean/core'
+import { CURRENT_RULE_SCHEMA_VERSION, PLUGIN_API_VERSION } from '@cordclean/shared'
 
 const root = process.cwd()
 const read = (relative: string) => readFileSync(path.join(root, relative), 'utf8')
@@ -54,14 +55,20 @@ function countVitestCases(configFile?: string): number {
 }
 
 const pkg = readJson('package.json')
-const manifestSource = read('packages/core/src/manifest.ts').replace(/\r\n/g, '\n')
-// 按清单条目的 `{ ... }` 块解析，避免用跨条目的正则误把下一个插件的 defaultEnabled 算到当前插件头上。
-const pluginEntries = [...manifestSource.matchAll(/^ {2}\{\n([\s\S]*?)^ {2}\},?$/gm)]
-  .map((match) => ({
-    id: match[1].match(/\bid:\s*'([^']+)'/)?.[1] ?? '',
-    defaultEnabled: !/defaultEnabled:\s*false/.test(match[1]),
-  }))
-  .filter((entry) => entry.id)
+const manifestSource = read('packages/core/src/manifest.ts')
+// 内置插件清单的唯一生成源是 scripts/plugins/builtin-plugins.json；manifest.ts 是它生成的产物。
+// （旧实现靠正则解析 manifest.ts，清单格式一调整就把 defaultEnabled/ids 误算成 0/[]。）
+const builtinSource = readJson('scripts/plugins/builtin-plugins.json') as { plugins?: Array<{ id?: string; defaultEnabled?: boolean }> }
+const pluginEntries = Array.isArray(builtinSource.plugins)
+  ? builtinSource.plugins
+      .map((entry) => ({ id: String(entry.id ?? ''), defaultEnabled: entry.defaultEnabled !== false }))
+      .filter((entry) => entry.id)
+  : [...manifestSource.matchAll(/^ {2}\{\n([\s\S]*?)^ {2}\},?$/gm)]
+      .map((match) => ({
+        id: match[1].match(/\bid:\s*'([^']+)'/)?.[1] ?? '',
+        defaultEnabled: !/defaultEnabled:\s*false/.test(match[1]),
+      }))
+      .filter((entry) => entry.id)
 const pluginIds = pluginEntries.map((entry) => entry.id)
 const defaultEnabledPlugins = pluginEntries.filter((entry) => entry.defaultEnabled).length
 
@@ -129,6 +136,51 @@ const facts = {
     environment: benchmarkEnv,
   },
 }
+
+// 自动派生给 AI 提示词/工坊上下文使用的项目基线。只包含稳定事实与能力开关，
+// 不写入 generatedAt/commit（避免无意义 churn）；docs:check 会校验它与 facts/package.json 一致。
+const aiProfileSource = read('packages/plugins/ai/src/profile.ts')
+const workshopContractSource = read('packages/plugins/ai-workshop/src/contract.ts')
+const numberFrom = (source: string, pattern: RegExp): number => {
+  const matched = source.match(pattern)?.[1]
+  const value = matched === undefined ? 0 : Number(matched)
+  return Number.isFinite(value) ? value : 0
+}
+const projectBaseline = {
+  schemaVersion: 1,
+  asOf: `v${facts.version}`,
+  version: facts.version,
+  generatedBy: 'pnpm facts',
+  source: 'docs/project-facts.json',
+  facts: {
+    plugins: facts.plugins.total,
+    defaultEnabledPlugins: facts.plugins.defaultEnabled,
+    activePlugins: facts.plugins.activeAtRuntime,
+    tasks: facts.tasks,
+    rpcMethods: facts.rpcMethods,
+    ruleCategories: facts.rules.totalCategories,
+    rules: facts.rules.totalRules,
+    testFiles: facts.tests.files,
+    testCases: facts.tests.cases,
+  },
+  promptContracts: {
+    aiAdvisor: numberFrom(aiProfileSource, /AI_ADVISOR_PROMPT_CONTRACT_VERSION\s*=\s*(\d+)/),
+    workshopContextSchema: numberFrom(workshopContractSource, /WORKSHOP_CONTEXT_SCHEMA_VERSION\s*=\s*(\d+)/),
+  },
+  capabilities: {
+    pluginApiVersion: PLUGIN_API_VERSION,
+    ruleSchemaVersion: CURRENT_RULE_SCHEMA_VERSION,
+    nativeRuntime: 'in-process',
+    runtimeGuard: { scope: 'legacy-worker', enforced: ['fs', 'network', 'subprocess'], osSandbox: false, nativeWorkerFirst: false },
+    staticContract: { coversAllServerScripts: true, isSandbox: false },
+    testkit: { command: 'pnpm plugin:test', executesPluginCode: false, installsDependencies: false, isSandbox: false },
+    incrementalWalkIndex: { scope: 'rule-pack', persistent: false, maxDirectories: 4096 },
+    shellSelfHosted: true,
+    clientNavMetadata: true,
+    signatureMarket: false,
+  },
+}
+writeFileSync(path.join(root, 'packages/shared/src/project-baseline.generated.json'), JSON.stringify(projectBaseline, null, 2) + '\n', 'utf8')
 
 const markdown = [
   '# CordClean 项目事实表',

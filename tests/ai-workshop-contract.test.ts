@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp, type App } from '@cordclean/core'
 import { validateAiPluginPackage } from '@cordclean/host'
 import {
+  PROJECT_BASELINE,
   checkPluginSource,
   validatePluginManifest,
   validatePluginRelativeImports,
@@ -111,6 +112,11 @@ describe('输出契约（提示词）', () => {
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('「插件页面」分组')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('核心导航（概览/清理/插件/工坊/AI/历史/设置）不可被插件修改或替换')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('页面级左侧导航')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('manifest.client.nav')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('puzzle/home/broom/flask/sparkles/clock/gear/scan')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('pnpm plugin:test')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('legacy worker')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('OS 沙箱')
   })
 
   it('工程上下文快照只包含白名单服务与脱敏任务事实，并显式标记未知能力', () => {
@@ -138,8 +144,14 @@ describe('输出契约（提示词）', () => {
     expect(snapshot.scanContract.contextMethods).toContain('markIncomplete')
     expect(snapshot.scanContract.rootStatuses).toContain('inaccessible')
     expect(snapshot.scanContract.completenessStatuses).toEqual(['complete', 'partial', 'limited', 'cancelled'])
-    expect(snapshot.projectBaseline.asOf).toBe('round46')
+    expect(snapshot.projectBaseline.asOf).toBe(PROJECT_BASELINE.asOf)
+    expect(snapshot.projectBaseline.facts).toEqual(PROJECT_BASELINE.facts)
+    expect(snapshot.projectBaseline.completed.join(' ')).toContain(`${PROJECT_BASELINE.facts.rules} 条规则`)
     expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('不是宿主对文件系统穷尽范围的独立证明')
+    expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('legacy worker')
+    expect(snapshot.projectBaseline.knownLimits.join(' ')).not.toContain('第四十六轮')
+    expect(snapshot.projectBaseline.completed.join(' ')).toContain('plugin testkit')
+    expect(snapshot.projectBaseline.completed.join(' ')).toContain('规则 schema v2')
     expect(snapshot.knowledge.length).toBeGreaterThan(0)
     expect(snapshot.knowledge.every((item) => item.source.startsWith('packages/shared/src/'))).toBe(true)
   })

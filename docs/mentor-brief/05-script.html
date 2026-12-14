@@ -156,7 +156,7 @@
       role: '把内核服务翻译成面向界面的 API，不包含任何传输代码；Web 与桌面两种外壳复用同一份 createHandlers()。',
       files: ['packages/host/src/api.ts', 'packages/host/src/server.ts', 'packages/shared/src/rpc.ts'],
       points: [
-        '72 个 RPC 方法，由 ApiMap 单一事实源约束参数与返回值，前端有类型提示。',
+        '82 个 RPC 方法，由 ApiMap 单一事实源约束参数与返回值，前端有类型提示。',
         '事件通知：scan/progress、clean/done、plugins/changed，与内核事件一一映射。',
         '安全：Web 外壳只监听本机回环地址，/api/rpc 与 WebSocket 升级都校验 token；请求体过大直接拒绝（D-05）。'
       ]

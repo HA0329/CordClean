@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.11.0（两个 AI 插件全流程体验升级；v0.10.0 壳层自托管；v0.9.0 宿主插件页面），自 2026-10 起持续迭代 | `package.json` 0.11.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.17.0（自动派生项目基线：`PROJECT_BASELINE` 统一供 AI 提示词/工坊上下文读取版本与事实；`docs:check` 覆盖提示词/工坊上下文/基线版本计数；v0.16.0 基线同步；v0.15.0 Worker 运行时能力守卫、规则 schema v2、增量目录索引），自 2026-10 起持续迭代 | `package.json` 0.17.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -100,6 +100,48 @@
 - AI 工坊：顶部状态栏增加提示词来源；审阅区增加草稿信息总览（文件与体积、类型与界面、权限声明、校验状态）；移除旧的三步重复工作流，统一由顶部流程条展示。
 - 边界：仅展示层改进，不改变执行/安装授权；结果概览不是执行许可，草稿权限仍是审阅声明而非运行时沙箱；签名包/市场不做。
 - 证据：`tests/ui-template-integrity.test.ts` 新增断言；`ai-view-model` / `ai-workshop-view-model` 既有回归通过；E2E 7 页面与插件侧边栏回归通过。
+
+### ✅ D11. 插件页面入口元数据 client.nav（2026-12-14 v0.12.0）
+
+- 现状：`PluginClientDeclaration` 新增可选 `nav: { label?, icon?, order? }`，`validatePluginManifest` 严格校验（label 1..24 字符、icon 白名单、order -1000..1000 整数）；非 page 模式声明 nav 仅警告并忽略；未知字段仅警告。
+- `UiPageContribution` 新增可选 `order`（`icon` 已有）；`plugin-nav.ts` 使用 `client.nav` 与运行时 page 的 icon/order：标题优先 nav.label、图标白名单归一化（默认 puzzle）、按 order 稳定排序；`compose-shell.ts` 使用贡献图标。
+- AI 工坊 `prepareWorkshopDraft` 与 `normalizePluginManifest` 修复客户端入口时保留 nav；提示词/契约/规划器指导生成 `client.nav`；签名包与插件市场仍不做。
+- 证据：`tests/plugin-nav-metadata.test.ts`（合法/非法 metadata、排序、label/icon、运行时 page icon/order）；`tests/plugin-nav.test.ts` / `shell-composition.test.ts` / `ai-hardening.test.ts` / `ai-workshop-contract.test.ts` 同步。
+
+### ✅ D12. 插件包本地测试套件 testkit（2026-12-14 v0.13.0）
+
+- 现状：新增 `pnpm plugin:test <目录> [--json] [--no-stage]`，复用安装端 `inspectPluginPackage` / `stagePluginPackage` / `checkPluginSource` / `validatePluginRelativeImports`，做清单/兼容/入口/包内全部脚本/相对导入检查，并在临时目录执行真实复制与路径/限额校验；不执行插件代码、不安装依赖、不写正式 plugins。
+- 报告列出错误/警告与检查项，退出码 0/1/2；`--json` 供 CI/工具消费；`--no-stage` 可关闭暂存演练。
+- 边界：静态检查与暂存演练不是运行时沙箱、安全认证或安装授权；最终安装仍需人工确认与宿主校验；签名包/市场不做。
+- 证据：`tests/plugin-testkit.test.ts` 4 用例（合法包/危险入口/隐藏 helper 危险 API/断链相对导入/非法 nav/缺失入口/关闭暂存）；`docs/plugin-testkit.md`。
+
+### ✅ D13. 插件能力边界加固阶段一：全包源码静态契约（2026-12-14 v0.14.0）
+
+- 现状：新增 `auditPluginPackageSources`，检查包内全部服务端 `.mjs/.js`（排除 `client/`）与相对导入；helper 使用 `checkPluginSource(..., { entryShape: false })` 只做危险 API/import 画像，不要求独立插件形状；`checkPluginSource` 新增可选 `entryShape`（默认 true 兼容）。
+- 接入：`inspectPluginPackage` 报告 helper 错误/警告；`stagePluginPackage` 复制前与暂存副本各审计一次（`package-source-check-failed`/`staged-source-check-failed`）；`PluginManager.loadModule` 启用/重载前复核 helper，防止安装后替换。
+- 边界：静态检查不是 OS 沙箱；不实现 fs/network/subprocess 运行时拦截，native 插件仍以宿主权限运行；签名包/市场不做。
+- 证据：`tests/plugin-source-audit.test.ts`（helper 未声明 fetch、入口断链相对导入、合法 helper 无误报）；`plugin-testkit` 复用同一 inspect 审计。
+
+### ✅ D14. Worker 运行时能力守卫、规则 schema v2 与增量目录索引（2026-12-14 v0.15.0）
+
+- **Worker 运行时能力守卫**：legacy worker 插件内实际包装 fs/fs.promises、http/https/http2/net/tls/dgram/dns、global fetch/WebSocket、child_process、process.binding/dlopen/worker_threads；默认全拒绝，按 `plugin.capabilities` 在 setup 前更新；fsRoots 做 realpath 最近祖先校验与 fd 白名单；测试验证越界 fs/network/subprocess 实际调用抛 `CAPABILITY_DENIED`，允许目录与声明能力后放行。边界：只覆盖 worker 插件；native Cordis 包插件仍进程内 + 静态契约；不是 OS 沙箱。
+- **规则 schema v2**：`CURRENT_RULE_SCHEMA_VERSION=2`、`normalizeRuleSchema()` v1 兼容迁移、非法版本拒绝；RulesService 接入；内置规则包声明 schemaVersion 2。
+- **增量目录枚举索引**：`createWalkIndex()` + `walk({ index })` 目录列表缓存（mtime+ctime 失效、逐文件 lstat、4096 LRU）；rule-pack 跨规则/扫描复用；测试覆盖命中、大小更新、增删失效。
+- 证据：`tests/worker-capability-guard.test.ts`、`tests/rule-schema.test.ts`、`tests/walk-index.test.ts`；`docs/runtime-capability-guard.md`、`docs/rule-schema-and-scan-index.md`。
+
+### ✅ D15. 大架构改造前置基线同步（2026-12-14 v0.16.0）
+
+- 新增 [docs/current-baseline.md](current-baseline.md) 作为下一阶段（native Cordis Worker-first + OS 级隔离）前的统一现状入口：能力矩阵、信任边界（native 仅静态契约；legacy worker 有 JS 层守卫但非 OS 沙箱）、文档/提示词地图、未完成边界与下一阶段验收前置。
+- AI 提示词同步：AI 清理顾问 `DEFAULT_SYSTEM_PROMPT` 升级到契约 v4（新增规则建议只是候选、需 schema v2 校验/人工确认）；AI 工坊 `PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、profile 指引、工程规划 prompt 同步 `pnpm plugin:test`、client.nav、全包静态契约与 legacy worker/native 边界；工坊 `projectBaseline.asOf` 从 `round46` 更新为 `v0.16.0`，删除过期的测试/事实表陈述；测试断言同步。
+- 文档/导师简报同步：修正 `external-proxy.ts` / `worker-host.ts` 过期边界注释，重写 `docs/architecture.md` / `docs/threat-model.md` 的外部插件信任边界；更新 `docs/plugin-package-v2.md` 的权限/安装/检查流程；README/导师简报中的 82 RPC、395 规则、1155 测试、候选根 416/命中 142/拦截 6 等当前口径，以及过时安全声明；`docs/plugin-testkit.md`、`docs/runtime-capability-guard.md`、`docs/rule-schema-and-scan-index.md` 与 `docs/ai-prompts.md` 保持同步。
+- 边界：本轮只做基线对齐，**不实施** native Worker-first、OS 沙箱、签名包或插件市场；不夸大旧版 worker JS 守卫。
+
+### ✅ D16. 自动派生项目基线与 docs:check（2026-12-14 v0.17.0）
+
+- `pnpm facts` 同时生成 `packages/shared/src/project-baseline.generated.json`（version/asOf、facts 计数、promptContracts、能力开关）；`packages/shared/src/project-baseline.ts` 导出 `PROJECT_BASELINE` / `formatProjectBaselineSummary()` / `PROJECT_BASELINE_AS_OF`。
+- AI 清理顾问 `DEFAULT_SYSTEM_PROMPT`（契约 v5）通过 `PROJECT_BASELINE.asOf` 与 `CURRENT_RULE_SCHEMA_VERSION` 插值；工坊 `PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt`、工程规划 prompt、`projectBaseline.asOf/facts/focus` 与 `WORKSHOP_CONTEXT_SCHEMA_VERSION=5` 全部从 `PROJECT_BASELINE` 派生；不再手写当前版本、测试数或规则数。
+- `docs:check` 新增：派生基线 vs `docs/project-facts.json` / `package.json` / SDK meta 的版本与计数一致；AI 顾问契约版本、工坊上下文 schema 版本与 docs/ai-prompts 一致；提示词/工坊源文件必须引用 `PROJECT_BASELINE` 与 `CURRENT_RULE_SCHEMA_VERSION`，禁止 `round46`/`第四十六轮`/`2026-11-30` 与硬编码 `projectBaseline.asOf`；README/current-baseline/benchmark/proposal 当前版本同步；并修复 facts 中内置插件 defaultEnabled/ids 解析。
+- 证据：`pnpm facts`、`pnpm docs:check`、`tests/ai-hardening.test.ts`、`tests/ai-workshop-contract.test.ts`；具体验证见 [release-notes-v0.17.0.md](release-notes-v0.17.0.md)。
 
 ## 4. 论文里建议怎么写
 

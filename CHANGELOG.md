@@ -1,3 +1,87 @@
+## v0.17.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.17.0.md](docs/release-notes-v0.17.0.md)
+
+主题：**自动派生项目基线 + docs:check 覆盖提示词/工坊上下文**。
+
+- `pnpm facts`（`scripts/collect-facts.ts`）现在同时生成 `packages/shared/src/project-baseline.generated.json`：version/asOf、facts 计数（插件/默认启用/任务/RPC/规则分类/规则/测试文件/用例）、promptContracts（AI 顾问契约版本、工坊上下文 schema 版本）与能力开关（nativeRuntime=in-process、runtimeGuard.scope=legacy-worker/osSandbox=false/nativeWorkerFirst=false、testkit/staticContract 非沙箱标记等）；同时修复 facts 的 `plugins.defaultEnabled/ids` 解析（改读 `scripts/plugins/builtin-plugins.json`）。
+- 新增 `packages/shared/src/project-baseline.ts`：`PROJECT_BASELINE` / `PROJECT_BASELINE_AS_OF` / `formatProjectBaselineSummary()` / 类型定义；共享包 index 导出。
+- AI 清理顾问 `DEFAULT_SYSTEM_PROMPT` 升级为契约 v5：版本与规则 schema 通过 `PROJECT_BASELINE.asOf` / `CURRENT_RULE_SCHEMA_VERSION` 插值；AI 顾问导出 `AI_ADVISOR_PROMPT_CONTRACT_VERSION`。
+- AI 插件工坊：`WORKSHOP_CONTEXT_SCHEMA_VERSION=5`；`projectBaseline.asOf/facts/focus/completed/boundaries` 全部由 `PROJECT_BASELINE` 派生（不再手写当前版本/计数/过期轮次）；`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt`、工程规划 prompt 同步引用自动基线，并明确 testkit/client.nav/全包静态契约/legacy worker 与 native Cordis 边界。
+- `pnpm docs:check` 扩展（16 个检查文件）：派生基线 vs `docs/project-facts.json` / `package.json` / SDK meta 版本与计数；AI 顾问契约版本与 docs/ai-prompts 一致；工坊上下文 schema 版本；提示词/工坊源文件必须引用 `PROJECT_BASELINE` / `CURRENT_RULE_SCHEMA_VERSION`；禁止过期 `round46`/`第四十六轮`/`2026-11-30` 与硬编码 `projectBaseline.asOf`；README/current-baseline/benchmark/proposal 当前版本同步。
+- 文档：新增 `docs/release-notes-v0.17.0.md`；更新 `docs/ai-prompts.md`、`docs/current-baseline.md`、README、导师简报版本、benchmark、proposal D16、测试断言。
+- 不改变插件运行时/清理链/数据库/设置；签名包/插件市场仍不做。
+
+## v0.16.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.16.0.md](docs/release-notes-v0.16.0.md) · 现状入口：[docs/current-baseline.md](docs/current-baseline.md)
+
+主题：**大架构改造前置基线同步**（不实施 native Worker-first / OS 沙箱；只统一最新口径）。
+
+- 新增 [docs/current-baseline.md](docs/current-baseline.md)：当前能力矩阵、信任边界事实表（native 仅静态契约 / legacy worker 有 JS 层守卫但非 OS 沙箱）、提示词与文档地图、下一阶段验收前置。
+- AI 提示词：AI 清理顾问 `DEFAULT_SYSTEM_PROMPT` 升级为契约 v4（规则建议只是候选、需 schema v2 校验与用户确认，不得声称已导入/生效）；AI 工坊 `PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、`buildWorkshopProfilePrompt`、工程规划 prompt 同步 testkit、client.nav、全包静态契约与 native/legacy worker 边界；示例 engines 改为 `>=0.16.0 <1.0.0`。
+- 工坊工程上下文：`projectBaseline.asOf` 从 `round46` 更新为 `v0.16.0`，移除过期的 2026-11-30 事实表/“全量测试尚未完成”等矛盾陈述，补全 v0.13–v0.15 完成项与当前边界；测试断言同步。
+- 代码注释/文档：`external-proxy.ts`、`worker-host.ts` 文件头边界说明同步 v0.15 守卫与 native 未 Worker 化事实；重写 `docs/architecture.md`、`docs/threat-model.md` 外部插件信任边界；更新 `docs/plugin-package-v2.md` 权限/检查流程；`docs/ai-prompts.md` 全面重写为 v0.16.0（含 shell 统一贡献实现位置）；`docs/known-issues.md` 增加当前能力边界。
+- 导师简报/README 口径：版本/规则数（395）/RPC（82）/测试（140 文件 / 1155 口径）/候选根（416，命中 142，拦截 6）/安全局限与 Q8 同步；删除过时的 946 测试、401 规则、72 RPC、284 候选根等数字与“native 全权限/未验证”等矛盾陈述；`docs/benchmark.md` 当前版本引用更新 0.16.0。
+- 新增 `docs/release-notes-v0.16.0.md`；版本 0.16.0、SDK 基线、事实表重新生成；签名包/插件市场仍不做。
+
+## v0.15.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.15.0.md](docs/release-notes-v0.15.0.md)
+
+主题：**三项收尾一次落地**：Worker 运行时能力守卫、规则 schema v2、增量目录枚举索引。
+
+- **Worker 运行时能力守卫**（`worker-capability-guard.ts` 内联进 `external-proxy.ts` RUNTIME）：
+  - 默认全拒绝策略；模块导入后、setup 前按 `plugin.capabilities` 更新；
+  - 在 worker 内实际包装 `fs/fs.promises`（路径规范化+realpath 最近存在祖先、两路径操作、fd 白名单）、`http/https/http2/net/tls/dgram/dns`、global `fetch`/`WebSocket`、`child_process`；清理 `process.env` 秘密；禁止 `process.binding/dlopen` 与 `worker_threads.Worker`；
+  - Node 内部 ESM 解析器调用栈仅对 `fs.realpathSync` 等内部 loader 调用放行；
+  - 新增 `tests/worker-capability-guard.test.ts`（越界 fs/network/subprocess 实际调用抛 `CAPABILITY_DENIED`；允许目录正常读取；声明能力后放行）。
+  - 边界：仅覆盖 legacy worker 插件；native Cordis 包插件仍在宿主进程内（静态边界，未 Worker 化）；不是 OS 沙箱。
+- **规则 schema v2**：`CURRENT_RULE_SCHEMA_VERSION=2`、`normalizeRuleSchema()`；缺省按 v1 兼容并迁移；非法版本拒绝；`RulesService` 接入；内置 `catalog.json`/`extra.json` 声明 `schemaVersion: 2`；新增 `tests/rule-schema.test.ts`。
+- **增量目录枚举索引**：`utils/walk-index.ts` + `walk({ index })` 目录列表缓存（目录 mtime+ctime 失效、文件每次 lstat、4096 LRU）；rule-pack 插件跨规则/跨扫描复用；新增 `tests/walk-index.test.ts`（缓存命中、文件大小更新、增删失效、上限淘汰）。
+- 文档：新增 `docs/runtime-capability-guard.md`、`docs/rule-schema-and-scan-index.md`；签名包与插件市场仍不做。
+
+## v0.14.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.14.0.md](docs/release-notes-v0.14.0.md)
+
+主题：**插件能力边界加固（阶段一）：全包服务端脚本静态契约统一复核**。
+
+- 新增 `packages/core/src/domains/kernel/plugin-source-audit.ts`：`auditPluginPackageSources(packageDir, manifest)` 扫描包内全部 `.mjs/.js`（`client/` 页面脚本除外）与相对导入；helper 模块使用 `checkPluginSource(..., { entryShape: false })` 只检查危险 API/import 画像，不要求 helper 重复导出 apply/name。
+- `checkPluginSource` 新增可选 `entryShape?: boolean`（默认 true，向后兼容）；设为 false 时跳过入口形状/inject/未使用依赖提示。
+- **检查阶段**：`inspectPluginPackage` 把 helper 的静态错误/警告加入审阅结果；**暂存阶段**：`stagePluginPackage` 在复制前与暂存副本各做一次全包审计，失败抛 `package-source-check-failed` / `staged-source-check-failed`；**启用阶段**：`PluginManager.loadModule` 每次加载/重载外部 v2 包前复核 helper，防止安装后被替换绕过。
+- 新增 `tests/plugin-source-audit.test.ts`（入口合法但 helper 含未声明 fetch 被 inspect 报告/stage 拒绝；入口相对导入断链被发现；合法 helper 无误报）。
+- `plugin-testkit` 复用同一 inspect 审计，报告检查项合并为清单/入口/全包脚本/相对导入。
+- 边界：仍为静态检查，不是 OS 沙箱；不改变运行时 API，签名包/市场仍不做。
+
+## v0.13.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.13.0.md](docs/release-notes-v0.13.0.md)
+
+主题：**插件包本地测试套件 testkit——插件作者的安装前自检工具**。
+
+- 新增 `pnpm plugin:test <插件包目录> [--json] [--no-stage]`（CLI：`scripts/plugin-testkit-cli.ts`；库：`scripts/plugin-testkit.ts`）：
+  - 复用安装端 `inspectPluginPackage`：清单/兼容性/入口静态契约；
+  - 扫描包内全部 `.mjs/.js`（client/ 除外）：`checkPluginSource` 未声明依赖、危险 API、inject 缺失等；
+  - 包内相对导入解析校验（`validatePluginRelativeImports`）；
+  - 暂存演练：`stagePluginPackage` 真实复制到临时目录，校验路径/文件数/总字节/深度/入口体积，不执行插件代码、不安装依赖、不落盘正式 plugins；完成后清理临时目录；
+  - 拒绝符号链接/联接点；输出人类可读或 `--json` 报告，非 0 退出码表示未通过。
+- 新增 `docs/plugin-testkit.md` 使用说明与边界声明；`tests/plugin-testkit.test.ts` 4 个用例覆盖合法包、危险入口、其他脚本危险 API/断链相对导入、非法 nav/缺失入口、关闭暂存。
+- 版本/发布说明/事实表更新到 0.13.0；签名包与插件市场仍不做。
+
+## v0.12.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.12.0.md](docs/release-notes-v0.12.0.md)
+
+主题：**插件页面入口元数据（client.nav）——让插件自定义宿主侧边栏入口展示**。
+
+- `PluginClientDeclaration` 新增可选 `nav: { label?, icon?, order? }`；`validatePluginManifest` 严格校验：label 1..24 字符、icon 仅限 `puzzle/home/broom/flask/sparkles/clock/gear/scan`、order 为 -1000..1000 整数；非 page 模式声明 nav 仅警告并忽略；未知字段仅警告。
+- `UiPageContribution` 新增可选 `order`（icon 已有）；运行时 UI pages 同样可设置入口图标/排序。
+- `plugin-nav.ts` 读取 `client.nav` 与运行时 page 的 icon/order：标题优先 nav.label，图标白名单归一化（默认 puzzle），按 order 稳定排序（相同 order 保持声明顺序）；`compose-shell.ts` 使用贡献图标。
+- AI 工坊 `prepareWorkshopDraft` / `normalizePluginManifest` 修复客户端入口时保留 nav 元数据；提示词/契约/规划器指导生成 `client.nav`。
+- 新增 `tests/plugin-nav-metadata.test.ts`（合法/非法 metadata、排序、label/icon、运行时 page icon/order）；提示词断言同步。
+- 文档/发布说明/事实表/版本更新到 0.12.0；签名包与插件市场仍不做。
+
 ## v0.11.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.11.0.md](docs/release-notes-v0.11.0.md)

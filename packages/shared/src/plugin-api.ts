@@ -29,7 +29,10 @@ export interface UiCardContribution {
 export interface UiPageContribution {
   id: string
   title: string
+  /** 可选：宿主侧边栏「插件页面」分组图标（puzzle/home/broom/flask/sparkles/clock/gear/scan，默认 puzzle） */
   icon?: string
+  /** 可选：宿主侧边栏「插件页面」分组排序权重（整数 -1000..1000，较小者靠前；默认 0） */
+  order?: number
   /** declarative=宿主固定组件；iframe=插件资源页面 */
   mode: 'declarative' | 'iframe'
   /** iframe 模式下由宿主从插件目录安全解析的入口文件（预留） */

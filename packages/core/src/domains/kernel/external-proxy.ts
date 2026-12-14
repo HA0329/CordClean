@@ -1,15 +1,18 @@
 /**
  * 路线 3A：外部插件跨线程协议与代理。
  *
- * 安全边界（如实说明，不要夸大）：
- * - worker 只是**故障隔离**，不是安全沙箱：插件代码与内核同进程、运行在 worker 线程中，
- *   仍可直接 `require('node:fs')` / `child_process`、读取完整的 `process.env` 与文件系统；
- * - 能力声明（capabilities）只是「声明 + 安装时静态校验」，运行时并不强制；worker 内也没有删除能力，
- *   只能回传候选，删除仍由主进程补偿链 + 执行器完成；
- * - 本文件能做到的边界收紧：只把**白名单环境变量**放进 `workerData.env`（供 `ctx.env` /
- *   `system.env` 便利访问器使用），避免把 AI/第三方 API Key、Token、Secret、Password
- *   等敏感变量交给插件上下文（插件若直接读 `process.env` 仍可看到，见第一条）；
- * - 崩溃/超时只影响该插件 worker。
+ * 安全边界（v0.15.0 起，如实说明，不要夸大）：
+ * - worker 仍是**线程内故障隔离 + JS 层能力守卫**，不是操作系统安全沙箱：插件代码与内核同进程，
+ *   运行在 worker 线程中；守卫无法防御原生扩展、Node 内部实现漏洞、CPU/内存耗尽或绕过 JS 层的攻击；
+ * - `capabilities` 由 `worker-capability-guard.ts` 在运行时实际拦截：模块导入后、setup 前按声明更新策略，
+ *   默认拒绝 fs/network/subprocess；fs 按 fsRoots + realpath 最近存在祖先校验并限制 fd，network 包装
+ *   http/https/http2/net/tls/dgram/dns 与 fetch/WebSocket，subprocess 包装 child_process，禁用
+ *   process.binding/dlopen 与 worker_threads.Worker；详见 docs/runtime-capability-guard.md；
+ * - 该守卫**只覆盖 legacy worker 插件**（本文件 / installExternal）；v2 plugin.json 的 native Cordis
+ *   包插件仍在宿主进程内加载，只有全包静态契约 + 启用前复核（v0.14），未 Worker 化、未经本守卫；
+ * - 环境变量：只把白名单放进 `workerData.env`，并在 worker 启动时清理其 `process.env` 副本中的非白名单键；
+ * - worker 内没有删除能力：只能回传候选，删除仍由主进程补偿链 + 执行器完成；
+ * - 崩溃/超时只影响该插件 worker；这些边界不替代人工安装审阅，也不是安全认证或 OS 沙箱。
  *
  * 协议：
  *   describe  → { name, version, capabilities, tasks }
@@ -17,6 +20,7 @@
  *   configure → 重新校验配置并重跑 setup，返回新的任务元数据（不销毁 worker）
  */
 import { Worker } from 'node:worker_threads'
+import { WORKER_CAPABILITY_GUARD_SOURCE } from './worker-capability-guard.ts'
 
 /**
  * 允许通过 `workerData.env` 暴露给插件上下文的环境变量（键名统一大写）。
@@ -107,6 +111,7 @@ const env = workerData.env || {}
 const envGet = (name) => env[String(name).toUpperCase()] ?? undefined
 const noop = () => {}
 const state = { plugin: null, tasks: [], ctx: null, config: {} }
+${WORKER_CAPABILITY_GUARD_SOURCE}
 
 function makeScanContext(result) {
   return {
@@ -145,6 +150,8 @@ async function load() {
   const plugin = mod.default || mod
   if (!plugin || typeof plugin.setup !== 'function') throw new Error('插件缺少 setup()')
   state.plugin = plugin
+  // v0.15.0：模块导入完成、setup 执行之前，按插件声明更新运行时能力策略（默认全拒绝）。
+  applyRuntimeCapabilityPolicy(plugin.capabilities)
   state.ctx = makeCtx()
   state.config = typeof plugin.Config === 'function' ? plugin.Config({}) : {}
   await plugin.setup(state.ctx, state.config)
