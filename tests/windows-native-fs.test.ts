@@ -87,7 +87,9 @@ describe('optional Windows native filesystem adapter', () => {
         volumeSerial: info.dev.toString(), fileId: info.ino.toString(),
       })
       expect(result?.status).toBe('open-failed')
-      await expect(readFile(target, 'utf8')).resolves.toBe('exclusive-handle')
+      // 独占句柄还活着时连读取都会被拒（EBUSY），此处只能断言文件仍在；
+      // 内容完整性在 holder 退出后再校验。
+      await expect(lstat(target)).resolves.toBeTruthy()
     } finally {
       if (holder && holder.exitCode === null && holder.signalCode === null) {
         await new Promise<void>((resolve, reject) => {
@@ -95,6 +97,9 @@ describe('optional Windows native filesystem adapter', () => {
           holder!.once('exit', () => { clearTimeout(timeout); resolve() })
           holder!.kill()
         })
+      }
+      if (await lstat(target).then(() => true, () => false)) {
+        await expect(readFile(target, 'utf8')).resolves.toBe('exclusive-handle')
       }
       await rmDirWithRetry(root)
     }
