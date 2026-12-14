@@ -1,0 +1,11 @@
+# 统一换行：仓库内文本一律 LF，Windows 批处理保留 CRLF。
+# 背景：CI 在 windows-latest 上检出后曾出现 .vue/CRLF，导致按 "\n" 断言的 UI 模板测试误红；
+# 生成物（manifest / facts / SDK）也只认 LF，避免同一份源码在不同机器上哈希不同。
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.zip binary
+*.node binary
