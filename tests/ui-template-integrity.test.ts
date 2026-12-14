@@ -122,7 +122,8 @@ describe('UI 模板完整性', () => {
   })
 
   it('扫描结果的明细/详情操作按钮使用统一的软按钮样式', () => {
-    const clean = readFileSync(path.join(UI_SRC, 'views', 'CleanView.vue'), 'utf8')
+    // 断言里带换行：Windows 检出/缺 .gitattributes 时 .vue 会是 CRLF，这里先归一到 LF 再比。
+    const clean = readFileSync(path.join(UI_SRC, 'views', 'CleanView.vue'), 'utf8').replace(/\r\n/g, '\n')
     expect(clean).toContain('查看明细')
     expect(clean).toContain('class="mini-btn detail-btn"')
     expect(clean).toContain('.mini-btn,\n.link {')
