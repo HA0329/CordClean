@@ -17,6 +17,7 @@
  */
 import {
   PLUGIN_API_VERSION,
+  PROJECT_BASELINE,
   PLUGIN_CLIENT_MODES,
   PLUGIN_KINDS,
   PLUGIN_SERVICES,
@@ -36,6 +37,7 @@ import {
   type PluginKind,
   type PluginManifest,
   type PluginService,
+  type ProjectBaselineFacts,
 } from '@cordclean/shared'
 
 /** 与宿主安装事务一致的文件/体积/依赖上限 */
@@ -66,7 +68,7 @@ const KNOWN_SERVICES = new Set<string>(PLUGIN_SERVICES)
 const KNOWN_KINDS = new Set<string>(PLUGIN_KINDS)
 
 /** 供模型使用的版本化工程事实快照；只包含可验证的宿主契约，不包含本机路径/密钥。 */
-export const WORKSHOP_CONTEXT_SCHEMA_VERSION = 4
+export const WORKSHOP_CONTEXT_SCHEMA_VERSION = 5
 export interface WorkshopTaskFact {
   id: string
   name: string
@@ -110,6 +112,8 @@ export interface WorkshopContextSnapshot {
   }
   projectBaseline: {
     asOf: string
+    /** v0.17.0：由 pnpm facts 自动派生的当前项目事实（与 docs/project-facts.json 一致） */
+    facts: ProjectBaselineFacts
     focus: string
     completed: string[]
     knownLimits: string[]
@@ -359,9 +363,11 @@ export function buildWorkshopContextSnapshot(input: {
       ],
     },
     projectBaseline: {
-      asOf: 'v0.16.0',
-      focus: '当前基线：插件包 v2（client.nav 入口元数据）、全包静态契约、testkit、legacy worker 运行时能力守卫、规则 schema v2 与 rule-pack 增量目录索引已落地；下一阶段是将 native Cordis 包插件迁移到 Worker-first 并引入 OS 级隔离。',
+      asOf: PROJECT_BASELINE.asOf,
+      facts: PROJECT_BASELINE.facts,
+      focus: `当前基线 ${PROJECT_BASELINE.asOf}（自动派生自 ${PROJECT_BASELINE.source}）：${PROJECT_BASELINE.facts.plugins} 个内置插件、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.rules} 条规则。插件包 v2（client.nav 入口元数据）、全包静态契约、testkit、legacy worker 运行时能力守卫、规则 schema v${PROJECT_BASELINE.capabilities.ruleSchemaVersion} 与 rule-pack 增量目录索引已落地；下一阶段是将 native Cordis 包插件迁移到 Worker-first 并引入 OS 级隔离。`,
       completed: [
+        `事实基线（自动派生）：${PROJECT_BASELINE.facts.plugins} 个内置插件（默认启用 ${PROJECT_BASELINE.facts.defaultEnabledPlugins} 个）、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.ruleCategories} 类 / ${PROJECT_BASELINE.facts.rules} 条规则、${PROJECT_BASELINE.facts.testFiles} 个测试文件 / ${PROJECT_BASELINE.facts.testCases} 个自动化用例（以当前 docs/project-facts.md 为准）。`,
         '插件包 v2 清单/安装事务/客户端页面与侧边栏入口元数据 client.nav（label/icon/order）。',
         '包内全部服务端脚本的静态契约与相对导入在检查、暂存、启用前统一复核；plugin testkit 做静态自检与临时暂存演练（不执行代码、不安装依赖）。',
         'legacy worker 插件有 JS 层运行时能力守卫：默认拒绝 fs/network/subprocess，按 capabilities 在 setup 前更新；fsRoots 做 realpath/fd 校验。',
@@ -385,7 +391,7 @@ export function buildWorkshopContextSnapshot(input: {
       '快照仅描述本次实际提供的宿主事实；未列出的 API/服务视为未知，不得臆造。',
       '任务事实用于避免重复注册，不构成删除授权，也不包含目标路径。插件事实只含 ID/名称/分类/来源/版本/状态/任务数，不包含配置、绝对路径、权限秘密或错误堆栈。',
       '扫描覆盖报告由插件主动上报；即使内核交叉核验结构，也不能独立证明插件未隐瞒范围或穷尽文件系统。',
-      '项目基线标记 asOf=v0.16.0；验证状态只描述当前仓库已执行验证，不得推断其它环境也通过。',
+      `项目基线标记 asOf=${PROJECT_BASELINE.asOf}（自动派生）；验证状态只描述当前仓库已执行验证，不得推断其它环境也通过。`,
       '生成插件仍是宿主权限下运行的不可信原生代码，不是安全沙箱；Worker 运行时能力守卫只覆盖 legacy worker 插件，不代表 native 插件已被 Worker 化或 OS 隔离。',
     ],
   }

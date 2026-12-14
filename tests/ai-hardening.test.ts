@@ -12,6 +12,7 @@ import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '@cordclean/core'
+import { PROJECT_BASELINE } from '@cordclean/shared'
 import aiPlugin from '@cordclean/plugin-ai'
 import {
   AiError,
@@ -44,7 +45,9 @@ describe('提示词输出契约', () => {
     expect(DEFAULT_SYSTEM_PROMPT).toContain('不得建议删除用户文档')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('caution')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('0~5 条')
-    expect(DEFAULT_SYSTEM_PROMPT).toContain('提示词契约版本：4')
+    expect(DEFAULT_SYSTEM_PROMPT).toContain('提示词契约版本：5')
+    expect(DEFAULT_SYSTEM_PROMPT).toContain(`CordClean ${PROJECT_BASELINE.asOf}`)
+    expect(DEFAULT_SYSTEM_PROMPT).toContain(`宿主规则 schema 版本：${PROJECT_BASELINE.capabilities.ruleSchemaVersion}`)
     expect(DEFAULT_SYSTEM_PROMPT).toContain('normalizeRuleSchema')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('不得声称规则已经导入')
     expect(DEFAULT_SYSTEM_PROMPT).toContain('能力与证据边界')

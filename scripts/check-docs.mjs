@@ -166,6 +166,136 @@ for (const id of readdirSync(pluginRoot).sort()) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* v0.17.0：自动派生项目基线 + 提示词 / 工坊上下文口径检查                 */
+/* ------------------------------------------------------------------ */
+const baselineFile = 'packages/shared/src/project-baseline.generated.json'
+let baseline
+if (!existsSync(path.join(root, baselineFile))) {
+  failures.push(`${baselineFile}: 缺少自动派生项目基线，请先运行 pnpm facts`)
+  baseline = {}
+} else {
+  checked.push(baselineFile)
+  try {
+    baseline = JSON.parse(read(baselineFile))
+  } catch (error) {
+    failures.push(`${baselineFile}: 不是合法 JSON（${error.message}）`)
+    baseline = {}
+  }
+}
+const expectedFacts = {
+  plugins: facts.plugins.total,
+  defaultEnabledPlugins: facts.plugins.defaultEnabled,
+  activePlugins: facts.plugins.activeAtRuntime,
+  tasks: facts.tasks,
+  rpcMethods: facts.rpcMethods,
+  ruleCategories: facts.rules.totalCategories,
+  rules: facts.rules.totalRules,
+  testFiles: facts.tests.files,
+  testCases: facts.tests.cases,
+}
+if (baseline.version !== facts.version || baseline.version !== pkg.version) {
+  failures.push(`${baselineFile}: version=${baseline.version ?? '(缺失)'} 与 facts=${facts.version}/package=${pkg.version} 不一致，请运行 pnpm facts`)
+}
+if (baseline.asOf !== `v${facts.version}`) {
+  failures.push(`${baselineFile}: asOf=${baseline.asOf ?? '(缺失)'} 应为 v${facts.version}，请运行 pnpm facts`)
+}
+for (const [key, expected] of Object.entries(expectedFacts)) {
+  if (baseline.facts?.[key] !== expected) failures.push(`${baselineFile}: facts.${key}=${baseline.facts?.[key]} 与当前事实表 ${expected} 不一致，请运行 pnpm facts`)
+}
+if (baseline.capabilities?.runtimeGuard) {
+  if (baseline.capabilities.runtimeGuard.osSandbox !== false || baseline.capabilities.runtimeGuard.nativeWorkerFirst !== false) {
+    failures.push(`${baselineFile}: 当前基线不应把 native Worker-first / OS 沙箱标记为已完成（若架构升级请同步本检查与 current-baseline）`)
+  }
+  if (baseline.capabilities.runtimeGuard.scope !== 'legacy-worker') failures.push(`${baselineFile}: runtimeGuard.scope 应为 legacy-worker`)
+}
+if (baseline.capabilities?.testkit && (baseline.capabilities.testkit.executesPluginCode !== false || baseline.capabilities.testkit.installsDependencies !== false || baseline.capabilities.testkit.isSandbox !== false)) {
+  failures.push(`${baselineFile}: testkit 能力标记与当前实现不符（不执行代码/不安装依赖/非沙箱）`)
+}
+if (baseline.capabilities?.staticContract && (baseline.capabilities.staticContract.coversAllServerScripts !== true || baseline.capabilities.staticContract.isSandbox !== false)) {
+  failures.push(`${baselineFile}: staticContract 能力标记与当前实现不符（覆盖全部服务端脚本/非沙箱）`)
+}
+// SDK 基线与 package/facts 版本必须同步；改了共享契约后若忘记 sdk:generate 会在这里被拦住。
+if (existsSync(path.join(root, 'sdk/generated/meta.json'))) {
+  const sdkMeta = JSON.parse(read('sdk/generated/meta.json'))
+  if (sdkMeta.projectVersion !== facts.version) failures.push(`sdk/generated/meta.json: projectVersion=${sdkMeta.projectVersion} 与 facts=${facts.version} 不一致，请运行 pnpm sdk:generate`)
+}
+
+// 提示词 / 工坊上下文源文件：必须使用自动派生基线，不得手写旧版本/旧事实。
+const aiProfile = read('packages/plugins/ai/src/profile.ts')
+const draftPromptSource = read('packages/plugins/ai/src/draft.ts')
+const workshopContract = read('packages/plugins/ai-workshop/src/contract.ts')
+const workshopService = read('packages/plugins/ai-workshop/src/index.ts')
+const aiPromptsDoc = requireFile('docs/ai-prompts.md')
+const currentBaselineDoc = requireFile('docs/current-baseline.md')
+
+const advisorContract = Number(aiProfile.match(/AI_ADVISOR_PROMPT_CONTRACT_VERSION\s*=\s*(\d+)/)?.[1] ?? 0)
+const workshopSchema = Number(workshopContract.match(/WORKSHOP_CONTEXT_SCHEMA_VERSION\s*=\s*(\d+)/)?.[1] ?? 0)
+if (!advisorContract || advisorContract !== baseline.promptContracts?.aiAdvisor) {
+  failures.push(`packages/plugins/ai/src/profile.ts: AI_ADVISOR_PROMPT_CONTRACT_VERSION=${advisorContract || '(缺失)'} 与派生基线 ${baseline.promptContracts?.aiAdvisor ?? '(缺失)'} 不一致；请运行 pnpm facts`)
+}
+if (!workshopSchema || workshopSchema !== baseline.promptContracts?.workshopContextSchema) {
+  failures.push(`packages/plugins/ai-workshop/src/contract.ts: WORKSHOP_CONTEXT_SCHEMA_VERSION=${workshopSchema || '(缺失)'} 与派生基线 ${baseline.promptContracts?.workshopContextSchema ?? '(缺失)'} 不一致；请运行 pnpm facts`)
+}
+if (!aiProfile.includes('PROJECT_BASELINE.asOf') || !aiProfile.includes('CURRENT_RULE_SCHEMA_VERSION')) {
+  failures.push('packages/plugins/ai/src/profile.ts: 提示词必须引用 PROJECT_BASELINE.asOf 与 CURRENT_RULE_SCHEMA_VERSION（自动派生基线/规则 schema），不得手写当前版本')
+}
+if (!aiProfile.includes('validateRules') || !aiProfile.includes('normalizeRuleSchema')) {
+  failures.push('packages/plugins/ai/src/profile.ts: 提示词缺少规则 schema 校验契约（validateRules / normalizeRuleSchema）')
+}
+if (!draftPromptSource.includes('PROJECT_BASELINE.asOf') || !draftPromptSource.includes('PROJECT_BASELINE.facts.')) {
+  failures.push('packages/plugins/ai/src/draft.ts: PLUGIN_SYSTEM_PROMPT 必须从 PROJECT_BASELINE 派生项目基线，不得手写版本/计数')
+}
+if (!workshopContract.includes('asOf: PROJECT_BASELINE.asOf') || !workshopContract.includes('facts: PROJECT_BASELINE.facts')) {
+  failures.push('packages/plugins/ai-workshop/src/contract.ts: projectBaseline 必须使用 PROJECT_BASELINE.asOf / PROJECT_BASELINE.facts')
+}
+if (!workshopContract.includes('PROJECT_BASELINE.source')) {
+  failures.push('packages/plugins/ai-workshop/src/contract.ts: projectBaseline.focus 必须说明事实来源（PROJECT_BASELINE.source）')
+}
+if (!workshopService.includes('PROJECT_BASELINE.asOf') || !workshopService.includes('PROJECT_BASELINE.facts.')) {
+  failures.push('packages/plugins/ai-workshop/src/index.ts: 工程规划 prompt 必须引用 PROJECT_BASELINE，不得手写当前版本/计数')
+}
+// 过期基线 / 硬编码 asOf：提示词与工坊上下文源文件中不允许再出现。
+for (const [label, text] of [
+  ['packages/plugins/ai/src/profile.ts', aiProfile],
+  ['packages/plugins/ai/src/draft.ts', draftPromptSource],
+  ['packages/plugins/ai-workshop/src/contract.ts', workshopContract],
+  ['packages/plugins/ai-workshop/src/index.ts', workshopService],
+]) {
+  if (/round46|第四十六轮|2026-11-30/.test(text)) failures.push(`${label}: 仍包含过期项目基线（round46/第四十六轮/2026-11-30）`)
+  if (/asOf:\s*['"](?:v?\d|round)/.test(text)) failures.push(`${label}: 仍硬编码 projectBaseline.asOf（应使用 PROJECT_BASELINE.asOf）`)
+  // 注释里可以记录实现版本；但字符串/提示词代码中不应再写死当前基线版本。
+  const codeText = text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  if (codeText.includes(`v${facts.version}`)) {
+    failures.push(`${label}: 提示词/上下文代码中不应硬编码当前基线版本 ${facts.version}；请使用 PROJECT_BASELINE.asOf`)
+  }
+}
+const requiredWorkshopBoundaries = [
+  ['packages/plugins/ai/src/draft.ts', draftPromptSource],
+  ['packages/plugins/ai-workshop/src/contract.ts', workshopContract],
+]
+for (const [label, text] of requiredWorkshopBoundaries) {
+  for (const keyword of ['pnpm plugin:test', 'legacy worker', 'native Cordis']) {
+    if (!text.includes(keyword)) failures.push(`${label}: 缺少最新边界关键词 “${keyword}”`)
+  }
+  if (!/OS 沙箱|OS 级隔离/.test(text)) failures.push(`${label}: 缺少 native 未 Worker 化/非 OS 沙箱边界声明`)
+}
+// docs/ai-prompts.md 与源码、基线版本必须一致。
+requireText(aiPromptsDoc, `适用版本：v${facts.version}`, 'docs/ai-prompts.md 适用版本')
+requireText(aiPromptsDoc, `提示词契约版本：${advisorContract}`, 'docs/ai-prompts.md 提示词契约版本')
+requireText(aiPromptsDoc, 'PROJECT_BASELINE', 'docs/ai-prompts.md 自动派生基线说明')
+requireText(aiPromptsDoc, 'project-baseline.generated.json', 'docs/ai-prompts.md 自动派生基线文件')
+requireText(aiPromptsDoc, 'WORKSHOP_CONTEXT_SCHEMA_VERSION', 'docs/ai-prompts.md 工坊上下文 schema 说明')
+for (const match of aiPromptsDoc.matchAll(/提示词契约版本[：:]\s*(\d+)/g)) {
+  if (Number(match[1]) !== advisorContract) failures.push(`docs/ai-prompts.md: 出现旧提示词契约版本 ${match[1]}（当前 ${advisorContract}）`)
+}
+if (/round46|第四十六轮|2026-11-30/.test(aiPromptsDoc)) failures.push('docs/ai-prompts.md: 不应再包含过期项目基线数字/轮次（最多保留“已从旧 round46 清理”的说明时也请不要引用为当前事实）')
+// 当前基线文档、README、benchmark 与版本同步。
+requireText(currentBaselineDoc, `v${facts.version}`, 'docs/current-baseline.md 当前版本')
+requireText(readme, `当前版本 \`${facts.version}\``, 'README 当前版本')
+requireText(benchmark, `当前 ${facts.version} 源码`, 'docs/benchmark.md 当前版本引用')
+requireText(alignment, `当前版本 v${facts.version}`, 'docs/proposal-alignment.md 当前版本')
+
 if (failures.length) {
   console.error('\n文档口径检查失败：')
   for (const failure of failures) console.error('  - ' + failure)

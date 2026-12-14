@@ -1,3 +1,17 @@
+## v0.17.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.17.0.md](docs/release-notes-v0.17.0.md)
+
+主题：**自动派生项目基线 + docs:check 覆盖提示词/工坊上下文**。
+
+- `pnpm facts`（`scripts/collect-facts.ts`）现在同时生成 `packages/shared/src/project-baseline.generated.json`：version/asOf、facts 计数（插件/默认启用/任务/RPC/规则分类/规则/测试文件/用例）、promptContracts（AI 顾问契约版本、工坊上下文 schema 版本）与能力开关（nativeRuntime=in-process、runtimeGuard.scope=legacy-worker/osSandbox=false/nativeWorkerFirst=false、testkit/staticContract 非沙箱标记等）；同时修复 facts 的 `plugins.defaultEnabled/ids` 解析（改读 `scripts/plugins/builtin-plugins.json`）。
+- 新增 `packages/shared/src/project-baseline.ts`：`PROJECT_BASELINE` / `PROJECT_BASELINE_AS_OF` / `formatProjectBaselineSummary()` / 类型定义；共享包 index 导出。
+- AI 清理顾问 `DEFAULT_SYSTEM_PROMPT` 升级为契约 v5：版本与规则 schema 通过 `PROJECT_BASELINE.asOf` / `CURRENT_RULE_SCHEMA_VERSION` 插值；AI 顾问导出 `AI_ADVISOR_PROMPT_CONTRACT_VERSION`。
+- AI 插件工坊：`WORKSHOP_CONTEXT_SCHEMA_VERSION=5`；`projectBaseline.asOf/facts/focus/completed/boundaries` 全部由 `PROJECT_BASELINE` 派生（不再手写当前版本/计数/过期轮次）；`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt`、工程规划 prompt 同步引用自动基线，并明确 testkit/client.nav/全包静态契约/legacy worker 与 native Cordis 边界。
+- `pnpm docs:check` 扩展（16 个检查文件）：派生基线 vs `docs/project-facts.json` / `package.json` / SDK meta 版本与计数；AI 顾问契约版本与 docs/ai-prompts 一致；工坊上下文 schema 版本；提示词/工坊源文件必须引用 `PROJECT_BASELINE` / `CURRENT_RULE_SCHEMA_VERSION`；禁止过期 `round46`/`第四十六轮`/`2026-11-30` 与硬编码 `projectBaseline.asOf`；README/current-baseline/benchmark/proposal 当前版本同步。
+- 文档：新增 `docs/release-notes-v0.17.0.md`；更新 `docs/ai-prompts.md`、`docs/current-baseline.md`、README、导师简报版本、benchmark、proposal D16、测试断言。
+- 不改变插件运行时/清理链/数据库/设置；签名包/插件市场仍不做。
+
 ## v0.16.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.16.0.md](docs/release-notes-v0.16.0.md) · 现状入口：[docs/current-baseline.md](docs/current-baseline.md)

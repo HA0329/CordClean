@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "asOf": "v0.17.0",
+  "version": "0.17.0",
+  "generatedBy": "pnpm facts",
+  "source": "docs/project-facts.json",
+  "facts": {
+    "plugins": 12,
+    "defaultEnabledPlugins": 8,
+    "activePlugins": 8,
+    "tasks": 38,
+    "rpcMethods": 82,
+    "ruleCategories": 37,
+    "rules": 395,
+    "testFiles": 140,
+    "testCases": 1155
+  },
+  "promptContracts": {
+    "aiAdvisor": 5,
+    "workshopContextSchema": 5
+  },
+  "capabilities": {
+    "pluginApiVersion": 2,
+    "ruleSchemaVersion": 2,
+    "nativeRuntime": "in-process",
+    "runtimeGuard": {
+      "scope": "legacy-worker",
+      "enforced": [
+        "fs",
+        "network",
+        "subprocess"
+      ],
+      "osSandbox": false,
+      "nativeWorkerFirst": false
+    },
+    "staticContract": {
+      "coversAllServerScripts": true,
+      "isSandbox": false
+    },
+    "testkit": {
+      "command": "pnpm plugin:test",
+      "executesPluginCode": false,
+      "installsDependencies": false,
+      "isSandbox": false
+    },
+    "incrementalWalkIndex": {
+      "scope": "rule-pack",
+      "persistent": false,
+      "maxDirectories": 4096
+    },
+    "shellSelfHosted": true,
+    "clientNavMetadata": true,
+    "signatureMarket": false
+  }
+}

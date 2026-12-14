@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "projectVersion": "0.16.0",
-  "sdkVersion": "sdk-f9c81436a19e710b",
+  "projectVersion": "0.17.0",
+  "sdkVersion": "sdk-410cf533f4a2089f",
   "typescriptVersion": "5.9.3",
   "generatorVersion": "48.1.0",
-  "knowledgeHash": "e2dbe157d044ae20a8cb35e9d3eaf59b24bce1db6c852b324cd0f51d79e471ed",
+  "knowledgeHash": "02bfe2b6dc02680f18ab5106d56400184b0c28b3ab892ab3e41b25d7565adb96",
   "types": [
     {
       "symbol": "AiWorkshopEngineeringPlan",
@@ -25,7 +25,7 @@
     {
       "symbol": "CleanAuditItem",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "8c572301d2b69e6eff3e41e235ebe477802c82a8393cffedb9b92184a3b1cfe1",
       "topic": "compensation",
       "risk": "high"
@@ -33,7 +33,7 @@
     {
       "symbol": "CleanItem",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "004becf90718c54ea644ed47f206221b24d5bfd3999b8c0da62cd33d153f1887",
       "topic": "clean-item",
       "risk": "high"
@@ -41,7 +41,7 @@
     {
       "symbol": "CleanItemChildResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "775f0a65fda98c9238de92ed30953d96ad2f8cede2568aa7e870f06d823cd440",
       "topic": "executor",
       "risk": "high"
@@ -49,7 +49,7 @@
     {
       "symbol": "CleanItemDraft",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "06c115e858d871a81a61fa069356d43258572cd5d05ad8d2de368a763510a2d5",
       "topic": "clean-item",
       "risk": "medium"
@@ -57,7 +57,7 @@
     {
       "symbol": "CleanItemResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "91181bd107ab63577018d8e434e517d3ced6ace50dd606fad368e131bddb60a4",
       "topic": "executor",
       "risk": "high"
@@ -65,7 +65,7 @@
     {
       "symbol": "CleanMode",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "dd09f1c6c85f2f9cdf96e3a9ab50e9165ce57b77210664fd18cdfefe6ebea834",
       "topic": "executor",
       "risk": "medium"
@@ -81,7 +81,7 @@
     {
       "symbol": "CleanReport",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "b6954fde87ff41c01f8b746a3d58da63013b08e95d5bc86358a474df470ed2c0",
       "topic": "executor",
       "risk": "high"
@@ -137,7 +137,7 @@
     {
       "symbol": "PluginInfo",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "d6e9ef069f5814e78f90de590a7d3b9651cbaa8ae57ed44fd81f16069f614ce5",
       "topic": "plugin-lifecycle",
       "risk": "medium"
@@ -233,7 +233,7 @@
     {
       "symbol": "QuarantineRecord",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "37624c7a4859627f297170cf4b1276caaf809b05e96688476af840b1b1390dce",
       "topic": "quarantine",
       "risk": "high"
@@ -273,7 +273,7 @@
     {
       "symbol": "ScanCompleteness",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "af2938979c03bd2b84075f4afd9e1363de916569e9566ac73f94606ba45deeec",
       "topic": "scan",
       "risk": "high"
@@ -281,7 +281,7 @@
     {
       "symbol": "ScanCoverage",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "6ebbf769eba527f4edac7618a4cefd601ab01d96c639817678e52bdbaa209f1f",
       "topic": "scan",
       "risk": "high"
@@ -289,7 +289,7 @@
     {
       "symbol": "ScanError",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "08b97e88741948a341b024114bb8bfa23b6784ea93c6468e20ebdc57d04c4a20",
       "topic": "scan",
       "risk": "medium"
@@ -297,7 +297,7 @@
     {
       "symbol": "ScanReport",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "7b77abb1273618694b15cfa9fb521d33d497dc102fcf8a80bcd1e43674e4ae4d",
       "topic": "scan",
       "risk": "high"
@@ -305,7 +305,7 @@
     {
       "symbol": "ScanRootCoverage",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "dc61552a77dabd56c06f21d6eecb308e1b9730394e3b044f8c972b82ec7bd724",
       "topic": "scan",
       "risk": "medium"
@@ -313,7 +313,7 @@
     {
       "symbol": "ScanRootStatus",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "5468aa96fcccec7b90f1d2fd6b0c5a0b31ca21ea92371b0f0bc5ee361c72a84f",
       "topic": "scan",
       "risk": "medium"
@@ -345,7 +345,7 @@
     {
       "symbol": "TaskScanResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "0cdb7085c065666d9ef78f58531c82cfbc8bb2ec35d677ab29ed06bc9986aaa3",
+      "sourceHash": "bc58c6092c3eee686bf99f3ad1a8c68eff88cfe8be470ae89353e2970e811c23",
       "signatureHash": "0aa672539c5c62647b3c36fe754e548e46a35062b76199b31cf666d55b0f29f2",
       "topic": "scan",
       "risk": "medium"

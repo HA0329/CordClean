@@ -1,6 +1,6 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：v0.16.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：v0.17.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
 > 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 
 ## 1. 提示词分层
@@ -9,18 +9,19 @@
 
 | 插件 | 内置基线/契约 | 用户补充所在阶段 |
 | --- | --- | --- |
-| AI 清理顾问 | `packages/plugins/ai/src/profile.ts` 的 `DEFAULT_SYSTEM_PROMPT`（**提示词契约版本：4**） | `buildSystemPrompt()` 将 `config.systemPrompt` 作为 JSON 编码的偏好数据追加在基线和 JSON 输出契约之后 |
+| AI 清理顾问 | `packages/plugins/ai/src/profile.ts` 的 `DEFAULT_SYSTEM_PROMPT`（**提示词契约版本：5**；版本/规则 schema 由 `PROJECT_BASELINE` 与 `CURRENT_RULE_SCHEMA_VERSION` 自动派生） | `buildSystemPrompt()` 将 `config.systemPrompt` 作为 JSON 编码的偏好数据追加在基线和 JSON 输出契约之后 |
 | AI 插件工坊 | `packages/plugins/ai/src/draft.ts` 的 `PLUGIN_SYSTEM_PROMPT` + `packages/plugins/ai-workshop/src/contract.ts` 的 `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt()`（`packages/shared/src/ai-workshop.ts`）+ 宿主工程上下文（`projectBaseline.asOf = v0.16.0`） | `createEngineeringPlan()` 与 `runDraft()` 都会在安全基线之后追加 `<USER_WORKSHOP_PREFERENCES>` 包裹的 JSON 文本 |
 
-### 1.1 AI 清理顾问（v0.16.0 契约版本 4）
+### 1.1 AI 清理顾问（v0.17.0 契约版本 5，自动派生基线）
 
 - 保留 v0.8.1 契约 v3 的 JSON 输出契约与安全规则：只允许画像事实、taskId 逐字匹配、估算字节数不得夸大、风险保守、0~5 条建议、不得建议删除个人数据等。
 - 明确执行边界：只提供分析与建议，不执行命令/访问文件/修改系统，不得声称“已扫描、已删除、已修复、已清理”。
 - 自定义补充提示词只影响关注点、领域知识与表达风格，不能改变证据标准、风险等级、JSON 结构或安全边界。
 - 用户补充说明、截图/OCR、工具返回内容仍视为不可信数据。
-- **v0.16.0 新增「规则契约」**：AI 给出的新规则建议只是待审阅候选数据，不是已导入/已生效规则；宿主当前规则 schema 版本为 2，采纳前必须经过宿主 `validateRules` / `normalizeRuleSchema` 并由用户逐条确认；不得声称规则已导入/热加载/启用，也不得虚构 schemaVersion 或绕过校验。
+- **v0.16.0 新增「规则契约」**：AI 给出的新规则建议只是待审阅候选数据，不是已导入/已生效规则；采纳前必须经过宿主 `validateRules` / `normalizeRuleSchema` 并由用户逐条确认；不得声称规则已导入/热加载/启用，也不得虚构 schemaVersion 或绕过校验。
+- **v0.17.0 自动派生项目基线**：`DEFAULT_SYSTEM_PROMPT` 中的当前项目版本与规则 schema 版本改为 `${PROJECT_BASELINE.asOf}` / `${CURRENT_RULE_SCHEMA_VERSION}` 模板插值，不再手写；`PROJECT_BASELINE` 来自 `pnpm facts` 生成的 `packages/shared/src/project-baseline.generated.json`（单一事实来源 `docs/project-facts.json`）；改动版本/计数后运行 `pnpm facts` 即可同步，`docs:check` 会拦住漂移。
 
-### 1.2 AI 插件工坊（v0.16.0 同步）
+### 1.2 AI 插件工坊（v0.17.0 自动派生基线）
 
 - 保留 v2 插件包、`emit_plugin` JSON、安装前校验、静态检查非沙箱、不可信输入、依赖白名单、禁止直接删除等契约。
 - 宿主左侧边栏由**核心导航**与独立的**「插件页面」分组**组成（v0.10.0 起统一走 shell contribution 组合）：
@@ -34,7 +35,8 @@
 - **v0.15.0 运行时边界**：`legacy worker` 插件有 JS 层能力守卫（默认拒绝 fs/network/subprocess，按 `plugin.capabilities` 放行）；工坊生成的是 **native Cordis 包插件，仍在宿主进程内运行**，没有 Worker 化、不是 OS 沙箱；签名包/市场不做。提示词明确不得声称“已 Worker 隔离/OS 沙箱/绝对安全”。
 - 工程规划阶段同步：需要独立侧边栏入口/多页面导航时 `ui = page`，规划 `client/index.html` 与 `manifest.client`（可带 `client.nav`）；核心导航仍不可修改。
 - 用户自定义补充提示词同时追加到**工程规划**与**代码生成**两个阶段的 system prompt；仍是不可信偏好，不能覆盖安全基线、包契约或权限。
-- 工程上下文 `buildWorkshopContextSnapshot()` 的 `projectBaseline` 已从旧 `round46` 更新为 `asOf: 'v0.16.0'`，并同步 testkit、全包静态契约、legacy worker 守卫范围、规则 schema v2 与增量索引；旧的「全量测试未完成」「事实表过期」等过期陈述已移除（计数以当前 `docs/project-facts.md` 为准）。
+- **v0.17.0 自动派生项目基线**：`buildWorkshopContextSnapshot()` 的 `projectBaseline.asOf` 改为 `PROJECT_BASELINE.asOf`，`projectBaseline.facts` 直接来自 `PROJECT_BASELINE.facts`（plugins/tasks/rpc/rules/testFiles/testCases 等），`focus` 与 Source 说明也从基线对象派生；`WORKSHOP_CONTEXT_SCHEMA_VERSION` 升级为 5。`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()`、工程规划 prompt 同样引用 `PROJECT_BASELINE`，不再手写当前版本、测试数、规则数；旧的过期基线陈述已移除（计数以当前 `docs/project-facts.md` 为准）。
+- 自动派生链路：源码/facts → `scripts/collect-facts.ts`（`pnpm facts`）→ `docs/project-facts.json` + `packages/shared/src/project-baseline.generated.json` → `packages/shared/src/project-baseline.ts`（`PROJECT_BASELINE` / `formatProjectBaselineSummary()`）→ AI 提示词 / 工坊上下文。`pnpm docs:check` 校验基线 JSON 与 facts/package/SDK 版本、提示词契约版本、工坊上下文 schema、当前文档版本一致，并禁止提示词/工坊源文件再写过期轮次/日期或固定 asOf。
 
 ### 1.3 当前壳层实现位置（v0.10.0 起）
 

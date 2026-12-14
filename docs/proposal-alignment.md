@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.16.0（大架构前置基线同步：提示词契约 v4、工坊上下文/文档/导师简报/测试口径对齐最新版本；v0.15.0 Worker 运行时能力守卫、规则 schema v2、增量目录索引），自 2026-10 起持续迭代 | `package.json` 0.16.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.17.0（自动派生项目基线：`PROJECT_BASELINE` 统一供 AI 提示词/工坊上下文读取版本与事实；`docs:check` 覆盖提示词/工坊上下文/基线版本计数；v0.16.0 基线同步；v0.15.0 Worker 运行时能力守卫、规则 schema v2、增量目录索引），自 2026-10 起持续迭代 | `package.json` 0.17.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -135,6 +135,13 @@
 - AI 提示词同步：AI 清理顾问 `DEFAULT_SYSTEM_PROMPT` 升级到契约 v4（新增规则建议只是候选、需 schema v2 校验/人工确认）；AI 工坊 `PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、profile 指引、工程规划 prompt 同步 `pnpm plugin:test`、client.nav、全包静态契约与 legacy worker/native 边界；工坊 `projectBaseline.asOf` 从 `round46` 更新为 `v0.16.0`，删除过期的测试/事实表陈述；测试断言同步。
 - 文档/导师简报同步：修正 `external-proxy.ts` / `worker-host.ts` 过期边界注释，重写 `docs/architecture.md` / `docs/threat-model.md` 的外部插件信任边界；更新 `docs/plugin-package-v2.md` 的权限/安装/检查流程；README/导师简报中的 82 RPC、395 规则、1155 测试、候选根 416/命中 142/拦截 6 等当前口径，以及过时安全声明；`docs/plugin-testkit.md`、`docs/runtime-capability-guard.md`、`docs/rule-schema-and-scan-index.md` 与 `docs/ai-prompts.md` 保持同步。
 - 边界：本轮只做基线对齐，**不实施** native Worker-first、OS 沙箱、签名包或插件市场；不夸大旧版 worker JS 守卫。
+
+### ✅ D16. 自动派生项目基线与 docs:check（2026-12-14 v0.17.0）
+
+- `pnpm facts` 同时生成 `packages/shared/src/project-baseline.generated.json`（version/asOf、facts 计数、promptContracts、能力开关）；`packages/shared/src/project-baseline.ts` 导出 `PROJECT_BASELINE` / `formatProjectBaselineSummary()` / `PROJECT_BASELINE_AS_OF`。
+- AI 清理顾问 `DEFAULT_SYSTEM_PROMPT`（契约 v5）通过 `PROJECT_BASELINE.asOf` 与 `CURRENT_RULE_SCHEMA_VERSION` 插值；工坊 `PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt`、工程规划 prompt、`projectBaseline.asOf/facts/focus` 与 `WORKSHOP_CONTEXT_SCHEMA_VERSION=5` 全部从 `PROJECT_BASELINE` 派生；不再手写当前版本、测试数或规则数。
+- `docs:check` 新增：派生基线 vs `docs/project-facts.json` / `package.json` / SDK meta 的版本与计数一致；AI 顾问契约版本、工坊上下文 schema 版本与 docs/ai-prompts 一致；提示词/工坊源文件必须引用 `PROJECT_BASELINE` 与 `CURRENT_RULE_SCHEMA_VERSION`，禁止 `round46`/`第四十六轮`/`2026-11-30` 与硬编码 `projectBaseline.asOf`；README/current-baseline/benchmark/proposal 当前版本同步；并修复 facts 中内置插件 defaultEnabled/ids 解析。
+- 证据：`pnpm facts`、`pnpm docs:check`、`tests/ai-hardening.test.ts`、`tests/ai-workshop-contract.test.ts`；具体验证见 [release-notes-v0.17.0.md](release-notes-v0.17.0.md)。
 
 ## 4. 论文里建议怎么写
 

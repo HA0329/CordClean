@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.16.0`（大架构前置基线同步：AI 提示词/工坊上下文/文档/导师简报/测试口径全部对齐最新版本；现状与未完成边界见 [当前基线](docs/current-baseline.md)）。已完成基础包括：Worker 插件运行时能力守卫（legacy worker 范围，fs/network/subprocess 实际拦截）、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准。
+当前版本 `0.17.0`（自动派生项目基线：`pnpm facts` 生成 `packages/shared/src/project-baseline.generated.json`，AI 提示词/工坊上下文统一引用 `PROJECT_BASELINE`；`docs:check` 覆盖提示词/工坊上下文/基线版本与计数一致性；v0.16.0 已完成提示词/文档/导师简报全面对齐）。已完成基础包括：Worker 插件运行时能力守卫（legacy worker 范围，fs/network/subprocess 实际拦截）、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -379,7 +379,8 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
-- [当前基线（v0.16.0）](docs/current-baseline.md) —— 下一阶段大架构改造前的统一现状、信任边界、提示词口径与文件地图
+- [当前基线（v0.17.0）](docs/current-baseline.md) —— 下一阶段大架构改造前的统一现状、信任边界、提示词口径与文件地图
+- [v0.17.0 发布说明](docs/release-notes-v0.17.0.md) —— 自动派生项目基线 + docs:check 覆盖提示词/工坊上下文（`PROJECT_BASELINE`、提示词契约 v5、工坊上下文 schema v5）
 - [v0.16.0 发布说明](docs/release-notes-v0.16.0.md) —— 大架构前置基线同步：提示词契约 v4、工坊上下文/文档/导师简报/测试口径对齐最新版本
 - [Worker 运行时能力守卫](docs/runtime-capability-guard.md) —— legacy worker 插件的 fs/network/subprocess JS 层实际拦截范围与边界
 - [规则 schema v2 与增量目录索引](docs/rule-schema-and-scan-index.md) —— 规则版本归一化/迁移、walk index 正确性边界

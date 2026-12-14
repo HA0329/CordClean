@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp, type App } from '@cordclean/core'
 import { validateAiPluginPackage } from '@cordclean/host'
 import {
+  PROJECT_BASELINE,
   checkPluginSource,
   validatePluginManifest,
   validatePluginRelativeImports,
@@ -143,7 +144,9 @@ describe('输出契约（提示词）', () => {
     expect(snapshot.scanContract.contextMethods).toContain('markIncomplete')
     expect(snapshot.scanContract.rootStatuses).toContain('inaccessible')
     expect(snapshot.scanContract.completenessStatuses).toEqual(['complete', 'partial', 'limited', 'cancelled'])
-    expect(snapshot.projectBaseline.asOf).toBe('v0.16.0')
+    expect(snapshot.projectBaseline.asOf).toBe(PROJECT_BASELINE.asOf)
+    expect(snapshot.projectBaseline.facts).toEqual(PROJECT_BASELINE.facts)
+    expect(snapshot.projectBaseline.completed.join(' ')).toContain(`${PROJECT_BASELINE.facts.rules} 条规则`)
     expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('不是宿主对文件系统穷尽范围的独立证明')
     expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('legacy worker')
     expect(snapshot.projectBaseline.knownLimits.join(' ')).not.toContain('第四十六轮')
