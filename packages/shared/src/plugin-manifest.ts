@@ -66,6 +66,20 @@ export interface PluginPermissions {
   subprocess: boolean
 }
 
+/** 插件页面入口可用的侧边栏图标白名单（与 UI 侧 AreaIcon 对齐；默认 puzzle）。 */
+export const PLUGIN_NAV_ICONS = ['puzzle', 'home', 'broom', 'flask', 'sparkles', 'clock', 'gear', 'scan'] as const
+export type PluginNavIcon = (typeof PLUGIN_NAV_ICONS)[number]
+
+/** v0.12.0：客户端页面的宿主侧边栏入口展示元数据（均为可选，默认使用 manifest.name / puzzle / 0）。 */
+export interface PluginClientNav {
+  /** 侧边栏入口显示名（最多 24 字符；默认 manifest.name） */
+  label?: string
+  /** 图标名，必须来自 PLUGIN_NAV_ICONS；默认 puzzle */
+  icon?: PluginNavIcon
+  /** 排序权重（整数 -1000..1000，较小者靠前；默认 0） */
+  order?: number
+}
+
 export interface PluginClientDeclaration {
   /**
    * none        无客户端资源
@@ -75,6 +89,8 @@ export interface PluginClientDeclaration {
   mode: PluginClientMode
   /** page 模式必填：相对包目录的入口（必须在 client/ 下，.html/.htm/.js） */
   entry?: string
+  /** 可选：宿主左侧「插件页面」分组的入口标题/图标/顺序（仅 page 模式有效） */
+  nav?: PluginClientNav
 }
 
 /** 插件声明的贡献点；具体注册仍在代码里完成，这里用于安装前展示与一致性检查 */
@@ -573,6 +589,43 @@ export function validatePluginManifest(input: unknown): PluginManifestValidation
         errors.push(issue('invalid-client-mode', `client.mode 必须是 ${PLUGIN_CLIENT_MODES.join(' / ')} 之一`))
       } else if (mode === 'page') {
         const clientEntry = typeof input.client.entry === 'string' ? input.client.entry.trim() : ''
+        let nav: PluginClientNav | undefined
+        if (input.client.nav !== undefined) {
+          if (!isPlainObject(input.client.nav)) {
+            errors.push(issue('invalid-client-nav', 'client.nav 必须是对象'))
+          } else {
+            const rawNav = input.client.nav as Record<string, unknown>
+            const parsedNav: PluginClientNav = {}
+            for (const key of Object.keys(rawNav)) {
+              if (key !== 'label' && key !== 'icon' && key !== 'order') {
+                warnings.push(issue('unknown-client-nav-field', `未知字段：client.nav.${key}`))
+              }
+            }
+            if (rawNav.label !== undefined) {
+              const label = typeof rawNav.label === 'string' ? rawNav.label.trim() : ''
+              if (!label || label.length > 24) {
+                errors.push(issue('invalid-client-nav-label', 'client.nav.label 必须是 1..24 字符的字符串'))
+              } else {
+                parsedNav.label = label
+              }
+            }
+            if (rawNav.icon !== undefined) {
+              if (typeof rawNav.icon !== 'string' || !(PLUGIN_NAV_ICONS as readonly string[]).includes(rawNav.icon)) {
+                errors.push(issue('invalid-client-nav-icon', `client.nav.icon 必须是 ${PLUGIN_NAV_ICONS.join(' / ')} 之一`))
+              } else {
+                parsedNav.icon = rawNav.icon as PluginNavIcon
+              }
+            }
+            if (rawNav.order !== undefined) {
+              if (typeof rawNav.order !== 'number' || !Number.isInteger(rawNav.order) || rawNav.order < -1000 || rawNav.order > 1000) {
+                errors.push(issue('invalid-client-nav-order', 'client.nav.order 必须是 -1000..1000 的整数'))
+              } else {
+                parsedNav.order = rawNav.order
+              }
+            }
+            if (Object.keys(parsedNav).length > 0) nav = parsedNav
+          }
+        }
         if (!clientEntry || !isSafeRelativePath(clientEntry)) {
           errors.push(issue('missing-client-entry', 'client.mode=page 时必须提供合法的 client.entry'))
         } else if (!clientEntry.startsWith('client/')) {
@@ -580,14 +633,17 @@ export function validatePluginManifest(input: unknown): PluginManifestValidation
         } else if (!/\.(html|htm|js)$/i.test(clientEntry)) {
           errors.push(issue('invalid-client-entry-ext', 'client.entry 必须是 .html/.htm/.js'))
         } else {
-          client = { mode: 'page', entry: clientEntry }
+          client = { mode: 'page', entry: clientEntry, ...(nav ? { nav } : {}) }
         }
         for (const key of Object.keys(input.client)) {
-          if (key !== 'mode' && key !== 'entry') warnings.push(issue('unknown-client-field', `未知字段：client.${key}`))
+          if (key !== 'mode' && key !== 'entry' && key !== 'nav') warnings.push(issue('unknown-client-field', `未知字段：client.${key}`))
         }
       } else {
         if (input.client.entry !== undefined) {
           warnings.push(issue('ignored-client-entry', `client.mode=${mode} 时不会加载 client.entry`))
+        }
+        if (input.client.nav !== undefined) {
+          warnings.push(issue('ignored-client-nav', `client.mode=${mode} 时不使用 client.nav；侧边栏入口元数据仅在 page 模式生效`))
         }
         client = { mode: mode as PluginClientMode }
       }

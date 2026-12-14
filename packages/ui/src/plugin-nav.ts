@@ -11,6 +11,7 @@
  * 禁用或卸载插件时对应入口自动消失。页面在 sandbox="allow-scripts" 的 iframe 中渲染。
  */
 import type { PluginRuntime, UiContributionEntry } from '@cordclean/shared'
+import type { AreaIcon } from './navigation.ts'
 
 export const PLUGIN_PAGE_ROUTE_PREFIX = 'plugin-page/'
 const MAX_PAGE_ID_LENGTH = 64
@@ -29,6 +30,19 @@ export interface PluginNavEntry {
   label: string
   description: string
   source: 'manifest-client' | 'runtime-page'
+  /** v0.12.0：入口图标与排序权重（默认 puzzle / 0，运行时 UI pages 与 client.nav 都可声明） */
+  icon?: AreaIcon
+  order?: number
+}
+
+const NAV_ICONS: readonly AreaIcon[] = ['puzzle', 'home', 'broom', 'flask', 'sparkles', 'clock', 'gear', 'scan']
+
+function normalizeNavIcon(value: unknown): AreaIcon | undefined {
+  return typeof value === 'string' && (NAV_ICONS as readonly string[]).includes(value) ? value as AreaIcon : undefined
+}
+
+function normalizeOrder(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= -1000 && value <= 1000 ? value : undefined
 }
 
 /** 构造插件页面路由（保留大小写；pluginId/pageId 以 URI 组件编码避免路径注入）。 */
@@ -81,8 +95,11 @@ export function buildPluginNavEntries(
   for (const plugin of enabled.values()) {
     const manifest = plugin.manifest
     if (manifest?.client?.mode !== 'page' || !manifest.client.entry) continue
-    const label = cleanTitle(manifest.name, cleanTitle(plugin.name, plugin.id))
+    const nav = manifest.client.nav
+    const label = cleanTitle(nav?.label, cleanTitle(manifest.name, cleanTitle(plugin.name, plugin.id)))
     const desc = cleanTitle(manifest.description ?? plugin.description, '')
+    const icon = normalizeNavIcon(nav?.icon)
+    const order = normalizeOrder(nav?.order)
     push({
       key: `manifest-client:${plugin.id}`,
       route: pluginPageRoute(plugin.id),
@@ -90,6 +107,8 @@ export function buildPluginNavEntries(
       label,
       description: desc ? `插件页面 · ${desc}` : `打开插件「${label}」的独立页面`,
       source: 'manifest-client',
+      ...(icon ? { icon } : {}),
+      ...(order !== undefined ? { order } : {}),
     })
   }
 
@@ -103,6 +122,8 @@ export function buildPluginNavEntries(
       const owner = enabled.get(entry.pluginId)
       const fallback = cleanTitle(entry.pluginName, cleanTitle(owner?.name, entry.pluginId))
       const label = cleanTitle(page.title, fallback)
+      const icon = normalizeNavIcon(page.icon)
+      const order = normalizeOrder(page.order)
       push({
         key: `runtime-page:${entry.pluginId}:${pageId}`,
         route: pluginPageRoute(entry.pluginId, pageId),
@@ -111,10 +132,16 @@ export function buildPluginNavEntries(
         label,
         description: `插件页面 · ${cleanTitle(entry.pluginName, entry.pluginId)} / ${label}`,
         source: 'runtime-page',
+        ...(icon ? { icon } : {}),
+        ...(order !== undefined ? { order } : {}),
       })
     }
   }
+  // 稳定排序：按 order 升序；相同/未声明 order 保持贡献声明顺序。
   return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => (a.entry.order ?? 0) - (b.entry.order ?? 0) || a.index - b.index)
+    .map(({ entry }) => entry)
 }
 
 /** 当前路由的页面标题（App document.title 用）；找不到时返回“插件页面”。 */

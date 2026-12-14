@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.11.0`（两个 AI 插件全流程体验升级：统一流程步骤条、当前配置/提示词/输入摘要、结果/草稿信息总览）；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准。
+当前版本 `0.12.0`（插件页面入口元数据 `client.nav`：自定义侧边栏入口标题/图标/排序；两个 AI 插件全流程体验升级）；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -378,6 +378,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
+- [v0.12.0 发布说明](docs/release-notes-v0.12.0.md) —— 插件页面入口元数据 `client.nav`（label/icon/order）、运行时 UI page 的 icon/order 与排序稳定化
 - [v0.11.0 发布说明](docs/release-notes-v0.11.0.md) —— 两个 AI 插件全流程体验升级：统一流程步骤、输入/提示词状态、分析结果与草稿权限/校验总览
 - [v0.10.0 发布说明](docs/release-notes-v0.10.0.md) —— 壳层自托管：core-shell 贡献、统一 shell 导航模型、插件页面并列与核心页面收拢
 - [v0.9.0 发布说明](docs/release-notes-v0.9.0.md) —— 宿主左侧边栏「插件页面」分组、插件主内容区沙箱宿主、路由/生命周期/提示词联动

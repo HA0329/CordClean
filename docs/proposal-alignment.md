@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.11.0（两个 AI 插件全流程体验升级；v0.10.0 壳层自托管；v0.9.0 宿主插件页面），自 2026-10 起持续迭代 | `package.json` 0.11.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.12.0（插件页面入口元数据 client.nav；v0.11.0 两个 AI 插件全流程体验；v0.10.0 壳层自托管），自 2026-10 起持续迭代 | `package.json` 0.12.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -100,6 +100,13 @@
 - AI 工坊：顶部状态栏增加提示词来源；审阅区增加草稿信息总览（文件与体积、类型与界面、权限声明、校验状态）；移除旧的三步重复工作流，统一由顶部流程条展示。
 - 边界：仅展示层改进，不改变执行/安装授权；结果概览不是执行许可，草稿权限仍是审阅声明而非运行时沙箱；签名包/市场不做。
 - 证据：`tests/ui-template-integrity.test.ts` 新增断言；`ai-view-model` / `ai-workshop-view-model` 既有回归通过；E2E 7 页面与插件侧边栏回归通过。
+
+### ✅ D11. 插件页面入口元数据 client.nav（2026-12-14 v0.12.0）
+
+- 现状：`PluginClientDeclaration` 新增可选 `nav: { label?, icon?, order? }`，`validatePluginManifest` 严格校验（label 1..24 字符、icon 白名单、order -1000..1000 整数）；非 page 模式声明 nav 仅警告并忽略；未知字段仅警告。
+- `UiPageContribution` 新增可选 `order`（`icon` 已有）；`plugin-nav.ts` 使用 `client.nav` 与运行时 page 的 icon/order：标题优先 nav.label、图标白名单归一化（默认 puzzle）、按 order 稳定排序；`compose-shell.ts` 使用贡献图标。
+- AI 工坊 `prepareWorkshopDraft` 与 `normalizePluginManifest` 修复客户端入口时保留 nav；提示词/契约/规划器指导生成 `client.nav`；签名包与插件市场仍不做。
+- 证据：`tests/plugin-nav-metadata.test.ts`（合法/非法 metadata、排序、label/icon、运行时 page icon/order）；`tests/plugin-nav.test.ts` / `shell-composition.test.ts` / `ai-hardening.test.ts` / `ai-workshop-contract.test.ts` 同步。
 
 ## 4. 论文里建议怎么写
 

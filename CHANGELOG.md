@@ -1,3 +1,16 @@
+## v0.12.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.12.0.md](docs/release-notes-v0.12.0.md)
+
+主题：**插件页面入口元数据（client.nav）——让插件自定义宿主侧边栏入口展示**。
+
+- `PluginClientDeclaration` 新增可选 `nav: { label?, icon?, order? }`；`validatePluginManifest` 严格校验：label 1..24 字符、icon 仅限 `puzzle/home/broom/flask/sparkles/clock/gear/scan`、order 为 -1000..1000 整数；非 page 模式声明 nav 仅警告并忽略；未知字段仅警告。
+- `UiPageContribution` 新增可选 `order`（icon 已有）；运行时 UI pages 同样可设置入口图标/排序。
+- `plugin-nav.ts` 读取 `client.nav` 与运行时 page 的 icon/order：标题优先 nav.label，图标白名单归一化（默认 puzzle），按 order 稳定排序（相同 order 保持声明顺序）；`compose-shell.ts` 使用贡献图标。
+- AI 工坊 `prepareWorkshopDraft` / `normalizePluginManifest` 修复客户端入口时保留 nav 元数据；提示词/契约/规划器指导生成 `client.nav`。
+- 新增 `tests/plugin-nav-metadata.test.ts`（合法/非法 metadata、排序、label/icon、运行时 page icon/order）；提示词断言同步。
+- 文档/发布说明/事实表/版本更新到 0.12.0；签名包与插件市场仍不做。
+
 ## v0.11.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.11.0.md](docs/release-notes-v0.11.0.md)

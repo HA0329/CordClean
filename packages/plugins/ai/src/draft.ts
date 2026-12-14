@@ -215,8 +215,9 @@ export function preparePluginDraft(input: PluginDraftPrepInput): PluginDraftPrep
     if (client && typeof client === 'object' && client.mode === 'page') {
       const clientEntry = typeof client.entry === 'string' ? toPackagePath(client.entry) : ''
       if (!clientEntry || !availablePaths.includes(clientEntry)) {
+        const nav = client.nav
         repaired.client = availablePaths.includes('client/index.html')
-          ? { mode: 'page', entry: 'client/index.html' }
+          ? { mode: 'page', entry: 'client/index.html', ...(nav ? { nav } : {}) }
           : { mode: 'declarative' }
         warnings.push('manifest.client 指向的页面不存在，已按实际文件修正')
       }
@@ -438,7 +439,7 @@ export const PLUGIN_SYSTEM_PROMPT = [
   'overviewCards 的数据返回格式必须匹配类型：metric → { value: string|number, unit? }；text → { text } 或字符串；list → string[] 或 { items: string[] }；progress → { value: number, max: number }。不要用 { value: string[] } 表示列表，否则卡片会空白。',
   '也可以贡献 statusItems（状态栏）与 commands（插件页按钮）：statusItems 项使用 { id, label, resolve, tone }（label 是显示文字，不要用 title）；commands 项必须使用 { id, title, rpc }，title 是按钮文字，不要用 label。',
   '如确实需要自定义页面，可在 contributes.pages 中提供 mode:"iframe" 的自包含 HTML；页面内不能访问宿主 DOM，只能通过 postMessage 的 cordclean/plugin-page 协议请求 resolve 数据。',
-  '【宿主左侧边栏插件入口】宿主左侧边栏由核心导航（概览/清理/插件/工坊/AI/历史/设置）与独立的「插件页面」分组组成：核心导航不可被插件修改或替换，但插件可以贡献自己的页面入口进入「插件页面」分组。要让插件出现在宿主左侧边栏：v2 插件包必须写 manifest.client={"mode":"page","entry":"client/index.html"} 并在 files 中提供 client/index.html（自包含 HTML/CSS/JS；入口标题取 manifest.name）；宿主启用后会自动把该页面挂到「插件页面」分组并在主内容区以 sandbox iframe 渲染。如需多个运行时页面，也可在入口模块 export const contributes = { pages: [{ id, title, mode:"iframe", html:"..." }] }（标题取 page.title）。不要 import SidebarNav、不要访问或修改宿主 DOM，不要尝试替换核心导航；插件禁用/卸载时宿主会自动移除入口。若自己的页面还需要多 section 导航，可在 client/index.html 内自建页面级左侧导航（响应式、可访问）。',
+  '【宿主左侧边栏插件入口】宿主左侧边栏由核心导航（概览/清理/插件/工坊/AI/历史/设置）与独立的「插件页面」分组组成：核心导航不可被插件修改或替换，但插件可以贡献自己的页面入口进入「插件页面」分组。要让插件出现在宿主左侧边栏：v2 插件包必须写 manifest.client={"mode":"page","entry":"client/index.html"} 并在 files 中提供 client/index.html（自包含 HTML/CSS/JS；入口标题取 manifest.name）；宿主启用后会自动把该页面挂到「插件页面」分组并在主内容区以 sandbox iframe 渲染。如需多个运行时页面，也可在入口模块 export const contributes = { pages: [{ id, title, mode:"iframe", html:"..." }] }（标题取 page.title）。不要 import SidebarNav、不要访问或修改宿主 DOM，不要尝试替换核心导航；插件禁用/卸载时宿主会自动移除入口。若自己的页面还需要多 section 导航，可在 client/index.html 内自建页面级左侧导航（响应式、可访问）。可选 manifest.client.nav={"label":"侧边栏入口名","icon":"sparkles","order":10} 自定义入口展示：label 最多 24 字符、icon 只能取 puzzle/home/broom/flask/sparkles/clock/gear/scan、order 为 -1000..1000 的整数；不声明时默认 manifest.name / puzzle / 0。client.nav 仅影响「插件页面」分组内展示，不能修改核心导航。',
   '【客户端页面 bridge 必须严格匹配】需要数据时只能使用：window.parent.postMessage({ type: "cordclean/plugin-page", method: "resolve", id: requestId, resolverId: "数据ID", params: {} }, "*")；监听 message，回包为 { type: "cordclean/plugin-page-result", id: requestId, ok: true, value } 或 { ok:false, error }。resolverId 必须与入口代码中 ctx.ui.resolve(name, "同一ID", fn) 完全一致。禁止使用 action/key/dataId/requestId/channel/source 等自定义字段（宿主不会识别）。只允许用 requestId 关联回包。',
   '【默认多文件 v2 插件包】优先输出 manifest（v2 清单：apiVersion:2、engines.cordclean、kind、entry、permissions{services,fsRoots,network,subprocess}、client、dependencies）与 files 数组（[{path,content}]），而不是只给单文件 code；即使只有入口文件也建议输出 files:[{path:"index.mjs",content:code}]。path 用 / 分隔且必须在包内；manifest.entry 必须出现在 files 中；code 字段与入口文件内容保持一致。',
   '【需要自定义 UI 时必须多文件】只要插件需要独立客户端页面（图表、表单、iframe 页面），必须输出 client/index.html（自包含 HTML，不引用外部资源）并在 manifest.client 写 { "mode":"page","entry":"client/index.html" }；页面通过上面的 cordclean/plugin-page bridge 取数据（type/method/resolverId 一字不差），不能访问宿主 DOM。不要用单文件 code 里拼接 HTML 代替 client/index.html。纯静态页面可以完全不使用 bridge。',

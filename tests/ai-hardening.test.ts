@@ -90,6 +90,8 @@ describe('提示词输出契约', () => {
     expect(PLUGIN_SYSTEM_PROMPT).toContain('「插件页面」分组')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('核心导航不可被插件修改或替换')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('manifest.client={"mode":"page","entry":"client/index.html"}')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('client.nav')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('puzzle/home/broom/flask/sparkles/clock/gear/scan')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('不要 import SidebarNav')
     const exampleLine = PLUGIN_SYSTEM_PROMPT.split('\n').find((line) => line.includes('示例骨架'))
     expect(exampleLine).toBeTruthy()

@@ -1195,6 +1195,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -1450,6 +1465,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -1649,6 +1679,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -1880,6 +1925,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -2078,6 +2138,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -3139,6 +3214,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -3403,6 +3493,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -3738,6 +3843,9 @@
                                 "declarative",
                                 "page"
                               ]
+                            },
+                            "nav": {
+                              "description": "PluginClientNav"
                             }
                           },
                           "required": [
@@ -3978,6 +4086,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -6264,6 +6387,21 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -6574,6 +6712,30 @@
                             "declarative",
                             "page"
                           ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "enum": [
+                                "puzzle",
+                                "home",
+                                "broom",
+                                "flask",
+                                "sparkles",
+                                "clock",
+                                "gear",
+                                "scan"
+                              ]
+                            },
+                            "label": {
+                              "description": "string"
+                            },
+                            "order": {
+                              "description": "number"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -6833,6 +6995,9 @@
                               "declarative",
                               "page"
                             ]
+                          },
+                          "nav": {
+                            "description": "PluginClientNav"
                           }
                         },
                         "required": [
@@ -9995,6 +10160,9 @@
                                 "iframe"
                               ]
                             },
+                            "order": {
+                              "description": "number"
+                            },
                             "title": {
                               "type": "string"
                             }
@@ -11268,6 +11436,30 @@
                 "declarative",
                 "page"
               ]
+            },
+            "nav": {
+              "type": "object",
+              "properties": {
+                "icon": {
+                  "enum": [
+                    "puzzle",
+                    "home",
+                    "broom",
+                    "flask",
+                    "sparkles",
+                    "clock",
+                    "gear",
+                    "scan"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [
@@ -11570,6 +11762,30 @@
                     "declarative",
                     "page"
                   ]
+                },
+                "nav": {
+                  "type": "object",
+                  "properties": {
+                    "icon": {
+                      "enum": [
+                        "puzzle",
+                        "home",
+                        "broom",
+                        "flask",
+                        "sparkles",
+                        "clock",
+                        "gear",
+                        "scan"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "order": {
+                      "type": "number"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -11904,6 +12120,30 @@
                     "declarative",
                     "page"
                   ]
+                },
+                "nav": {
+                  "type": "object",
+                  "properties": {
+                    "icon": {
+                      "enum": [
+                        "puzzle",
+                        "home",
+                        "broom",
+                        "flask",
+                        "sparkles",
+                        "clock",
+                        "gear",
+                        "scan"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "order": {
+                      "type": "number"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -12276,6 +12516,9 @@
                   "declarative",
                   "iframe"
                 ]
+              },
+              "order": {
+                "type": "number"
               },
               "title": {
                 "type": "string"
