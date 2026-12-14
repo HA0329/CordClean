@@ -17,6 +17,8 @@
 | 内置插件信任清单 | `scripts/plugins/builtin-plugins.json` 决定哪些包可被当作内置插件加载 |
 | 删除授权账本 | `audit/ticket-consumed.jsonl` 记录已消费的一次性票据；损坏或不可写会影响删除放行 |
 | 分析范围设置 | `analysis.roots` / `analysis.readOnlyRoots` 决定扫描范围与内置分析插件的清理辖区 |
+| 插件页面内容 | v2 插件包 `client/` 页面或运行时 `contributes.pages[]` 的 HTML，运行在 iframe 中；被篡改可能伪造界面或诱导点击 |
+| 宿主导航模型 | `shell/core-pages.ts` + `composeShellNavigation()` 决定侧边栏显示哪些页面；被插件污染会误导用户进入错误页面 |
 
 威胁来源按优先级：
 
@@ -100,7 +102,23 @@
 - 故障注入框架只存在于 `tests/`，通过真实边界对象注入，不在生产代码留环境变量后门；故障用例同时断言“故障确实触发”和“未越过安全边界”；
 - 残余风险：信任清单本身被本机篡改可让恶意包成为“内置插件”，这属于同用户/已提权攻击，不在防护范围内；插件仍与内核同进程，不是沙箱。
 
+### 3.5 插件页面与宿主壳层（v0.9.0 / v0.10.0）
+
+插件页面是「不可信 HTML 放在宿主窗口里」，因此按不可信内容对待，而不是当成宿主组件：
+
+| 威胁 | 覆盖方式 |
+| --- | --- |
+| 插件页面读取宿主 DOM / localStorage / cookie | iframe 使用 `sandbox="allow-scripts"`，**不授予** `allow-same-origin`，页面处于不透明 origin，跨源读取直接被浏览器拒绝 |
+| 插件页面伪造宿主 IPC / 直接调 RPC | 页面没有 preload 与 Node 集成，只能通过 `postMessage` 发送 `cordclean/plugin-page` 消息；宿主按契约校验 type，未知消息丢弃，且不回传 token、Key 或任意 RPC 结果 |
+| 插件通过页面脚本修改核心导航 | 导航只由宿主侧的贡献表与 `composeShellNavigation()` 生成；`window.parent` 只能收消息，不能改宿主状态 |
+| 插件停用后仍可通过旧路由访问页面 | 入口与页面都由 `state.plugins` 派生；停用后条目消失，原路由只显示可恢复提示，不保留页面上下文 |
+| 深层链接注入非法 pluginId / pageId | `plugin-nav.ts` 对路径做编码/解码与白名单校验，非法或未注册的 id 返回空条目，不渲染 iframe |
+| 导航条目被搜索/过滤逻辑打乱顺序欺骗用户 | 核心分组顺序固定、插件分组置顶规则固定，由 `shell-composition` 用例断言 |
+
+**残余**：iframe 隔离的强度完全依赖 `sandbox` 属性——若未来放开 `allow-same-origin`、把页面改成宿主同源组件，或允许页面注入宿主 DOM，上述结论立即失效，必须重新做威胁建模。插件页面自身加载的远程资源（在插件声明 `network` 权限时）不受宿主审查，页面内容的可信度仍取决于插件作者。
+
 ## 4. 删除安全链与威胁覆盖
+
 
 删除路径：`扫描 → 用户选择 → clean/start(itemIds) → 补偿链七步 → 执行器 recheck → 隔离区/回收站/永久删除`。
 
@@ -144,6 +162,7 @@
 - **撤销凭据**：`.undo/last-clean.json` 明文记录路径；同用户可读（本机同用户攻击面的一部分）。
 - **AI Key 明文**：`config.json` 中 `apiKey` 明文（本机同用户可读）；环境变量方式同样明文。未做 DPAPI/凭据管理器加密。
 - **删除授权账本**：`audit/ticket-consumed.jsonl` 是普通 JSONL，同用户可改/删；防的是意外重放与进程重启，不是本机恶意篡改。
+- **插件页面隔离依赖 sandbox**：一旦放开 `allow-same-origin` 或把页面提升为宿主同源组件，iframe 边界即失效；插件页面内的脚本也可加载自身声明的远程资源，宿主不做内容审查。
 - **日志/导出**：日志与 AI 脱敏画像不含路径/文件名，但清理历史、错误信息与导出文件可能包含本机路径。
 - **规则库自身可被改**：`catalog.json`/`extra.json` 或用户自定义规则被本机用户修改后，可能产生新的清理目标（仍受路径策略/清空白名单/补偿链约束）。
 - **回收站删除依赖系统脚本**：回收站批量删除由 PowerShell 脚本执行，虽用参数化/JSON 清单传递路径（无命令拼接），仍依赖系统 PowerShell 的可用性与正确性。

@@ -6,10 +6,10 @@ CordClean 会删除文件，也会加载第三方插件、调用大模型接口�
 
 | 版本 | 状态 |
 | --- | --- |
-| 最新 GitHub Release（当前 `0.8.0`，2026-12-14） | 接收安全修复与安全报告 |
+| 最新 GitHub Release（当前 `0.11.0`，2026-12-14） | 接收安全修复与安全报告 |
 | 更早的 release / 本地修改版 | 不承诺安全修复，建议先升级 |
 
-安全修复通常进入新的 patch release。升级前请备份本地 `config.json` 与清理历史；清理前请确认回收站/隔离区可用。v0.8.0 不修改插件包协议，配置文件新增 `analysis.readOnlyRoots`（旧配置缺字段自动归一为空数组），可直接覆盖升级；首次清理后会生成 `audit/ticket-consumed.jsonl`，删除它会失去跨重启重放保护；源码部署需同时更新 `sdk/generated/*`、`packages/shared/src/sdk-generated.ts` 与生成的 `packages/core/src/manifest.ts`。
+安全修复通常进入新的 patch release。升级前请备份本地 `config.json` 与清理历史；清理前请确认回收站/隔离区可用。v0.9.0～v0.11.0 不修改删除安全链、RPC 与插件包协议（仅新增 `manifest.client.mode=page` 的页面入口与 UI 展示层），可直接覆盖升级；v0.8.0 引入的 `analysis.readOnlyRoots` 与 `audit/ticket-consumed.jsonl` 仍按原语义工作——删除账本文件会失去跨重启重放保护；源码部署需同时更新 `sdk/generated/*`、`packages/shared/src/sdk-generated.ts` 与生成的 `packages/core/src/manifest.ts`。
 
 ## 2. 报告漏洞
 
@@ -78,6 +78,13 @@ CordClean 会删除文件，也会加载第三方插件、调用大模型接口�
 - 完整性读取器交叉核验任务状态、数量、错误计数与覆盖证据；矛盾时 fail-closed；
 - 根状态单调：最终 incomplete/inaccessible 不会被后续成功冲掉；
 - 定时自动清理使用完整性读取器，扫描不完整时阻止清理。
+
+### 插件页面与宿主外壳（v0.9.0 / v0.10.0）
+
+- 插件页面只运行在 `sandbox="allow-scripts"`（**不含** `allow-same-origin`）的 iframe 中：没有宿主 origin，读不到宿主 DOM、localStorage 与 cookie；
+- 宿主编排只接受来自该 iframe 的 `cordclean/plugin-page` 消息，消息体按契约校验，未知 type 直接丢弃；宿主不回传凭据、不执行页面传入的任意方法名；
+- 插件页面入口只由已启用插件生成；插件停用/卸载后入口与页面同时失效，停留在原路由只显示可恢复提示，不保留任何页面上下文；
+- 核心导航（7 个核心页面）由宿主贡献表定义，插件只能新增自己的页面入口，不能替换、隐藏或重排核心页；v0.10.0 的壳层组合把这一约束收敛为纯函数（`composeShellNavigation`），有单测覆盖。
 
 ### 插件与安装
 
@@ -151,6 +158,8 @@ CordClean 会删除文件，也会加载第三方插件、调用大模型接口�
 - SDK 上下文只覆盖白名单内的静态契约，动态行为与原生调用仍依赖 `test:windows` 与实机验证；
 - AI 输出具有不确定性，安全门是启发式防护，不能替代用户审阅；
 - 旧 client 页面 bridge 兼容层会接受旧协议，长期仍建议重新生成；
+- 插件页面隔离依赖 iframe `sandbox`：一旦未来放开 `allow-same-origin` 或把页面提升为宿主同源组件，隔离假设立即失效，必须重新评估；
+- 插件页面与宿主之间只有 postMessage 通道，页面内脚本仍可访问自身加载的远程资源（若插件声明了 network 权限），宿主不做内容审查；
 - 本地 `config.json` 中的 API Key 为明文存储，依赖用户目录权限保护。
 
 ## 6. 不在范围内的报告

@@ -11,7 +11,6 @@ defineProps<{
   modelsLoading: boolean
   keySourceLabel: string
   modelOptions: ReadonlyArray<{ id: string; name?: string }>
-  modelsSource: 'remote' | 'fallback'
   tokenCapacityHint: string
   shapes: ReadonlyArray<{ value: string; label: string }>
 }>()
@@ -77,7 +76,7 @@ const showAdvanced = ref(false)
             <span v-if="item.name" class="option-hint">{{ item.name }}</span>
           </el-option>
         </el-select>
-        <div class="cc-hint">候选来源：{{ modelsSource === 'remote' ? '接口 /models' : '内置兜底列表' }}；生成长代码建议 deepseek-flash。</div>
+        <div class="cc-hint">生成长代码建议 deepseek-flash。</div>
       </el-form-item>
       <div class="form-section-title">生成参数</div>
       <div class="config-grid">
@@ -118,8 +117,20 @@ const showAdvanced = ref(false)
         </el-form-item>
       </div>
       <div class="form-section-title">提示词与高级参数</div>
-      <el-form-item label="追加提示词（可选）">
-        <el-input v-model="config.systemPrompt" type="textarea" :rows="2" placeholder="例如：入口固定 index.mjs；需要页面时输出 client/index.html；遵循团队编码规范" />
+      <el-form-item label="自定义补充提示词（可选）">
+        <el-input
+          v-model="config.systemPrompt"
+          type="textarea"
+          :rows="4"
+          maxlength="20000"
+          show-word-limit
+          spellcheck="false"
+          placeholder="例如：需要页面时在 client/index.html 内做页面级左侧导航；代码风格简洁；优先零依赖"
+        />
+        <div class="cc-hint">
+          会追加到工坊工程规划与生成提示词的安全基线和插件包契约之后，只影响领域知识、编码偏好与交互布局；不能覆盖安全规则、扩大权限或修改宿主核心导航。带独立页面的插件会自动出现在宿主左侧「插件页面」分组。修改后点击「保存接口设置」生效。
+        </div>
+        <el-button text size="small" :disabled="!config.systemPrompt" @click="config.systemPrompt = ''">清空自定义提示词</el-button>
       </el-form-item>
       <el-form-item>
         <el-button text size="small" @click="showAdvanced = !showAdvanced">

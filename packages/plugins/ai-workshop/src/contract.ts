@@ -410,7 +410,7 @@ export const WORKSHOP_PACKAGE_CONTRACT = [
   '8.1 扫描覆盖证据是清理插件的必做契约：scan(ctx) 对每个声明根调用 reportRoot(root, status, reason?, phase?)；过程态用 phase=progress，只有遍历确实正常结束后才报告 scanned。根状态仅允许 scanned/inaccessible/excluded/unsupported/incomplete。',
   '8.2 主动策略排除调用 markExcluded(path, reason)；权限拒绝、IO/解析错误、无法确认的范围、遍历/候选/哈希预算上限调用 addError 或 markIncomplete(reason, path?)。不要 catch 后静默忽略，也不要在发生缺口后把同一根改报 scanned。',
   '8.3 complete/partial/limited/cancelled 由宿主 getScanCompleteness 根据任务状态、错误、取消、截断和覆盖统计交叉计算；插件不能自行设置 complete，也不能把“已扫描声明根”表述为“全盘穷尽”。覆盖证据是插件自报，不是安全沙箱或宿主独立证明。',
-  '9. 需要独立页面时必须输出 client/index.html，并写 manifest.client = {"mode":"page","entry":"client/index.html"}；页面只能通过 {type:"cordclean/plugin-page",method:"resolve",id,resolverId,params} 取数、监听 cordclean/plugin-page-result 回包，禁止自定义字段；不需要页面时 client 写 {"mode":"declarative"}。',
+  '9. 需要独立页面时必须输出 client/index.html，并写 manifest.client = {"mode":"page","entry":"client/index.html"}；页面只能通过 {type:"cordclean/plugin-page",method:"resolve",id,resolverId,params} 取数、监听 cordclean/plugin-page-result 回包，禁止自定义字段；不需要页面时 client 写 {"mode":"declarative"}。宿主左侧边栏支持插件页面入口：启用含 client.mode=page 的 v2 包后，宿主自动把 manifest.name 加入「插件页面」分组并在主内容区以 sandbox iframe 打开 client/index.html；核心导航（概览/清理/插件/工坊/AI/历史/设置）不可被插件修改或替换。禁止 import SidebarNav 或访问宿主 DOM；如页面还需多 section 导航，可在 client/index.html 内自建页面级左侧导航（自包含、响应式）。插件禁用/卸载时入口由宿主自动移除。',
   '10. 所有 .mjs/.js 文件都会分别执行语法检查；所有相对 import 都必须能解析到包内文件（必须写出完整扩展名并与文件路径精确一致），禁止悬空引用。入口、helper、client 资源按职责拆分，避免循环依赖与重复实现。',
   '11. 代码必须完整、括号配对、没有省略号占位；任何校验失败都会把具体错误原因回喂给你，请逐条修正后重新输出完整插件包。',
 ].join('\n')

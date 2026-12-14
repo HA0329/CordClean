@@ -11,23 +11,22 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 **`0.8.0`**（2026-12-14）。测试规模以 [项目事实表](docs/project-facts.md) 为准：12 个内置插件（8 个默认启用）· 38 个清理任务 · 82 个 RPC · 37 类 395 条规则 · 132 个测试文件 / 1124 个用例（Windows 串行全量实测；Linux 本地会跳过平台专属用例）。
+当前版本 **`0.11.0`**（2026-12-14）。测试规模以 [项目事实表](docs/project-facts.md) 为准：12 个内置插件（8 个默认启用）· 38 个清理任务 · 82 个 RPC · 37 类 395 条规则 · 134 个测试文件 / 1137 个用例（Windows 串行全量实测；Linux 本地会跳过平台专属用例）。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
-## 1. v0.8.0 更新重点
+## 1. v0.11.0 更新重点
 
-v0.8.0 的主题是**可信清理深化**：不增加规则数量，而是收紧「谁能读、谁能删、删了怎么证明」的边界，并修复上一轮实机反馈的界面问题。
+v0.8.1 ～ v0.11.0 连续四个版本都在补同一件事的两个侧面：**插件能不能真正长到宿主外壳里**，以及**两个 AI 插件的全流程是否看得懂**。四个版本都没有改删除安全链、插件包协议与 RPC 契约。
 
-| 变化 | 说明 |
-| --- | --- |
-| 分析 / 清理分权（D2） | 设置新增 `analysis.readOnlyRoots`：AI 建议的扫描根只写入只读分析范围，**不授予清理权限**；`large-files` / `duplicates` / `empty-dirs` 可扫描只读根但不为其声明清理辖区，清理时由路径策略以 `outside` 拒绝；盘符根与 AppData/Desktop/Downloads/Windows/Program Files 等宽目录禁止由 AI 建议加入 |
-| 删除授权持久化账本（D1） | `compensate.consume()` 把一次性票据消费记录 `fsync` 到 `dataDir/audit/ticket-consumed.jsonl`；进程重启后同一票据仍被拒绝重放；账本损坏或不可写时 fail-closed（`ledger-unavailable`），原文件保留 |
-| 设置页分权可视化 | 「扫描范围」拆成手动扫描根（允许内置分析插件声明清理辖区）与只读分析根（AI 建议新增，仅分析），只读根可即时移除 |
-| 界面回归修复 | 任务卡片样式恢复；退出确认按空闲/扫描中/清理中生成文案与按钮（420px 紧凑宽度）；系统体检与维护卡片修复 `pluginId='builtin'` 被误过滤导致全部 0 可用的问题 |
-| 事实口径 | 132 个测试文件 / 1124 个用例；SDK 45 个知识分块 / 45 个公开类型 / 82 个 RPC（基线随 0.8.0 重新生成） |
+| 版本 | 主题 | 关键变化 |
+| --- | --- | --- |
+| v0.11.0 | 两个 AI 插件全流程升级 | 共享 `AiFlowSteps.vue` 步骤条（顾问 4 步 / 工坊 5 步，含已完成/进行中/待办/错误与每步提示）；顾问状态栏显示提示词来源与上下文/截图摘要，结果新增四项概览与「查看上次结果」锚点；工坊审阅区新增草稿信息总览（文件与体积、类型与界面、权限声明、校验状态） |
+| v0.10.0 | 壳层自托管 | 核心页元数据从 `navigation.ts` 迁到贡献表 `shell/core-pages.ts`（6 分组 / 7 页面），新增 `shell/core-shell.ts` 视图绑定与 `shell/compose-shell.ts` 统一组合模型；`SidebarNav.vue` 只渲染组合结果，核心与插件页面共用选中态、焦点与搜索路径 |
+| v0.9.0 | 插件页面一等扩展点 | v2 插件包声明 `manifest.client = { mode: "page" }` 后，启用即在侧边栏「插件页面」分组出现入口，主内容区以 `sandbox="allow-scripts"` iframe 承载；路由 `#plugin-page/<pluginId>[/<pageId>]` 支持深链接/前进后退，禁用即移除；核心导航仍不可被插件修改 |
+| v0.8.1 | AI 提示词与界面修复 | 顾问提示词契约升到 v3（只给建议、不声称已执行）；两个 AI 插件新增「自定义补充提示词」（只追加、不覆盖安全基线）；扫描结果按钮统一软按钮样式；新增 [提示词说明](docs/ai-prompts.md) |
 
-上一版 v0.7.1（第 49 轮）是工程加固补丁：内置插件清单由信任清单生成、系统级故障注入框架、SDK 覆盖扩展到 45 个公开类型、大型模块首批渐进拆分；详见 [v0.7.1 发布说明](docs/release-notes-v0.7.1.md)。
+上一版 v0.8.0 是**可信清理深化**：分析/清理分权（`analysis.readOnlyRoots`）、删除授权持久化账本（`audit/ticket-consumed.jsonl`，跨重启拒绝重放）、界面回归修复；详见 [v0.8.0 发布说明](docs/release-notes-v0.8.0.md)。
 
 ## 2. 核心特性
 
@@ -40,6 +39,9 @@ v0.8.0 的主题是**可信清理深化**：不增加规则数量，而是收紧
 | 安全策略 | 六层删除安全链：路径策略 + 链接祖先 + 补偿链（`CleanTicket`，一次性 + TTL）+ 执行器复核（签发后 size/mtime、受保护目录扫描）+ 内部维护路径受控通道（`deleteInternal`）+ 隔离区/回收站 + 审计；注册表类插件额外 `reg export` 备份；本地服务随机 token + Host/Origin 校验（见 [威胁模型](docs/threat-model.md)） |
 | 扫描/清理分离 | 先扫描出「可清理项」，用户勾选后再执行；支持 `dryRun` 预演；扫描与清理都有独立实时进度页，切换侧边栏不会中断 |
 | 分析 / 清理分权 | 手动扫描根与只读分析根分离：AI 只把建议目录写入只读范围，不授予删除权限；内置分析插件只为手动根声明清理辖区（v0.8.0） |
+| 插件页面（v0.9.0） | v2 插件包声明 `client.mode=page` 后，宿主侧边栏自动出现「插件页面」入口，主内容区以 `sandbox="allow-scripts"` iframe 承载；路由可深链接，禁用/卸载即移除，核心导航不可被插件替换 |
+| 壳层自托管（v0.10.0） | 核心页元数据与视图绑定都改为贡献表（`shell/core-pages.ts` / `shell/core-shell.ts`），侧边栏只渲染 `composeShellNavigation()` 的统一结果，核心页与插件页共用选中态、键盘焦点与搜索 |
+| AI 全流程步骤条（v0.11.0） | 两个 AI 页面共用 `AiFlowSteps.vue`：顾问 4 步、工坊 5 步，状态来自真实表单/结果；状态栏显示提示词来源与上下文摘要，结果/草稿各有四项信息总览 |
 | 删除授权账本 | 一次性票据的消费记录 `fsync` 落盘到 `audit/ticket-consumed.jsonl`，进程重启后仍拒绝重放；账本不可用时 fail-closed（v0.8.0） |
 | 定时任务 | 多计划定时扫描；每个任务可自定义名称、按间隔或每天固定时间运行；自动清理需授权，规则变化后授权失效；扫描不完整时自动阻止清理 |
 | 扫描结果选择 v2 | 千条级结果按「分类 → 任务」聚合；安全项智能推荐，谨慎/高风险项显式确认；支持风险/大小/任务筛选、三态整组勾选、逐项明细 + 详情说明 + 打开位置、受保护只读视图、清理确认摘要 |
@@ -59,7 +61,7 @@ v0.8.0 的主题是**可信清理深化**：不增加规则数量，而是收紧
 - **桌面外壳**：Electron 38（`sandbox: true` + `contextIsolation: true`）
 - **Windows 原生**：N-API 插件 `packages/utils/native/windows-fs`（ACL 查询、独占句柄识别、回收站操作；缺失时降级为纯 JS 路径）
 - **审计**：JSONL 清理历史 + `audit/ticket-consumed.jsonl` 删除授权账本（fsync 追加写）
-- **测试**：Vitest（132 个测试文件 / 1124 个用例；Windows 平台专项 `test:windows`）
+- **测试**：Vitest（134 个测试文件 / 1137 个用例；Windows 平台专项 `test:windows`）
 - **构建**：esbuild（主进程）+ Vite（界面）
 
 ## 4. 架构总览
@@ -95,7 +97,7 @@ v0.8.0 的主题是**可信清理深化**：不增加规则数量，而是收紧
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-关键设计点：**插件只依赖 `shared` + `utils`，不依赖内核实现**。插件看到的是 `ctx.cleaner` / `ctx.pathPolicy` 这样的能力契约（由 `declare module 'cordis'` 做类型增强），因此内核可以替换实现而不影响插件，插件也可以被内核在运行时装卸。插件的信任边界与残余风险见 [威胁模型](docs/threat-model.md)。
+关键设计点：**插件只依赖 `shared` + `utils`，不依赖内核实现**。插件看到的是 `ctx.cleaner` / `ctx.pathPolicy` 这样的能力契约（由 `declare module 'cordis'` 做类型增强），因此内核可以替换实现而不影响插件，插件也可以被内核在运行时装卸。插件的信任边界与残余风险见 [威胁模型](docs/threat-model.md)。v0.10.0 起，外壳侧的导航不再是 `App.vue` 里的静态表：核心页元数据、视图绑定与插件贡献统一由 `packages/ui/src/shell/*` 组合成一份导航模型，侧边栏只渲染结果，插件页面因此能和核心页并列。
 
 ## 5. 目录结构
 
@@ -110,13 +112,13 @@ v0.8.0 的主题是**可信清理深化**：不增加规则数量，而是收紧
 │   │   └── native/windows-fs # N-API Windows 原生插件（ACL / 句柄 / 回收站）
 │   ├── core/                 # 内核：服务实现 + 插件管理器 + 生成的内置插件清单
 │   ├── host/                 # 传输层：RPC 方法 + WebSocket/HTTP 宿主
-│   ├── ui/                   # 界面：Vue 3 单页应用
+│   ├── ui/                   # 界面：Vue 3 单页应用（shell/ 贡献表、plugin-nav 路由、PluginPageView 宿主）
 │   └── plugins/              # 12 个清理插件（每个是一个独立包）
 ├── sdk/generated/            # SDK 声明 / JSON Schema / 知识分块 / 项目基线
 ├── scripts/
 │   ├── plugins/              # 内置插件信任清单与 manifest 生成器
 │   └── sdk/                  # TypeChecker SDK 生成器与漂移检查
-├── tests/                    # Vitest 测试（132 个文件 / 1124 个用例，含故障注入）
+├── tests/                    # Vitest 测试（134 个文件 / 1137 个用例，含故障注入）
 ├── bench/                    # 性能基准脚本
 └── docs/                     # 架构、威胁模型、插件规范、验证记录、论文素材
 ```
@@ -292,7 +294,7 @@ AI 工坊四个强制入口 → 人工审批 → 静态检查 → 宿主复核 �
 
 TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。v0.7.1 首批扩展到 **45 个公开类型**，生成 45 个知识分块、82 个 RPC、16 个 Manifest 字段、4 个权限与 4 个执行契约，TypeScript 5.9.3 提取。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
 
-覆盖范围包括：路径策略、扫描/清理项、执行器、补偿/恢复、隔离区、插件生命周期与安装、事件/UI、RPC 错误码、Windows 原生能力、AI 工坊工程计划。v0.8.0 随票据账本同步了 `consume()` 的失败原因（新增 `ledger-unavailable`）并重新生成基线，`sdk:check` 通过。
+覆盖范围包括：路径策略、扫描/清理项、执行器、补偿/恢复、隔离区、插件生命周期与安装、事件/UI、RPC 错误码、Windows 原生能力、AI 工坊工程计划。v0.8.0 随票据账本同步了 `consume()` 的失败原因（新增 `ledger-unavailable`）；v0.9.0～v0.11.0 未改动公开契约，基线在 0.10.0 重新生成后保持 `sdk:check` 通过。
 
 ### 8.3 基线与五态
 
@@ -382,6 +384,8 @@ CI 在 **Windows runner** 上按真实目标平台执行，顺序为：
 | `ticket-ledger` | 跨重启重放拒绝、账本损坏/不可写时 fail-closed、原文件保留 |
 | `analysis-root-separation` | 只读根不进入 `pathPolicy.roots()`/`rootOf()`、旧配置缺字段归一为空数组 |
 | `health-workflow` / `quit-confirmation` | 系统体检任务计数、退出确认三态文案与 420px 紧凑宽度 |
+| `plugin-nav` | 插件页面条目构建（v2 client 页面 / 运行时 pages）、路由编解码与非法路径、页面标题解析 |
+| `shell-composition` | 核心页贡献完整性、插件分组置顶、搜索过滤空分组、统一 area 结构 |
 | `quarantine` / `state` / `undo` | 隔离与恢复、设置边界、历史健壮性、撤销凭据 |
 | `rpc` / `host-server` / `batch1-hardening` | 鉴权、错误码、超大请求体、目录穿越、Host/Origin、原型污染、clearRoot 边界 |
 | `logging` | 统一日志文件、轮转/保留、脱敏、RPC 降噪策略、内核日志与诊断导出 |
@@ -392,7 +396,7 @@ CI 在 **Windows runner** 上按真实目标平台执行，顺序为：
 | `sdk-generator` / `sdk-baseline` / `sdk-context` | 白名单 TypeChecker 提取、确定性生成、六类基线差异、五态完整性检查 |
 | `ai-workshop-context-check` | 工坊生成前强制上下文检查；RPC、批准计划/定点修复入口不可绕过 |
 
-实测性能（**v0.6.10 快照，2026-11-23 重跑**，Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1，详见 [性能基准](docs/benchmark.md)；v0.7.1 / v0.8.0 均未重跑 `pnpm bench`）：
+实测性能（**v0.6.10 快照，2026-11-23 重跑**，Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1，详见 [性能基准](docs/benchmark.md)；v0.7.1 ～ v0.11.0 均未重跑 `pnpm bench`）：
 
 | 指标 | 数值 |
 | --- | --- |
@@ -404,7 +408,7 @@ CI 在 **Windows runner** 上按真实目标平台执行，顺序为：
 | SHA-256 吞吐 | 342 MB/秒 |
 | 常驻内存 RSS / 堆内存 | 132.6 MB / 12.4 MB |
 
-测试规模以 [项目事实表](docs/project-facts.md) 为准：最近一次 Windows 串行全量实收 132 个测试文件 / 1124 个用例（其中 131 文件 1115 通过、5 个平台用例跳过，生成器 4 用例由 `test:sdk` 单独执行）；Linux 本地会跳过 5 个平台专属用例。`test:sdk` 4 文件 / 24 用例，`test:plugins` 4 用例（生成器测试单独运行，避免占用全量 worker）。
+测试规模以 [项目事实表](docs/project-facts.md) 为准：最近一次 Windows 串行全量实收 133 个测试文件 / 1128 个用例通过（5 个平台用例跳过，合计 1133 个执行用例；生成器 4 用例由 `test:sdk` 单独执行），事实表因此记为 134 个文件 / 1137 个用例。Linux 本地会跳过 5 个平台专属用例。`test:sdk` 4 文件 / 24 用例，`test:plugins` 4 用例（生成器测试单独运行，避免占用全量 worker）。
 
 ## 11. 界面
 
@@ -476,6 +480,7 @@ CI 在 **Windows runner** 上按真实目标平台执行，顺序为：
 - [内置插件独立验证记录](docs/plugin-audits.md) —— 12 个内置插件的真实扫描审计、独立契约测试与复现命令
 - [AI 模型与接口兼容策略](docs/ai-model-compatibility.md) —— 官方模型 ID/版本对照、别名迁移、`/models` 元数据、未来接口变化应对清单
 - [插件怎么用：被动插件、主动运行与持久化](docs/plugin-usage.md)
+- [AI 提示词说明](docs/ai-prompts.md) —— 两个 AI 插件的提示词分层、自定义补充提示词边界与安全基线不可覆盖
 
 **验证记录**
 
@@ -497,6 +502,10 @@ CI 在 **Windows runner** 上按真实目标平台执行，顺序为：
 
 - [更新日志](CHANGELOG.md) —— 每个版本的变更摘要与更新说明入口
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
+- [v0.11.0 发布说明](docs/release-notes-v0.11.0.md) —— 两个 AI 插件全流程步骤条、提示词与输入状态、结果/草稿信息总览
+- [v0.10.0 发布说明](docs/release-notes-v0.10.0.md) —— 壳层自托管：core-shell 贡献、统一 shell 组合模型
+- [v0.9.0 发布说明](docs/release-notes-v0.9.0.md) —— 插件页面成为宿主侧边栏一等入口，主内容区沙箱宿主
+- [v0.8.1 发布说明](docs/release-notes-v0.8.1.md) —— AI 提示词契约 v3、自定义补充提示词、扫描结果按钮样式
 - [v0.8.0 发布说明](docs/release-notes-v0.8.0.md) —— 分析/清理分权、删除授权持久化账本、界面回归修复
 - [v0.7.1 发布说明](docs/release-notes-v0.7.1.md) —— 第49轮工程加固
 - [v0.7.0 发布说明](docs/release-notes-v0.7.0.md) —— 第48轮 SDK 工程上下文、扫描覆盖/Windows 集成
@@ -504,7 +513,7 @@ CI 在 **Windows runner** 上按真实目标平台执行，顺序为：
 - [历史发布说明（v0.6.0 ～ v0.6.14）](docs/release-notes-v0.6.0.md) —— 入口见 [CHANGELOG](CHANGELOG.md)
 - [日志系统设计](docs/logging.md) / [日志系统基准](docs/benchmark-logging.md)
 - [依赖与升级策略](docs/dependency-policy.md) —— 版本锁定、已清理依赖、答辩后升级清单
-- [性能基准](docs/benchmark.md) —— 当前仍为 v0.6.10 历史快照，v0.8.0 未重跑
+- [性能基准](docs/benchmark.md) —— 当前仍为 v0.6.10 历史快照，v0.11.0 未重跑
 - [扫描结果选择设计](docs/scan-selection-design.md) / [市面清理工具选择交互调研](docs/research/scan-selection-ux.md)
 - [侧边栏与功能区域](docs/ui-navigation.md) —— 导航基底、扩展步骤与分区域升级清单
 
@@ -520,6 +529,8 @@ CI 在 **Windows runner** 上按真实目标平台执行，顺序为：
 - 大型 View 只完成首批拆分，剩余拆分按行为回归测试逐步推进（见第49轮记录）；
 - 删除授权账本按单实例运行，防跨重启重放，但不是多进程并发事务锁；数据目录同用户可写，无法防止同一用户的恶意本地篡改；
 - AI 根建议只读化是兼容式分权：手动 `analysis.roots` 仍可让内置分析插件声明清理辖区，更强的“全部只读”需配套迁移与授权流程；
+- 插件页面是 `sandbox="allow-scripts"` 的 iframe（无 `allow-same-origin`），插件只能通过 `cordclean/plugin-page` postMessage 桥与宿主通信；页面内的 DOM 与脚本对宿主不可见，反之亦然。核心导航（7 个页面）仍由宿主定义，插件只能新增自己的页面入口，不能替换或隐藏核心页；
+- 「插件页面」入口只按插件启用状态出现：插件被停用后入口立即消失，停留在原路由时展示可恢复提示，不保留页面状态；
 - AI 插件依赖外网 API，离线时不可用；API Key 以明文保存在本机 `config.json`；
 - AI 工坊的生成质量受模型影响；生成包会做清单/inject/commands 自动修复，修复项会以校验 warning 展示；desktop 类型插件只能在 Electron 外壳中加载 `window` 服务；
 - 安全模型的边界与残余风险（TOCTOU、同用户本地攻击、插件即可信代码等）见 [威胁模型](docs/threat-model.md)。

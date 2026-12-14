@@ -336,6 +336,8 @@ ctx.effect(() => {
 | 故障注入 | `tests/fault-injection.test.ts` | 清理崩溃、隔离区写入失败、磁盘不足、插件死循环/崩溃、票据重放、配置损坏、安装中断、文件替换、权限异常 |
 | 删除授权账本 | `tests/ticket-ledger.test.ts` | 跨重启重放拒绝、账本损坏/不可写 fail-closed、原文件保留 |
 | 分析与清理分权 | `tests/analysis-root-separation.test.ts` | 只读根不进入 `pathPolicy.roots()`/`rootOf()`、旧配置缺字段归一 |
+| 插件页面路由 | `tests/plugin-nav.test.ts` | v2 `client.mode=page` 与运行时 `contributes.pages[]` 条目构建、路由编解码、非法/越界路径拒绝、页面标题 |
+| 壳层组合 | `tests/shell-composition.test.ts` | 核心页贡献完整性（6 分组 / 7 页面）、插件分组置顶、搜索过滤不产生空分组 |
 | 插件审计 | `scripts/audit-plugins.ts` | 12 个内置插件真实扫描 + 清理项契约不变量（只读） |
 | 插件自测 | `scripts/check-*.ts` | 现有插件的定向验证（只扫描，清理只用 dryRun） |
 | 冒烟 | `scripts/smoke.ts` | 内核启动 + 全插件加载 + 扫描 |
@@ -586,7 +588,7 @@ AI 工坊四个强制入口 → 人工审批 → 静态检查 → 宿主复核 �
 
 ### 14.3 白名单与生成物
 
-TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。v0.7.1 首批规模：**45 个知识分块、45 个公开类型、82 个 RPC、16 个 Manifest 字段、4 个权限、4 个执行契约**，TypeScript 5.9.3 提取。 v0.8.0 随删除授权账本重新生成基线（`consume()` 的返回原因新增 `ledger-unavailable`），`sdk:check` 通过。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
+TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。v0.7.1 首批规模：**45 个知识分块、45 个公开类型、82 个 RPC、16 个 Manifest 字段、4 个权限、4 个执行契约**，TypeScript 5.9.3 提取。 v0.8.0 随删除授权账本重新生成基线（`consume()` 的返回原因新增 `ledger-unavailable`）；v0.9.0～v0.11.0 未改动公开契约（仍是 45 类型 / 45 知识分块 / 82 RPC / 16 字段 / 4 权限 / 4 执行契约），基线在 v0.10.0 重生成后 `sdk:check` 通过。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
 
 覆盖范围包括路径策略、扫描/清理项、执行器、补偿/恢复、隔离区、插件生命周期与安装、事件/UI、RPC 错误码、Windows 原生能力与 AI 工坊工程计划。人工安全语义维护在 `packages/shared/src/sdk-manual-safety.ts`（`round49.3`），与机器生成事实分文件、分版本。
 
@@ -679,3 +681,66 @@ compensate.consume(ticket)
 - 全局 `.el-message-box` 宽度被收敛，确认框实测 420px（回归断言 ≤460px）。
 
 对应测试：`tests/health-workflow.test.ts`、`tests/quit-confirmation.test.ts`、`ui-template-integrity` 的宽度断言与 Electron E2E 的退出确认断言。记录见 [界面反馈修复记录](verification/ui-feedback-fixes-2026-12-14.md)。
+
+## 17. 插件页面与壳层自托管（v0.9.0 ～ v0.11.0）
+
+v0.9.0～v0.11.0 解决的是同一类问题：**插件化此前只到业务逻辑，外壳仍由静态表决定**。三个版本分别改扩展点、改组合方式、改 AI 页面的信息结构，都不触碰删除安全链与插件包协议。
+
+### 17.1 插件页面成为一等导航（v0.9.0）
+
+入口有两个来源，最终都汇成一份条目列表：
+
+| 来源 | 判定 | 入口标题 | 内容 |
+| --- | --- | --- | --- |
+| v2 插件包 | `manifest.client = { mode: "page", entry: "client/index.html" }` 且插件已启用 | `manifest.name` | `cordclean-plugin://<pluginId>/client/index.html` |
+| 运行时贡献 | `contributes.pages[] = { id, title, mode: "iframe", html }` | `page.title` | 直接给出 html 字符串 |
+
+路由与渲染：
+
+```
+#plugin-page/<encodedPluginId>[/<encodedPageId>]
+        │  plugin-nav.ts（纯函数）
+        ▼
+pluginPageEntries(state.plugins, state.uiEntries)   → 侧边栏「插件页面」分组
+        │
+        ▼
+PluginPageView.vue  iframe sandbox="allow-scripts"（无 allow-same-origin）
+        │  postMessage: cordclean/plugin-page
+        ▼
+宿主只接受契约内 type，未知消息丢弃；不回传凭据
+```
+
+四条硬约束：
+
+1. **核心导航不可被替换**：插件只能新增自己的页面入口，7 个核心页仍来自宿主的贡献表；
+2. **生命周期绑定**：插件停用/卸载后条目立即消失；停留原路由时显示「插件已停用」的可恢复提示，不保留页面状态；
+3. **隔离靠 sandbox**：iframe 无 `allow-same-origin`，读不到宿主 DOM/localStorage；页面内部可自建多 section 导航，但那是页面自己的事；
+4. **路由可深链接**：`hash` 变化即导航，刷新可恢复，浏览器前进/后退与 `document.title` 同步更新。
+
+### 17.2 壳层自托管（v0.10.0）
+
+把「哪些页面存在」从组件里的静态表变成可组合的数据：
+
+- `shell/core-pages.ts`：核心页贡献表（6 个分组 / 7 个页面），给出 id、标题、图标、分组与顺序；
+- `shell/core-shell.ts`：核心视图绑定（`CORE_SHELL_VIEWS` / `resolveCoreShellView`），`App.vue` 不再持有 `views` 表；
+- `shell/compose-shell.ts`：`composeShellNavigation()` 把核心贡献与插件页面合成一份导航模型；`filterShellGroups()` 做搜索过滤并丢弃空分组；`flattenShellAreas()` 统一 area 结构；
+- `SidebarNav.vue` 退化为纯渲染：不再分别硬编码核心循环与插件循环，核心页与插件页共用选中态、键盘焦点、徽标与搜索路径；
+- `navigation.ts` 保留 re-export，既有 API 与单测不用改。
+
+这一步的意义不是「少写几个数组」，而是让「页面属于谁」变成可测试的数据：核心页少一个、插件分组顺序变化、搜索过滤出空分组，都会在 `shell-composition` 用例里红。
+
+### 17.3 AI 页面的全流程可见（v0.11.0）
+
+两个 AI 插件此前把状态散在状态栏、卡片与日志里，用户看不出「现在卡在哪一步」。v0.11.0 抽出共享组件 `AiFlowSteps.vue`：
+
+| 页面 | 步骤 | 状态来源 |
+| --- | --- | --- |
+| AI 清理顾问 | 配置接口 → 准备输入 → 发起分析 → 审阅建议 | 接口启用/Key/隐私开关、上下文与截图数量、流式状态与错误、结果是否存在 |
+| AI 插件工坊 | 启用与接口 → 描述需求 → 工程计划 → 生成与校验 → 人工审阅安装 | 启用与 Key、需求字数与插件类型、计划审阅状态、草稿与校验结果、安装闸门 |
+
+- 四种状态（done / active / todo / error）由真实表单与结果推导，不是固定文案；当前步带 `aria-current="step"`；
+- 响应式：宽屏横向、中屏两列换行、窄屏纵向；步骤说明在窄屏自动省略；
+- 配套信息：顾问状态栏显示「提示词：默认安全基线 / 自定义 N 字」与「上下文 x/y · 截图 N 张」，结果卡片新增四项概览（清理建议 / 新规则建议 / 推荐清理项 / 扫描根建议）；工坊审阅区新增草稿总览（文件与体积、类型与界面、权限声明、校验状态）；
+- 边界：这些总览都是**展示层摘要**，不构成执行或安装授权——清理仍要人工确认并走补偿链与执行器，安装仍要静态校验、人工确认与宿主安装事务。
+
+对应记录见 [v0.9.0](release-notes-v0.9.0.md)、[v0.10.0](release-notes-v0.10.0.md)、[v0.11.0](release-notes-v0.11.0.md) 发布说明与 [提示词说明](ai-prompts.md)。

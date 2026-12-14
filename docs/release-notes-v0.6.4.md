@@ -12,7 +12,7 @@
 - 上游比本地多的 5 条目标为**有意不导入**：
   - `broken_shortcuts`（3 条）：已由独立 `shortcuts` 插件实现（`.lnk` 解析、死链判定边界、开始菜单/桌面/快速启动栏）；
   - `dev_purge`（1 条）：依赖 `<CWD>` 当前工作目录语义，桌面工具不导入；
-- 更新 `catalog.json` 的 `generatedFrom` 与导入说明，重新生成 [规则库审计报告](../rules-report.md)：37 分类 / 401 条规则 / 414 个候选根，**0 结构错误、0 未实现类型**。
+- 更新 `catalog.json` 的 `generatedFrom` 与导入说明，重新生成 [规则库审计报告](rules-report.md)：37 分类 / 401 条规则 / 414 个候选根，**0 结构错误、0 未实现类型**。
 
 ### 安全保护网（PC-Cleaner v0.9.11）
 

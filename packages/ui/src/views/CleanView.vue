@@ -944,10 +944,15 @@ async function handleBulkCommand(command: string) {
                 <div class="cc-faint">{{ group.count }} 项</div>
               </div>
               <div class="group-actions">
-                <button type="button" class="mini-btn" @click="toggleExpanded(group.taskId)">
-                  {{ expanded.has(group.taskId) ? '收起' : `说明 / 样例（${group.samples.length}）` }}
+                <button type="button" class="mini-btn subtle-btn" :aria-expanded="expanded.has(group.taskId)" @click="toggleExpanded(group.taskId)">
+                  <SectionIcon name="book" :size="13" />
+                  <span>{{ expanded.has(group.taskId) ? '收起说明' : `说明 / 样例（${group.samples.length}）` }}</span>
+                  <span class="btn-chevron" :class="{ open: expanded.has(group.taskId) }" aria-hidden="true">⌄</span>
                 </button>
-                <button type="button" class="mini-btn" @click="showTaskItems(group.taskId)">明细 →</button>
+                <button type="button" class="mini-btn detail-btn" @click="showTaskItems(group.taskId)">
+                  <span>查看明细</span>
+                  <span class="btn-arrow" aria-hidden="true">→</span>
+                </button>
               </div>
 
               <div v-if="expanded.has(group.taskId)" class="group-samples">
@@ -962,7 +967,7 @@ async function handleBulkCommand(command: string) {
                   </div>
                   <div class="sample-size">{{ formatBytes(sample.size) }}</div>
                   <div class="sample-actions">
-                    <button type="button" class="link" @click="openDetail(sample)">详情</button>
+                    <button type="button" class="link item-detail-btn" @click="openDetail(sample)">详情</button>
                     <button type="button" class="link" @click="openPath(sample.path)">打开位置</button>
                   </div>
                 </div>
@@ -1087,7 +1092,7 @@ async function handleBulkCommand(command: string) {
             </div>
             <div class="sample-size">{{ item.size ? formatBytes(item.size) : '—' }}</div>
             <div class="sample-actions">
-              <button type="button" class="link" @click="openDetail(item)">详情</button>
+              <button type="button" class="link item-detail-btn" @click="openDetail(item)">详情</button>
               <button type="button" class="link" @click="openPath(item.path)">打开位置</button>
             </div>
           </div>
@@ -1510,7 +1515,7 @@ async function handleBulkCommand(command: string) {
 
 .group-row {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) 110px 120px;
+  grid-template-columns: 26px minmax(0, 1fr) 100px 152px;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
@@ -1573,13 +1578,14 @@ async function handleBulkCommand(command: string) {
 
 .group-actions {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
 }
 
 .group-actions .mini-btn {
+  width: 100%;
   margin-left: 0;
 }
 
@@ -1652,7 +1658,8 @@ async function handleBulkCommand(command: string) {
 .sample-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  align-items: center;
+  gap: 6px;
 }
 
 .sample-more {
@@ -1872,17 +1879,83 @@ async function handleBulkCommand(command: string) {
 }
 
 /* ---------- 通用 ---------- */
+/* 「明细 / 详情 / 打开位置」统一为轻量软按钮，避免裸文字链接在卡片和表格里显得零碎。 */
+.mini-btn,
 .link {
-  background: transparent;
-  border: none;
-  color: var(--cc-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--cc-border);
+  border-radius: 8px;
+  background: var(--cc-panel-solid, var(--cc-bg-soft));
+  color: var(--cc-text-dim);
+  font-family: inherit;
   font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
-  padding: 0;
+  transition: color .16s ease, border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
 }
 
+.mini-btn:hover,
 .link:hover {
-  text-decoration: underline;
+  color: var(--cc-primary);
+  border-color: color-mix(in srgb, var(--cc-primary) 32%, var(--cc-border));
+  background: var(--cc-primary-soft);
+  text-decoration: none;
+}
+
+.mini-btn:focus-visible,
+.link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--cc-primary) 48%, transparent);
+  outline-offset: 2px;
+}
+
+.mini-btn .section-icon {
+  margin-right: 0;
+  color: currentColor;
+}
+
+.mini-btn.detail-btn,
+.link.item-detail-btn {
+  color: var(--cc-primary);
+  border-color: color-mix(in srgb, var(--cc-primary) 28%, transparent);
+  background: var(--cc-primary-soft);
+  font-weight: 600;
+}
+
+.mini-btn.detail-btn:hover,
+.link.item-detail-btn:hover {
+  color: #fff;
+  border-color: var(--cc-primary);
+  background: var(--cc-primary);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--cc-primary) 24%, transparent);
+}
+
+.btn-chevron {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1;
+  transition: transform .16s ease;
+}
+
+.btn-chevron.open {
+  transform: rotate(180deg);
+}
+
+.btn-arrow {
+  display: inline-block;
+  line-height: 1;
+  transition: transform .16s ease;
+}
+
+.mini-btn.detail-btn:hover .btn-arrow {
+  transform: translateX(2px);
 }
 
 .warn-text {
@@ -1912,7 +1985,14 @@ async function handleBulkCommand(command: string) {
 
   .group-actions {
     grid-column: 2 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-start;
+  }
+
+  .group-actions .mini-btn {
+    width: auto;
   }
 
   .sample-row,

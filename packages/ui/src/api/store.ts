@@ -65,6 +65,8 @@ export interface UiState {
   cleaning: boolean
   lastClean?: CleanReport | null
   plugins: UiPluginRuntime[]
+  /** 运行时 UI 贡献（插件页面等）；由 refreshPlugins / init 同步 */
+  uiEntries: UiContributionEntry[]
   /** 插件主动推送事件的递增序号，组件可 watch 它刷新 */
   pluginEventSeq: number
   lastPluginEvent?: PluginUiEvent
@@ -75,9 +77,8 @@ export interface UiState {
   quarantineStats: { count: number; bytes: number }
   ai?: AiAnalysis | null
   aiStatus: AiRuntimeStatus
-  /** 模型列表（来自 /models 或内置兜底） */
+  /** 模型列表（来自当前接口；接口不可用时保留默认候选） */
   aiModels: AiModelInfo[]
-  aiModelsSource?: 'remote' | 'fallback'
   /** 最近一次连通性探测结果 */
   aiProbe?: AiProbeResult
   logs: LogEntry[]
@@ -99,6 +100,7 @@ export const state = reactive<UiState>({
   scanning: false,
   cleaning: false,
   plugins: [],
+  uiEntries: [],
   pluginEventSeq: 0,
   history: [],
   totals: { sessions: 0, freedBytes: 0, cleaned: 0 },
@@ -214,7 +216,7 @@ export async function init(): Promise<void> {
       if (state.logs.length > 300) state.logs.pop()
     })
 
-    const [app, system, tasks, plugins, settings, totals, aiStatus, lastScan, lastAi] = await Promise.all([
+    const [app, system, tasks, plugins, settings, totals, aiStatus, lastScan, lastAi, uiContributions] = await Promise.all([
       requireTransport().request('app/info', undefined),
       requireTransport().request('system/info', undefined),
       requireTransport().request('tasks/list', undefined),
@@ -224,22 +226,23 @@ export async function init(): Promise<void> {
       requireTransport().request('ai/status', undefined).catch(() => state.aiStatus),
       requireTransport().request('scan/last', undefined).catch(() => null),
       requireTransport().request('ai/last', undefined).catch(() => null),
+      requireTransport().request('ui/contributions', undefined).catch(() => []),
     ])
     state.app = app
     state.system = system
     state.tasks = tasks
     state.plugins = plugins as UiPluginRuntime[]
+    state.uiEntries = uiContributions as UiContributionEntry[]
     state.settings = settings
     state.totals = totals
     state.aiStatus = aiStatus
     state.aiModels = aiStatus.models ?? []
-    // 已配置凭据时后台预取模型列表（失败静默，界面仍可用内置目录）
+    // 已配置凭据时后台预取模型列表（失败静默，界面仍保留默认候选）
     if (aiStatus.configured && !state.aiModels.length) {
       void requireTransport()
         .request('ai/models', { refresh: false })
         .then((result) => {
           state.aiModels = result.models
-          state.aiModelsSource = result.source
         })
         .catch(() => {})
     }
@@ -285,6 +288,16 @@ export async function refreshTasks(): Promise<void> {
 
 export async function refreshPlugins(): Promise<void> {
   state.plugins = (await requireTransport().request('plugins/list', undefined)) as UiPluginRuntime[]
+  await refreshUiContributions()
+}
+
+/** 同步插件页面等运行时 UI 贡献（供侧边栏/插件页面宿主使用）。失败时保留上一次可用列表。 */
+export async function refreshUiContributions(): Promise<void> {
+  try {
+    state.uiEntries = (await requireTransport().request('ui/contributions', undefined)) as UiContributionEntry[]
+  } catch {
+    /* 插件热重载瞬间可能短暂失败：保留现有条目，等待下一次 plugins/changed */
+  }
 }
 
 export async function refreshHistory(): Promise<void> {
@@ -564,7 +577,6 @@ export async function refreshAiStatus(): Promise<void> {
 export async function fetchAiModels(refresh = true): Promise<{ source: string; count: number; error?: string }> {
   const result = await requireTransport().request('ai/models', { refresh })
   state.aiModels = result.models
-  state.aiModelsSource = result.source
   await refreshAiStatus()
   return { source: result.source, count: result.models.length }
 }

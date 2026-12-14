@@ -90,6 +90,108 @@ describe('UI 模板完整性', () => {
     expect(styles).not.toContain('.el-message-box { max-width: calc(100vw - 32px); }')
   })
 
+  it('AI 界面不展示模型来源“内置目录/内置候选”等内部兜底提示', () => {
+    const aiFiles = [
+      path.join(UI_SRC, 'views', 'AiView.vue'),
+      path.join(UI_SRC, 'views', 'AiWorkshopView.vue'),
+      path.join(UI_SRC, 'components', 'AiInterfaceSettingsCard.vue'),
+      path.join(UI_SRC, 'components', 'AiWorkshopSettingsDrawer.vue'),
+      path.join(UI_SRC, 'api', 'store.ts'),
+    ]
+    for (const file of aiFiles) {
+      const text = readFileSync(file, 'utf8')
+      expect(text, `${path.relative(process.cwd(), file)} 仍含模型来源/内置兜底展示`).not.toMatch(/模型来源|内置目录|内置兜底|内置候选/)
+    }
+  })
+
+  it('两个 AI 页面都提供可手动编辑并清空的自定义补充提示词', () => {
+    const advisor = readFileSync(path.join(UI_SRC, 'components', 'AiInterfaceSettingsCard.vue'), 'utf8')
+    expect(advisor).toContain('v-model="form.systemPrompt"')
+    expect(advisor).toContain('自定义补充提示词')
+    expect(advisor).toContain('清空自定义提示词')
+    expect(advisor).toContain('maxlength="20000"')
+    expect(advisor).toContain('不能覆盖安全规则')
+    const view = readFileSync(path.join(UI_SRC, 'views', 'AiView.vue'), 'utf8')
+    expect(view).toContain('systemPrompt: form.systemPrompt.trim()')
+    const workshop = readFileSync(path.join(UI_SRC, 'components', 'AiWorkshopSettingsDrawer.vue'), 'utf8')
+    expect(workshop).toContain('v-model="config.systemPrompt"')
+    expect(workshop).toContain('自定义补充提示词')
+    expect(workshop).toContain('清空自定义提示词')
+    expect(workshop).toContain('maxlength="20000"')
+    expect(workshop).toContain('不能覆盖安全规则')
+  })
+
+  it('扫描结果的明细/详情操作按钮使用统一的软按钮样式', () => {
+    const clean = readFileSync(path.join(UI_SRC, 'views', 'CleanView.vue'), 'utf8')
+    expect(clean).toContain('查看明细')
+    expect(clean).toContain('class="mini-btn detail-btn"')
+    expect(clean).toContain('.mini-btn,\n.link {')
+    expect(clean).toContain('.mini-btn.detail-btn,')
+    expect(clean).toContain('height: 28px;')
+    expect(clean).not.toContain('text-decoration: underline;')
+  })
+
+  it('宿主侧边栏由插件页面贡献驱动，页面在沙箱 iframe 主内容区打开', () => {
+    const sidebar = readFileSync(path.join(UI_SRC, 'components', 'SidebarNav.vue'), 'utf8')
+    expect(sidebar).toContain('buildPluginNavEntries(state.plugins, state.uiEntries)')
+    expect(sidebar).toContain('data-plugin-route')
+    expect(sidebar).toContain('plugin-nav-item')
+    const app = readFileSync(path.join(UI_SRC, 'App.vue'), 'utf8')
+    expect(app).toContain('PluginPageView')
+    expect(app).toContain('parsePluginPageRoute(state.page)')
+    const page = readFileSync(path.join(UI_SRC, 'views', 'PluginPageView.vue'), 'utf8')
+    expect(page).toContain('sandbox="allow-scripts"')
+    expect(page).toContain('pluginClientUrl')
+    expect(page).toContain('resolvePluginUi')
+    expect(page).toContain('parsePluginPageRoute')
+    expect(readFileSync(path.join(UI_SRC, 'api', 'store.ts'), 'utf8')).toContain('refreshUiContributions')
+  })
+
+  it('壳层自托管：核心页面与插件页面统一走 shell contribution 组合，不再在 App/Sidebar 硬编码', () => {
+    const sidebar = readFileSync(path.join(UI_SRC, 'components', 'SidebarNav.vue'), 'utf8')
+    expect(sidebar).toContain('composeShellNavigation(CORE_SHELL_GROUPS, CORE_SHELL_PAGES, pluginEntries.value)')
+    expect(sidebar).toContain('filteredGroups')
+    expect(sidebar).not.toContain('groupedAreas(')
+    const app = readFileSync(path.join(UI_SRC, 'App.vue'), 'utf8')
+    expect(app).toContain('resolveCoreShellView')
+    expect(app).not.toContain('const views: Record<string, any>')
+    const coreShell = readFileSync(path.join(UI_SRC, 'shell', 'core-shell.ts'), 'utf8')
+    expect(coreShell).toContain('CORE_SHELL_VIEWS')
+    expect(coreShell).toContain('resolveCoreShellView')
+    expect(coreShell).toContain('CORE_SHELL_PAGE_META')
+    const corePages = readFileSync(path.join(UI_SRC, 'shell', 'core-pages.ts'), 'utf8')
+    expect(corePages).toContain('CORE_SHELL_PAGES')
+    expect(corePages).toContain("id: 'overview'")
+    expect(corePages).toContain("id: 'settings'")
+    const nav = readFileSync(path.join(UI_SRC, 'navigation.ts'), 'utf8')
+    expect(nav).toContain("from './shell/core-pages.ts'")
+    expect(nav).toContain('export const NAV_AREAS: readonly NavArea[] = CORE_SHELL_PAGES')
+    const compose = readFileSync(path.join(UI_SRC, 'shell', 'compose-shell.ts'), 'utf8')
+    expect(compose).toContain('composeShellNavigation')
+    expect(compose).toContain('filterShellGroups')
+  })
+
+  it('两个 AI 页面展示统一流程步骤与关键信息概览', () => {
+    const advisor = readFileSync(path.join(UI_SRC, 'views', 'AiView.vue'), 'utf8')
+    expect(advisor).toContain('<AiFlowSteps')
+    expect(advisor).toContain('id="ai-analysis-result"')
+    expect(advisor).toContain('result-overview')
+    expect(advisor).toContain('提示词：')
+    expect(advisor).toContain('上下文 {{ form.contextProviders.length }}')
+    expect(advisor).toContain('查看上次结果')
+    expect(advisor).toContain('<SectionIcon name="lock"')
+    const workshop = readFileSync(path.join(UI_SRC, 'views', 'AiWorkshopView.vue'), 'utf8')
+    expect(workshop).toContain('<AiFlowSteps')
+    expect(workshop).toContain('draft-overview')
+    expect(workshop).toContain('权限声明（用于审阅）')
+    expect(workshop).toContain('提示词：')
+    const flow = readFileSync(path.join(UI_SRC, 'components', 'AiFlowSteps.vue'), 'utf8')
+    expect(flow).toContain('aria-current')
+    expect(flow).toContain('is-active')
+    expect(flow).toContain('is-done')
+    expect(flow).toContain('is-error')
+  })
+
   it('所有页面的 h1-h4 标题都不再用 emoji 当图标', () => {
     const problems: string[] = []
     for (const file of vueFiles) {

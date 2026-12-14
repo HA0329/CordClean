@@ -2,7 +2,7 @@
 
 感谢你愿意改进 CordClean。这个项目优先保证 **安全、可恢复、可测试**，其次才是功能数量。
 
-> 当前版本：`0.8.0`（2026-12-14）· 测试基线：132 个测试文件 / 1124 个用例（Windows 串行全量实收；Linux 本地会跳过 5 个平台用例）· 发布约定见 [docs/release-process.md](docs/release-process.md)。
+> 当前版本：`0.11.0`（2026-12-14）· 测试基线：134 个测试文件 / 1137 个用例（Windows 串行全量实收；Linux 本地会跳过 5 个平台用例）· 发布约定见 [docs/release-process.md](docs/release-process.md)。
 
 ## 1. 开发环境
 
@@ -62,7 +62,7 @@ apps/desktop            Electron 外壳
 packages/core           内核：Settings / System / PathPolicy / Compensate / TicketLedger / Quarantine / History / PluginManager
 packages/core/manifest.ts  由信任清单生成的内置插件清单（勿手改）
 packages/host           RPC、HTTP/WS、安装事务、AI 工坊宿主逻辑
-packages/ui             Vue 3 + Element Plus 界面（含 health-workflow / quit-confirmation 纯函数模型）
+packages/ui             Vue 3 + Element Plus 界面（shell/ 导航贡献表、plugin-nav 路由、PluginPageView 宿主、health-workflow / quit-confirmation 纯函数模型）
 packages/shared         共享类型、RPC 契约、清理任务/插件契约、SDK 人工安全语义
 packages/utils          工具层；native/windows-fs 为 N-API 原生插件
 packages/plugins/*      内置插件（规则库、调度、AI 顾问、AI 工坊等 12 个）
@@ -183,18 +183,19 @@ AI 生成的插件同样是第三方代码，不能因为“是本地生成的�
 
 1. 先阅读 [docs/threat-model.md](docs/threat-model.md) 和 [SECURITY.md](SECURITY.md)；
 2. PR 中写清：会误删/泄露什么、现有防护为什么不够、新增校验点、回滚/恢复路径；
-3. 补安全测试（`tests/path-policy.test.ts`、`tests/path-attack.test.ts`、`tests/fs-safety.test.ts`、`tests/compensate.test.ts`、`tests/ticket-ledger.test.ts`、`tests/analysis-root-separation.test.ts`、`tests/windows-native-fs.test.ts` 等）；
+3. 补安全测试（`tests/path-policy.test.ts`、`tests/path-attack.test.ts`、`tests/fs-safety.test.ts`、`tests/compensate.test.ts`、`tests/ticket-ledger.test.ts`、`tests/analysis-root-separation.test.ts`、`tests/plugin-nav.test.ts`、`tests/windows-native-fs.test.ts` 等）；
 4. 涉及删除票据/账本时注意：消费记录会写入 `dataDir/audit/ticket-consumed.jsonl` 并 `fsync`，账本损坏或不可写必须 fail-closed（`ledger-unavailable`），不得静默放行；
 5. 涉及扫描范围时区分 `analysis.roots`（可被内置分析插件声明清理辖区）与 `analysis.readOnlyRoots`（仅分析、不授予删除），不要让 AI 建议写入前者；
-6. 涉及原生插件时在 Windows 上跑 `pnpm test:windows`，并确认 `pnpm build:desktop` 打包了 `.node`；
-7. 发现可利用漏洞不要开公开 issue，按 [SECURITY.md](SECURITY.md) 私下报告。
+6. 涉及插件页面（`client.mode=page`、`contributes.pages`）时：页面只运行在不带 `allow-same-origin` 的 `sandbox="allow-scripts"` iframe 内，只能通过 `cordclean/plugin-page` postMessage 桥通信，不得注入宿主 DOM、不得读写宿主 localStorage、不得修改核心导航；
+7. 涉及原生插件时在 Windows 上跑 `pnpm test:windows`，并确认 `pnpm build:desktop` 打包了 `.node`；
+8. 发现可利用漏洞不要开公开 issue，按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 11. 文档与发布
 
 - 用户可见行为变化：更新 README、相关 docs 与本版本发布说明；
 - 数字只从 [项目事实表](docs/project-facts.md) 引用；改完源码先 `pnpm facts`，再 `pnpm docs:check`；
 - 历史快照（`release-notes-*`、`verification/*`、`defect-log.md`）不回改正文，只更新明确标注的“当前口径”行；
-- 性能引用必须带快照日期、代码版本与环境；v0.8.0 未重跑 `pnpm bench`，当前 benchmark 仍是 v0.6.10 快照；
+- 性能引用必须带快照日期、代码版本与环境；v0.11.0 未重跑 `pnpm bench`，当前 benchmark 仍是 v0.6.10 快照；
 - 发布流程见 [docs/release-process.md](docs/release-process.md)；
 - 每个版本至少包含：CHANGELOG、发布说明、测试结果、发布包与安装说明；
 - 不把“未验证”“看起来应该可以”写进发布说明；真实测试结果与实际命令要一致。

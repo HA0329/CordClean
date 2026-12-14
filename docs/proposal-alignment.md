@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.8.0（可信清理深化：分析/清理分权 + 删除授权持久化账本），自 2026-10 起持续迭代 | `package.json` 0.8.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.11.0（两个 AI 插件全流程体验升级；v0.10.0 壳层自托管；v0.9.0 宿主插件页面），自 2026-10 起持续迭代 | `package.json` 0.11.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -66,7 +66,6 @@
 
 - 现状：2026-11-23 在 Windows 11（Ryzen 5 5600 / 12 线程 / Node 24.22.1）用 v0.6.10 重跑 `pnpm bench`，`docs/benchmark.md` 与 `docs/benchmark.json` 为同一次快照（6.5 ms / 167.6 ms / 25 786 文件·秒^-1 / 2 031 文件·秒^-1）。
 - 注意：性能数字随机器与磁盘状态波动，论文表 6-2 引用时写清本次快照的日期、CPU/内存/磁盘、Windows 版本与 commit。
-- v0.8.0 说明：v0.7.1 与 v0.8.0 均未重跑 `pnpm bench`，`docs/benchmark.md` 仍是 v0.6.10 快照；引用时写“v0.6.10 实测”，不要写成 v0.8.0 实测。
 
 ### ✅ D6. 递归删除绕过受保护目录名（2026-11-23 已修）
 
@@ -78,6 +77,30 @@
 - 现状：`manifest.jsonl` 行结构校验；`storedName` 必须是单层文件名且解析后位于会话目录内，非法记录丢弃并告警；`restore()` 校验原路径必须是绝对路径且不在隔离区内。
 - 证据：`tests/quarantine.test.ts` 3 条篡改用例（相对路径穿越、绝对路径、非法恢复目标）。
 - 残余：恢复目标已加路径策略校验（D-75：系统目录/辖区外一律拒绝）；同用户仍可篡改清单把目标指向「当前允许清理范围内」的其他位置；清单 HMAC 签名仍未做（密钥与清单同目录同用户可读，收益有限，留作后续）。
+### ✅ D8. 插件页面进入宿主左侧边栏（2026-12-14 v0.9.0 补强）
+
+- 现状：宿主侧边栏新增独立「插件页面」分组（位于侧边栏顶部），由 `state.plugins` + `state.uiEntries` 动态驱动：
+  - v2 插件包声明 `manifest.client = {"mode":"page","entry":"client/index.html"}`，启用后自动挂载入口（标题取 `manifest.name`）；
+  - 运行时 `contributes.pages[]` 也可贡献多个入口（标题取 `page.title`）；
+  - 插件页面在主内容区以 `sandbox="allow-scripts"` iframe 渲染，支持 `cordclean/plugin-page` bridge；禁用/卸载后入口自动消失。
+- 架构边界：核心导航（概览/扫描与清理/插件/AI 插件工坊/AI 清理顾问/历史与隔离区/设置）不可被插件替换或修改；插件只能追加独立分组的页面入口，不能注入宿主 DOM。AI 插件工坊提示词已同步指引生成带页面的插件。
+- 证据：`tests/plugin-nav.test.ts`（路由/贡献纯函数）、`tests/ui-template-integrity.test.ts`（宿主接线与 sandbox）、Electron E2E 临时 v2 插件包安装→侧边栏出现→主内容区 iframe→禁用后移除；`docs/ai-prompts.md` 与 `docs/release-notes-v0.9.0.md`。
+
+### ✅ D9. 壳层自托管：核心页面成为 core-shell 贡献（2026-12-14 v0.10.0 推进）
+
+- 现状：核心页面元数据（6 分组 / 7 页面）集中到纯数据贡献表 `packages/ui/src/shell/core-pages.ts`；`navigation.ts` 仅 re-export 以保持兼容；视图绑定由 `shell/core-shell.ts` 的 `CORE_SHELL_VIEWS / resolveCoreShellView` 提供，`App.vue` 不再维护本地 `views` 表。
+- 统一组合：`shell/compose-shell.ts` 把 core-shell 贡献与插件页面贡献组合为同一 `ShellGroupView/ShellAreaView` 模型；`SidebarNav.vue` 只渲染 `filteredGroups`，核心与插件页面共用搜索/选中态/键盘焦点/徽标；插件页面分组置顶，核心分组顺序不变。
+- 边界：核心页面仍由宿主可信代码实现（不动态下载/不执行第三方核心页代码）；插件只能追加「插件页面」分组，不能修改核心导航；签名包/插件市场本轮明确不做。
+- 证据：`tests/shell-composition.test.ts`（核心贡献完整性、插件分组置顶、搜索过滤）、`tests/ui-template-integrity.test.ts`（App/Sidebar 不再硬编码视图/分组）、Electron E2E（临时 v2 插件包→宿主侧边栏入口→主内容区 iframe→禁用后移除）。
+
+### ✅ D10. 两个 AI 插件的全流程体验与信息展示（2026-12-14 v0.11.0）
+
+- 新增共享 `AiFlowSteps.vue`：AI 清理顾问显示「配置接口 → 准备输入 → 发起分析 → 审阅建议」；AI 插件工坊显示「启用与接口 → 描述需求 → 工程计划 → 生成与校验 → 人工审阅安装」；完成/进行中/待办/错误状态与每步提示均来自真实状态，支持响应式与 `aria-current`。
+- AI 顾问：状态栏增加提示词来源（默认/自定义字数）与上下文/截图摘要；结果增加四项计数概览（建议/规则/推荐清理项/扫描根）与「查看上次结果」锚点；空态图标统一 SectionIcon。
+- AI 工坊：顶部状态栏增加提示词来源；审阅区增加草稿信息总览（文件与体积、类型与界面、权限声明、校验状态）；移除旧的三步重复工作流，统一由顶部流程条展示。
+- 边界：仅展示层改进，不改变执行/安装授权；结果概览不是执行许可，草稿权限仍是审阅声明而非运行时沙箱；签名包/市场不做。
+- 证据：`tests/ui-template-integrity.test.ts` 新增断言；`ai-view-model` / `ai-workshop-view-model` 既有回归通过；E2E 7 页面与插件侧边栏回归通过。
+
 ## 4. 论文里建议怎么写
 
 - 已对齐的部分：直接引用 [project-facts.md](project-facts.md) 与 [benchmark.md](benchmark.md)，不要在各章手抄数字。

@@ -3,7 +3,7 @@ import path from 'node:path'
 
 const root = process.cwd()
 const read = (file) => readFileSync(path.join(root, file), 'utf8')
-const manifest = read('packages/core/src/manifest.ts')
+const manifest = read('packages/core/src/manifest.ts').replace(/\r\n/g, '\n')
 const errors = []
 const warnings = []
 const entries = [...manifest.matchAll(/^  \{\n([\s\S]*?)^  \},?$/gm)].map((match) => match[1])

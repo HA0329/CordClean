@@ -4,7 +4,9 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { RISK_META, formatBytes, formatTime } from '@cordclean/shared'
 import SectionIcon from '../components/SectionIcon.vue'
+import AiFlowSteps from '../components/AiFlowSteps.vue'
 import AiInterfaceSettingsCard from '../components/AiInterfaceSettingsCard.vue'
+import type { AiFlowStep } from './ai-flow.ts'
 import {
   analyzeAi,
   cancelAi,
@@ -85,6 +87,7 @@ const form = reactive({
   timeoutMs: 90000,
   apiKey: '',
   asEvaluator: false,
+  systemPrompt: '',
   contextProviders: [] as string[],
   extraBody: '',
   extraHeaders: '',
@@ -198,6 +201,48 @@ const viewPhase = computed(() =>
   }),
 )
 
+/** 全流程状态条：配置 → 输入 → 分析 → 审阅（只读状态，不承担操作）。 */
+const aiFlowSteps = computed<AiFlowStep[]>(() => {
+  const ready = available.value && hasKey.value && onlineAi.value
+  const result = analysis.value
+  const failed = Boolean(analyzeError.value)
+  const contextCount = form.contextProviders.length
+  const promptSuffix = form.systemPrompt.trim() ? ' · 自定义提示词' : ''
+  return [
+    {
+      id: 'setup',
+      label: '配置接口',
+      state: ready ? 'done' : 'active',
+      hint: ready ? `${form.apiShape} · ${form.model || '—'}` : setupGuide.value.title,
+    },
+    {
+      id: 'input',
+      label: '准备输入',
+      state: running.value || result ? 'done' : ready ? 'active' : 'todo',
+      hint: `上下文 ${contextCount} 项${visionImage.value ? ' · 截图' : ''}${promptSuffix}`,
+    },
+    {
+      id: 'analyze',
+      label: '发起分析',
+      state: running.value ? 'active' : failed && !result ? 'error' : result ? 'done' : 'todo',
+      hint: running.value ? streamActivity.value : result ? `完成于 ${formatTime(result.createdAt)}` : failed ? '分析失败，可重试' : '点击开始分析',
+    },
+    {
+      id: 'review',
+      label: '审阅建议',
+      state: running.value ? 'todo' : result ? 'active' : 'todo',
+      hint: result
+        ? `${result.suggestions.length} 条建议 · ${result.selectionSummary?.count ?? result.selection?.length ?? 0} 项推荐清理`
+        : '人工确认后才会执行',
+    },
+  ]
+})
+
+const analysisAnchor = ref<HTMLElement>()
+function scrollToAnalysis(): void {
+  analysisAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 /** 已自动拉取模型列表的配置指纹：同一配置只自动拉一次（手动「获取模型」不受限） */
 let autoModelsKey = ''
 
@@ -214,7 +259,7 @@ function aiConfigFingerprint(): string {
 /**
  * 静默自动拉取模型候选（进页面 / 插件启用 / 凭据就绪时各一次）。
  * - 加载期间不清空已有候选（fetchAiModels 只在成功后整体替换）；
- * - 失败静默回退内置目录，不打扰用户；手动「获取模型」仍可强制刷新。
+ * - 失败静默保留已有候选与默认模型，不打扰用户；手动「获取模型」仍可强制刷新。
  */
 async function autoLoadModels(): Promise<void> {
   if (!configured.value || loadingModels.value) return
@@ -225,7 +270,7 @@ async function autoLoadModels(): Promise<void> {
   try {
     await fetchAiModels(false)
   } catch {
-    /* 静默失败：保留现有候选与内置目录 */
+    /* 静默失败：保留现有候选与默认模型 */
   } finally {
     loadingModels.value = false
   }
@@ -235,7 +280,7 @@ async function autoLoadModels(): Promise<void> {
 /* 生命周期：状态刷新与自动预取                                        */
 /* ------------------------------------------------------------------ */
 
-// 打开页面：刷新 AI 状态；凭据已就绪则静默预取一次模型候选（失败回退内置目录）
+// 打开页面：刷新 AI 状态；凭据已就绪则静默预取一次模型候选（失败时保留默认候选）
 onMounted(() => {
   refreshAiStatus().catch(() => undefined)
   if (configured.value) void autoLoadModels()
@@ -283,6 +328,7 @@ function syncFromConfig() {
     form.timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : 90000
     form.apiKey = String(config.apiKey ?? '')
     form.asEvaluator = config.asEvaluator === true
+    form.systemPrompt = String(config.systemPrompt ?? '')
     const configuredContext = Array.isArray(config.contextProviders) ? [...config.contextProviders] : []
     const defaultContext = (state.aiStatus.contextAvailable ?? []).filter((item) => item.defaultEnabled).map((item) => item.id)
     let savedContext: string[] = []
@@ -339,7 +385,7 @@ async function loadModels() {
     const result = await fetchAiModels(true)
     // 手动刷新成功即视为「当前配置已拉取过」，避免自动预取重复请求
     autoModelsKey = aiConfigFingerprint()
-    ElMessage.success(`获取到 ${result.count} 个模型（来源：${result.source === 'remote' ? '接口' : '内置目录'}）`)
+    ElMessage.success(`获取到 ${result.count} 个模型`)
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : String(error))
   } finally {
@@ -377,6 +423,7 @@ async function saveForm(silent = false): Promise<boolean> {
       timeoutMs: Number(form.timeoutMs),
       apiKey: form.apiKey.trim(),
       asEvaluator: form.asEvaluator,
+      systemPrompt: form.systemPrompt.trim(),
       contextProviders: form.contextProviders,
       extraBody,
       extraHeaders,
@@ -1006,6 +1053,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         <p>支持 chat / messages / responses 三种接口形态，模型、推理等级与请求参数都可以现场修改。未配置 API Key 或关闭在线 AI 时无法分析，也不会生成任何清理建议。</p>
       </div>
       <div class="cc-actions">
+        <el-button v-if="analysis && !running" plain @click="scrollToAnalysis">查看上次结果</el-button>
         <el-button :loading="loadingModels" :disabled="!available" @click="loadModels">获取模型</el-button>
         <el-button :disabled="!available" @click="loadEgress">外发记录</el-button>
         <el-button v-if="running" type="danger" plain @click="cancelGeneration">取消生成</el-button>
@@ -1032,6 +1080,8 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
       </div>
     </el-alert>
 
+    <AiFlowSteps class="ai-flow-wrap" :steps="aiFlowSteps" label="AI 清理顾问使用流程" />
+
     <template v-if="available">
       <!-- 运行状态：全部来自当前表单/实时状态，避免“固定的无用信息” -->
       <div class="status-bar">
@@ -1046,13 +1096,15 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         <span class="cc-pill">推理：{{ form.effort }}</span>
         <span class="cc-pill">JSON：{{ form.jsonMode }}</span>
         <span class="cc-pill">输入预算：{{ form.maxInputTokens.toLocaleString() }} · 输出上限：{{ form.maxTokens.toLocaleString() }} tokens</span>
+        <span class="cc-pill" :class="{ 'status-active': Boolean(form.systemPrompt.trim()) }" :title="form.systemPrompt.trim() ? '已启用自定义补充提示词（追加在内置安全基线之后，不覆盖安全规则）' : '使用内置安全基线；可在接口设置中追加自定义补充提示词'">
+          提示词：{{ form.systemPrompt.trim() ? `自定义 ${form.systemPrompt.trim().length} 字` : '默认安全基线' }}
+        </span>
+        <span class="cc-pill">
+          上下文 {{ form.contextProviders.length }}/{{ (state.aiStatus.contextAvailable ?? []).length }}<template v-if="visionImage"> · 截图 1 张</template>
+        </span>
         <span v-if="probe" class="cc-pill" :class="{ 'status-active': probe.ok, 'status-error': !probe.ok }" :title="probe.ok ? '' : redactSensitiveText(probe.error)">
           探测：{{ probe.ok ? `${probe.latencyMs} ms` : '失败' }}
         </span>
-        <span v-if="state.aiModelsSource" class="cc-pill">
-          模型来源：{{ state.aiModelsSource === 'remote' ? '接口' : '内置目录' }}
-        </span>
-        <span v-if="state.aiModelsSource === 'fallback' && hasKey" class="cc-pill status-suspended">模型列表走内置目录（可能是 Key/网络/地址问题）</span>
       </div>
 
       <!-- 分析失败：结构化原因 + 可执行动作 + 已接收的流式输出兜底 -->
@@ -1181,7 +1233,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
       <!-- 分析结果 -->
       <template v-if="analysis">
-    <div class="cc-card">
+    <div ref="analysisAnchor" class="cc-card" id="ai-analysis-result">
           <div class="cc-card-title">
             <h3><SectionIcon name="pin" /> 分析摘要</h3>
             <div class="meta-chips">
@@ -1192,6 +1244,28 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
                 token {{ analysis.usage.inputTokens }} → {{ analysis.usage.outputTokens }}（思维链 {{ analysis.usage.reasoningTokens }}）
               </span>
               <span class="cc-pill">{{ formatTime(analysis.createdAt) }}</span>
+            </div>
+          </div>
+          <div class="result-overview" aria-label="本次分析结果概览">
+            <div class="result-metric">
+              <span>清理建议</span>
+              <b>{{ analysis.suggestions.length }}</b>
+              <small>条，需人工确认</small>
+            </div>
+            <div class="result-metric">
+              <span>新规则建议</span>
+              <b>{{ analysis.ruleSuggestions?.length ?? 0 }}</b>
+              <small>条，采纳前需试运行</small>
+            </div>
+            <div class="result-metric">
+              <span>推荐清理项</span>
+              <b>{{ analysis.selectionSummary?.count ?? analysis.selection?.length ?? 0 }}</b>
+              <small>项 · {{ formatBytes(analysis.selectionSummary?.bytes ?? 0) }}</small>
+            </div>
+            <div class="result-metric">
+              <span>新增扫描根建议</span>
+              <b>{{ rootSuggestions.length }}</b>
+              <small>个，仅授权只读分析</small>
             </div>
           </div>
           <p class="summary">{{ analysis.summary }}</p>
@@ -1311,7 +1385,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
       <div v-else-if="!running" class="cc-card ai-empty-state">
         <template v-if="viewPhase === 'needs-setup'">
-          <div class="ai-empty-icon" aria-hidden="true">🔑</div>
+          <div class="ai-empty-icon" aria-hidden="true"><SectionIcon name="lock" :size="22" /></div>
           <div>
             <h4>还差一步就能分析</h4>
             <p class="cc-hint">{{ setupGuide.message }}</p>
@@ -1324,7 +1398,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
           </div>
         </template>
         <template v-else-if="viewPhase === 'failed'">
-          <div class="ai-empty-icon" aria-hidden="true">⚠️</div>
+          <div class="ai-empty-icon" aria-hidden="true"><SectionIcon name="alert" :size="22" /></div>
           <div>
             <h4>本次分析没有生成结果</h4>
             <p class="cc-hint">失败原因见上方提示；已接收的流式输出已保留，可展开查看后重试。</p>
@@ -1335,7 +1409,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
           </div>
         </template>
         <template v-else>
-          <div class="ai-empty-icon" aria-hidden="true">✨</div>
+          <div class="ai-empty-icon" aria-hidden="true"><SectionIcon name="sparkles" :size="22" /></div>
           <div>
             <h4>开始第一次 AI 分析</h4>
             <p class="cc-hint">
@@ -1660,4 +1734,27 @@ code {
   .status-bar :deep(.el-button), .alert-body :deep(.el-button) { margin-left: 0; }
   .suggestion-foot { flex-wrap: wrap; }
 }
-</style>
+
+/* v0.11.0：全流程状态条与结果概览 */
+.ai-flow-wrap { margin-top: 4px; }
+.result-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+.result-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--cc-border);
+  border-radius: 10px;
+  background: var(--cc-bg-soft);
+}
+.result-metric span { color: var(--cc-text-faint); font-size: 11px; }
+.result-metric b { color: var(--cc-text); font-size: 20px; line-height: 1.25; }
+.result-metric small { color: var(--cc-text-faint); font-size: 10.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-empty-icon { color: var(--cc-primary); }
+@media (max-width: 760px) { .result-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } }</style>

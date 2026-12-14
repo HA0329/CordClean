@@ -1,3 +1,56 @@
+## v0.11.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.11.0.md](docs/release-notes-v0.11.0.md)
+
+主题：**两个 AI 插件的全流程使用与信息展示升级**。
+
+- 新增共享 `AiFlowSteps.vue` 全流程步骤条：AI 清理顾问显示「配置接口 → 准备输入 → 发起分析 → 审阅建议」；AI 插件工坊显示「启用与接口 → 描述需求 → 工程计划 → 生成与校验 → 人工审阅安装」，支持已完成/进行中/待办/错误状态与每步提示，响应式与 aria-current。
+- AI 清理顾问：状态栏新增提示词来源（默认安全基线/自定义字数）与上下文/截图摘要；分析结果新增四项概览（清理建议/新规则建议/推荐清理项/扫描根建议）与结果锚点「查看上次结果」；空态 emoji 图标改为统一 SectionIcon。
+- AI 插件工坊：顶部状态栏新增提示词来源；审阅区新增草稿信息总览（文件与体积、类型与界面、权限声明用于审阅、当前校验状态）；移除工作流卡片中重复的三步旧样式，统一由顶部流程步骤条展示。
+- 保持签名包、发布者信任、插件市场暂不做；不改安全链、插件协议与版本范围。
+- 新增 UI 模板回归断言与事实表更新。
+
+## v0.10.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.10.0.md](docs/release-notes-v0.10.0.md)
+
+主题：**壳层自托管（Shell Self-hosted）——向“所有东西都插件化”推进的结构性一步**。签名包/插件市场本轮明确不做。
+
+- 核心页面的元数据从 `navigation.ts` 迁到纯数据贡献表 `shell/core-pages.ts`（6 个核心分组 / 7 个核心页面）；`navigation.ts` 保留 re-export 以兼容既有 API 与单测。
+- 新增内置「core-shell 插件」约定 `shell/core-shell.ts`：把视图绑定（`CORE_SHELL_VIEWS` / `resolveCoreShellView`）统一收拢为贡献；`App.vue` 删除本地静态 `views` 表。
+- 新增统一组合模型 `shell/compose-shell.ts`（`composeShellNavigation` / `filterShellGroups` / `flattenShellAreas`）：插件页面分组置顶、核心分组顺序稳定、搜索过滤空分组、统一 area 结构。
+- `SidebarNav.vue` 改为纯渲染 `filteredGroups`，不再分别硬编码核心循环/插件循环，不再调用 `filterAreas`/`groupedAreas`；核心与插件页面共用选中态、键盘焦点、徽标与搜索路径。
+- 插件页面的 route、生命周期（禁用/卸载自动移除）、主内容区 sandbox iframe、AI 工坊提示词与 v0.9.0 保持一致；签名包、发布者信任、插件市场按要求暂不做。
+- 新增 `tests/shell-composition.test.ts`（核心贡献完整性、插件分组置顶、搜索过滤）与模板完整性断言；SDK 基线随 0.10.0 重新生成。
+- 文档：新增 `docs/release-notes-v0.10.0.md`；README/导师简报/proposal alignment（新增 D9）更新到 0.10.0。
+
+## v0.9.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.9.0.md](docs/release-notes-v0.9.0.md) · 提示词说明：[docs/ai-prompts.md](docs/ai-prompts.md)
+
+主题：**宿主左侧边栏的一等插件页面扩展点**（修复“插件化只到业务逻辑、外壳仍静态硬编码”的架构缺口）。
+
+- 宿主左侧新增独立「插件页面」分组：v2 插件包声明 `manifest.client = { mode: "page", entry: "client/index.html" }` 后，启用即自动挂载入口（标题取 `manifest.name`）；运行时 `contributes.pages[]` 也可贡献多个入口（标题取 `page.title`）。
+- 新增 `plugin-nav.ts` 路由与贡献模型：`plugin-page/<encoded-pluginId>[/<encoded-pageId>]`，支持 hash 深链接、返回/前进与页面标题；纯函数回归覆盖非法路径/编码。
+- 新增 `PluginPageView.vue`：在主内容区以 `sandbox="allow-scripts"` iframe 渲染插件页面，支持 `cordclean/plugin-page` postMessage bridge；禁用/卸载插件后入口自动移除，停留路由展示可恢复提示。
+- `App.vue` 路由解析支持插件页面；`SidebarNav.vue` 由 `state.plugins + state.uiEntries` 动态构建插件页面分组（置于侧边栏顶部，禁用/卸载同步消失）；核心导航仍不可被插件替换/修改。
+- `store.ts` 初始化与 `refreshPlugins` 同步 `ui/contributions`，插件启停/重载后侧边栏与页面状态保持一致。
+- 两个 AI 插件提示词同步更新：AI 工坊现在明确指导生成带 `client.mode=page` 的插件以获得宿主侧边栏入口，页面内部可自建多 section 左侧导航；AI 顾问契约版本 3 保持不变。
+- E2E 新增临时 v2 插件包安装 → 宿主侧边栏入口出现 → 主内容区 iframe 渲染 → 禁用后入口移除的完整回归；实机截图确认。
+- 文档新增/更新 `docs/release-notes-v0.9.0.md`、`docs/ai-prompts.md`、`docs/plugin-package-v2.md`、proposal alignment 与 README。
+
+## v0.8.1 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.8.1.md](docs/release-notes-v0.8.1.md) · 提示词说明：[docs/ai-prompts.md](docs/ai-prompts.md)
+
+- AI 清理顾问提示词契约升级到版本 3：明确只提供分析与建议，不得声称已扫描/已删除/已修复/已清理；补充自定义提示词只能影响关注点与风格，不能改变证据标准、风险等级与 JSON 契约。
+- AI 插件工坊提示词新增“宿主左侧主导航边界”：插件不能注册/修改/注入宿主主侧边栏；需要左侧边栏或多页面导航时，在独立插件页面 `client/index.html` 内实现页面级左侧导航。
+- 工坊工程规划阶段同步使用自定义补充提示词，并提示 `ui=page` 的页面级导航方案；`WORKSHOP_PACKAGE_CONTRACT` 与 widget profile 指引同步更新。
+- AI 清理顾问「接口设置」新增“自定义补充提示词”输入框（最多 20,000 字符、清空按钮），保存到 `plugins.ai.config.systemPrompt` 并热重载生效。
+- AI 插件工坊设置抽屉升级“自定义补充提示词”为 4 行输入、字数限制与清空按钮；保存后同时作用于工程规划与代码生成。
+- 扫描结果分组/明细/样例/受保护项的“查看明细 / 详情 / 打开位置”按钮统一为软按钮样式：圆角边框、主操作浅色高亮、悬停与箭头动效；修复样式丢失导致裸文字按钮显得零碎的问题。
+- 新增 `docs/ai-prompts.md`，说明两个 AI 插件的提示词分层、手动编辑方式和安全边界；新增提示词/UI 回归断言。
+
 ## v0.8.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.8.0.md](docs/release-notes-v0.8.0.md)
@@ -16,7 +69,9 @@
 - 修复扫描与清理页拆分后任务卡片样式丢失导致的文字重叠/规则重复。
 - 退出确认按空闲/扫描中/清理中生成文案与按钮，空闲不再警告“扫描或清理会被中断”；修复全局样式把 420px 紧凑确认框撑满窗口的问题。
 - 修复系统体检与维护卡片因内置任务 `pluginId='builtin'` 被误过滤而全部显示 0 可用任务、按钮不可点的问题。
-- 新增 `health-workflow` / `quit-confirmation` 回归测试；详见 [界面反馈修复记录](docs/verification/ui-feedback-fixes-2026-12-14.md)。
+- AI 清理顾问/工坊界面移除“模型来源：内置目录 / 内置兜底列表 / 内置候选”等内部兜底提示；接口获取失败时改为提示重试或手动输入模型名。
+- 发布前清理本地旧凭据备份：旧 API Key 字段已清空；仓库与 Git 历史只保留明显的测试占位值，不含真实密钥。
+- 新增 `health-workflow` / `quit-confirmation` / AI 模型来源文案回归测试；详见 [界面反馈修复记录](docs/verification/ui-feedback-fixes-2026-12-14.md)。
 
 ## v0.7.1 — 2026-12-13
 

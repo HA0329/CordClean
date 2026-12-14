@@ -48,9 +48,10 @@
 
 ## 本仓库约定
 
-- `docs/release-notes-v0.6.0.md` ～ `docs/release-notes-v0.8.0.md` 已按此流程补齐；
+- `docs/release-notes-v0.6.0.md` ～ `docs/release-notes-v0.11.0.md` 已按此流程补齐；
 - 每次更新说明至少包含：**变更内容、验证结果、兼容/升级、已知限制**；
 - 生成物（`packages/core/src/manifest.ts`、`sdk/generated/*`、`docs/project-facts.*`）只由命令生成，发布提交中不得手改；
 - 历史快照文档（`release-notes-*`、`verification/*`、`defect-log.md`）不回改正文；需要说明当前口径时，只更新明确标注的“当前口径”行；
-- 性能数字必须带快照日期、代码版本、commit 与环境。v0.7.1 / v0.8.0 均未重跑 `pnpm bench`，`docs/benchmark.md` 仍是 v0.6.10 快照；引用时写“v0.6.10 实测”，不要写成当前版本实测。
-- 涉及删除票据/账本或扫描范围分权时，发布前需额外确认 `test:ticket-ledger` 类用例与 `tests/analysis-root-separation.test.ts` 通过；`audit/ticket-consumed.jsonl` 属于运行时数据，不进入发布包。
+- 性能数字必须带快照日期、代码版本、commit 与环境。v0.7.1 ～ v0.11.0 均未重跑 `pnpm bench`，`docs/benchmark.md` 仍是 v0.6.10 快照；引用时写“v0.6.10 实测”，不要写成当前版本实测。
+- 涉及删除票据/账本或扫描范围分权时，发布前需额外确认 `test:ticket-ledger` 类用例与 `tests/analysis-root-separation.test.ts` 通过；`audit/ticket-consumed.jsonl` 属于运行时数据，不进入发布包；
+- 涉及插件页面或壳层导航时，发布前需确认 `tests/plugin-nav.test.ts`、`tests/shell-composition.test.ts` 通过，并在 Electron E2E 里复核「侧边栏插件页面入口 → 主内容区 iframe → 禁用后入口移除」这条链路。

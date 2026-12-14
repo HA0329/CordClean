@@ -107,6 +107,10 @@ describe('输出契约（提示词）', () => {
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('面向未来模型的稳定契约')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('不可信输入')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('静态检查不等于沙箱')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('宿主左侧边栏支持插件页面入口')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('「插件页面」分组')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('核心导航（概览/清理/插件/工坊/AI/历史/设置）不可被插件修改或替换')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('页面级左侧导航')
   })
 
   it('工程上下文快照只包含白名单服务与脱敏任务事实，并显式标记未知能力', () => {

@@ -67,7 +67,7 @@ export interface AiConfig {
   contextProviders: string[]
   /** 是否作为规则评估器（替换内置启发式） */
   asEvaluator: boolean
-  /** 覆盖默认 system prompt（留空使用内置） */
+  /** 自定义补充提示词（追加到内置安全基线与 JSON 契约之后；留空使用默认，不覆盖安全规则） */
   systemPrompt: string
   /** 额外请求体字段（深合并，优先级最高） */
   extraBody: Record<string, any>
@@ -103,7 +103,7 @@ const SchemaConfig = Schema.object({
   contextProviders: Schema.array(Schema.string()).default([]).description('启用的 AI 上下文采集器 id（空=默认集合）'),
   includeObservations: Schema.boolean().default(true).description('是否让模型附带其它观察'),
   asEvaluator: Schema.boolean().default(false).description('作为规则评估器：扫描时用 AI 决定每类规则的风险与是否默认勾选（默认关闭，走内置启发式）'),
-  systemPrompt: Schema.string().default('').description('自定义补充提示词（追加到内置安全基线，不会替换安全规则）'),
+  systemPrompt: Schema.string().default('').description('自定义补充提示词（追加到内置安全基线和 JSON 输出契约之后；只影响关注重点、领域知识与表达偏好，不能覆盖安全规则或授予权限）'),
   extraBody: Schema.dict(Schema.any()).default({}).description('追加到请求体的任意字段（深合并、优先级最高），例如 {"top_p":0.95,"tools":[]}'),
   extraHeaders: Schema.dict(Schema.string()).default({}).description('追加/覆盖请求头，例如 {"x-api-key":"..."}'),
 })

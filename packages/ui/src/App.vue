@@ -5,15 +5,9 @@ import { state, init, quitApp, refreshAppInfo } from './api/store.ts'
 import SectionIcon from './components/SectionIcon.vue'
 import { formatBytes } from '@cordclean/shared'
 import SidebarNav from './components/SidebarNav.vue'
-import OverviewView from './views/OverviewView.vue'
-import CleanView from './views/CleanView.vue'
-import PluginsView from './views/PluginsView.vue'
-import HistoryView from './views/HistoryView.vue'
-import AiView from './views/AiView.vue'
-import AiWorkshopView from './views/AiWorkshopView.vue'
-import SettingsView from './views/SettingsView.vue'
-import CleaningView from './views/CleaningView.vue'
-import ScanningView from './views/ScanningView.vue'
+import PluginPageView from './views/PluginPageView.vue'
+import { parsePluginPageRoute, pluginPageRoute, pluginPageTitle } from './plugin-nav.ts'
+import { resolveCoreShellView } from './shell/core-shell.ts'
 import PluginStatusItems from './components/PluginStatusItems.vue'
 import { quitConfirmationCopy } from './quit-confirmation.ts'
 import {
@@ -26,19 +20,12 @@ import {
   type PageId,
 } from './navigation.ts'
 
-const views: Record<string, any> = {
-  overview: OverviewView,
-  clean: CleanView,
-  plugins: PluginsView,
-  history: HistoryView,
-  ai: AiView,
-  workshop: AiWorkshopView,
-  settings: SettingsView,
-  cleaning: CleaningView,
-  scanning: ScanningView,
-}
-
-const current = computed(() => views[state.page] ?? OverviewView)
+// 视图解析也来自 core-shell 贡献（不再在 App.vue 维护静态 views 表）。
+const current = computed(() =>
+  parsePluginPageRoute(state.page)
+    ? PluginPageView
+    : resolveCoreShellView(state.page) ?? resolveCoreShellView('overview')!,
+)
 
 /* ------------------------------------------------------------------ */
 /* 路由：hash 深链接 + 浏览器前进/后退 + 上次停留页 + 标题               */
@@ -52,30 +39,42 @@ function readLastPage(): string | null {
   }
 }
 
-state.page = initialPage(location.hash, {
-  scanning: state.scanning,
-  cleaning: state.cleaning,
-  lastPage: readLastPage(),
-})
+const initialPluginRoute = parsePluginPageRoute(location.hash)
+state.page = initialPluginRoute
+  ? pluginPageRoute(initialPluginRoute.pluginId, initialPluginRoute.pageId)
+  : initialPage(location.hash, {
+      scanning: state.scanning,
+      cleaning: state.cleaning,
+      lastPage: readLastPage(),
+    })
 
 function navigate(target: PageId | string): void {
+  const pluginRoute = parsePluginPageRoute(target)
+  if (pluginRoute) {
+    state.page = pluginPageRoute(pluginRoute.pluginId, pluginRoute.pageId)
+    return
+  }
   state.page = resolvePage(target, { scanning: state.scanning, cleaning: state.cleaning })
 }
 
 function onHashChange(): void {
-  const next = initialPage(location.hash, { scanning: state.scanning, cleaning: state.cleaning })
+  const pluginRoute = parsePluginPageRoute(location.hash)
+  const next = pluginRoute
+    ? pluginPageRoute(pluginRoute.pluginId, pluginRoute.pageId)
+    : initialPage(location.hash, { scanning: state.scanning, cleaning: state.cleaning })
   if (next !== state.page) state.page = next
 }
 
 watch(
   () => state.page,
   (page) => {
-    const hash = pageHash(page)
+    const pluginRoute = parsePluginPageRoute(page)
+    const hash = pluginRoute ? '#' + pluginPageRoute(pluginRoute.pluginId, pluginRoute.pageId) : pageHash(page)
     if (location.hash !== hash) location.hash = hash
-    document.title = `CordClean · ${pageTitle(page)}`
+    document.title = `CordClean · ${pluginRoute ? pluginPageTitle(page, state.plugins, state.uiEntries) : pageTitle(page)}`
     try {
-      // 只记稳定区：刷新后回到「清理页」而不是某个瞬态进度页也合理
-      localStorage.setItem(NAV_STORAGE_KEYS.lastPage, activeAreaId(page))
+      // 只记稳定区：刷新后回到「清理页」而不是某个瞬态进度页/插件页面也合理
+      localStorage.setItem(NAV_STORAGE_KEYS.lastPage, pluginRoute ? 'overview' : activeAreaId(page))
     } catch {
       /* 存储不可用不影响导航 */
     }
@@ -84,6 +83,16 @@ watch(
     if (content) content.scrollTop = 0
   },
   { immediate: true },
+)
+
+// 插件列表/页面贡献异步加载完成后，补一次 document.title（首次直接深链接到插件页面时使用）
+watch(
+  () => [state.plugins, state.uiEntries] as const,
+  () => {
+    if (parsePluginPageRoute(state.page)) {
+      document.title = `CordClean · ${pluginPageTitle(state.page, state.plugins, state.uiEntries)}`
+    }
+  },
 )
 
 // 顶栏运行时信息：来自 app/info，不在前端硬编码

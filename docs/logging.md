@@ -98,7 +98,7 @@ app/logs/entries / export-json / export / recent ─→ 同一文件
 ## 9. 测试
 
 - `tests/logging.test.ts`：JSONL 解析、实时事件总线、运行时级别、轮转/保留、脱敏、RPC 降噪、requestId、重复合并、插件级别、结构化诊断导出；
-- 全量规模以 [项目事实表](project-facts.md) 为准（当前 132 个测试文件 / 1124 个用例，Windows 串行全量实测；Linux 本地跳过 5 个平台用例）。
+- 全量规模以 [项目事实表](project-facts.md) 为准（当前 134 个测试文件 / 1137 个用例，Windows 串行全量实测；Linux 本地跳过 5 个平台用例）。
 
 ## 10. 后续
 

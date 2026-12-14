@@ -208,6 +208,24 @@ AI 工坊生成的 v2 插件包可以包含多个入口/辅助模块。包内相
 
 校验规则在 `packages/shared/src/plugin-code.ts`（`mode: 'native' | 'worker'`），生成端、安装端、测试共用同一套。
 
+### 7.1 让插件出现在宿主侧边栏（v0.9.0 起）
+
+插件页面是一等导航参与者，有两种声明方式，效果都是「启用后在侧边栏『插件页面』分组出现入口，点击在主内容区打开」：
+
+| 方式 | 声明 | 入口标题 |
+| --- | --- | --- |
+| v2 插件包页面 | `plugin.json` 里 `client: { "mode": "page", "entry": "client/index.html" }` | `manifest.name` |
+| 运行时贡献 | `export const contributes = { pages: [{ id, title, mode: "iframe", html }] }` | `page.title` |
+
+约束（越界会被宿主拒绝或直接不渲染）：
+
+1. 页面运行在 `sandbox="allow-scripts"` 的 iframe 内，**没有** `allow-same-origin`：读不到宿主 DOM/localStorage/cookie，也不能直接调 RPC；
+2. 与宿主通信只走 `postMessage` 的 `cordclean/plugin-page` 消息，type 必须在契约内，未知消息会被丢弃；
+3. 只能新增自己的页面入口，**不能注册、修改、隐藏或重排核心导航**（概览 / 扫描与清理 / 插件 / AI 插件工坊 / AI 清理顾问 / 历史与隔离区 / 设置）；需要多 section 导航时在页面内部自己实现；
+4. 插件停用/卸载后入口立即消失，原路由只显示「插件已停用」的可恢复提示，不保留页面状态；
+5. 页面内不要假设自己能拿到宿主的样式或组件：Element Plus 的样式不会注入 iframe，请自带样式。
+
+
 ## 8. 自测方式
 
 新建 `scripts/check-<id>.ts`：
