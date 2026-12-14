@@ -171,6 +171,27 @@ describe('UI 模板完整性', () => {
     expect(compose).toContain('filterShellGroups')
   })
 
+  it('两个 AI 页面展示统一流程步骤与关键信息概览', () => {
+    const advisor = readFileSync(path.join(UI_SRC, 'views', 'AiView.vue'), 'utf8')
+    expect(advisor).toContain('<AiFlowSteps')
+    expect(advisor).toContain('id="ai-analysis-result"')
+    expect(advisor).toContain('result-overview')
+    expect(advisor).toContain('提示词：')
+    expect(advisor).toContain('上下文 {{ form.contextProviders.length }}')
+    expect(advisor).toContain('查看上次结果')
+    expect(advisor).toContain('<SectionIcon name="lock"')
+    const workshop = readFileSync(path.join(UI_SRC, 'views', 'AiWorkshopView.vue'), 'utf8')
+    expect(workshop).toContain('<AiFlowSteps')
+    expect(workshop).toContain('draft-overview')
+    expect(workshop).toContain('权限声明（用于审阅）')
+    expect(workshop).toContain('提示词：')
+    const flow = readFileSync(path.join(UI_SRC, 'components', 'AiFlowSteps.vue'), 'utf8')
+    expect(flow).toContain('aria-current')
+    expect(flow).toContain('is-active')
+    expect(flow).toContain('is-done')
+    expect(flow).toContain('is-error')
+  })
+
   it('所有页面的 h1-h4 标题都不再用 emoji 当图标', () => {
     const problems: string[] = []
     for (const file of vueFiles) {

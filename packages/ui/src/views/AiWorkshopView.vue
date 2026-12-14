@@ -17,7 +17,9 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { AI_WORKSHOP_PROFILES, formatBytes, formatTime, type AiWorkshopProfile } from '@cordclean/shared'
 import SectionIcon from '../components/SectionIcon.vue'
+import AiFlowSteps from '../components/AiFlowSteps.vue'
 import AiWorkshopContextCard from '../components/AiWorkshopContextCard.vue'
+import type { AiFlowStep } from './ai-flow.ts'
 import AiWorkshopPlanDialog from '../components/AiWorkshopPlanDialog.vue'
 import AiWorkshopRepairDialog from '../components/AiWorkshopRepairDialog.vue'
 import AiWorkshopReadinessGuide from '../components/AiWorkshopReadinessGuide.vue'
@@ -366,6 +368,64 @@ const autoRepairNote = computed(() => {
 /* -------------------------------- 计时器 -------------------------------- */
 
 const generationStage = computed(() => generation.value.headline)
+
+/** 全流程状态条：启用/接口 → 描述需求 → 工程计划 → 生成与校验 → 人工审阅安装。 */
+const workshopFlowSteps = computed<AiFlowStep[]>(() => {
+  const setupDone = available.value && configured.value
+  const requirementText = requirement.value.trim()
+  const hasDraft = Boolean(draft.value)
+  const validated = hasDraft && validationSummary.value.status === 'passed'
+  const planning = Boolean(pendingPlan.value) || planReviewOpen.value
+  return [
+    {
+      id: 'setup',
+      label: '启用与接口',
+      state: setupDone ? 'done' : 'active',
+      hint: setupDone ? `${shape.value} · ${model.value}` : readiness.value.headline || '先启用并配置接口',
+    },
+    {
+      id: 'describe',
+      label: '描述需求',
+      state: requirementText ? 'done' : setupDone ? 'active' : 'todo',
+      hint: requirementText ? `${requirementText.length} 字 · ${selectedProfileInfo.value.label}` : '写清目标、触发方式与 UI',
+    },
+    {
+      id: 'plan',
+      label: '工程计划',
+      state: planning ? 'active' : hasDraft || busy.value ? 'done' : 'todo',
+      hint: planReviewOpen.value ? '等待人工批准' : planning ? '请审阅计划' : hasDraft || busy.value ? '已通过本地计划校验' : '生成前先规划',
+    },
+    {
+      id: 'generate',
+      label: '生成与校验',
+      state: busy.value ? 'active' : hasDraft ? (validated ? 'done' : 'active') : generationError.value ? 'error' : 'todo',
+      hint: busy.value ? generationStage.value : hasDraft ? validationSummary.value.headline : generationError.value ? '生成失败，可重试' : '生成 v2 草稿并静态校验',
+    },
+    {
+      id: 'review',
+      label: '人工审阅安装',
+      state: validated ? 'active' : 'todo',
+      hint: validated ? '确认权限后由宿主安装' : '校验通过后才可安装',
+    },
+  ]
+})
+
+/** 当前草稿的信息总览（仅展示声明/估算，不替代下方校验）。 */
+const draftTotalBytes = computed(() => files.value.reduce((sum, file) => sum + new Blob([file.content]).size, 0))
+const draftPermissionSummary = computed(() => {
+  const permissions = effectiveManifest.value?.permissions
+  return {
+    services: permissions?.services?.length ?? 0,
+    network: permissions?.network === true,
+    subprocess: permissions?.subprocess === true,
+  }
+})
+const draftClientLabel = computed(() => {
+  const client = effectiveManifest.value?.client
+  if (!client || client.mode === 'declarative') return '声明式 UI（无独立页面）'
+  if (client.mode === 'none') return '无界面'
+  return `独立页面 · ${client.entry ?? 'client/index.html'}`
+})
 
 function startTimer(): void {
   elapsed.value = 0
@@ -1160,10 +1220,15 @@ onUnmounted(() => {
         </span>
         <span class="cc-pill">{{ shape }} · {{ model }}</span>
         <span class="cc-pill">思考 {{ workshopConfig.reasoningEffort }}</span>
+        <span class="cc-pill" :class="{ 'is-ok': Boolean(workshopConfig.systemPrompt.trim()) }" :title="workshopConfig.systemPrompt.trim() ? '已启用自定义补充提示词（追加到安全基线与插件包契约之后，不覆盖安全规则）' : '使用内置安全基线与插件包契约'">
+          提示词：{{ workshopConfig.systemPrompt.trim() ? `自定义 ${workshopConfig.systemPrompt.trim().length} 字` : '默认安全基线' }}
+        </span>
         <span v-if="draftHistory.length" class="cc-pill">本地草稿 {{ draftHistory.length }}</span>
         <span v-if="statusError" class="cc-pill is-warn" :title="statusError">状态读取失败</span>
       </div>
     </div>
+
+    <AiFlowSteps :steps="workshopFlowSteps" label="AI 插件工坊使用流程" />
 
     <AiWorkshopReadinessGuide
       :readiness="readiness"
@@ -1307,22 +1372,10 @@ onUnmounted(() => {
 
         <section class="cc-card workflow-card">
           <div class="cc-card-title">
-            <h3>工作流</h3>
-            <span class="cc-faint">配置 → 生成 → 审阅安装</span>
+            <h3>操作入口与草稿历史</h3>
+            <span class="cc-faint">接口设置 · 状态刷新 · 本地草稿恢复</span>
           </div>
           <p v-if="readiness.ready" class="guide-ready" role="status">✓ {{ readiness.headline }}</p>
-          <div class="workflow-steps">
-            <div class="workflow-step" :class="{ done: available && configured }">
-              <b>1</b><span>接口设置</span><small>{{ available ? (configured ? '已配置（' + keySourceLabel + '）' : '待配置 Key') : '插件未启用' }}</small>
-            </div>
-            <div class="workflow-step" :class="{ done: draft && !busy }">
-              <b>2</b><span>生成草稿</span><small>{{ busy ? '生成中…' : (draft ? '已生成，待审阅' : '描述需求后生成') }}</small>
-            </div>
-            <div class="workflow-step" :class="{ done: Boolean(draft) && validationSummary.status === 'passed' }">
-              <b>3</b><span>审阅安装</span>
-              <small>{{ draft ? (validationSummary.status === 'passed' ? '校验通过，可安装' : validationSummary.status === 'failed' ? '校验未通过，待修正' : '等待校验') : '右侧工作区：编辑 / 校验 / 安装' }}</small>
-            </div>
-          </div>
           <div class="workshop-actions">
             <el-button type="primary" plain @click="settingsOpen = true">打开接口设置</el-button>
             <el-button :loading="statusLoading" @click="loadWorkshopStatus(false)">刷新状态</el-button>
@@ -1411,6 +1464,28 @@ onUnmounted(() => {
               <span class="cc-pill">兼容 {{ effectiveManifest?.engines?.cordclean ?? '—' }}</span>
               <span class="cc-pill">文件 {{ files.length }}</span>
               <span class="cc-pill">client {{ effectiveManifest?.client?.mode ?? 'declarative' }}</span>
+            </div>
+          </div>
+          <div class="draft-overview" aria-label="当前草稿信息总览">
+            <div class="result-metric">
+              <span>文件与体积</span>
+              <b>{{ files.length }} 个</b>
+              <small>{{ formatBytes(draftTotalBytes) }} · 入口 {{ entryPath }}</small>
+            </div>
+            <div class="result-metric">
+              <span>类型与界面</span>
+              <b>{{ draft.kind ?? 'cleaner' }}</b>
+              <small>{{ draftClientLabel }}</small>
+            </div>
+            <div class="result-metric">
+              <span>权限声明（用于审阅）</span>
+              <b>{{ draftPermissionSummary.services }} 个服务</b>
+              <small>网络 {{ draftPermissionSummary.network ? '允许' : '禁止' }} · 子进程 {{ draftPermissionSummary.subprocess ? '允许' : '禁止' }}</small>
+            </div>
+            <div class="result-metric">
+              <span>当前校验状态</span>
+              <b>{{ validationSummary.status === 'passed' ? '通过' : validationSummary.status === 'failed' ? '未通过' : '待复核' }}</b>
+              <small>{{ validationSummary.headline }}</small>
             </div>
           </div>
           <div class="workshop-actions workspace-version-actions">
@@ -1985,4 +2060,25 @@ onUnmounted(() => {
 .static-finding-list code { overflow-wrap: anywhere; color: var(--el-text-color-secondary); white-space: pre-wrap; }
 .context-check-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 
-</style>
+
+/* v0.11.0：流程状态条与草稿信息总览 */
+.draft-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.draft-overview .result-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--cc-border);
+  border-radius: 10px;
+  background: var(--cc-bg-soft);
+}
+.draft-overview .result-metric span { color: var(--cc-text-faint); font-size: 11px; }
+.draft-overview .result-metric b { color: var(--cc-text); font-size: 17px; line-height: 1.3; }
+.draft-overview .result-metric small { color: var(--cc-text-faint); font-size: 10.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .draft-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } }</style>

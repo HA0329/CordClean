@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.10.0（壳层自托管：core-shell 贡献、统一 shell 导航组合；v0.9.0 宿主插件页面；v0.8.1 AI 提示词可编辑；v0.8.0 可信清理深化），自 2026-10 起持续迭代 | `package.json` 0.10.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.11.0（两个 AI 插件全流程体验升级；v0.10.0 壳层自托管；v0.9.0 宿主插件页面），自 2026-10 起持续迭代 | `package.json` 0.11.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -92,6 +92,14 @@
 - 统一组合：`shell/compose-shell.ts` 把 core-shell 贡献与插件页面贡献组合为同一 `ShellGroupView/ShellAreaView` 模型；`SidebarNav.vue` 只渲染 `filteredGroups`，核心与插件页面共用搜索/选中态/键盘焦点/徽标；插件页面分组置顶，核心分组顺序不变。
 - 边界：核心页面仍由宿主可信代码实现（不动态下载/不执行第三方核心页代码）；插件只能追加「插件页面」分组，不能修改核心导航；签名包/插件市场本轮明确不做。
 - 证据：`tests/shell-composition.test.ts`（核心贡献完整性、插件分组置顶、搜索过滤）、`tests/ui-template-integrity.test.ts`（App/Sidebar 不再硬编码视图/分组）、Electron E2E（临时 v2 插件包→宿主侧边栏入口→主内容区 iframe→禁用后移除）。
+
+### ✅ D10. 两个 AI 插件的全流程体验与信息展示（2026-12-14 v0.11.0）
+
+- 新增共享 `AiFlowSteps.vue`：AI 清理顾问显示「配置接口 → 准备输入 → 发起分析 → 审阅建议」；AI 插件工坊显示「启用与接口 → 描述需求 → 工程计划 → 生成与校验 → 人工审阅安装」；完成/进行中/待办/错误状态与每步提示均来自真实状态，支持响应式与 `aria-current`。
+- AI 顾问：状态栏增加提示词来源（默认/自定义字数）与上下文/截图摘要；结果增加四项计数概览（建议/规则/推荐清理项/扫描根）与「查看上次结果」锚点；空态图标统一 SectionIcon。
+- AI 工坊：顶部状态栏增加提示词来源；审阅区增加草稿信息总览（文件与体积、类型与界面、权限声明、校验状态）；移除旧的三步重复工作流，统一由顶部流程条展示。
+- 边界：仅展示层改进，不改变执行/安装授权；结果概览不是执行许可，草稿权限仍是审阅声明而非运行时沙箱；签名包/市场不做。
+- 证据：`tests/ui-template-integrity.test.ts` 新增断言；`ai-view-model` / `ai-workshop-view-model` 既有回归通过；E2E 7 页面与插件侧边栏回归通过。
 
 ## 4. 论文里建议怎么写
 
