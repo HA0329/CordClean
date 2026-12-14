@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T14:34:28.933Z",
-  "commit": "63fc05a",
-  "version": "0.14.0",
+  "generatedAt": "2026-12-14T14:48:08.057Z",
+  "commit": "cf68aab",
+  "version": "0.15.0",
   "plugins": {
     "total": 12,
     "defaultEnabled": 0,
@@ -12,8 +12,8 @@
   "tasks": 38,
   "rpcMethods": 82,
   "tests": {
-    "files": 137,
-    "cases": 1147
+    "files": 140,
+    "cases": 1155
   },
   "rules": {
     "catalogCategories": 28,

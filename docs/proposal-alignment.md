@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.14.0（插件能力边界加固：全包脚本静态契约；v0.13.0 testkit 自检；v0.12.0 client.nav 入口元数据），自 2026-10 起持续迭代 | `package.json` 0.14.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.15.0（Worker 运行时能力守卫、规则 schema v2、增量目录索引；v0.14.0 全包静态契约；v0.13.0 testkit），自 2026-10 起持续迭代 | `package.json` 0.15.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -121,6 +121,13 @@
 - 接入：`inspectPluginPackage` 报告 helper 错误/警告；`stagePluginPackage` 复制前与暂存副本各审计一次（`package-source-check-failed`/`staged-source-check-failed`）；`PluginManager.loadModule` 启用/重载前复核 helper，防止安装后替换。
 - 边界：静态检查不是 OS 沙箱；不实现 fs/network/subprocess 运行时拦截，native 插件仍以宿主权限运行；签名包/市场不做。
 - 证据：`tests/plugin-source-audit.test.ts`（helper 未声明 fetch、入口断链相对导入、合法 helper 无误报）；`plugin-testkit` 复用同一 inspect 审计。
+
+### ✅ D14. Worker 运行时能力守卫、规则 schema v2 与增量目录索引（2026-12-14 v0.15.0）
+
+- **Worker 运行时能力守卫**：legacy worker 插件内实际包装 fs/fs.promises、http/https/http2/net/tls/dgram/dns、global fetch/WebSocket、child_process、process.binding/dlopen/worker_threads；默认全拒绝，按 `plugin.capabilities` 在 setup 前更新；fsRoots 做 realpath 最近祖先校验与 fd 白名单；测试验证越界 fs/network/subprocess 实际调用抛 `CAPABILITY_DENIED`，允许目录与声明能力后放行。边界：只覆盖 worker 插件；native Cordis 包插件仍进程内 + 静态契约；不是 OS 沙箱。
+- **规则 schema v2**：`CURRENT_RULE_SCHEMA_VERSION=2`、`normalizeRuleSchema()` v1 兼容迁移、非法版本拒绝；RulesService 接入；内置规则包声明 schemaVersion 2。
+- **增量目录枚举索引**：`createWalkIndex()` + `walk({ index })` 目录列表缓存（mtime+ctime 失效、逐文件 lstat、4096 LRU）；rule-pack 跨规则/扫描复用；测试覆盖命中、大小更新、增删失效。
+- 证据：`tests/worker-capability-guard.test.ts`、`tests/rule-schema.test.ts`、`tests/walk-index.test.ts`；`docs/runtime-capability-guard.md`、`docs/rule-schema-and-scan-index.md`。
 
 ## 4. 论文里建议怎么写
 

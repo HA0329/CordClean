@@ -10,6 +10,10 @@
  */
 import type { CategoryId, RiskLevel } from './index.ts'
 
+/** v0.15.0：规则声明 schema 版本。v1 = 旧规则（无 schemaVersion 字段）；v2 = 当前版本，规则可显式带 schemaVersion。 */
+export const CURRENT_RULE_SCHEMA_VERSION = 2
+export const SUPPORTED_RULE_SCHEMA_VERSIONS = [1, 2] as const
+
 /** 规则来源：内置 / 导入（如从其它工具迁移）/ 用户自定义 / AI 生成 */
 export type RuleSource = 'builtin' | 'imported' | 'user' | 'ai'
 
@@ -77,6 +81,8 @@ export interface CleanRule {
   source: RuleSource
   /** 规则版本，用于热替换判定 */
   version: number
+  /** v0.15.0：规则声明 schema 版本；缺省按 v1 旧数据兼容读取，登记时归一为当前版本 */
+  schemaVersion?: number
   /** 分类展示名（由规则包在导入时填充） */
   categoryLabel?: string
   /** 分类映射到界面的功能分类 */
@@ -117,6 +123,76 @@ export interface RuleValidationReport {
     byType: Record<string, number>
     byRisk: Record<string, number>
     unsupported: number
+  }
+}
+
+/** v0.15.0：规则包文档 / 规则数组的统一归一化结果。 */
+export interface RuleSchemaNormalization {
+  /** 0 表示 schemaVersion 非法/不支持；否则为当前支持的归一版本 */
+  schemaVersion: number
+  /** 输入的声明版本；缺省视为 v1（旧规则） */
+  declaredVersion: number
+  /** 是否发生了 v1 → v2 迁移 */
+  migrated: boolean
+  rules: CleanRule[]
+  issues: RuleIssue[]
+}
+
+function ruleSchemaIssue(message: string, ruleId?: string): RuleIssue {
+  return { level: 'error', ...(ruleId ? { ruleId } : {}), message }
+}
+
+function collectRuleObjects(input: unknown): unknown[] {
+  if (Array.isArray(input)) return input
+  if (!input || typeof input !== 'object') return []
+  const document = input as Record<string, unknown>
+  if (Array.isArray(document.rules)) return document.rules
+  if (Array.isArray(document.categories)) {
+    return document.categories.flatMap((category) => {
+      if (!category || typeof category !== 'object') return []
+      const rules = (category as Record<string, unknown>).rules
+      return Array.isArray(rules) ? rules : []
+    })
+  }
+  return []
+}
+
+/**
+ * 规则 schema 版本归一化（纯函数）。
+ *
+ * - 输入可为规则数组、`{ rules: [...] }`、`{ categories: [{ rules: [...] }] }`；
+ * - 未声明 schemaVersion 的旧规则 / 旧规则包按 v1 读取并迁移为 v2；
+ * - 不支持或非整数 schemaVersion → 返回 schemaVersion=0、issues 为 error、rules 为空；
+ * - 不修改输入对象；结构校验仍由 validateRules / RulesService 负责。
+ */
+export function normalizeRuleSchema(input: unknown, packSchemaVersion?: unknown): RuleSchemaNormalization {
+  const issues: RuleIssue[] = []
+  const document = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : undefined
+  const declaredRaw = packSchemaVersion !== undefined ? packSchemaVersion : document?.schemaVersion
+  const declaredVersion = declaredRaw === undefined ? 1 : declaredRaw
+  if (typeof declaredVersion !== 'number' || !Number.isInteger(declaredVersion) || !(SUPPORTED_RULE_SCHEMA_VERSIONS as readonly number[]).includes(declaredVersion)) {
+    issues.push(ruleSchemaIssue(`不支持的规则 schemaVersion=${String(declaredVersion)}（支持：${SUPPORTED_RULE_SCHEMA_VERSIONS.join(' / ')}）`))
+    return { schemaVersion: 0, declaredVersion: typeof declaredVersion === 'number' ? declaredVersion : 1, migrated: false, rules: [], issues }
+  }
+  const rawRules = collectRuleObjects(input)
+  const rules: CleanRule[] = []
+  for (const raw of rawRules) {
+    const rule = raw as CleanRule
+    if (!rule || typeof rule !== 'object') continue
+    if (rule.schemaVersion !== undefined) {
+      if (typeof rule.schemaVersion !== 'number' || !Number.isInteger(rule.schemaVersion) || !(SUPPORTED_RULE_SCHEMA_VERSIONS as readonly number[]).includes(rule.schemaVersion)) {
+        issues.push(ruleSchemaIssue(`规则 ${String(rule.id ?? '(未命名)')} 的 schemaVersion=${String(rule.schemaVersion)} 不受支持（支持：${SUPPORTED_RULE_SCHEMA_VERSIONS.join(' / ')}）`, rule.id))
+        continue
+      }
+    }
+    rules.push({ ...rule, schemaVersion: CURRENT_RULE_SCHEMA_VERSION })
+  }
+  return {
+    schemaVersion: CURRENT_RULE_SCHEMA_VERSION,
+    declaredVersion,
+    migrated: declaredVersion < CURRENT_RULE_SCHEMA_VERSION || rawRules.some((raw) => raw && typeof raw === 'object' && (raw as CleanRule).schemaVersion === undefined),
+    rules,
+    issues,
   }
 }
 
@@ -171,6 +247,9 @@ export function validateRules(rules: CleanRule[]): RuleIssue[] {
     if (!rule.category) issues.push({ level: 'error', ruleId: rule.id, message: `${where} 缺少 category` })
     if (!rule.name) issues.push({ level: 'warning', ruleId: rule.id, message: `${where} 缺少 name` })
     if (!rule.risk) issues.push({ level: 'error', ruleId: rule.id, message: `${where} 缺少 risk` })
+    if (rule.schemaVersion !== undefined && (typeof rule.schemaVersion !== 'number' || !Number.isInteger(rule.schemaVersion) || !(SUPPORTED_RULE_SCHEMA_VERSIONS as readonly number[]).includes(rule.schemaVersion))) {
+      issues.push({ level: 'error', ruleId: rule.id, message: `${where} schemaVersion=${String(rule.schemaVersion)} 不受支持（支持：${SUPPORTED_RULE_SCHEMA_VERSIONS.join(' / ')}）` })
+    }
     if (rule.id) {
       if (seen.has(rule.id)) issues.push({ level: 'error', ruleId: rule.id, message: `${where} id 重复` })
       seen.add(rule.id)

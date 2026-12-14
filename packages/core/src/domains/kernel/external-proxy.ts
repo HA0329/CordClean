@@ -17,6 +17,7 @@
  *   configure → 重新校验配置并重跑 setup，返回新的任务元数据（不销毁 worker）
  */
 import { Worker } from 'node:worker_threads'
+import { WORKER_CAPABILITY_GUARD_SOURCE } from './worker-capability-guard.ts'
 
 /**
  * 允许通过 `workerData.env` 暴露给插件上下文的环境变量（键名统一大写）。
@@ -107,6 +108,7 @@ const env = workerData.env || {}
 const envGet = (name) => env[String(name).toUpperCase()] ?? undefined
 const noop = () => {}
 const state = { plugin: null, tasks: [], ctx: null, config: {} }
+${WORKER_CAPABILITY_GUARD_SOURCE}
 
 function makeScanContext(result) {
   return {
@@ -145,6 +147,8 @@ async function load() {
   const plugin = mod.default || mod
   if (!plugin || typeof plugin.setup !== 'function') throw new Error('插件缺少 setup()')
   state.plugin = plugin
+  // v0.15.0：模块导入完成、setup 执行之前，按插件声明更新运行时能力策略（默认全拒绝）。
+  applyRuntimeCapabilityPolicy(plugin.capabilities)
   state.ctx = makeCtx()
   state.config = typeof plugin.Config === 'function' ? plugin.Config({}) : {}
   await plugin.setup(state.ctx, state.config)

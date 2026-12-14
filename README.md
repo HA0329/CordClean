@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.14.0`（插件能力边界加固：安装检查/暂存/启用时对包内全部服务端脚本做静态契约与相对导入复核，堵住 helper 绕过入口检查；插件包 testkit；`client.nav` 入口元数据；两个 AI 插件全流程体验升级）；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准。
+当前版本 `0.15.0`（三项收尾：Worker 插件运行时能力守卫——fs/network/subprocess 实际拦截；规则 schema v2 版本化与 v1 兼容迁移；规则包增量目录枚举索引；v0.14.0 全包静态契约、testkit、`client.nav` 入口元数据与 AI 体验升级）；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -378,6 +378,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
+- [v0.15.0 发布说明](docs/release-notes-v0.15.0.md) —— Worker 运行时能力守卫、规则 schema v2、增量目录枚举索引（含明确安全与覆盖边界）
 - [v0.14.0 发布说明](docs/release-notes-v0.14.0.md) —— 插件能力边界加固（阶段一）：全包服务端脚本静态契约在检查/暂存/启用时统一复核
 - [v0.13.0 发布说明](docs/release-notes-v0.13.0.md) —— 插件包本地测试套件 testkit：一键自检清单/入口/全部脚本/相对导入/暂存演练
 - [v0.12.0 发布说明](docs/release-notes-v0.12.0.md) —— 插件页面入口元数据 `client.nav`（label/icon/order）、运行时 UI page 的 icon/order 与排序稳定化

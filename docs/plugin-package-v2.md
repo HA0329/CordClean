@@ -45,7 +45,7 @@ plugins/<id>/
 | `name` | string | 展示名，≤64 字符 |
 | `version` | string | 严格 semver（`1.2.0`、`1.2.0-beta.1`） |
 | `apiVersion` | number | 必须为 `2`（旧版单文件插件走兼容模式，不写清单） |
-| `engines.cordclean` | string | 宿主版本范围，semver range，如 `>=0.14.0 <2.0.0` |
+| `engines.cordclean` | string | 宿主版本范围，semver range，如 `>=0.15.0 <2.0.0` |
 | `kind` | enum | `cleaner` / `widget` / `active` / `desktop` / `integration` |
 | `entry` | string | 包内相对路径，`.mjs`/`.js`，不能指向 `client/` |
 | `permissions` | object | 见第 4 节 |
@@ -61,7 +61,7 @@ plugins/<id>/
 | `author` / `license` / `homepage` | string | 元信息；`homepage` 仅 http(s) |
 | `client.mode` | enum | `none` / `declarative`（默认能力）/ `page` |
 | `client.entry` | string | `page` 模式必填，必须在 `client/` 下，`.html/.htm/.js` |
-| `client.nav` | object | v0.14.0：`page` 模式的宿主侧边栏入口元数据：`label`（1..24 字符，默认 `manifest.name`）、`icon`（`puzzle/home/broom/flask/sparkles/clock/gear/scan`，默认 `puzzle`）、`order`（-1000..1000 整数，较小者靠前，默认 0） |
+| `client.nav` | object | v0.15.0：`page` 模式的宿主侧边栏入口元数据：`label`（1..24 字符，默认 `manifest.name`）、`icon`（`puzzle/home/broom/flask/sparkles/clock/gear/scan`，默认 `puzzle`）、`order`（-1000..1000 整数，较小者靠前，默认 0） |
 | `configSchema` | string | 包内 `.json` 相对路径 |
 | `contributes` | object | `tasks` / `overviewCards` / `pages` / `statusItems` / `commands`，每项为 kebab-case id 数组（每类 ≤64） |
 | `dependencies` | object | 插件自己的 npm 依赖，名称 → semver 范围（沿用 `plugin-code.ts` 的校验：≤8 个、不能是路径/git/URL、不能依赖框架内部包） |
@@ -77,7 +77,7 @@ plugins/<id>/
   "author": "CordClean",
   "license": "MIT",
   "apiVersion": 2,
-  "engines": { "cordclean": ">=0.14.0 <2.0.0" },
+  "engines": { "cordclean": ">=0.15.0 <2.0.0" },
   "kind": "cleaner",
   "entry": "index.mjs",
   "client": { "mode": "declarative" },
@@ -105,7 +105,7 @@ plugins/<id>/
 
 - 清单 `apiVersion` 必须等于宿主当前支持的 `PLUGIN_API_VERSION`（当前为 2）；
 - `engines.cordclean` 在安装/启用时用 `checkPluginManifestCompatibility()` 对照宿主版本；
-- 不兼容时拒绝加载并给出可读原因（例如 `插件 dev-cache 要求 CordClean >=2.0.0 <3.0.0，当前版本 0.14.0`）；
+- 不兼容时拒绝加载并给出可读原因（例如 `插件 dev-cache 要求 CordClean >=2.0.0 <3.0.0，当前版本 0.15.0`）；
 - 旧版单文件插件合成为 `apiVersion=1`、`engines=*`，不参与 v2 兼容检查。
 
 ## 6. 客户端资源（Step 4 已实现）
@@ -124,7 +124,7 @@ plugins/<id>/
 - 解析入口 `resolvePluginClientAsset()`（`packages/core/src/domains/kernel/plugin-package.ts`）：校验插件 id → 读清单确认 `client.mode=page` → 解码路径并拒绝 `..`/反斜杠/控制字符 → realpath 必须仍在 `client/` 内 → 必须是文件；
 - 响应头：`Content-Type`、`Content-Security-Policy`（清单未声明 `network` 时 `connect-src 'none'`）、`X-Content-Type-Options: nosniff`、`Cache-Control: no-cache`；
 - UI：`plugins/client-url` RPC 按外壳返回 URL；插件页用 `sandbox="allow-scripts"` 的 iframe 打开，页面脚本通过 `postMessage` 与宿主通信；
-- **v0.9.0 宿主侧边栏入口**：启用 `client.mode=page` 的 v2 插件包后，宿主自动在左侧边栏顶部新增独立「插件页面」分组（条目标题默认取 `manifest.name`；v0.14.0 起可用 `client.nav.label/icon/order` 自定义入口展示，仍只影响「插件页面」分组，不能修改核心导航）；点击在主内容区以 iframe 打开 `client/index.html`，路由为 `#plugin-page/<encoded-pluginId>`，支持 hash 深链接/刷新/前进后退。插件禁用或卸载时入口自动消失，停留路由显示可恢复提示。插件只能追加到该分组，不能修改/替换核心导航（概览/清理/插件/工坊/AI/历史/设置），不能注入宿主 DOM；运行时 `contributes.pages[]` 也会自动进入同一分组（标题取 `page.title`，路由 `#plugin-page/<pluginId>/<pageId>`）。
+- **v0.9.0 宿主侧边栏入口**：启用 `client.mode=page` 的 v2 插件包后，宿主自动在左侧边栏顶部新增独立「插件页面」分组（条目标题默认取 `manifest.name`；v0.15.0 起可用 `client.nav.label/icon/order` 自定义入口展示，仍只影响「插件页面」分组，不能修改核心导航）；点击在主内容区以 iframe 打开 `client/index.html`，路由为 `#plugin-page/<encoded-pluginId>`，支持 hash 深链接/刷新/前进后退。插件禁用或卸载时入口自动消失，停留路由显示可恢复提示。插件只能追加到该分组，不能修改/替换核心导航（概览/清理/插件/工坊/AI/历史/设置），不能注入宿主 DOM；运行时 `contributes.pages[]` 也会自动进入同一分组（标题取 `page.title`，路由 `#plugin-page/<pluginId>/<pageId>`）。
 - 父页面 CSP `frame-src` 已加入 `cordclean-plugin:`；Electron 主进程在 app ready 前注册 scheme 权限，随后 `protocol.handle()` 提供资源。
 
 ## 7. 旧版单文件插件

@@ -1,3 +1,19 @@
+## v0.15.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.15.0.md](docs/release-notes-v0.15.0.md)
+
+主题：**三项收尾一次落地**：Worker 运行时能力守卫、规则 schema v2、增量目录枚举索引。
+
+- **Worker 运行时能力守卫**（`worker-capability-guard.ts` 内联进 `external-proxy.ts` RUNTIME）：
+  - 默认全拒绝策略；模块导入后、setup 前按 `plugin.capabilities` 更新；
+  - 在 worker 内实际包装 `fs/fs.promises`（路径规范化+realpath 最近存在祖先、两路径操作、fd 白名单）、`http/https/http2/net/tls/dgram/dns`、global `fetch`/`WebSocket`、`child_process`；清理 `process.env` 秘密；禁止 `process.binding/dlopen` 与 `worker_threads.Worker`；
+  - Node 内部 ESM 解析器调用栈仅对 `fs.realpathSync` 等内部 loader 调用放行；
+  - 新增 `tests/worker-capability-guard.test.ts`（越界 fs/network/subprocess 实际调用抛 `CAPABILITY_DENIED`；允许目录正常读取；声明能力后放行）。
+  - 边界：仅覆盖 legacy worker 插件；native Cordis 包插件仍在宿主进程内（静态边界，未 Worker 化）；不是 OS 沙箱。
+- **规则 schema v2**：`CURRENT_RULE_SCHEMA_VERSION=2`、`normalizeRuleSchema()`；缺省按 v1 兼容并迁移；非法版本拒绝；`RulesService` 接入；内置 `catalog.json`/`extra.json` 声明 `schemaVersion: 2`；新增 `tests/rule-schema.test.ts`。
+- **增量目录枚举索引**：`utils/walk-index.ts` + `walk({ index })` 目录列表缓存（目录 mtime+ctime 失效、文件每次 lstat、4096 LRU）；rule-pack 插件跨规则/跨扫描复用；新增 `tests/walk-index.test.ts`（缓存命中、文件大小更新、增删失效、上限淘汰）。
+- 文档：新增 `docs/runtime-capability-guard.md`、`docs/rule-schema-and-scan-index.md`；签名包与插件市场仍不做。
+
 ## v0.14.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.14.0.md](docs/release-notes-v0.14.0.md)

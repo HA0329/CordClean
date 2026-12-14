@@ -8,7 +8,7 @@
  * - 变更事件：批量登记/注销后广播 `rules/changed`，依赖方（规则包、界面）可增量刷新。
  */
 import { Service, type Context } from 'cordis'
-import { validateRules } from '@cordclean/shared'
+import { CURRENT_RULE_SCHEMA_VERSION, normalizeRuleSchema, validateRules } from '@cordclean/shared'
 import type {
   CleanRule,
   RuleCategory,
@@ -41,7 +41,9 @@ export class RulesService extends Service implements RulesLike {
    * @returns 手动注销函数
    */
   register(scope: Context, input: CleanRule[] | CleanRule): () => void {
-    const list = (Array.isArray(input) ? input : [input]).filter(Boolean)
+    const list = (Array.isArray(input) ? input : [input])
+      .filter(Boolean)
+      .map((rule) => rule.schemaVersion === undefined ? { ...rule, schemaVersion: CURRENT_RULE_SCHEMA_VERSION } : rule)
     if (!list.length) return () => {}
 
     const issues = this.validate(list)
@@ -84,10 +86,16 @@ export class RulesService extends Service implements RulesLike {
     resolveRoots?: (rule: CleanRule) => string[],
   ): { accepted: CleanRule[]; rejected: Array<{ ruleId: string; reason: string }> } {
     const rejected: Array<{ ruleId: string; reason: string }> = []
-    const issues = this.validate(rules)
+    // v0.15.0：统一 schemaVersion（缺省按 v1 迁移到当前版本）；非法版本进入拒绝清单。
+    const normalized = normalizeRuleSchema(rules)
+    for (const issue of normalized.issues) {
+      if (issue.level === 'error') rejected.push({ ruleId: issue.ruleId ?? '(规则包)', reason: issue.message })
+    }
+    const normalizedRules = normalized.rules
+    const issues = this.validate(normalizedRules)
     const bad = new Set(issues.filter((issue) => issue.level === 'error' && issue.ruleId).map((issue) => issue.ruleId!))
     const accepted: CleanRule[] = []
-    for (const rule of rules) {
+    for (const rule of normalizedRules) {
       if (bad.has(rule.id) || this.table.has(rule.id)) {
         rejected.push({ ruleId: rule.id, reason: '结构非法或 id 重复' })
         continue
