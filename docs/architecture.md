@@ -334,6 +334,8 @@ ctx.effect(() => {
 | SDK 基础设施 | `vitest.sdk.config.ts`（`pnpm test:sdk`） | 白名单 TypeChecker 提取、确定性生成、六域基线差异、五态完整性、工坊四入口闸门 |
 | 内置插件清单 | `tests/builtin-manifest.test.ts`（`pnpm test:plugins`） | 信任清单生成一致性、版本校验、未登记目录拒绝、漂移检测不写回 |
 | 故障注入 | `tests/fault-injection.test.ts` | 清理崩溃、隔离区写入失败、磁盘不足、插件死循环/崩溃、票据重放、配置损坏、安装中断、文件替换、权限异常 |
+| 删除授权账本 | `tests/ticket-ledger.test.ts` | 跨重启重放拒绝、账本损坏/不可写 fail-closed、原文件保留 |
+| 分析与清理分权 | `tests/analysis-root-separation.test.ts` | 只读根不进入 `pathPolicy.roots()`/`rootOf()`、旧配置缺字段归一 |
 | 插件审计 | `scripts/audit-plugins.ts` | 12 个内置插件真实扫描 + 清理项契约不变量（只读） |
 | 插件自测 | `scripts/check-*.ts` | 现有插件的定向验证（只扫描，清理只用 dryRun） |
 | 冒烟 | `scripts/smoke.ts` | 内核启动 + 全插件加载 + 扫描 |
@@ -520,6 +522,10 @@ catalog.json / 用户规则（数据）
 令牌是模块私有 `Symbol` 标记的类实例：`isCleanTicket()` 做运行期身份校验，
 类型标注挡不住 `any`，所以执行器在每次执行前还会逐项 `recheck()`（规范化 + 策略 + 存在性）。
 
+v0.8.0 起，`consume()` 的“已消费”状态从进程内存升级为**持久化账本**：记录 `fsync` 到
+`dataDir/audit/ticket-consumed.jsonl` 后才报告消费成功，进程重启后同一 nonce 仍被拒绝；
+账本损坏或不可写时返回 `ledger-unavailable` 并拒绝执行（fail-closed）。实现见 §16.2。
+
 ### 12.2 诚实计量
 
 | 指标 | 含义 | 计量方式 |
@@ -538,7 +544,7 @@ catalog.json / 用户规则（数据）
 | 论文 | 本实现 |
 | --- | --- |
 | 表 5-2 补偿链七步 | `packages/core/src/domains/safety/compensate.ts` |
-| 令牌化唯一入口 | `CleanTicket` + `isCleanTicket()` + `executor.recheck()` |
+| 令牌化唯一入口 | `CleanTicket` + `isCleanTicket()` + `executor.recheck()` + `TicketLedger`（跨重启消费账本） |
 | 回收站批量执行 | `domains/safety/recycle-bin.ts`（JSON 清单 + PowerShell 批量 + 逐项回执） |
 | 诚实计量 | `CleanReport.recycledBytes / quarantinedBytes / vanished / skipped` |
 | 高风险进隔离区 | `settings.clean.highRiskQuarantine`，引擎按风险拆两批执行 |
@@ -580,7 +586,7 @@ AI 工坊四个强制入口 → 人工审批 → 静态检查 → 宿主复核 �
 
 ### 14.3 白名单与生成物
 
-TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。v0.7.1 首批规模：**45 个知识分块、45 个公开类型、82 个 RPC、16 个 Manifest 字段、4 个权限、4 个执行契约**，TypeScript 5.9.3 提取。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
+TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 登记的符号进入生成物，未登记的内部执行器、原生绑定结构、宿主实现不会公开。v0.7.1 首批规模：**45 个知识分块、45 个公开类型、82 个 RPC、16 个 Manifest 字段、4 个权限、4 个执行契约**，TypeScript 5.9.3 提取。 v0.8.0 随删除授权账本重新生成基线（`consume()` 的返回原因新增 `ledger-unavailable`），`sdk:check` 通过。每个知识分块带 `sourcePath` / `sourceHash` / `sdkVersion` / `schemaVersion`，模型引用知识时可回到具体源文件。
 
 覆盖范围包括路径策略、扫描/清理项、执行器、补偿/恢复、隔离区、插件生命周期与安装、事件/UI、RPC 错误码、Windows 原生能力与 AI 工坊工程计划。人工安全语义维护在 `packages/shared/src/sdk-manual-safety.ts`（`round49.3`），与机器生成事实分文件、分版本。
 
@@ -616,3 +622,60 @@ TypeScript 的 `export` 不等于公共 API。只有 `scripts/sdk/whitelist.ts` 
 - `CleanView` / `SettingsView` / `AiView` / `HistoryView` 各抽出任务选择、设置卡片、接口设置、恢复总览等首批组件。
 
 剩余拆分按行为回归测试逐步推进，清单见 [第49轮工程加固](engineering-hardening-round49.md) 的“后续拆分清单”。类型检查、view-model 用例与 Electron E2E 保持通过。
+
+## 16. 可信清理深化（v0.8.0）
+
+v0.8.0 不增加规则数量，收紧三个边界：谁可以读（分析范围）、谁可以删（清理辖区）、删了怎么证明（授权消费账本）。
+
+### 16.1 分析范围与清理辖区分权（D2）
+
+**问题**：v0.7.x 中 AI 根建议直接写入 `analysis.roots`，而该字段同时被 `large-files` / `duplicates` / `empty-dirs` 当作可清理辖区。模型推荐的目录因此可能获得删除授权——这是「建议」越过「授权」的典型路径。
+
+**实现**：设置结构拆成两个字段。
+
+| 字段 | 写入方 | 扫描 | 清理辖区 |
+| --- | --- | --- | --- |
+| `analysis.roots` | 用户在设置页手动添加 | 是 | 内置分析插件可为它 `addRoot()` |
+| `analysis.readOnlyRoots` | AI 根建议（v0.8.0 新增） | 是 | **不声明**，清理时被路径策略以 `outside` 拒绝 |
+
+三个分析插件的公共逻辑：扫描范围取 `roots + readOnlyRoots`（都为空时回退用户主目录），但 `cleanupRoots()` 只从 `roots` 派生；仅有只读根时返回空数组，不注册任何清理辖区。AI 侧另有两道过滤：盘符根不可选；AppData / Desktop / Documents / Downloads / Windows / Program Files / ProgramData 等宽目录标记 `disabled` 并在提交时再次过滤。
+
+设置页把「扫描范围」拆成两组显示，并在只读组旁注明“仅分析，不授予清理权限”；只读根可即时移除（`patchSettings({ analysis: { readOnlyRoots } })`）。旧配置缺该字段时归一为 `[]`，`analysis.roots` 行为不变——这是兼容式分权，不是“所有分析根一刀切只读”。
+
+### 16.2 删除授权消费账本（D1）
+
+**问题**：`CleanTicket` 已有一次性 nonce、5 分钟 TTL、执行前复核，但“已消费”记录只在进程内存。进程退出重启后，未过期票据的内存防重放记录消失，同一票据可以被再次执行。
+
+**实现**（`packages/core/src/domains/safety/ticket-ledger.ts`）：
+
+```
+compensate.consume(ticket)
+   │
+   ├─ ledger.loadError? ──────────────► ledger-unavailable（fail-closed）
+   ├─ nonce 已消费且未过期? ───────────► replay
+   ├─ 追加 JSONL 到 dataDir/audit/ticket-consumed.jsonl
+   │     writeSync → fsyncSync → closeSync
+   ├─ 写失败? ────────────────────────► ledger-unavailable，不记内存、不报告成功
+   └─ ok: true（先落盘，后删除）
+```
+
+设计要点：
+
+- **落盘先于执行**：`fsync` 完成后才向执行器报告消费成功，避免“删了但审计没落盘”；
+- **记录最小化**：只存 `nonce` / `ticketId` / `expiresAt` / `consumedAt`，不落盘待删除文件路径，降低审计文件本身的隐私风险；
+- **启动即加载**：构造时读取历史记录，行结构不合法即整体标记不可用（不跳过坏行）；
+- **过期不拒绝**：过期 nonce 从内存移除，拒绝交给票据 TTL，避免账本无限增长影响旧票据；
+- **单实例边界**：桌面端按单实例运行；账本防跨重启重放，不是多进程并发事务锁，也不防同一用户对数据目录的恶意篡改。
+
+`CompensateLike.consume()` 的失败原因因此新增 `ledger-unavailable`，SDK 生成物与基线同步重新生成。
+
+### 16.3 交互回归模型（v0.8.0）
+
+三个实机反馈的界面缺陷被抽成可测的纯函数/组件，而不是只改样式：
+
+- `CleanTaskPicker.vue` 恢复拆分前的完整卡片样式（纵向布局、标题单行省略、描述两行截断、底部对齐），删除 `CleanView.vue` 中的重复 scoped 死样式；
+- `packages/ui/src/quit-confirmation.ts`：按 `idle / scanning / cleaning` 生成标题、说明与按钮文案，空闲态不再警告“扫描或清理会被中断”；
+- `packages/ui/src/components/health-workflow.ts`：内置任务 `pluginId='builtin'` 不再被 `plugin.id === task.pluginId` 误过滤，系统体检与维护卡片能正确计数并启用按钮；
+- 全局 `.el-message-box` 宽度被收敛，确认框实测 420px（回归断言 ≤460px）。
+
+对应测试：`tests/health-workflow.test.ts`、`tests/quit-confirmation.test.ts`、`ui-template-integrity` 的宽度断言与 Electron E2E 的退出确认断言。记录见 [界面反馈修复记录](verification/ui-feedback-fixes-2026-12-14.md)。

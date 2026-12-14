@@ -1,3 +1,23 @@
+## v0.8.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.8.0.md](docs/release-notes-v0.8.0.md)
+
+本版主题：**可信清理深化**。分析范围与清理辖区分权、删除授权消费记录跨重启持久化，并持续打磨设置/扫描/概览页交互与回归。
+
+### 可信清理与扩展性
+
+- **分析 / 清理分权（D2）**：`analysis` 新增 `readOnlyRoots`；AI 建议的扫描根只写入只读分析范围，绝不授予清理权限；`large-files`、`duplicates`、`empty-dirs` 扫描只读根但不声明清理辖区，清理时由路径策略拒绝；范围较大的目录禁止由 AI 建议加入。
+- **删除授权持久化账本（D1）**：`compensate.consume()` 将一次性票据消费记录 `fsync` 到 `dataDir/audit/ticket-consumed.jsonl`；进程重启后同一票据仍被拒绝重放；账本损坏或不可写时 fail-closed。
+- 设置页「扫描范围」显示手动扫描根与只读分析根两组，并解释清理授权差异；移除只读根即时生效。
+- 新增 `ticket-ledger` / `analysis-root-separation` 回归测试并同步 SDK 生成基线（0.8.0）。
+
+### 界面与交互
+
+- 修复扫描与清理页拆分后任务卡片样式丢失导致的文字重叠/规则重复。
+- 退出确认按空闲/扫描中/清理中生成文案与按钮，空闲不再警告“扫描或清理会被中断”；修复全局样式把 420px 紧凑确认框撑满窗口的问题。
+- 修复系统体检与维护卡片因内置任务 `pluginId='builtin'` 被误过滤而全部显示 0 可用任务、按钮不可点的问题。
+- 新增 `health-workflow` / `quit-confirmation` 回归测试；详见 [界面反馈修复记录](docs/verification/ui-feedback-fixes-2026-12-14.md)。
+
 ## v0.7.1 — 2026-12-13
 
 > 发布说明：[docs/release-notes-v0.7.1.md](docs/release-notes-v0.7.1.md)

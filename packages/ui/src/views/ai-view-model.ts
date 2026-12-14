@@ -881,10 +881,10 @@ export function classifyRootSuggestion(path: unknown, configuredRoots: readonly 
   else if (broad) level = 'broad'
   const selectable = Boolean(normalized) && !driveRoot && !configured
   const defaultSelected = level === 'recommended'
-  let hint = '用户目录下的一级目录，按需勾选后才会加入分析范围'
-  if (level === 'drive-root') hint = '盘符根会扩大清理辖区到整个磁盘，不允许加入分析范围'
+  let hint = '用户目录下的一级目录，按需勾选后才会加入只读分析范围，不授予清理权限'
+  if (level === 'drive-root') hint = '盘符根会扩大到整个磁盘，不允许加入分析范围'
   else if (level === 'configured') hint = '已在当前分析范围内，不会重复添加'
-  else if (level === 'broad') hint = '范围较大（整个用户目录/系统目录），默认不勾选；确认确实需要再手动选择'
+  else if (level === 'broad') hint = '范围较大（整个用户目录/系统目录），默认不勾选；确认确实需要分析再手动选择'
   return { level, broad, driveRoot, configured, selectable, defaultSelected, hint }
 }
 

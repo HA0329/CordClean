@@ -294,11 +294,23 @@ export default defineCleanerPlugin<DuplicatesConfig>({
 
     /** 当前生效的扫描根：优先全局设置里的自定义范围，为空时退回用户主目录 */
     const resolveRoots = (): string[] => {
-      const configured = ctx.settings
-        .get()
-        .analysis.roots.filter((root) => typeof root === 'string' && root.trim().length > 0)
+      const analysis = ctx.settings.get().analysis
+      const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
+        .filter((root) => typeof root === 'string' && root.trim().length > 0)
         .map((root) => normalizePath(root))
       return configured.length ? configured : [normalizePath(env.userProfile)]
+    }
+
+    /** v0.8.0：只读分析根不授予清理权限（见 large-files 同名说明）。 */
+    const resolveCleanupRoots = (): string[] => {
+      const analysis = ctx.settings.get().analysis
+      const configured = analysis.roots
+        .filter((root) => typeof root === 'string' && root.trim().length > 0)
+        .map((root) => normalizePath(root))
+      if (configured.length) return configured
+      return (analysis.readOnlyRoots ?? []).some((root) => typeof root === 'string' && root.trim().length > 0)
+        ? []
+        : [normalizePath(env.userProfile)]
     }
 
     /** 最小体积（字节）：插件配置优先，0 表示跟随全局设置 */
@@ -323,9 +335,8 @@ export default defineCleanerPlugin<DuplicatesConfig>({
       const declare = () => {
         for (const dispose of disposers) dispose()
         disposers = []
-        for (const root of resolveRoots()) {
+        for (const root of resolveCleanupRoots()) {
           disposers.push(ctx.pathPolicy.addRoot(root, 'duplicates'))
-          disposers.push(ctx.pathPolicy.addUserRoot(root))
         }
       }
       declare()

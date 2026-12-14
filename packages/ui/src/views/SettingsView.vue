@@ -66,6 +66,7 @@ const form = reactive({
   largeFileThresholdMb: 100,
   duplicateMinSizeMb: 1,
   roots: [] as string[],
+  readOnlyRoots: [] as string[],
   excludes: [] as string[],
   includeSystem: true,
   includeRisky: false,
@@ -534,6 +535,7 @@ function syncFromSettings() {
   syncLogConfig()
   // 与展示模型共用同一套映射，避免「表单值 vs 已保存值」因为换算精度出现假脏状态
   Object.assign(form, settingsFormSnapshot(s))
+  form.readOnlyRoots = [...(s.analysis?.readOnlyRoots ?? [])]
   saveFailure.value = undefined
 }
 
@@ -548,6 +550,18 @@ function addRoot() {
   }
   if (!form.roots.includes(value)) form.roots.push(value)
   newRoot.value = ''
+}
+
+async function removeReadOnlyRoot(index: number): Promise<void> {
+  const next = form.readOnlyRoots.filter((_, i) => i !== index)
+  try {
+    // 只读根不在主表单的差异/恢复默认模型里，直接持久化，避免用户删除后因“无改动”无法保存。
+    await patchSettings({ analysis: { readOnlyRoots: next } })
+    form.readOnlyRoots = next
+    ElMessage.success('已移除只读分析根，不影响清理范围')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
 }
 
 function addExclude() {
@@ -592,6 +606,7 @@ function buildPatch() {
     },
     analysis: {
       roots: form.roots,
+      readOnlyRoots: form.readOnlyRoots,
       excludes: form.excludes,
       includeSystem: form.includeSystem,
     },
@@ -1039,9 +1054,9 @@ async function doClearEgress() {
       </div>
 
       <div v-if="visibleGroups.has('scope')" id="settings-group-scope" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="folders" /> 扫描范围</h3><span class="cc-faint">额外纳入或排除的目录</span></div>
+        <div class="cc-card-title"><h3><SectionIcon name="folders" /> 扫描范围</h3><span class="cc-faint">分析读取与清理授权分开管理</span></div>
         <div class="roots">
-          <div class="roots-title">额外扫描根</div>
+          <div class="roots-title">手动扫描根（允许内置分析插件声明清理辖区）</div>
           <div class="chips">
             <span v-for="(root, index) in form.roots" :key="root" class="cc-pill">
               {{ root }}
@@ -1053,6 +1068,17 @@ async function doClearEgress() {
             <el-input v-model="newRoot" placeholder="例如 D:\\Videos" size="small" @keyup.enter="addRoot" />
             <el-button size="small" @click="addRoot">添加</el-button>
           </div>
+        </div>
+        <div class="roots" style="margin-top: 14px">
+          <div class="roots-title">只读分析根（AI 建议新增；仅用于扫描分析，不授予清理权限）</div>
+          <div class="chips">
+            <span v-for="(root, index) in form.readOnlyRoots" :key="root" class="cc-pill">
+              {{ root }}
+              <button type="button" class="chip-x" @click="removeReadOnlyRoot(index)">×</button>
+            </span>
+            <span v-if="!form.readOnlyRoots.length" class="cc-faint">未添加</span>
+          </div>
+          <div class="cc-hint">这些目录可被扫描分析，但清理时会因「不在清理辖区」被拒绝；如需清理，请手动加入上面的扫描根并保存。</div>
         </div>
         <div class="roots" style="margin-top: 14px">
           <div class="roots-title">始终排除</div>

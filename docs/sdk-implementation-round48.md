@@ -2,7 +2,7 @@
 
 > 状态：48.1–48.7 已落地代码、生成物与回归测试；本轮不发布、不修改项目版本号。
 >
-> **版本说明（v0.7.1）**：本文的 10 个公开类型 / 126 文件 / 1097 用例是第 48 轮发布时的历史快照；第 49 轮已扩展到 **45 个公开类型 / 45 个知识分块**，当前事实为 **128 个测试文件 / 1113 个用例**（见 [项目事实表](project-facts.md) 与 [第49轮工程加固](engineering-hardening-round49.md)）。
+> **版本说明（v0.8.0）**：本文的 10 个公开类型 / 126 文件 / 1097 用例是第 48 轮发布时的历史快照；第 49 轮已扩展到 **45 个公开类型 / 45 个知识分块**，v0.8.0 又随票据账本重新生成基线（`consume()` 新增 `ledger-unavailable`）。当前事实为 **132 个测试文件 / 1124 个用例**（见 [项目事实表](project-facts.md) 与 [第49轮工程加固](engineering-hardening-round49.md)）。
 >
 > 设计原文见 [sdk-auto-generation-design-round48.md](sdk-auto-generation-design-round48.md)。
 

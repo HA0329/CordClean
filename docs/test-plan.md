@@ -12,9 +12,10 @@
 
 | 层 | 目录/文件 | 关注点 |
 |---|---|---|
-| 安全/路径 | path-policy / path-attack / paths-normalize / fs-safety / compensate / capabilities | 路径逃逸、保护目录、长路径/UNC/设备路径 fail-closed、票据与授权、插件能力边界、清空白名单 |
+| 安全/路径 | path-policy / path-attack / paths-normalize / fs-safety / compensate / capabilities / safety-hardening | 路径逃逸、保护目录、长路径/UNC/设备路径 fail-closed、票据与授权、插件能力边界、清空白名单 |
+| 授权账本与分权 | ticket-ledger / analysis-root-separation | 跨重启重放拒绝、账本损坏 fail-closed；只读分析根不进入清理辖区、旧配置缺字段归一 |
 | 传输/鉴权 | rpc / host-server / validation / api-flow | token、Host（DNS rebinding）、Origin、WS maxPayload、畸形 URL、参数校验、真实 handler 全链路 |
-| 安全回归 | batch1-hardening | settings 原型污染/自愈、`addClearRoot` 放大、清理会话收尾、旧扫描覆盖、撤销凭据 |
+| 安全回归 | batch1-hardening / fault-injection | settings 原型污染/自愈、`addClearRoot` 放大、清理会话收尾、旧扫描覆盖、撤销凭据；十类系统级故障注入（崩溃/写入失败/磁盘不足/死循环/重放/配置损坏/安装中断/文件替换/权限异常） |
 | 平台/插件 | plugins / plugins-robust / worker-host / external-proxy / external-install / generic-plugin / plugin-window / architecture | 插件生命周期、worker 故障隔离、外部插件信任边界（fsRoots/env/clearRoot）、原生 Cordis 插件、UI 贡献/iframe/窗口托盘、依赖方向 |
 | 引擎/规则 | engine / engine-robust / rules / rule-pack-evaluator / plugin-rules / quarantine / sessions / scheduler / undo / in-use / safety-hardening / internal-delete | 扫描清理、规则与 protected 语义、隔离恢复、会话中断、调度授权、目录预检/逐项降级、一次性令牌、内部删除通道 |
 | AI | ai / ai-shapes / ai-robust / ai-context / ai-selection / ai-tools / ai-vision / ai-stream-analyze / ai-model-metadata / ai-config-defaults / ai-budget / ai-plugin-workshop / ai-plugin-native-kinds | 三种接口形态、推理等级、重试、隐私脱敏、选择项校验、模型元数据、流式分析、原生插件提示词/契约 |

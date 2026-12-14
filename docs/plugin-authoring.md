@@ -178,7 +178,7 @@ import {
 
 1. **不要删除**：`System32`、`WinSxS`、`Program Files`、`ProgramData`、用户文档/桌面/图片/视频/音乐/下载、`AppData\Roaming`、回收站目录本身。这些路径由 `pathPolicy` 拦截，插件不要试图绕过。
 2. **不要跟随符号链接/联接点**：`walk()` 默认跳过；自行遍历时也必须用 `lstat` 判断。
-3. **不要递归删除未声明的目录**：只上报自己 `addRoot()` 过的目录下的内容。
+3. **不要递归删除未声明的目录**：只上报自己 `addRoot()` 过的目录下的内容。v0.8.0 起分析类插件还要区分根来源：扫描可用 `analysis.roots + analysis.readOnlyRoots`，但**只能为 `analysis.roots` 声明清理辖区**；只读分析根下的项由路径策略以 `outside` 拒绝（参考 `large-files` / `duplicates` / `empty-dirs` 的 `cleanupRoots()`）。
 4. **默认不勾选**：风险等级为 `caution` / `risky` 的项要设置 `defaultSelected: false`。
 5. **需要管理员权限的操作**（清空回收站、写 HKLM、Prefetch）要在 `note` 中说明，并在 `env.elevated === false` 时降级处理而不是抛错。
 6. **所有清理都必须幂等、可跳过**：文件被占用时返回失败而不是让整个任务崩溃。

@@ -84,6 +84,12 @@ describe('UI 模板完整性', () => {
     }
   })
 
+  it('全局消息框保持紧凑宽度（退出确认不铺满窗口）', () => {
+    const styles = readFileSync(path.join(UI_SRC, 'styles.css'), 'utf8')
+    expect(styles).toContain('max-width: min(var(--el-messagebox-width, 420px), calc(100vw - 32px))')
+    expect(styles).not.toContain('.el-message-box { max-width: calc(100vw - 32px); }')
+  })
+
   it('所有页面的 h1-h4 标题都不再用 emoji 当图标', () => {
     const problems: string[] = []
     for (const file of vueFiles) {

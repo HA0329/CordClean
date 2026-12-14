@@ -113,8 +113,10 @@ export interface Settings {
   }
   /** 分析范围 */
   analysis: {
-    /** 用户自定义扫描根目录 */
+    /** 用户手动添加的扫描根目录（兼容既有行为：内置分析插件可为这些根声明清理辖区） */
     roots: string[]
+    /** v0.8.0：只读分析范围（AI 建议新增的根只写这里，不授予清理权限） */
+    readOnlyRoots: string[]
     /** 是否包含系统目录（如 Windows\Temp） */
     includeSystem: boolean
     /** 排除的路径片段（不区分大小写） */
@@ -575,7 +577,7 @@ export interface CompensateLike {
    * 消费一次性令牌：执行器在真正删除前同步调用。
    * 过期（`TICKET_TTL_MS`）或重复消费（重放）必须拒绝。
    */
-  consume(ticket: unknown): { ok: true } | { ok: false; reason: 'replay' | 'expired'; message: string }
+  consume(ticket: unknown): { ok: true } | { ok: false; reason: 'replay' | 'expired' | 'ledger-unavailable'; message: string }
 }
 
 /** 执行器能力（`ctx.executor`） */

@@ -155,11 +155,28 @@ export default defineCleanerPlugin<LargeFilesConfig>({
      * 为空时退回用户主目录（绝不默认扫整个系统盘，否则耗时不可接受）。
      */
     const resolveRoots = (): string[] => {
-      const configured = ctx.settings
-        .get()
-        .analysis.roots.filter((root) => typeof root === 'string' && root.trim().length > 0)
+      const analysis = ctx.settings.get().analysis
+      const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
+        .filter((root) => typeof root === 'string' && root.trim().length > 0)
         .map((root) => normalizePath(root))
       return configured.length ? configured : [normalizePath(env.userProfile)]
+    }
+
+    /**
+     * v0.8.0：只读分析根不授予清理权限。
+     * - 手动扫描根 roots：沿用既有行为，可为这些根声明清理辖区；
+     * - 仅有 readOnlyRoots 时：不声明任何清理辖区，扫出的项仍需用户另行显式授权根目录才能清理；
+     * - 都不配置时：保留旧的默认主目录行为。
+     */
+    const resolveCleanupRoots = (): string[] => {
+      const analysis = ctx.settings.get().analysis
+      const configured = analysis.roots
+        .filter((root) => typeof root === 'string' && root.trim().length > 0)
+        .map((root) => normalizePath(root))
+      if (configured.length) return configured
+      return (analysis.readOnlyRoots ?? []).some((root) => typeof root === 'string' && root.trim().length > 0)
+        ? []
+        : [normalizePath(env.userProfile)]
     }
 
     /** 阈值（字节）：插件配置优先，0 表示跟随全局设置 */
@@ -177,9 +194,8 @@ export default defineCleanerPlugin<LargeFilesConfig>({
       const declare = () => {
         for (const dispose of disposers) dispose()
         disposers = []
-        for (const root of resolveRoots()) {
+        for (const root of resolveCleanupRoots()) {
           disposers.push(ctx.pathPolicy.addRoot(root, 'large-files'))
-          disposers.push(ctx.pathPolicy.addUserRoot(root))
         }
       }
       declare()
@@ -207,6 +223,7 @@ export default defineCleanerPlugin<LargeFilesConfig>({
           '默认跳过 node_modules、.git、回收站、系统卷信息与临时目录',
           '排除应用/系统目录与运行库（.dll/.exe/.sys 等），避免把程序文件当垃圾',
           '位于受保护目录（文档、桌面、下载等）的文件只能手动删除',
+          '只读分析范围（例如 AI 建议新增的根）只参与扫描，不授权清理；需在设置中手动加入扫描根后才可清理',
           '删除会经过内核隔离区，可在隔离区中恢复',
         ],
         estimatedMs: 8000,
