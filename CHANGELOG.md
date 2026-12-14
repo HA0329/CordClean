@@ -1,3 +1,17 @@
+## v0.10.0 — 2026-12-14
+
+> 发布说明：[docs/release-notes-v0.10.0.md](docs/release-notes-v0.10.0.md)
+
+主题：**壳层自托管（Shell Self-hosted）——向“所有东西都插件化”推进的结构性一步**。签名包/插件市场本轮明确不做。
+
+- 核心页面的元数据从 `navigation.ts` 迁到纯数据贡献表 `shell/core-pages.ts`（6 个核心分组 / 7 个核心页面）；`navigation.ts` 保留 re-export 以兼容既有 API 与单测。
+- 新增内置「core-shell 插件」约定 `shell/core-shell.ts`：把视图绑定（`CORE_SHELL_VIEWS` / `resolveCoreShellView`）统一收拢为贡献；`App.vue` 删除本地静态 `views` 表。
+- 新增统一组合模型 `shell/compose-shell.ts`（`composeShellNavigation` / `filterShellGroups` / `flattenShellAreas`）：插件页面分组置顶、核心分组顺序稳定、搜索过滤空分组、统一 area 结构。
+- `SidebarNav.vue` 改为纯渲染 `filteredGroups`，不再分别硬编码核心循环/插件循环，不再调用 `filterAreas`/`groupedAreas`；核心与插件页面共用选中态、键盘焦点、徽标与搜索路径。
+- 插件页面的 route、生命周期（禁用/卸载自动移除）、主内容区 sandbox iframe、AI 工坊提示词与 v0.9.0 保持一致；签名包、发布者信任、插件市场按要求暂不做。
+- 新增 `tests/shell-composition.test.ts`（核心贡献完整性、插件分组置顶、搜索过滤）与模板完整性断言；SDK 基线随 0.10.0 重新生成。
+- 文档：新增 `docs/release-notes-v0.10.0.md`；README/导师简报/proposal alignment（新增 D9）更新到 0.10.0。
+
 ## v0.9.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.9.0.md](docs/release-notes-v0.9.0.md) · 提示词说明：[docs/ai-prompts.md](docs/ai-prompts.md)

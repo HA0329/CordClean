@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.9.0（宿主侧边栏插件页面扩展点；v0.8.1 AI 提示词可编辑；v0.8.0 可信清理深化），自 2026-10 起持续迭代 | `package.json` 0.9.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.10.0（壳层自托管：core-shell 贡献、统一 shell 导航组合；v0.9.0 宿主插件页面；v0.8.1 AI 提示词可编辑；v0.8.0 可信清理深化），自 2026-10 起持续迭代 | `package.json` 0.10.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -85,6 +85,13 @@
   - 插件页面在主内容区以 `sandbox="allow-scripts"` iframe 渲染，支持 `cordclean/plugin-page` bridge；禁用/卸载后入口自动消失。
 - 架构边界：核心导航（概览/扫描与清理/插件/AI 插件工坊/AI 清理顾问/历史与隔离区/设置）不可被插件替换或修改；插件只能追加独立分组的页面入口，不能注入宿主 DOM。AI 插件工坊提示词已同步指引生成带页面的插件。
 - 证据：`tests/plugin-nav.test.ts`（路由/贡献纯函数）、`tests/ui-template-integrity.test.ts`（宿主接线与 sandbox）、Electron E2E 临时 v2 插件包安装→侧边栏出现→主内容区 iframe→禁用后移除；`docs/ai-prompts.md` 与 `docs/release-notes-v0.9.0.md`。
+
+### ✅ D9. 壳层自托管：核心页面成为 core-shell 贡献（2026-12-14 v0.10.0 推进）
+
+- 现状：核心页面元数据（6 分组 / 7 页面）集中到纯数据贡献表 `packages/ui/src/shell/core-pages.ts`；`navigation.ts` 仅 re-export 以保持兼容；视图绑定由 `shell/core-shell.ts` 的 `CORE_SHELL_VIEWS / resolveCoreShellView` 提供，`App.vue` 不再维护本地 `views` 表。
+- 统一组合：`shell/compose-shell.ts` 把 core-shell 贡献与插件页面贡献组合为同一 `ShellGroupView/ShellAreaView` 模型；`SidebarNav.vue` 只渲染 `filteredGroups`，核心与插件页面共用搜索/选中态/键盘焦点/徽标；插件页面分组置顶，核心分组顺序不变。
+- 边界：核心页面仍由宿主可信代码实现（不动态下载/不执行第三方核心页代码）；插件只能追加「插件页面」分组，不能修改核心导航；签名包/插件市场本轮明确不做。
+- 证据：`tests/shell-composition.test.ts`（核心贡献完整性、插件分组置顶、搜索过滤）、`tests/ui-template-integrity.test.ts`（App/Sidebar 不再硬编码视图/分组）、Electron E2E（临时 v2 插件包→宿主侧边栏入口→主内容区 iframe→禁用后移除）。
 
 ## 4. 论文里建议怎么写
 

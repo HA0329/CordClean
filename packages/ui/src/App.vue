@@ -5,17 +5,9 @@ import { state, init, quitApp, refreshAppInfo } from './api/store.ts'
 import SectionIcon from './components/SectionIcon.vue'
 import { formatBytes } from '@cordclean/shared'
 import SidebarNav from './components/SidebarNav.vue'
-import OverviewView from './views/OverviewView.vue'
-import CleanView from './views/CleanView.vue'
-import PluginsView from './views/PluginsView.vue'
-import HistoryView from './views/HistoryView.vue'
-import AiView from './views/AiView.vue'
-import AiWorkshopView from './views/AiWorkshopView.vue'
-import SettingsView from './views/SettingsView.vue'
-import CleaningView from './views/CleaningView.vue'
-import ScanningView from './views/ScanningView.vue'
 import PluginPageView from './views/PluginPageView.vue'
 import { parsePluginPageRoute, pluginPageRoute, pluginPageTitle } from './plugin-nav.ts'
+import { resolveCoreShellView } from './shell/core-shell.ts'
 import PluginStatusItems from './components/PluginStatusItems.vue'
 import { quitConfirmationCopy } from './quit-confirmation.ts'
 import {
@@ -28,19 +20,12 @@ import {
   type PageId,
 } from './navigation.ts'
 
-const views: Record<string, any> = {
-  overview: OverviewView,
-  clean: CleanView,
-  plugins: PluginsView,
-  history: HistoryView,
-  ai: AiView,
-  workshop: AiWorkshopView,
-  settings: SettingsView,
-  cleaning: CleaningView,
-  scanning: ScanningView,
-}
-
-const current = computed(() => (parsePluginPageRoute(state.page) ? PluginPageView : views[state.page] ?? OverviewView))
+// 视图解析也来自 core-shell 贡献（不再在 App.vue 维护静态 views 表）。
+const current = computed(() =>
+  parsePluginPageRoute(state.page)
+    ? PluginPageView
+    : resolveCoreShellView(state.page) ?? resolveCoreShellView('overview')!,
+)
 
 /* ------------------------------------------------------------------ */
 /* 路由：hash 深链接 + 浏览器前进/后退 + 上次停留页 + 标题               */

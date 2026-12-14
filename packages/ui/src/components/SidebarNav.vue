@@ -14,6 +14,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { openDataDir, state } from '../api/store.ts'
 import { buildPluginNavEntries, parsePluginPageRoute } from '../plugin-nav.ts'
+import { CORE_SHELL_GROUPS, CORE_SHELL_PAGES } from '../shell/core-pages.ts'
+import { composeShellNavigation, filterShellGroups, flattenShellAreas, type ShellAreaView } from '../shell/compose-shell.ts'
 import AreaIcon from './AreaIcon.vue'
 import {
   NAV_STORAGE_KEYS,
@@ -21,8 +23,6 @@ import {
   activeAreaId,
   areaForShortcut,
   badgeForArea,
-  filterAreas,
-  groupedAreas,
   isTypingTarget,
   nextAreaId,
   parseNavPreferences,
@@ -65,8 +65,10 @@ const status = computed<NavStatus>(() => ({
 }))
 
 const currentArea = computed(() => (parsePluginPageRoute(props.page) ? '' : activeAreaId(props.page)))
-const filteredAreas = computed(() => filterAreas(query.value))
-const grouped = computed(() => groupedAreas(filteredAreas.value))
+/** 统一壳层模型：内置 core-shell 贡献 + 插件页面贡献，SidebarNav 只渲染组合结果。 */
+const shellGroups = computed(() => composeShellNavigation(CORE_SHELL_GROUPS, CORE_SHELL_PAGES, pluginEntries.value))
+const filteredGroups = computed(() => filterShellGroups(shellGroups.value, query.value))
+const filteredAreas = computed(() => flattenShellAreas(filteredGroups.value))
 
 /** 进行中的瞬态入口：搜索时隐藏，避免干扰过滤结果 */
 const transientEntries = computed(() => {
@@ -77,8 +79,13 @@ const transientEntries = computed(() => {
   return entries
 })
 
-function badgeOf(areaId: string): NavBadge | undefined {
-  return badgeForArea(areaId, status.value)
+function badgeOfArea(area: ShellAreaView): NavBadge | undefined {
+  if (area.source === 'plugin') return { text: '插件', tone: 'info' }
+  return badgeForArea(area.id, status.value)
+}
+
+function isAreaActive(area: ShellAreaView): boolean {
+  return area.source === 'plugin' ? props.page === area.route : currentArea.value === area.id
 }
 
 function isGroupCollapsed(groupId: string): boolean {
@@ -114,7 +121,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
   if (event.key === 'Enter') {
     event.preventDefault()
     const target = filteredAreas.value[highlighted.value] ?? filteredAreas.value[0]
-    if (target) navigate(target.id)
+    if (target) navigate(target.route)
     return
   }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -216,58 +223,39 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
         <button type="button" v-else class="nav-search-clear" aria-label="清除搜索" @click="query = ''">×</button>
       </div>
 
-      <nav class="nav" aria-label="功能区域" @keydown="onNavKeydown">
-        <template v-if="pluginEntries.length">
-          <div v-if="!collapsed" class="nav-group-label nav-section-label">插件页面</div>
+            <nav class="nav" aria-label="功能区域" @keydown="onNavKeydown">
+        <template v-for="entry in filteredGroups" :key="entry.id">
           <button
-            v-for="entry in pluginEntries"
-            :key="entry.key"
-            class="nav-item plugin-nav-item"
-            :class="{ active: page === entry.route }"
-            :data-plugin-route="entry.route"
-            :aria-current="page === entry.route ? 'page' : undefined"
-            :aria-label="collapsed ? entry.label : undefined"
-            :title="entry.description"
-            type="button"
-            @click="navigate(entry.route)"
-          >
-            <AreaIcon name="puzzle" />
-            <span v-if="!collapsed" class="nav-label">{{ entry.label }}</span>
-            <span v-if="!collapsed" class="nav-badge tone-info plugin-nav-badge">插件</span>
-          </button>
-          <div v-if="!collapsed" class="nav-divider" aria-hidden="true" />
-        </template>
-
-        <template v-for="entry in grouped" :key="entry.group.id">
-          <button
-            v-if="!collapsed && grouped.length > 1"
+            v-if="!collapsed && entry.collapsible && filteredGroups.length > 1"
             class="nav-group-label"
             type="button"
-            :aria-expanded="!isGroupCollapsed(entry.group.id)"
-            @click="toggleGroup(entry.group.id)"
+            :aria-expanded="!isGroupCollapsed(entry.id)"
+            @click="toggleGroup(entry.id)"
           >
-            <span>{{ entry.group.label }}</span>
-            <span class="nav-group-caret" aria-hidden="true">{{ isGroupCollapsed(entry.group.id) ? '▸' : '▾' }}</span>
+            <span>{{ entry.label }}</span>
+            <span class="nav-group-caret" aria-hidden="true">{{ isGroupCollapsed(entry.id) ? '▸' : '▾' }}</span>
           </button>
-          <template v-if="collapsed || !isGroupCollapsed(entry.group.id)">
+          <div v-else-if="!collapsed && !entry.collapsible" class="nav-group-label nav-section-label">{{ entry.label }}</div>
+          <template v-if="collapsed || !entry.collapsible || !isGroupCollapsed(entry.id)">
             <button
               v-for="area in entry.areas"
-              :key="area.id"
+              :key="area.route"
               class="nav-item"
-              :class="{ active: currentArea === area.id }"
-              :data-area="area.id"
-              :aria-current="currentArea === area.id ? 'page' : undefined"
+              :class="[{ active: isAreaActive(area) }, { 'plugin-nav-item': area.source === 'plugin' }]"
+              :data-area="area.source === 'core' ? area.id : undefined"
+              :data-plugin-route="area.source === 'plugin' ? area.route : undefined"
+              :aria-current="isAreaActive(area) ? 'page' : undefined"
               :aria-label="collapsed ? area.label : undefined"
               :title="area.description"
               type="button"
-              @click="navigate(area.id)"
+              @click="navigate(area.route)"
             >
               <AreaIcon :name="area.icon" />
               <span v-if="!collapsed" class="nav-label">{{ area.label }}</span>
-              <span v-if="!collapsed && badgeOf(area.id)" class="nav-badge" :class="`tone-${badgeOf(area.id)?.tone}`">
-                {{ badgeOf(area.id)?.text }}
+              <span v-if="!collapsed && badgeOfArea(area)" class="nav-badge" :class="`tone-${badgeOfArea(area)?.tone}`">
+                {{ badgeOfArea(area)?.text }}
               </span>
-              <kbd v-if="!collapsed && shortcutLabel(area.id) && !badgeOf(area.id)" class="nav-kbd" aria-hidden="true">
+              <kbd v-if="!collapsed && area.source === 'core' && shortcutLabel(area.id) && !badgeOfArea(area)" class="nav-kbd" aria-hidden="true">
                 {{ shortcutLabel(area.id)?.replace('Alt+', '⌥') }}
               </kbd>
             </button>
@@ -295,7 +283,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
           </button>
         </template>
 
-        <div v-if="!collapsed && !filteredAreas.length && !transientEntries.length && !pluginEntries.length" class="nav-empty">
+        <div v-if="!collapsed && !filteredAreas.length && !transientEntries.length" class="nav-empty">
           <p>没有匹配「{{ query }}」的功能区域</p>
           <button type="button" @click="query = ''">清除搜索</button>
         </div>
