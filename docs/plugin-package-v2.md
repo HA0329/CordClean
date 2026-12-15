@@ -101,7 +101,7 @@ plugins/<id>/
 - `client.nav`（`page` 模式可选，v0.12.0）：`label`（1..24 字符，默认 `manifest.name`）、`icon`（白名单 `puzzle/home/broom/flask/sparkles/clock/gear/scan`，默认 `puzzle`）、`order`（-1000..1000 整数，较小者靠前，默认 0）；非法值使清单校验失败，非 page 模式声明只警告并忽略。
 - `network` / `subprocess`：v2 **默认 false**；声明为 `true` 时会进入权限审阅/管理页展示，安装事务必须要求用户显式确认（`acknowledgePermissions`）。静态源码契约仍禁止网络/子进程代码模式；是否允许由安装端与人工审阅共同决定。
 - **安装入口闸门（v0.18.0）**：`plugins/install-package`、`plugins/install-native`、`plugins/install` 与 `ai/plugin/install` 在 RPC 层都要求 `acknowledgePermissions: true`（缺失时拒绝，不落盘/不 import）；UI 安装弹窗要求勾选审阅确认后才启用安装按钮。`plugins/install` 与 `plugins/install-native` 在 import 前还会执行与工坊同一套静态校验（旧式 worker 用 `worker` 契约，原生单文件用 `native` 契约），失败直接拒绝。`eval` / `new Function` 已纳入静态契约禁止项（v0.18.0）；静态契约仍是文本/形状检查，不是沙箱。
-- 权限声明是**安装前审阅**与**管理页展示**的依据。**v2 native Cordis 包插件的权限不是运行时强制**：它们仍在宿主进程内运行并拥有宿主用户权限（见 §8 与 [current-baseline.md](current-baseline.md)）。v0.15.0 的运行时能力守卫只覆盖 legacy worker 插件（`ExternalPluginProxy` / `installExternal`），不覆盖本节的 native 包插件；签名/OS 沙箱未实现。
+- 权限声明是**安装前审阅**与**管理页展示**的依据，**不是运行时强制**。v0.19.0 起，v2 外部包中 `kind=cleaner/widget/active` 在 `worker_threads` 中运行（RPC façade 代理 `cleaner/ui/system/pathPolicy/只读 settings`；任务只支持 `scan` 候选，宿主是唯一删除入口；详见 [native-worker-runtime.md](native-worker-runtime.md)）；`desktop/integration` 与旧式单文件 native 插件仍在宿主进程内并拥有完整宿主用户权限。worker 线程不是 OS 沙箱；v0.15.0 的运行时能力守卫只覆盖 legacy worker 插件（`ExternalPluginProxy` / `installExternal`）；签名/OS 隔离未实现。
 
 ## 5. 兼容性
 
@@ -153,6 +153,7 @@ plugins/<id>/
 - v0.18.0 起 `plugins/install-package` RPC 需要显式 `acknowledgePermissions: true`；UI 插件包弹窗在审阅后必须勾选确认，未勾选时安装按钮禁用。该确认是 RPC 层强制闸门，不是仅 UI 提示；
 - v0.18.0 起 `plugins/install`（旧式 worker 单文件）与 `plugins/install-native`（原生 Cordis 单文件）RPC 同样强制确认，并在 `import()` 前用 `validatePluginCode` 执行静态校验；`install-native` 不接受绕过原生 Cordis 契约的单文件。内部可信调用（AI 工坊已校验路径、持久化自动重载）不经过该 RPC 包装；
 - 卸载默认移入 `.trash`（`backup: false` 才直接删除）；
+- **v0.19.0 Worker-first**：`kind=cleaner/widget/active` 的外部包启用时由 `NativeWorkerProxy` 在 worker_threads 中加载入口并执行 `apply(ctx)`；任务/UI 解析器/命令/`pathPolicy.addRoot` 由宿主按消息注册并随停用/卸载/崩溃回收。worker 任务只支持 `scan` 候选，**传入 `clean` 回调会在 `define` 阶段被拒绝**；文件/目录删除仍只走宿主清理引擎/补偿链/执行器。`kind=desktop/integration` 保持宿主进程内加载；配置更新会先在当前 worker 校验，再重启 worker 重新 `apply`；
 - 启动时扫描 `dataDir/plugins` 并登记为 `external:<id>` 记录，按 settings 的 `enabled` 自动启用；
 - v0.14.0 起启用/重载前除入口复查外，还会重新审计包内全部服务端脚本与相对导入（防止安装后 helper 被替换绕过）；这只属于 native 插件的静态边界，不是运行时沙箱；
 - v0.13.0 起可用 `pnpm plugin:test <插件包目录>` 在安装前本地自检（静态审计 + 临时暂存演练；不执行代码、不安装依赖；`--no-stage` 可跳过暂存演练）；testkit 与安装端共用 `inspectPluginPackage`。详见 [plugin-testkit.md](plugin-testkit.md)；
@@ -216,7 +217,8 @@ AI 工坊的产物从“单文件”升级为“v2 插件包”，但保留旧�
 | 5 | AI 工坊产出 v2 插件包 + 审阅 | ✅ 已完成 |
 | 6 | UI、文档、测试、发布 | ✅ 已完成 |
 | 7 | 入口元数据 `client.nav`、壳层统一贡献、全包静态契约、testkit、legacy worker 运行时守卫、安装 RPC 确认/静态闸门与安装前校验加固 | ✅ v0.9–v0.18（详见 [current-baseline.md](current-baseline.md)） |
-| 8 | native Cordis 包插件 Worker-first + OS 级隔离 | ⏳ 下一阶段，未开始；当前 native 包插件仍在宿主进程内 |
+| 7.1 | 外部 v2 `cleaner/widget/active` Worker-first（worker_threads + RPC façade、宿主唯一删除入口）；`desktop/integration` 与内置插件保持进程内 | ✅ v0.19.0（详见 [native-worker-runtime.md](native-worker-runtime.md)） |
+| 8 | 外部 cleaner/widget/active 的 **OS 级隔离**（独立子进程 + Job Object + 受限令牌/Low IL/ACL） | ⏳ 生产化未开始；v0.20.0 仅完成可行性 spike（写/删边界 + Job 回收原型，未接入生产；读/网络/子进程/工具兼容性残余见 [os-isolation-spike.md](os-isolation-spike.md)）；当前 worker 线程不是 OS 沙箱 |
 
 ## 11. 验收记录（v0.6.0 历史快照）
 

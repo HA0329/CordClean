@@ -267,6 +267,13 @@ export interface SystemLike {
 
 /** 插件运行时描述（内核记录） */
 export interface PluginRuntimeInfo extends PluginInfo {
+  /**
+   * 运行时执行位置（v0.19.0）：
+   * - in-process：内置插件、desktop/integration 外部包、旧式单文件 native 插件（宿主进程内）；
+   * - worker：外部 v2 cleaner/widget/active 包（worker_threads + RPC façade，非 OS 沙箱）；
+   * - legacy-worker：旧式 worker cleaner 插件（worker_threads + JS 层能力守卫）。
+   */
+  runtime?: 'in-process' | 'worker' | 'legacy-worker'
   /** 外部插件声明的能力（内置插件为空） */
   capabilities?: { fsRoots: string[]; network?: boolean; childProcess?: boolean; customClean?: boolean }
   /** 插件的错误堆栈（若失败） */

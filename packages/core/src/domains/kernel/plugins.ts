@@ -13,6 +13,13 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { ExternalPluginProxy } from './external-proxy.ts'
+import {
+  NativeWorkerProxy,
+  normalizeWorkerTaskDefinition,
+  snapshotTaskEnv,
+  type NativeWorkerHostCallbacks,
+  type NativeWorkerMeta,
+} from './native-worker-proxy.ts'
 import { auditPluginPackageSources } from './plugin-source-audit.ts'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -57,6 +64,12 @@ const AUTO_INJECT_SERVICES = new Set([
   'aiContext',
   'egress',
 ])
+
+/**
+ * v0.19.0 Worker-first 范围：只覆盖外部 v2 包中的 cleaner/widget/active；
+ * desktop/integration、内置插件与旧式单文件 native 插件继续在宿主进程内运行。
+ */
+const NATIVE_WORKER_KINDS = new Set(['cleaner', 'widget', 'active'])
 
 function describeNativePlugin(plugin: any): string {
   const explicit = typeof plugin?.description === 'string' ? plugin.description.trim() : ''
@@ -156,6 +169,9 @@ interface RuntimeRecord {
   taskIds: string[]
   /** 进行中的 enable；disable 必须等它结束再停用，避免停用后又被写回 active */
   enablePromise?: Promise<void>
+  /** v0.19.0：外部 v2 cleaner/widget/active 的 worker 运行时（非 OS 沙箱） */
+  workerRuntime?: NativeWorkerProxy
+  workerMeta?: NativeWorkerMeta
 }
 
 export interface PluginManagerConfig {
@@ -215,7 +231,7 @@ export function defaultConfigOf(plugin: any): Record<string, any> {
 }
 
 export class PluginManagerService extends Service implements PluginManagerLike {
-  static inject = ['cleaner', 'settings', 'ui', 'window', 'executor']
+  static inject = ['cleaner', 'settings', 'ui', 'window', 'executor', 'system', 'pathPolicy']
 
   private records = new Map<string, RuntimeRecord>()
   private readonly appVersion: string
@@ -234,6 +250,8 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         taskIds: [],
       })
     }
+    // 应用退出/服务卸载时终止全部 worker，避免后台线程残留；OS 级隔离见下一阶段。
+    ctx.effect(() => () => this.disposeAllWorkerRuntimes())
   }
 
   /** 插件维护目录的统一删除出口（staging/已安装包目录都经执行器内部通道） */
@@ -373,6 +391,13 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         .list()
         .filter((task) => record.taskIds.includes(task.id))
         .map((task) => ({ id: task.id, name: task.name, risk: task.risk, description: task.description }))
+      const externalType = (record as any).externalType as 'native' | 'worker' | 'package' | undefined
+      const manifestKind = (record as any).manifest?.kind as string | undefined
+      const runtime: PluginRuntimeInfo['runtime'] = externalType === 'worker'
+        ? 'legacy-worker'
+        : externalType === 'package' && manifestKind && NATIVE_WORKER_KINDS.has(manifestKind) && process.env.CORDCLEAN_NATIVE_WORKER !== '0'
+          ? 'worker'
+          : 'in-process'
       return {
         id: record.entry.id,
         name: record.entry.name,
@@ -382,13 +407,14 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         version: record.entry.version ?? descriptor?.version ?? '0.1.0',
         taskCount: tasks.length,
         status: this.effectiveStatus(record),
+        runtime,
         error: record.error,
         errorStack: record.errorStack,
         // suspended 仍是“已启用”：依赖恢复后会自动回来，不能把开关显示成关闭
         enabled: record.status === 'active' || record.status === 'loading',
         tasks,
         config: record.config,
-        configurable: !!descriptor?.Config,
+        configurable: !!(descriptor?.Config || (record as any).workerMeta?.configurable),
         capabilities: (record as any).capabilities,
         manifest: (record as any).manifest,
         permissions: (record as any).permissions,
@@ -486,6 +512,13 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     const id = record.entry.id
     let fiber: Fiber | undefined
     try {
+      if (this.shouldUseNativeWorker(record)) {
+        await this.enableNativeWorker(record)
+        record.status = 'active'
+        this.persist(record, true)
+        this.emitChanged()
+        return
+      }
       const plugin = await this.loadModule(record)
       if (!Object.keys(record.config).length) {
         // 兼容旧状态/异常启动：record 为空时优先从已持久化的 settings 恢复配置，
@@ -516,6 +549,13 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       record.error = errorMessage(error)
       record.errorStack = error instanceof Error ? error.stack : undefined
       record.taskIds = []
+      if ((record as any).workerRuntime || (record as any).workerMeta) {
+        try {
+          await this.stopNativeWorker(record)
+        } catch {
+          /* 启动失败后的 worker 清理失败不掩盖原始错误 */
+        }
+      }
       if (fiber) {
         try {
           await fiber.dispose()
@@ -528,6 +568,194 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     // 启动失败不应在下次启动时继续被当作 enabled；成功/停用才持久化启用状态
     this.persist(record, record.status === 'active')
     this.emitChanged()
+  }
+
+  /** v0.19.0：只有外部 v2 包中的 cleaner/widget/active 走 worker；desktop/integration 与内置插件保持同进程。 */
+  private shouldUseNativeWorker(record: RuntimeRecord): boolean {
+    if (process.env.CORDCLEAN_NATIVE_WORKER === '0') return false
+    const manifest = (record as any).manifest as PluginManifest | undefined
+    if ((record as any).externalType !== 'package' || !manifest) return false
+    if (!NATIVE_WORKER_KINDS.has(manifest.kind)) return false
+    return Boolean((record as any).packageEntryPath)
+  }
+
+  /** 传入 worker 的最小设置快照：只含非敏感段与本插件自己的配置，不包含其它插件/API Key。 */
+  private workerSettings(record: RuntimeRecord): Record<string, unknown> {
+    const s: any = this.ctx.settings.get()
+    const config = record.config ?? {}
+    return {
+      file: (this.ctx.settings as any).file,
+      ...(s.privacy ? { privacy: s.privacy } : {}),
+      ...(s.quarantine ? { quarantine: s.quarantine } : {}),
+      ...(s.scan ? { scan: s.scan } : {}),
+      ...(s.clean ? { clean: s.clean } : {}),
+      ...(s.analysis ? { analysis: s.analysis } : {}),
+      ...(s.rules
+        ? {
+            rules: {
+              includeRisky: s.rules.includeRisky,
+              includeDeep: s.rules.includeDeep,
+              includeCustom: s.rules.includeCustom,
+              custom: s.rules.custom,
+            },
+          }
+        : {}),
+      plugins: { [record.entry.id]: { enabled: true, config } },
+    }
+  }
+
+  private async systemCallForWorker(method: string, args: unknown[]): Promise<unknown> {
+    switch (method) {
+      case 'system.info':
+        return this.ctx.system.info()
+      case 'system.live':
+        return this.ctx.system.live()
+      case 'system.disks':
+        return this.ctx.system.disks()
+      case 'system.hotspots':
+        return this.ctx.system.hotspots()
+      case 'system.exists': {
+        const exists = (this.ctx.system as any).exists
+        return typeof exists === 'function' ? exists.call(this.ctx.system, String(args[0] ?? '')) : false
+      }
+      default:
+        throw new Error(`不支持的 worker 宿主调用：${method}`)
+    }
+  }
+
+  /**
+   * 启动外部 native worker 插件：worker 内执行 apply(ctx)，宿主按消息注册任务/UI/解析器/命令/辖区；
+   * 删除始终由宿主清理引擎执行（worker 任务只支持 scan，不支持自定义 clean）。
+   */
+  private async enableNativeWorker(record: RuntimeRecord): Promise<void> {
+    const id = record.entry.id
+    const manifest = (record as any).manifest as PluginManifest
+    const entryPath = (record as any).packageEntryPath as string
+    const taskIds: string[] = []
+    record.taskIds = taskIds
+    let runtime: NativeWorkerProxy | undefined
+    const callbacks: NativeWorkerHostCallbacks = {
+      registerTask: (meta) => {
+        const task = normalizeWorkerTaskDefinition(meta, async (scanCtx) => {
+          if (!runtime) throw new Error('插件 worker 未就绪')
+          await runtime.scan(meta.id, scanCtx)
+        })
+        const disposeTask = this.ctx.cleaner.define(task, id)
+        if (!taskIds.includes(meta.id)) taskIds.push(meta.id)
+        return () => {
+          try {
+            disposeTask()
+          } catch {
+            /* 清理失败不阻塞停用 */
+          }
+          const index = taskIds.indexOf(meta.id)
+          if (index >= 0) taskIds.splice(index, 1)
+        }
+      },
+      registerResolver: (pluginName, resolverId, handler) => this.ctx.ui.resolve(pluginName, resolverId, handler),
+      registerCommand: (pluginName, commandId, handler) => this.ctx.ui.command(pluginName, commandId, handler),
+      emitUi: (pluginName, event, payload) => this.ctx.ui.emit(pluginName, event, payload),
+      notifyUi: (pluginName, notification) => this.ctx.ui.notify(pluginName, notification),
+      addRoot: (target, source) => this.ctx.pathPolicy.addRoot(target, source),
+      systemCall: (method, args) => this.systemCallForWorker(method, args),
+      log: (level, message) => {
+        try {
+          ;(this.ctx.logger as any)?.[level]?.(`[${id}] ${message}`)
+        } catch {
+          /* 日志失败不影响插件 */
+        }
+      },
+      onFatal: (error) => {
+        void this.handleWorkerFatal(record, error)
+      },
+    }
+    try {
+      const created = await NativeWorkerProxy.create({
+        pluginId: id,
+        manifestKind: manifest.kind,
+        modulePath: entryPath,
+        config: record.config ?? {},
+        env: snapshotTaskEnv(this.ctx.system.env),
+        settings: this.workerSettings(record),
+        callbacks,
+      })
+      runtime = created.proxy
+      record.workerRuntime = runtime
+      record.workerMeta = created.meta
+      record.module = {
+        name: created.meta.name,
+        version: created.meta.version,
+        description: created.meta.description,
+        kind: created.meta.kind,
+        inject: created.meta.inject,
+      } as any
+      record.config =
+        created.meta.config && typeof created.meta.config === 'object' && !Array.isArray(created.meta.config)
+          ? created.meta.config
+          : record.config
+      record.taskIds = taskIds
+      if (created.meta.contributes && this.ctx.ui) {
+        ;(record as any).uiDispose = this.ctx.ui.register(id, created.meta.contributes, (created.meta.kind || manifest.kind) as any)
+      }
+      record.error = undefined
+      record.errorStack = undefined
+    } catch (error) {
+      if (runtime) {
+        try {
+          await runtime.dispose()
+        } catch {
+          /* 忽略清理失败 */
+        }
+      }
+      record.workerRuntime = undefined
+      record.workerMeta = undefined
+      record.taskIds = []
+      throw error
+    }
+  }
+
+  /** 停止 worker 运行时并清理其宿主侧任务/UI/解析器/命令/辖区；幂等。 */
+  private async stopNativeWorker(record: RuntimeRecord): Promise<void> {
+    const runtime = record.workerRuntime
+    record.workerRuntime = undefined
+    if (runtime) {
+      try {
+        await runtime.dispose()
+      } catch {
+        /* worker 可能已崩溃/退出；继续清理宿主侧资源 */
+      }
+    }
+    const uiDispose = (record as any).uiDispose as (() => void) | undefined
+    if (uiDispose) {
+      try {
+        uiDispose()
+      } catch {
+        /* 忽略清理异常 */
+      }
+      ;(record as any).uiDispose = undefined
+    }
+    record.workerMeta = undefined
+    if ((record as any).externalType === 'package') record.module = undefined
+    record.taskIds = []
+  }
+
+  /** worker 崩溃/异常退出：停止运行时、标记 error 并通知界面；不会自动重启（需用户重载/启用）。 */
+  private async handleWorkerFatal(record: RuntimeRecord, error: Error): Promise<void> {
+    if (!record.workerRuntime) return
+    await this.stopNativeWorker(record)
+    record.status = 'error'
+    record.error = errorMessage(error)
+    record.errorStack = error instanceof Error ? error.stack : undefined
+    this.persist(record, false)
+    this.emitChanged()
+  }
+
+  private async disposeAllWorkerRuntimes(): Promise<void> {
+    const pending: Array<Promise<void>> = []
+    for (const record of this.records.values()) {
+      if (record.workerRuntime) pending.push(this.stopNativeWorker(record))
+    }
+    await Promise.all(pending)
   }
 
   /**
@@ -904,6 +1132,9 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         record.status = 'error'
       }
     }
+    if ((record as any).workerRuntime) {
+      await this.stopNativeWorker(record)
+    }
     this.persist(record, false)
     const proxy = (record as any).externalProxy
     if (proxy) {
@@ -928,6 +1159,35 @@ export class PluginManagerService extends Service implements PluginManagerLike {
   async updateConfig(id: string, config: Record<string, any>): Promise<void> {
     const record = this.records.get(id)
     if (!record) throw new Error(`插件不存在：${id}`)
+    // v0.19.0：worker 外部 native 插件先在当前 worker 校验配置，再重启 worker 重新 apply；
+    // 校验失败时保留旧配置与旧 worker，不产生半更新状态。
+    if ((record as any).workerRuntime) {
+      const runtime = (record as any).workerRuntime as NativeWorkerProxy
+      const validated = await runtime.validateConfig(config ?? {})
+      const wasActive = record.status === 'active'
+      if (!wasActive) {
+        record.config = validated
+        this.ctx.settings.patch({ plugins: { [id]: { config: record.config } } })
+        this.emitChanged()
+        return
+      }
+      await this.stopNativeWorker(record)
+      record.config = validated
+      this.ctx.settings.patch({ plugins: { [id]: { config: record.config } } })
+      try {
+        await this.enableNativeWorker(record)
+        record.status = 'active'
+        record.error = undefined
+        record.errorStack = undefined
+      } catch (error) {
+        record.status = 'error'
+        record.error = errorMessage(error)
+        record.errorStack = error instanceof Error ? error.stack : undefined
+      }
+      this.persist(record, record.status === 'active')
+      this.emitChanged()
+      return
+    }
     // 外部插件：把配置发给 worker 重新校验并重跑 setup，主进程任务保持不变
     const externalProxy = (record as any).externalProxy
     if (externalProxy) {
@@ -974,6 +1234,9 @@ export class PluginManagerService extends Service implements PluginManagerLike {
   async defaults(id: string): Promise<Record<string, any>> {
     const record = this.records.get(id)
     if (!record) throw new Error(`插件不存在：${id}`)
+    if ((record as any).workerMeta) {
+      return { ...((record as any).workerMeta.defaults ?? {}) }
+    }
     try {
       const plugin = await this.loadModule(record)
       return defaultConfigOf(plugin)

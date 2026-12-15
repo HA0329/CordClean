@@ -1368,8 +1368,8 @@
                 },
                 "mode": {
                   "enum": [
-                    "native",
-                    "worker"
+                    "worker",
+                    "native"
                   ]
                 },
                 "name": {
@@ -3387,8 +3387,8 @@
                 },
                 "mode": {
                   "enum": [
-                    "native",
-                    "worker"
+                    "worker",
+                    "native"
                   ]
                 },
                 "name": {
@@ -3666,8 +3666,8 @@
                 },
                 "mode": {
                   "enum": [
-                    "native",
-                    "worker"
+                    "worker",
+                    "native"
                   ]
                 },
                 "name": {
@@ -3989,8 +3989,8 @@
                     },
                     "mode": {
                       "enum": [
-                        "native",
-                        "worker"
+                        "worker",
+                        "native"
                       ]
                     },
                     "name": {
@@ -4259,8 +4259,8 @@
                 },
                 "mode": {
                   "enum": [
-                    "native",
-                    "worker"
+                    "worker",
+                    "native"
                   ]
                 },
                 "name": {
@@ -8871,7 +8871,7 @@
                   "additionalProperties": false
                 },
                 "plugins": {
-                  "description": "Record<string, { enabled?: boolean | undefined; config?: Record<string, any> | undefined; externalPath?: string | undefined; externalType?: \"package\" | \"native\" | \"worker\" | undefined; }>"
+                  "description": "Record<string, { enabled?: boolean | undefined; config?: Record<string, any> | undefined; externalPath?: string | undefined; externalType?: \"package\" | \"worker\" | \"native\" | undefined; }>"
                 },
                 "privacy": {
                   "type": "object",
@@ -9205,7 +9205,7 @@
                   "additionalProperties": false
                 },
                 "plugins": {
-                  "description": "Record<string, { enabled?: boolean | undefined; config?: Record<string, any> | undefined; externalPath?: string | undefined; externalType?: \"package\" | \"native\" | \"worker\" | undefined; }>"
+                  "description": "Record<string, { enabled?: boolean | undefined; config?: Record<string, any> | undefined; externalPath?: string | undefined; externalType?: \"package\" | \"worker\" | \"native\" | undefined; }>"
                 },
                 "privacy": {
                   "type": "object",
@@ -9543,7 +9543,7 @@
                   "additionalProperties": false
                 },
                 "plugins": {
-                  "description": "Record<string, { enabled?: boolean | undefined; config?: Record<string, any> | undefined; externalPath?: string | undefined; externalType?: \"package\" | \"native\" | \"worker\" | undefined; }>"
+                  "description": "Record<string, { enabled?: boolean | undefined; config?: Record<string, any> | undefined; externalPath?: string | undefined; externalType?: \"package\" | \"worker\" | \"native\" | undefined; }>"
                 },
                 "privacy": {
                   "type": "object",
@@ -12375,6 +12375,13 @@
             "subprocess"
           ],
           "additionalProperties": false
+        },
+        "runtime": {
+          "enum": [
+            "in-process",
+            "worker",
+            "legacy-worker"
+          ]
         },
         "source": {
           "enum": [

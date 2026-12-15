@@ -117,6 +117,8 @@ describe('输出契约（提示词）', () => {
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('pnpm plugin:test')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('legacy worker')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('OS 沙箱')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('worker_threads')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('宿主是唯一删除入口')
   })
 
   it('工程上下文快照只包含白名单服务与脱敏任务事实，并显式标记未知能力', () => {
@@ -149,6 +151,8 @@ describe('输出契约（提示词）', () => {
     expect(snapshot.projectBaseline.completed.join(' ')).toContain(`${PROJECT_BASELINE.facts.rules} 条规则`)
     expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('不是宿主对文件系统穷尽范围的独立证明')
     expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('legacy worker')
+    expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('worker_threads')
+    expect(snapshot.projectBaseline.completed.join(' ')).toContain('worker_threads')
     expect(snapshot.projectBaseline.knownLimits.join(' ')).not.toContain('第四十六轮')
     expect(snapshot.projectBaseline.completed.join(' ')).toContain('plugin testkit')
     expect(snapshot.projectBaseline.completed.join(' ')).toContain('规则 schema v2')

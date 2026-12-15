@@ -21,15 +21,15 @@ const dataDir = mkdtempSync(path.join(os.tmpdir(), 'cordclean-e2e-'))
 const shotDir = path.join(root, 'docs', 'screenshots')
 mkdirSync(shotDir, { recursive: true })
 
-// v0.9.0 侧边栏扩展点回归：临时 v2 插件包（独立数据目录中安装，不触碰正式配置）
+// v0.9.0 侧边栏扩展点回归 + v0.19.0 Worker-first：临时 v2 widget 插件包（cleaner/widget/active 走 worker_threads）
 const demoPkg = path.join(os.tmpdir(), `cordclean-e2e-sidebar-${process.pid}`)
 mkdirSync(path.join(demoPkg, 'client'), { recursive: true })
 writeFileSync(path.join(demoPkg, 'plugin.json'), JSON.stringify({
   id: 'e2e-sidebar', name: '侧边栏演示插件', version: '1.0.0', description: '验证插件页面自动进入宿主侧边栏', apiVersion: 2,
-  engines: { cordclean: '>=0.8.0 <1.0.0' }, kind: 'integration', entry: 'index.mjs',
+  engines: { cordclean: '>=0.8.0 <1.0.0' }, kind: 'widget', entry: 'index.mjs',
   client: { mode: 'page', entry: 'client/index.html' }, permissions: { services: [], network: false, subprocess: false },
 }, null, 2), 'utf8')
-writeFileSync(path.join(demoPkg, 'index.mjs'), "export const name = 'e2e-sidebar'\nexport const kind = 'integration'\nexport const inject = []\nexport function apply() {}\n", 'utf8')
+writeFileSync(path.join(demoPkg, 'index.mjs'), "export const name = 'e2e-sidebar'\nexport const kind = 'widget'\nexport const inject = []\nexport function apply() {}\n", 'utf8')
 writeFileSync(path.join(demoPkg, 'client', 'index.html'), '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>侧边栏演示</title><style>body{margin:0;font-family:system-ui;display:flex;min-height:100vh}aside{width:180px;padding:20px;background:#eef4ff;color:#225}main{padding:24px}p{color:#567}</style></head><body><aside><b>插件页面内导航</b><p>这是插件自己的左侧边栏</p></aside><main><h1>侧边栏演示插件</h1><p>宿主侧边栏的「插件页面」分组已挂载本页面。</p></main></body></html>', 'utf8')
 
 const electronBin = path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe')
@@ -234,6 +234,9 @@ try {
   // 1.2 v0.9.0：安装一个带 client.mode=page 的临时 v2 插件包，验证宿主侧边栏插件入口
   const installedDemo = await evaluate(`window.cordclean.invoke('plugins/install-package', { path: ${JSON.stringify(demoPkg)}, acknowledgePermissions: true })`, true)
   console.log('✓ 侧边栏演示插件安装：', installedDemo?.id ?? installedDemo?.result?.id ?? 'ok')
+  const demoRuntime = await evaluate(`window.cordclean.invoke('plugins/list', undefined).then((list) => { const p = list.find((item) => item.id === 'external:e2e-sidebar'); return p ? { runtime: p.runtime, status: p.status } : undefined })`, true)
+  if (demoRuntime?.runtime !== 'worker' || demoRuntime?.status !== 'active') throw new Error(`Worker-first 插件运行时异常：${JSON.stringify(demoRuntime)}`)
+  console.log(`✓ Worker-first 外部 widget 插件运行：runtime=${demoRuntime.runtime} status=${demoRuntime.status}`)
   const pluginEntry = await waitFor('侧边栏插件页面入口', async () => evaluate(`(() => {
     const el = [...document.querySelectorAll('.sidebar .plugin-nav-item')].find((node) => node.textContent.includes('侧边栏演示插件'))
     return el ? { text: el.textContent.trim(), route: el.getAttribute('data-plugin-route'), hash: location.hash } : undefined

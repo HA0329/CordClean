@@ -108,7 +108,7 @@ AI 工坊可声明 npm 依赖（如 `fast-glob`、`yauzl`）：
 
 ## 9. 安全提醒
 
-- 原生外部插件是**可信代码**，拥有完整 Node/Cordis 权限；
+- 外部 v2 包中 `cleaner/widget/active` 自 v0.19.0 在 worker_threads 中运行（RPC façade；清理任务只支持 `scan` 候选，宿主是唯一删除入口；自定义 `clean` 被拒绝）；`desktop/integration` 与旧式单文件 native 插件仍在宿主进程内，拥有完整 Node/Cordis 权限；worker 不是 OS 沙箱；
 - UI 卡片/iframe 页面/悬浮窗只是 UI 隔离，不是插件沙箱；
 - v0.18.0 起所有安装入口（`plugins/install*`、`ai/plugin/install` RPC）都要求显式 `acknowledgePermissions`；UI 弹窗需勾选审阅确认后才可安装；`plugins/install` / `plugins/install-native` 在 import 前还会执行静态校验，`eval` / `new Function` 被禁止；工坊本地静态报告 `blocked` 时安装按钮禁用；
 - 静态校验与权限确认只提高安装门槛，**不是运行时沙箱**；安装前审阅代码，只安装可信来源插件；第三方依赖与插件同权。

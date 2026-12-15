@@ -12,7 +12,7 @@
 | 注册表 | `startup` / `registry` / `leftovers` 会删除 Run/RunOnce、卸载项；删除前导出 `.reg` 备份 |
 | AI API Key | 保存在数据目录 `config.json` 或环境变量 |
 | 本机服务端口 | Web 外壳的 HTTP/WebSocket（默认 7801，仅回环） |
-| 插件执行权限 | 内置与 native 外部插件同宿主进程；legacy worker 在线程内（均**非 OS 沙箱**） |
+| 插件执行权限 | 内置 / desktop / integration / 旧式单文件 native 在宿主进程；v2 cleaner/widget/active 在 worker_threads（RPC façade）；legacy worker 在线程内（均**非 OS 沙箱**）；v0.20.0 的 OS 隔离原型未接入生产 |
 
 威胁来源按优先级：
 
@@ -55,23 +55,30 @@
 
 **这不是沙箱**：恶意内置插件代码可以绕过全部约定直接 `fs.rm`。因此"插件安全"的前提是**插件代码可信**。
 
-### 3.2 外部插件：v2 native 插件不是沙箱；legacy worker 仅有 JS 层运行时守卫（v0.15.0）
+### 3.2 外部插件：v2 cleaner/widget/active 为 worker-first（**非 OS 沙箱**）；desktop/integration 与 legacy worker 边界不同
 
-外部插件有两条加载路径，**边界不同，不能混为一谈**。完整基线见 [current-baseline.md](current-baseline.md)。
+外部插件有不同加载路径，**边界不同，不能混为一谈**。完整基线见 [current-baseline.md](current-baseline.md) 与 [native-worker-runtime.md](native-worker-runtime.md)。
 
-#### A. v2 `plugin.json` 原生 Cordis 包插件（AI 工坊默认产物）
+#### A. v2 `plugin.json`：`kind=cleaner/widget/active`（v0.19.0 Worker-first）
 
-- 通过 `PluginManager` / `ctx.plugin()` 在**宿主进程内**加载，拥有完整 Node/Cordis 权限，可注册 UI、窗口、服务；
-- **没有运行时 fs/network/subprocess 强制隔离**。现有防线是：
+- 由 `PluginManager` 通过 `worker_threads` 运行插件代码（`NativeWorkerProxy`，192 MB 资源上限；非独立进程、非 OS 沙箱）；通过 RPC façade 代理 `cleaner`（仅 `define`+`scan`）、`ui`（resolve/command/emit/notify）、`system`（env 快照 + 异步查询）、`pathPolicy`（`addRoot`；**不代理 `addClearRoot`**）与只读 `settings`；
+- **宿主保持唯一删除入口**：worker 任务只支持 `scan` 候选，传入 `clean` 回调会在 `define` 阶段被拒绝；文件/目录删除只能走宿主 `clean/start → 补偿链七步 → 执行器复核 → 隔离区/回收站/永久删除`；`scan` 的路径策略、去重、截断与覆盖完整性由宿主引擎执行与交叉核验；
+- 现有防线：
   - 安装检查 / 暂存 / 启用前对包内**全部服务端 `.mjs/.js`**（排除 `client/`）执行静态契约与相对导入复核（v0.14.0，`auditPluginPackageSources`）；
   - v0.18.0：`plugins/install-package` / `ai/plugin/install` RPC 强制 `acknowledgePermissions: true`（UI 审阅勾选）；工坊本地静态报告 `blocked` 时安装按钮禁用；`eval` / `new Function` 纳入静态契约禁止项；
   - manifest 的 `permissions` 用于审阅/展示，`engines`/`apiVersion` 用于兼容校验；
-  - 插件页面 iframe / 独立 BrowserWindow 只是 UI 隔离，不改变 native 插件主代码的权限；
-  - 删除仍必须走主进程补偿链 + 执行器（native 插件若直接 `fs.rm` 属于恶意代码，不在静态禁止模式内也拦不住）；
-- 静态契约仍是文本/形状检查（`eval`/`new Function` 已显式禁止），无法拦截字符串拼接、编码/动态生成代码等绕过；不要把它宣传为沙箱或安全认证；
+  - 插件页面 iframe / 独立 BrowserWindow 只是 UI 隔离，不改变 worker 插件主代码权限；
+- **边界**：worker_threads 共享宿主进程与 Node 运行时；无 Job Object、受限令牌、Low IL、ACL 或独立子进程；worker 插件仍可 `import node:fs` 等 Node 能力；静态契约禁止直接删除/网络/子进程/`eval`，但**非运行时强制**；`worker_threads.Worker` 未在 native worker 内禁用（JS 层仍可绕）；资源限制只有 192 MB、超时与崩溃隔离；不要宣传为 OS 沙箱或安全认证；
 - **持久化外部插件会随启动自动加载**：路径记录在 `settings.plugins[id].externalPath`，应用启动时会重新执行其 `apply()`；只应安装可信插件，不用时请卸载。
 
-#### B. legacy worker cleaner 插件（`ExternalPluginProxy` / `installExternal`）
+#### B. v2 `plugin.json`：`kind=desktop/integration` 与旧式单文件 native 插件
+
+- 通过 `PluginManager` / `ctx.plugin()` 在**宿主进程内**加载，拥有完整 Node/Cordis 权限，可注册 UI、窗口、服务；需要 `window`/完整 ctx 的受信场景保留在进程内；
+- 没有运行时 fs/network/subprocess 强制隔离；防线同样是全包静态契约、安装 RPC 确认/单文件 import 前静态校验（v0.18.0）与权限审阅；`eval`/`new Function` 已禁止但仍可被拼接/编码等绕过；
+- 旧式单文件 native 插件（`installNativePlugin`）属 P1 可信路径，本轮未迁移；
+- 删除仍必须走主进程补偿链 + 执行器（恶意代码直接 `fs.rm` 不在静态禁止模式内也拦不住）。
+
+#### C. legacy worker cleaner 插件（`ExternalPluginProxy` / `installExternal`）
 
 - worker 提供**线程内故障隔离**（崩溃/超时不影响主线程）；v0.15.0 起另有 `worker-capability-guard.ts` 的 **JS 层运行时能力守卫**：
   - 模块导入后、setup 前按 `plugin.capabilities` 更新策略；**默认拒绝 fs/network/subprocess**（模块顶层代码也在默认拒绝下执行）；
@@ -82,17 +89,25 @@
   - 仍**不是 OS 沙箱**：无法防御原生扩展、Node 内部实现漏洞、CPU/内存耗尽或绕过 JS 层的攻击；不能宣传为 native 插件隔离；
 - 即使有守卫，外部插件**不会**获得 `addClearRoot`（清空白名单），只能登记普通清理辖区（`addRoot`）；worker 内没有删除能力，只能回传候选，删除由主进程补偿链 + 执行器完成；
 - v0.18.0：`plugins/install`（旧式 worker 单文件）与 `plugins/install-native`（原生 Cordis 单文件）RPC 在 `import()` 前执行与工坊同源的静态校验，并要求 `acknowledgePermissions: true`；但通过校验的代码仍在宿主进程/worker 内以完整权限运行；
-- worker 只覆盖 legacy 插件，**不覆盖 v2 native 包插件**（它们走 A 路径）。
+- worker 守卫只覆盖 legacy 插件；v2 cleaner/widget/active 走 A 路径（worker_threads + RPC façade，无 JS 能力守卫）；desktop/integration 与旧式单文件 native 走 B 路径。
 
 #### 共同风险与供应链
 
 - **安装即执行代码**：`plugins/install` / `plugins/install-native` / `plugins/install-package` / `ai/plugin/install` 在静态校验与显式权限确认后仍会在本机加载插件模块；静态校验不是沙箱，安装不可信插件仍等同于允许其在当前用户权限下执行代码；界面会展示风险警告并要求审阅勾选；
-- **AI 工坊第三方依赖**：允许插件声明 npm 依赖，用户确认后由宿主在插件目录执行 `npm install --ignore-scripts`（失败回落 pnpm），再加载插件。依赖包本身仍以完整 Node 权限运行；禁用 lifecycle scripts 只能阻止安装期脚本，不能阻止包代码在 import 时执行。恶意依赖与恶意插件代码等价；
+- **AI 工坊第三方依赖**：允许插件声明 npm 依赖，用户确认后由宿主在插件目录执行 `npm install --ignore-scripts`（失败回落 pnpm），再加载插件。依赖包本身仍以完整 Node 权限运行（worker 插件在 worker 内 import 依赖，仍可访问 Node/文件系统）；禁用 lifecycle scripts 只能阻止安装期脚本，不能阻止包代码在 import 时执行。恶意依赖与恶意插件代码等价；
 - **签名包 / 发布者信任 / 插件市场尚未实现**。
 
-**残余风险**：native 外部插件仍可读取文件、发起网络请求、读取同进程内其它服务状态，甚至直接删除文件绕过补偿链；legacy worker 插件虽受 v0.15 JS 守卫约束，但该守卫不是 OS 级隔离。v0.18.0 的安装确认、静态校验与 UI 静态闸门只提高「误装/明显危险代码」的门槛，不改变运行时权限模型。CordClean 当前目标是「删除链唯一入口 + 静态契约 + legacy worker JS 层收窄 + 故障隔离 + 风险提示 + 安装入口闸门」，**不是**「不可信 native 插件沙箱」。生产使用只应安装可信来源插件；下一阶段 native Worker-first 与 OS 隔离见 [current-baseline.md](current-baseline.md)。
+**残余风险**：v2 cleaner/widget/active 虽在 worker_threads 中运行并经 RPC façade 访问宿主，但仍共享宿主进程/Node 运行时，可读取文件、发起网络请求、直接调用 fs 绕过补偿链，worker 崩溃/资源耗尽也不是 OS 级边界；desktop/integration、内置与旧式单文件 native 插件仍拥有完整宿主权限；legacy worker 插件虽有 v0.15 JS 守卫，也不是 OS 级隔离。v0.18.0 的安装确认/静态闸门与 v0.19.0 的 worker-first 分别提高「误装」门槛与提供崩溃/生命周期/宿主唯一删除入口的架构边界，**均不是 OS 沙箱**。CordClean 当前目标是「删除链唯一入口 + 静态契约 + legacy worker JS 层收窄 + 外部 cleaner/widget/active worker-first + 故障隔离 + 风险提示 + 安装入口闸门」，**不是**「不可信插件 OS 沙箱」。生产使用只应安装可信来源插件；下一阶段 Windows OS 级隔离 spike 见 [current-baseline.md](current-baseline.md) 与 [native-worker-runtime.md](native-worker-runtime.md)。
 
-### 3.3 插件页面与宿主外壳（v0.9.0 起）
+### 3.3 Windows OS 级隔离可行性 spike（v0.20.0，仅原型、未接入生产）
+
+- **位置**：`spike/os-isolation/`；报告 [os-isolation-spike.md](os-isolation-spike.md)；测试 `tests/os-isolation-spike.test.ts`；
+- **已实测（Windows 11 10.0.26100、标准用户）**：`allowed` 目录写/读/删允许；`outside`（Medium、无能力 ACE）写/删 `EPERM` 且 sentinel 保留；`lowonly`（Low 标签、无能力 ACE）写 `EPERM`；Job kill-on-close 生效；临时目录清理成功；
+- **已实测残余**：`outside` 读允许（读未隔离）；回环 TCP 允许（网络未隔离）；Node 子进程可创建（进程创建未禁止）；`cmd.exe` 子进程失败（工具兼容性风险）；Job 内存上限已配置 192 MB 但未压力验证；无 CPU/IO/句柄配额；
+- **尚未覆盖/生产化缺口**：Everyone 广泛授权对象、硬链接、ACL 可写路径、`FILE_DELETE_CHILD` Deny、per-session temp SID/撤销、ACL 持久化/修复/诊断、IPC、Job breakaway、部署/CI；`PluginManager`/worker 运行时未切换到独立子进程；
+- **结论**：局部可行；不得把该 spike 描述为“插件已 OS 沙箱化”。生产接入另行评审。
+
+### 3.4 插件页面与宿主外壳（v0.9.0 起）
 
 - 插件页面在沙箱 iframe 内渲染（`sandbox="allow-scripts"`，**不给** `allow-same-origin`）：页面无法读取宿主 `localStorage`/Cookie、无法直接调用 RPC；
 - 页面与宿主只通过 `postMessage` 契约通信，宿主只处理已知 `type` 与已登记 `resolverId`，其它消息一律丢弃；

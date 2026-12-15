@@ -101,6 +101,8 @@ describe('提示词输出契约', () => {
     expect(PLUGIN_SYSTEM_PROMPT).toContain('pnpm plugin:test')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('legacy worker')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('OS 沙箱')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('worker_threads')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('宿主是唯一删除入口')
     const exampleLine = PLUGIN_SYSTEM_PROMPT.split('\n').find((line) => line.includes('示例骨架'))
     expect(exampleLine).toBeTruthy()
     const jsonText = exampleLine!.slice(exampleLine!.indexOf('{'))
