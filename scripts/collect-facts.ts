@@ -172,8 +172,19 @@ const projectBaseline = {
   capabilities: {
     pluginApiVersion: PLUGIN_API_VERSION,
     ruleSchemaVersion: CURRENT_RULE_SCHEMA_VERSION,
-    nativeRuntime: 'in-process',
-    runtimeGuard: { scope: 'legacy-worker', enforced: ['fs', 'network', 'subprocess'], osSandbox: false, nativeWorkerFirst: false },
+    // v0.19.0：外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade，非 OS 沙箱）；
+    // 内置插件、desktop/integration 与旧式单文件 native 插件仍在宿主进程内。
+    nativeRuntime: 'worker-first-external',
+    runtimeGuard: { scope: 'legacy-worker', enforced: ['fs', 'network', 'subprocess'], osSandbox: false },
+    nativeWorker: {
+      transport: 'worker_threads',
+      externalKinds: ['cleaner', 'widget', 'active'],
+      inProcessKinds: ['desktop', 'integration'],
+      builtinInProcess: true,
+      rpcFacade: true,
+      hostSoleDeleter: true,
+      osSandbox: false,
+    },
     staticContract: { coversAllServerScripts: true, isSandbox: false },
     testkit: { command: 'pnpm plugin:test', executesPluginCode: false, installsDependencies: false, isSandbox: false },
     incrementalWalkIndex: { scope: 'rule-pack', persistent: false, maxDirectories: 4096 },

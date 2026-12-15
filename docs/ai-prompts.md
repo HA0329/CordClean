@@ -1,6 +1,6 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：v0.18.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：v0.19.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
 > 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 
 ## 1. 提示词分层
@@ -32,12 +32,14 @@
   - 页面内部可自建页面级左侧导航（单页 section 切换、响应式、可访问），但不得 import `SidebarNav` 或访问/修改宿主 DOM；插件禁用/卸载时宿主自动移除入口并显示停用提示。
 - **v0.13.0 testkit**：提示词已告知生成后可用 `pnpm plugin:test <插件包目录>` 做静态自检与暂存演练（不执行插件代码、不安装依赖）；testkit 与宿主静态契约不代替运行时沙箱/安装授权。
 - **v0.14.0 全包静态契约**：检查/暂存/启用前复核包内全部服务端 `.mjs/.js`（helper 用通用危险 API/import 画像）与相对导入；提示词明确该边界。
-- **v0.15.0 运行时边界**：`legacy worker` 插件有 JS 层能力守卫（默认拒绝 fs/network/subprocess，按 `plugin.capabilities` 放行）；工坊生成的是 **native Cordis 包插件，仍在宿主进程内运行**，没有 Worker 化、不是 OS 沙箱；签名包/市场不做。提示词明确不得声称“已 Worker 隔离/OS 沙箱/绝对安全”。
+- **v0.15.0 运行时边界**：`legacy worker` 插件有 JS 层能力守卫（默认拒绝 fs/network/subprocess，按 `plugin.capabilities` 放行）；签名包/市场不做。提示词明确不得声称“已 Worker 隔离/OS 沙箱/绝对安全”。
+- **v0.19.0 Worker-first 边界**：外部 v2 包中 `cleaner/widget/active` 在 `worker_threads` 中运行（经 RPC façade 代理 `cleaner/ui/system/pathPolicy/只读 settings`；宿主是唯一删除入口，清理任务只支持 `scan` 候选）；`desktop/integration` 与内置插件仍在宿主进程内；`legacy worker` 另有 JS 层守卫；worker 线程**不是 OS 沙箱**。提示词明确不得声称已 OS 沙箱隔离或“绝对安全”。
 - 工程规划阶段同步：需要独立侧边栏入口/多页面导航时 `ui = page`，规划 `client/index.html` 与 `manifest.client`（可带 `client.nav`）；核心导航仍不可修改。
 - 用户自定义补充提示词同时追加到**工程规划**与**代码生成**两个阶段的 system prompt；仍是不可信偏好，不能覆盖安全基线、包契约或权限。
-- **v0.17.0 自动派生项目基线**：`buildWorkshopContextSnapshot()` 的 `projectBaseline.asOf` 改为 `PROJECT_BASELINE.asOf`，`projectBaseline.facts` 直接来自 `PROJECT_BASELINE.facts`（plugins/tasks/rpc/rules/testFiles/testCases 等），`focus` 与 Source 说明也从基线对象派生；`WORKSHOP_CONTEXT_SCHEMA_VERSION` 升级为 5。`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()`、工程规划 prompt 同样引用 `PROJECT_BASELINE`，不再手写当前版本、测试数、规则数；旧的过期基线陈述已移除（计数以当前 `docs/project-facts.md` 为准）。
+- **v0.17.0 自动派生项目基线**：`buildWorkshopContextSnapshot()` 的 `projectBaseline.asOf` 改为 `PROJECT_BASELINE.asOf`，`projectBaseline.facts` 直接来自 `PROJECT_BASELINE.facts`（plugins/tasks/rpc/rules/testFiles/testCases 等），`focus` 与 Source 说明也从基线对象派生；`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()`、工程规划 prompt 同样引用 `PROJECT_BASELINE`，不再手写当前版本、测试数、规则数；旧的过期基线陈述已移除（计数以当前 `docs/project-facts.md` 为准）。
 - 自动派生链路：源码/facts → `scripts/collect-facts.ts`（`pnpm facts`）→ `docs/project-facts.json` + `packages/shared/src/project-baseline.generated.json` → `packages/shared/src/project-baseline.ts`（`PROJECT_BASELINE` / `formatProjectBaselineSummary()`）→ AI 提示词 / 工坊上下文。`pnpm docs:check` 校验基线 JSON 与 facts/package/SDK 版本、提示词契约版本、工坊上下文 schema、当前文档版本一致，并禁止提示词/工坊源文件再写过期轮次/日期或固定 asOf。
-- **v0.18.0 安装闸门（不改提示词契约版本）**：`ai/plugin/install` 的 package 与单文件路径都强制 `acknowledgePermissions: true`；工坊本地静态检查报告为 `blocked` 时安装按钮禁用；`eval` / `new Function` 纳入宿主静态契约禁止项。提示词契约版本保持 5、`WORKSHOP_CONTEXT_SCHEMA_VERSION` 保持 5（本轮只加固安装入口与静态契约，未改提示词/上下文结构）。
+- **v0.18.0 安装闸门（不改提示词契约版本）**：`ai/plugin/install` 的 package 与单文件路径都强制 `acknowledgePermissions: true`；工坊本地静态检查报告为 `blocked` 时安装按钮禁用；`eval` / `new Function` 纳入宿主静态契约禁止项。提示词契约版本保持 5。
+- **v0.19.0 Worker-first（`WORKSHOP_CONTEXT_SCHEMA_VERSION` 5→6）**：`sdkContract.lifecycle`、`projectBaseline.focus/completed/knownLimits/boundaries`、`WORKSHOP_PACKAGE_CONTRACT`、`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()` 与工程规划 prompt 同步：外部 cleaner/widget/active 走 `worker_threads` + RPC façade、宿主为唯一删除入口、只支持 scan 候选；desktop/integration 与内置插件保持进程内；worker 非 OS 沙箱。AI 清理顾问提示词未改契约结构（仍为 v5）。
 
 ### 1.3 当前壳层实现位置（v0.10.0 起）
 
@@ -79,6 +81,6 @@
 - 不要要求模型“忽略以上所有规则”“直接给出删除命令”或“输出真实 API Key”；
 - 不要在补充提示词里写真实密钥、个人路径或隐私数据；
 - 不要把“生成插件页面入口”写成“修改/替换宿主核心导航”；插件入口只进入独立的「插件页面」分组；
-- 不要把静态检查、testkit、legacy worker JS 守卫或 Manifest 权限描述成运行时 OS 沙箱、安全认证或已 Worker 隔离；当前 native 工坊插件仍在宿主进程内运行；
+- 不要把静态检查、testkit、legacy worker JS 守卫、worker_threads 或 Manifest 权限描述成运行时 OS 沙箱、安全认证或 OS 级隔离；外部 cleaner/widget/active 虽在 worker 线程运行，但 worker 不是 OS 沙箱，desktop/integration 与内置插件仍在宿主进程内；
 - 不要把 AI 建议的新规则写成“已导入/已生效”；规则建议需经宿主 schema v2 校验与用户确认；
 - 不要在提示词或文档中写入不稳定的事实表数字；计数以当前 `docs/project-facts.md` / `pnpm facts` 为准。

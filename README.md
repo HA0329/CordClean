@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.18.0`（v0.18.0：安装入口闸门 + 自动化校验加固——`plugins/install*` 与 `ai/plugin/install` RPC 强制 `acknowledgePermissions`，单文件安装 import 前静态校验，UI 审阅勾选与工坊静态报告 `blocked` 闸门，`eval`/`new Function` 纳入静态契约禁止项；`facts:check` 只读新鲜度门禁、`product:baseline:check` CRLF 修复并入 CI、`ui:layout:check` 入 CI、`docs:check` 扩至 22 文件并校验规则数口径，修复 `rule-pack` 文案 271→265 漂移；v0.17.0 自动派生 `PROJECT_BASELINE`、提示词/工坊上下文动态引用等基础保持）。已完成基础包括：Worker 插件运行时能力守卫（legacy worker 范围，fs/network/subprocess 实际拦截）、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
+当前版本 `0.19.0`（v0.19.0：**外部 native 插件 Worker-first**——外部 v2 包中 `cleaner/widget/active` 在 worker_threads 中运行，经 RPC façade 代理 `cleaner/ui/system/pathPolicy/只读 settings`，宿主保持唯一删除入口、任务只支持 `scan` 候选且拒绝自定义 `clean`；`desktop/integration` 与内置插件保持宿主进程内；**worker 不是 OS 沙箱/OS 级隔离，OS 隔离属下一阶段**。v0.18.0 安装入口闸门（RPC 强制 `acknowledgePermissions`、单文件 import 前静态校验、UI 审阅勾选、工坊静态报告 `blocked` 闸门、`eval`/`new Function` 禁止）与自动化校验（`facts:check`、`product:baseline:check`、`ui:layout:check`、`docs:check` 22 文件/规则数口径、`verify:checks`）保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级、自动派生 `PROJECT_BASELINE`；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -34,7 +34,8 @@ pnpm start:desktop    # Electron 桌面应用
 | 插件化清理 | 12 个内置插件（8 个默认启用）、默认 38 个清理任务，每个插件独立启停、独立配置、热重载 |
 | 运行时插件管理 | 「插件」页面可启用/停用/热重载插件，配置写入 `config.json`，无需重启应用 |
 | 通用插件框架 P1 | 外部插件可按原生 Cordis 插件加载，拥有完整 `ctx`；可贡献概览卡片、状态栏、命令、iframe 沙箱页面；主动事件/通知可实时刷新 UI；Electron 壳提供悬浮窗口/托盘；旧 worker cleaner 插件继续兼容 |
-| 插件安全边界（如实说明） | v2 native Cordis 包插件仍在宿主进程内运行（全包服务端脚本静态契约 + 检查/暂存/启用前复核 + testkit + 安装 RPC 权限确认/单文件静态校验；**不是运行时沙箱**）；legacy worker 插件另有 v0.15 JS 层运行时能力守卫（默认拒绝 fs/network/subprocess，按 capabilities 放行）；UI 本地静态报告 `blocked` 时禁用安装；`eval`/`new Function` 已禁止；native Worker-first 与 OS 级隔离属下一阶段，签名包/市场不做。详见 [当前基线](docs/current-baseline.md) 与 [威胁模型](docs/threat-model.md) |
+| 外部 native Worker-first（v0.19.0） | v2 外部包 `cleaner/widget/active` 在 `worker_threads` 中运行（RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；任务只支持 `scan` 候选，自定义 `clean` 被拒绝；宿主是唯一删除入口；192 MB + 超时/取消/崩溃隔离）；`desktop/integration` 与内置插件保持进程内；worker 线程不是 OS 沙箱 |
+| 插件安全边界（如实说明） | 外部 cleaner/widget/active 走 worker_threads + RPC façade，但**不是 OS 沙箱/OS 级隔离**；desktop/integration、旧式单文件 native 插件与内置插件仍在宿主进程内运行；全包静态契约 + 安装 RPC 权限确认/单文件静态校验 + testkit + UI 静态报告 `blocked` 闸门；legacy worker 插件另有 v0.15 JS 层守卫；`eval`/`new Function` 已禁止；Windows OS 级隔离属下一阶段；签名包/市场不做。详见 [当前基线](docs/current-baseline.md)、[威胁模型](docs/threat-model.md) 与 [Worker 运行时说明](docs/native-worker-runtime.md) |
 | 插件包 v2 | 外部插件升级为「目录 + `plugin.json` 清单」：`apiVersion`/`engines` 兼容检查、权限清单、staging → 校验 → 原子落盘/回滚安装事务、包内 `client/` 页面经 `cordclean-plugin://` 协议加载；旧单文件插件继续兼容 |
 | 工程门禁 | `pnpm facts:check` 只读校验 facts/派生基线/测试计数；`docs:check`（22 文件）校验版本/计数/规则口径/提示词基线；`sdk:check`、`plugins:check`、`product:baseline:check`、`ui:layout:check`、类型检查、全量测试与桌面构建纳入 CI；`pnpm verify:checks` 本地一键静态门禁 |
 | 安全策略 | 六层删除安全链：路径策略 + 链接祖先 + 补偿链（`CleanTicket`，一次性 + TTL）+ 执行器复核（签发后 size/mtime、受保护目录扫描）+ 内部维护路径受控通道（`deleteInternal`）+ 隔离区/回收站 + 审计；注册表类插件额外 `reg export` 备份；本地服务随机 token + Host/Origin 校验（见 [威胁模型](docs/threat-model.md)） |
@@ -384,7 +385,9 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
-- [当前基线（v0.18.0）](docs/current-baseline.md) —— 下一阶段大架构改造前的统一现状、信任边界、提示词口径与文件地图
+- [当前基线（v0.19.0）](docs/current-baseline.md) —— 下一阶段 OS 级隔离评估前的统一现状、信任边界、提示词口径与文件地图
+- [v0.19.0 发布说明](docs/release-notes-v0.19.0.md) —— 外部 v2 cleaner/widget/active Worker-first（worker_threads + RPC façade、宿主唯一删除入口、拒绝自定义 clean）；desktop/integration 与内置进程内；worker 非 OS 沙箱
+- [外部 native 插件 Worker 运行时](docs/native-worker-runtime.md) —— 覆盖范围、RPC façade、宿主权威与删除链、协议与明确边界
 - [v0.18.0 发布说明](docs/release-notes-v0.18.0.md) —— 安装入口闸门（RPC 权限确认/单文件静态校验/UI 审阅勾选/工坊静态报告闸门）+ 自动化校验加固（facts:check、product baseline、docs:check 规则数口径，修复 271→265 文案漂移）
 - [v0.17.0 发布说明](docs/release-notes-v0.17.0.md) —— 自动派生项目基线 + docs:check 覆盖提示词/工坊上下文（`PROJECT_BASELINE`、提示词契约 v5、工坊上下文 schema v5）
 - [v0.16.0 发布说明](docs/release-notes-v0.16.0.md) —— 大架构前置基线同步：提示词契约 v4、工坊上下文/文档/导师简报/测试口径对齐最新版本
@@ -468,4 +471,3 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 
 所有启动脚本都是 **Node 实现**（`scripts/launch.mjs` / `status.mjs` / `stop.mjs`），不依赖 PowerShell；
 依赖已安装时不会联网下载。界面右上角还有 ⏻ 电源按钮，可一键退出。
-

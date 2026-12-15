@@ -1,3 +1,17 @@
+## v0.19.0 — 2026-12-15
+
+> 发布说明：[docs/release-notes-v0.19.0.md](docs/release-notes-v0.19.0.md) · 运行时说明：[docs/native-worker-runtime.md](docs/native-worker-runtime.md)
+
+主题：**外部 native 插件 Worker-first（worker_threads + RPC façade）**；worker 不是 OS 沙箱，Windows OS 级隔离属下一阶段。
+
+- **范围**：外部 v2 `plugin.json` 包中 `kind=cleaner/widget/active` 迁到 `worker_threads`（`NativeWorkerProxy`，192 MB 资源上限）；`desktop/integration`、内置 12 插件与旧式单文件 native 插件保持宿主进程内；`CORDCLEAN_NATIVE_WORKER=0` 可作排障回退。
+- **RPC façade**：worker 内支持 `cleaner`（仅 `define`+`scan`）、`ui`（resolve/command/emit/notify）、`system`（只读 env 快照 + 异步查询）、`pathPolicy`（`addRoot` 代理；不代理 `addClearRoot`）、只读 `settings`、`effect/on/emit/logger`；`window/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress` 明确不支持；`ctx.ui.register`、`ctx.plugin` 不支持。
+- **宿主唯一删除入口**：worker 任务只支持 `scan` 候选，传入 `clean` 回调在 `define` 阶段被拒绝；文件/目录删除只走宿主清理引擎/补偿链/执行器；`scan` 的路径策略、去重、截断与覆盖完整性由宿主执行与交叉核验。
+- **生命周期**：任务/UI 解析器/命令/`pathPolicy.addRoot` 随停用/卸载/崩溃回收；配置先在当前 worker 校验再重启；worker 未捕获异常只把该插件标记 `error` 并清理宿主注册，不影响宿主；应用退出终止全部 worker；扫描取消触发 worker `scan.signal/throwIfAborted`。
+- **提示词/基线**：`WORKSHOP_CONTEXT_SCHEMA_VERSION` 5→6（AI 顾问契约仍 v5）；AI 工坊提示词/契约/工程上下文、`docs/ai-prompts.md`、`docs/native-worker-runtime.md`、`docs/threat-model.md`、`docs/plugin-package-v2.md`、`docs/plugin-usage.md`、`docs/current-baseline.md`、README、导师简报与 proposal D18 同步 worker 边界；`PROJECT_BASELINE` 能力标记新增 `nativeRuntime=worker-first-external` 与 `nativeWorker`，`docs:check` 强制校验。
+- **测试/文档**：新增 `tests/native-worker-runtime.test.ts`（6 用例：cleaner 扫描+宿主隔离区删除、widget UI RPC/事件/通知、active、desktop/integration 进程内、自定义 clean 拒绝、配置校验/更新、扫描取消、worker 崩溃隔离）；事实表 **142 文件 / 1173 用例**；SDK 重新生成；Electron E2E 用临时 v2 widget 插件验证 worker 运行时 + 侧边栏页面。
+- **边界不变**：worker_threads 共享宿主进程与 Node 运行时，**不是 OS 沙箱/OS 级隔离**；worker 插件仍可 import Node fs；静态契约/安装闸门非运行时强制；desktop/integration 与内置插件仍拥有完整宿主权限；签名包/插件市场不做；OS 级隔离（独立子进程 + Job Object + 受限令牌/Low IL/ACL）为下一阶段 spike。
+
 ## v0.18.0 — 2026-12-15
 
 > 发布说明：[docs/release-notes-v0.18.0.md](docs/release-notes-v0.18.0.md)

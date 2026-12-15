@@ -22,12 +22,20 @@ export interface ProjectBaselineFacts {
 export interface ProjectBaselineCapabilities {
   pluginApiVersion: number
   ruleSchemaVersion: number
-  nativeRuntime: 'in-process'
+  nativeRuntime: 'worker-first-external'
   runtimeGuard: {
     scope: 'legacy-worker'
     enforced: string[]
     osSandbox: boolean
-    nativeWorkerFirst: boolean
+  }
+  nativeWorker: {
+    transport: 'worker_threads'
+    externalKinds: string[]
+    inProcessKinds: string[]
+    builtinInProcess: boolean
+    rpcFacade: boolean
+    hostSoleDeleter: boolean
+    osSandbox: boolean
   }
   staticContract: { coversAllServerScripts: boolean; isSandbox: boolean }
   testkit: { command: string; executesPluginCode: boolean; installsDependencies: boolean; isSandbox: boolean }

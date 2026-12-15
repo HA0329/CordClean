@@ -204,10 +204,22 @@ for (const [key, expected] of Object.entries(expectedFacts)) {
   if (baseline.facts?.[key] !== expected) failures.push(`${baselineFile}: facts.${key}=${baseline.facts?.[key]} 与当前事实表 ${expected} 不一致，请运行 pnpm facts`)
 }
 if (baseline.capabilities?.runtimeGuard) {
-  if (baseline.capabilities.runtimeGuard.osSandbox !== false || baseline.capabilities.runtimeGuard.nativeWorkerFirst !== false) {
-    failures.push(`${baselineFile}: 当前基线不应把 native Worker-first / OS 沙箱标记为已完成（若架构升级请同步本检查与 current-baseline）`)
-  }
+  if (baseline.capabilities.runtimeGuard.osSandbox !== false) failures.push(`${baselineFile}: runtimeGuard.osSandbox 仍应为 false（当前没有 OS 级沙箱）`)
   if (baseline.capabilities.runtimeGuard.scope !== 'legacy-worker') failures.push(`${baselineFile}: runtimeGuard.scope 应为 legacy-worker`)
+}
+if (baseline.capabilities?.nativeRuntime !== 'worker-first-external') {
+  failures.push(`${baselineFile}: nativeRuntime 应为 worker-first-external（外部 cleaner/widget/active worker；内置与 desktop/integration 进程内）`)
+}
+if (baseline.capabilities?.nativeWorker) {
+  const nw = baseline.capabilities.nativeWorker
+  if (nw.transport !== 'worker_threads') failures.push(`${baselineFile}: nativeWorker.transport 应为 worker_threads`)
+  if (JSON.stringify(nw.externalKinds) !== JSON.stringify(['cleaner', 'widget', 'active'])) failures.push(`${baselineFile}: nativeWorker.externalKinds 应为 cleaner/widget/active`)
+  if (JSON.stringify(nw.inProcessKinds) !== JSON.stringify(['desktop', 'integration'])) failures.push(`${baselineFile}: nativeWorker.inProcessKinds 应为 desktop/integration`)
+  if (nw.builtinInProcess !== true || nw.rpcFacade !== true || nw.hostSoleDeleter !== true || nw.osSandbox !== false) {
+    failures.push(`${baselineFile}: nativeWorker 能力标记与当前实现不符（内置进程内 / RPC façade / 宿主唯一删除入口 / 非 OS 沙箱）`)
+  }
+} else {
+  failures.push(`${baselineFile}: 缺少 capabilities.nativeWorker 能力标记`)
 }
 if (baseline.capabilities?.testkit && (baseline.capabilities.testkit.executesPluginCode !== false || baseline.capabilities.testkit.installsDependencies !== false || baseline.capabilities.testkit.isSandbox !== false)) {
   failures.push(`${baselineFile}: testkit 能力标记与当前实现不符（不执行代码/不安装依赖/非沙箱）`)

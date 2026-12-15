@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "asOf": "v0.18.0",
-  "version": "0.18.0",
+  "asOf": "v0.19.0",
+  "version": "0.19.0",
   "generatedBy": "pnpm facts",
   "source": "docs/project-facts.json",
   "facts": {
@@ -12,17 +12,17 @@
     "rpcMethods": 82,
     "ruleCategories": 37,
     "rules": 395,
-    "testFiles": 141,
-    "testCases": 1167
+    "testFiles": 142,
+    "testCases": 1173
   },
   "promptContracts": {
     "aiAdvisor": 5,
-    "workshopContextSchema": 5
+    "workshopContextSchema": 6
   },
   "capabilities": {
     "pluginApiVersion": 2,
     "ruleSchemaVersion": 2,
-    "nativeRuntime": "in-process",
+    "nativeRuntime": "worker-first-external",
     "runtimeGuard": {
       "scope": "legacy-worker",
       "enforced": [
@@ -30,8 +30,23 @@
         "network",
         "subprocess"
       ],
-      "osSandbox": false,
-      "nativeWorkerFirst": false
+      "osSandbox": false
+    },
+    "nativeWorker": {
+      "transport": "worker_threads",
+      "externalKinds": [
+        "cleaner",
+        "widget",
+        "active"
+      ],
+      "inProcessKinds": [
+        "desktop",
+        "integration"
+      ],
+      "builtinInProcess": true,
+      "rpcFacade": true,
+      "hostSoleDeleter": true,
+      "osSandbox": false
     },
     "staticContract": {
       "coversAllServerScripts": true,
