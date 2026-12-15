@@ -37,13 +37,13 @@ jobs:
       - name: Build UI
         run: pnpm build:ui
       # 文档门禁读「已提交」的事实表：docs:check 只比对文档与 docs/project-facts.*，
-      # 不先跑 pnpm facts，因为用例收集数依赖运行环境（平台、原生 addon 是否可用），
-      # 在 CI 里重生成会与提交口径差几条，导致门禁误红（v0.8.0 的 1124 vs 1129 即此原因）。
+      # 不看运行时重算结果。用例收集数依赖运行环境（平台、原生 addon 是否可用），
+      # CI 里重算会与提交口径差几条，曾导致门禁误红（v0.8.0 的 1124 vs 1129）。
       - name: Docs consistency
         run: pnpm docs:check
-      # 事实表漂移只做报告，不拦门禁；要更新口径请在本地 pnpm facts 后随代码提交。
+      # 生成物漂移同样受运行环境影响，只作报告不拦门禁；要刷新口径请在本地 pnpm facts 后提交。
       - name: Project facts (drift report)
-        run: pnpm facts
+        run: pnpm facts:check
         continue-on-error: true
       # 第48轮：生成物漂移必须让 CI 红；CI 只检查，绝不自动改写 SDK 产物。
       - name: SDK generation drift check
@@ -53,6 +53,11 @@ jobs:
       # 第49轮：内置插件只能来自显式信任清单；CI 只检查，不扫描目录自动注册/执行。
       - name: Builtin plugin manifest drift check
         run: pnpm plugins:check
+      # 产品基线与 UI 布局规则同样是只读门禁，避免 manifest/版本/响应式规则静默漂移。
+      - name: Product baseline
+        run: pnpm product:baseline:check
+      - name: UI layout rules
+        run: pnpm ui:layout:check
       - name: Typecheck
         run: pnpm typecheck
       - name: Typecheck UI (vue-tsc)
