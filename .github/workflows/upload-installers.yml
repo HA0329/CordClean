@@ -1,0 +1,61 @@
+name: upload-installers
+
+# 一次性任务：把 Windows 分发安装包补进 v0.20.2 的 Release 资产，上传成功后自删。
+# 背景：本机 api.github.com 不可达，二进制无法从本地直传，改由 runner 拉取并上传。
+on:
+  push:
+    paths: ['.github/workflows/upload-installers.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 下载并解压安装包
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          curl -sSLf -o p1.zip "https://aka.doubaocdn.com/s/54G0Fh72Uz"
+          curl -sSLf -o p2.zip "https://aka.doubaocdn.com/s/qiD2pd912S"
+          unzip -oq p1.zip -d out
+          unzip -oq p2.zip -d out
+          ls -l out
+          for f in out/*.exe; do
+            magic=$(od -An -tx1 -N2 "$f" | tr -d ' \n')
+            echo "$f: $magic"
+            if [ "$magic" != "4d5a" ]; then
+              echo "::error::$f 不是有效 PE 文件"
+              exit 1
+            fi
+          done
+
+      - name: 生成校验清单
+        run: |
+          set -euo pipefail
+          cd out
+          sha256sum *.exe | tee SHA256SUMS.txt
+
+      - name: 上传到 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v0.20.2 out/CordClean-0.20.2-portable-x64.exe out/CordClean-Setup-0.20.2-x64.exe out/SHA256SUMS.txt --clobber
+          echo "--- 当前资产 ---"
+          gh release view v0.20.2 --json assets --jq '.assets[] | "\(.name)  \(.size) bytes"'
+
+      - name: 自删并推送
+        run: |
+          set -euo pipefail
+          git rm -f .github/workflows/upload-installers.yml
+          git config user.name "release-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: 安装包已补入 v0.20.2 Release，移除一次性工作流"
+          git push
