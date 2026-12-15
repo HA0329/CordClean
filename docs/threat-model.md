@@ -12,7 +12,7 @@
 | 注册表 | `startup` / `registry` / `leftovers` 会删除 Run/RunOnce、卸载项；删除前导出 `.reg` 备份 |
 | AI API Key | 保存在数据目录 `config.json` 或环境变量 |
 | 本机服务端口 | Web 外壳的 HTTP/WebSocket（默认 7801，仅回环） |
-| 插件执行权限 | 内置插件与内核同进程；外部插件在 worker 中运行（**非安全沙箱**） |
+| 插件执行权限 | 内置与 native 外部插件同宿主进程；legacy worker 在线程内（均**非 OS 沙箱**） |
 
 威胁来源按优先级：
 
@@ -64,10 +64,11 @@
 - 通过 `PluginManager` / `ctx.plugin()` 在**宿主进程内**加载，拥有完整 Node/Cordis 权限，可注册 UI、窗口、服务；
 - **没有运行时 fs/network/subprocess 强制隔离**。现有防线是：
   - 安装检查 / 暂存 / 启用前对包内**全部服务端 `.mjs/.js`**（排除 `client/`）执行静态契约与相对导入复核（v0.14.0，`auditPluginPackageSources`）；
+  - v0.18.0：`plugins/install-package` / `ai/plugin/install` RPC 强制 `acknowledgePermissions: true`（UI 审阅勾选）；工坊本地静态报告 `blocked` 时安装按钮禁用；`eval` / `new Function` 纳入静态契约禁止项；
   - manifest 的 `permissions` 用于审阅/展示，`engines`/`apiVersion` 用于兼容校验；
   - 插件页面 iframe / 独立 BrowserWindow 只是 UI 隔离，不改变 native 插件主代码的权限；
   - 删除仍必须走主进程补偿链 + 执行器（native 插件若直接 `fs.rm` 属于恶意代码，不在静态禁止模式内也拦不住）；
-- 静态契约无法拦截字符串拼接、`eval`、动态生成代码等绕过；不要把它宣传为沙箱或安全认证；
+- 静态契约仍是文本/形状检查（`eval`/`new Function` 已显式禁止），无法拦截字符串拼接、编码/动态生成代码等绕过；不要把它宣传为沙箱或安全认证；
 - **持久化外部插件会随启动自动加载**：路径记录在 `settings.plugins[id].externalPath`，应用启动时会重新执行其 `apply()`；只应安装可信插件，不用时请卸载。
 
 #### B. legacy worker cleaner 插件（`ExternalPluginProxy` / `installExternal`）
@@ -80,15 +81,16 @@
   - 启动时清理 worker `process.env` 副本中不在白名单的键（主进程不受影响）；禁止 `process.binding`、`process.dlopen`、`worker_threads.Worker`；
   - 仍**不是 OS 沙箱**：无法防御原生扩展、Node 内部实现漏洞、CPU/内存耗尽或绕过 JS 层的攻击；不能宣传为 native 插件隔离；
 - 即使有守卫，外部插件**不会**获得 `addClearRoot`（清空白名单），只能登记普通清理辖区（`addRoot`）；worker 内没有删除能力，只能回传候选，删除由主进程补偿链 + 执行器完成；
+- v0.18.0：`plugins/install`（旧式 worker 单文件）与 `plugins/install-native`（原生 Cordis 单文件）RPC 在 `import()` 前执行与工坊同源的静态校验，并要求 `acknowledgePermissions: true`；但通过校验的代码仍在宿主进程/worker 内以完整权限运行；
 - worker 只覆盖 legacy 插件，**不覆盖 v2 native 包插件**（它们走 A 路径）。
 
 #### 共同风险与供应链
 
-- **安装即执行代码**：`plugins/install` / `plugins/install-native` 会在本机加载插件模块，安装不可信插件等同于允许其执行本机代码；界面会展示风险警告；
+- **安装即执行代码**：`plugins/install` / `plugins/install-native` / `plugins/install-package` / `ai/plugin/install` 在静态校验与显式权限确认后仍会在本机加载插件模块；静态校验不是沙箱，安装不可信插件仍等同于允许其在当前用户权限下执行代码；界面会展示风险警告并要求审阅勾选；
 - **AI 工坊第三方依赖**：允许插件声明 npm 依赖，用户确认后由宿主在插件目录执行 `npm install --ignore-scripts`（失败回落 pnpm），再加载插件。依赖包本身仍以完整 Node 权限运行；禁用 lifecycle scripts 只能阻止安装期脚本，不能阻止包代码在 import 时执行。恶意依赖与恶意插件代码等价；
 - **签名包 / 发布者信任 / 插件市场尚未实现**。
 
-**残余风险**：native 外部插件仍可读取文件、发起网络请求、读取同进程内其它服务状态，甚至直接删除文件绕过补偿链；legacy worker 插件虽受 v0.15 JS 守卫约束，但该守卫不是 OS 级隔离。CordClean 当前目标是「删除链唯一入口 + 静态契约 + legacy worker JS 层收窄 + 故障隔离 + 风险提示」，**不是**「不可信 native 插件沙箱」。生产使用只应安装可信来源插件；下一阶段 native Worker-first 与 OS 隔离见 [current-baseline.md](current-baseline.md)。
+**残余风险**：native 外部插件仍可读取文件、发起网络请求、读取同进程内其它服务状态，甚至直接删除文件绕过补偿链；legacy worker 插件虽受 v0.15 JS 守卫约束，但该守卫不是 OS 级隔离。v0.18.0 的安装确认、静态校验与 UI 静态闸门只提高「误装/明显危险代码」的门槛，不改变运行时权限模型。CordClean 当前目标是「删除链唯一入口 + 静态契约 + legacy worker JS 层收窄 + 故障隔离 + 风险提示 + 安装入口闸门」，**不是**「不可信 native 插件沙箱」。生产使用只应安装可信来源插件；下一阶段 native Worker-first 与 OS 隔离见 [current-baseline.md](current-baseline.md)。
 
 ### 3.3 插件页面与宿主外壳（v0.9.0 起）
 

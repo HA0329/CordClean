@@ -6601,6 +6601,12 @@
             "params": {
               "type": "object",
               "properties": {
+                "acknowledgePermissions": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
                 "allowCustomClean": {
                   "enum": [
                     false,
@@ -6612,6 +6618,7 @@
                 }
               },
               "required": [
+                "acknowledgePermissions",
                 "path"
               ],
               "additionalProperties": false
@@ -6630,11 +6637,18 @@
             "params": {
               "type": "object",
               "properties": {
+                "acknowledgePermissions": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
                 "path": {
                   "type": "string"
                 }
               },
               "required": [
+                "acknowledgePermissions",
                 "path"
               ],
               "additionalProperties": false
@@ -6664,6 +6678,12 @@
             "params": {
               "type": "object",
               "properties": {
+                "acknowledgePermissions": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
                 "enable": {
                   "enum": [
                     false,
@@ -6681,6 +6701,7 @@
                 }
               },
               "required": [
+                "acknowledgePermissions",
                 "path"
               ],
               "additionalProperties": false

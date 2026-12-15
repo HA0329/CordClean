@@ -1,6 +1,6 @@
 {
   "name": "cordclean",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "description": "CordClean - 基于 Cordis 插件架构的 Windows 安全清理工具（本科毕业设计）",
@@ -31,6 +31,7 @@
     "typecheck:ui": "vue-tsc -p tsconfig.ui.json --noEmit",
     "bench:logging": "tsx bench/logging.bench.ts",
     "facts": "tsx scripts/collect-facts.ts",
+    "facts:check": "tsx scripts/collect-facts.ts --check",
     "sdk:generate": "tsx scripts/sdk/cli.ts",
     "sdk:check": "tsx scripts/sdk/cli.ts --check",
     "docs:check": "node scripts/check-docs.mjs",
@@ -41,7 +42,8 @@
     "plugin:test": "tsx scripts/plugin-testkit-cli.ts",
     "plugins:generate": "tsx scripts/plugins/generate-builtin-manifest.ts",
     "plugins:check": "tsx scripts/plugins/generate-builtin-manifest.ts --check",
-    "test:plugins": "vitest run tests/builtin-manifest.test.ts"
+    "test:plugins": "vitest run tests/builtin-manifest.test.ts",
+    "verify:checks": "pnpm facts:check && pnpm docs:check && pnpm sdk:check && pnpm test:sdk && pnpm plugins:check && pnpm product:baseline:check && pnpm ui:layout:check"
   },
   "devDependencies": {
     "@cordclean/core": "workspace:*",

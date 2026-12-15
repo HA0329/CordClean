@@ -1,6 +1,6 @@
 /**
- * 文档口径检查：确保 README、架构文档、论文大纲、测试设计、性能基准与
- * docs/project-facts.json 使用同一套数字和术语。
+ * 文档口径检查：确保 README、架构文档、论文大纲、测试设计、性能基准、
+ * 内置插件清单/规则库元数据与 docs/project-facts.json 使用同一套数字和术语。
  *
  *   pnpm docs:check
  *
@@ -296,10 +296,118 @@ requireText(readme, `当前版本 \`${facts.version}\``, 'README 当前版本')
 requireText(benchmark, `当前 ${facts.version} 源码`, 'docs/benchmark.md 当前版本引用')
 requireText(alignment, `当前版本 v${facts.version}`, 'docs/proposal-alignment.md 当前版本')
 
+/* ------------------------------------------------------------------ */
+/* v0.18.0：规则数口径（规则数据 / 内置清单 / 生成物 / 当前文档）          */
+/* ------------------------------------------------------------------ */
+const ruleFacts = facts.rules ?? {}
+for (const key of ['catalogCategories', 'catalogRules', 'extraCategories', 'extraRules', 'totalCategories', 'totalRules']) {
+  if (!Number.isInteger(ruleFacts[key])) failures.push(`docs/project-facts.json: rules.${key} 缺失或不是整数；请运行 pnpm facts`)
+}
+const ruleCatalog = `catalog ${ruleFacts.catalogCategories} 类/${ruleFacts.catalogRules} 条`
+const ruleExtra = `extra ${ruleFacts.extraCategories} 类/${ruleFacts.extraRules} 条`
+const ruleTotal = `${ruleFacts.totalCategories} 类 / ${ruleFacts.totalRules} 条`
+
+// 1) 内置插件信任清单与生成的 manifest.ts：rule-pack 描述必须与 facts 规则数一致。
+const builtinFile = 'scripts/plugins/builtin-plugins.json'
+const builtinRaw = requireFile(builtinFile)
+const manifestFile = 'packages/core/src/manifest.ts'
+const manifestRaw = requireFile(manifestFile)
+let builtinConfig
+if (builtinRaw) {
+  try {
+    builtinConfig = JSON.parse(builtinRaw)
+  } catch (error) {
+    failures.push(`${builtinFile}: 不是合法 JSON（${error.message}）`)
+  }
+}
+const rulePackEntry = Array.isArray(builtinConfig?.plugins)
+  ? builtinConfig.plugins.find((plugin) => plugin.id === 'rule-pack')
+  : undefined
+if (builtinConfig && !rulePackEntry) failures.push(`${builtinFile}: 未找到 id=rule-pack 的内置插件条目`)
+const rulePackDescription = typeof rulePackEntry?.description === 'string' ? rulePackEntry.description : ''
+if (rulePackEntry && !rulePackDescription) failures.push(`${builtinFile}: rule-pack 缺少 description`)
+if (rulePackEntry) {
+  requireText(rulePackDescription, ruleCatalog, `${builtinFile} rule-pack 规则数`)
+  requireText(rulePackDescription, ruleExtra, `${builtinFile} rule-pack 规则数`)
+}
+requireText(manifestRaw, ruleCatalog, `${manifestFile} rule-pack 规则数`)
+requireText(manifestRaw, ruleExtra, `${manifestFile} rule-pack 规则数`)
+if (rulePackDescription) {
+  const escapedDescription = rulePackDescription.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+  const expectedLine = `description: '${escapedDescription}'`
+  if (!manifestRaw.includes(expectedLine)) {
+    failures.push(`${manifestFile}: rule-pack description 与 ${builtinFile} 不一致（请运行 pnpm plugins:generate；期望包含 “${expectedLine}”）`)
+  }
+}
+
+// 2) extra.json 的 description 不得写死旧规则数；若写“N 条基础规则”，N 必须等于 catalogRules。
+const extraFile = 'packages/plugins/rule-pack/rules/extra.json'
+const extraRaw = requireFile(extraFile)
+let extraConfig
+if (extraRaw) {
+  try {
+    extraConfig = JSON.parse(extraRaw)
+  } catch (error) {
+    failures.push(`${extraFile}: 不是合法 JSON（${error.message}）`)
+  }
+}
+if (extraConfig) {
+  const extraDescription = typeof extraConfig.description === 'string' ? extraConfig.description : ''
+  if (!extraDescription) failures.push(`${extraFile}: 缺少 description`)
+  const hardcodedBaseCount = extraDescription.match(/(\d+)\s*条基础规则/)
+  if (hardcodedBaseCount && Number(hardcodedBaseCount[1]) !== ruleFacts.catalogRules) {
+    failures.push(`${extraFile}: description 写“${hardcodedBaseCount[0]}”，与 facts.rules.catalogRules=${ruleFacts.catalogRules} 不一致（规则数漂移）`)
+  }
+  forbidden(extraDescription, /(?<!\d)271(?!\d)/, `${extraFile} description`, '271')
+}
+
+// 3) 当前口径文档：规则数锚点必须由 facts.rules 派生。
+const pluginAuthoring = requireFile('docs/plugin-authoring.md')
+const rulesReport = requireFile('docs/rules-report.md')
+const projectFactsDoc = requireFile('docs/project-facts.md')
+
+requireText(readme, `**${ruleFacts.catalogCategories} 个分类 / ${ruleFacts.catalogRules} 条规则**`, 'README catalog 规则数')
+requireText(readme, `**${ruleFacts.extraCategories} 个分类 / ${ruleFacts.extraRules} 条规则**`, 'README extra 规则数')
+requireText(readme, `合计 ${ruleTotal}`, 'README 规则合计')
+
+requireText(architecture, `**${ruleFacts.catalogCategories} 个分类 / ${ruleFacts.catalogRules} 条规则**`, 'architecture catalog 规则数')
+requireText(architecture, `${ruleFacts.extraCategories} 个分类 / ${ruleFacts.extraRules} 条规则`, 'architecture extra 规则数')
+requireText(architecture, `两套合计 ${ruleTotal}`, 'architecture 规则合计')
+
+requireText(
+  pluginAuthoring,
+  `catalog ${ruleFacts.catalogCategories} 类 / ${ruleFacts.catalogRules} 条 + extra ${ruleFacts.extraCategories} 类 / ${ruleFacts.extraRules} 条，合计 ${ruleTotal}`,
+  'plugin-authoring 规则数',
+)
+
+requireText(rulesReport, `规模：${ruleFacts.totalCategories} 个分类 / ${ruleFacts.totalRules} 条规则`, 'rules-report 规则数')
+requireText(currentBaselineDoc, `${ruleFacts.totalRules} 条规则`, 'current-baseline 规则数')
+requireText(
+  projectFactsDoc,
+  `${ruleTotal}（catalog ${ruleFacts.catalogCategories} 类/${ruleFacts.catalogRules} 条 + extra ${ruleFacts.extraCategories} 类/${ruleFacts.extraRules} 条）`,
+  'project-facts 规则数',
+)
+
+// 4) 旧口径（271/401）不得在当前口径文件中复活；历史 release notes / verification / CHANGELOG 不在范围内。
+for (const [label, text] of [
+  ['README.md', readme],
+  ['docs/architecture.md', architecture],
+  ['docs/plugin-authoring.md', pluginAuthoring],
+  ['docs/rules-report.md', rulesReport],
+  ['docs/current-baseline.md', currentBaselineDoc],
+  ['docs/project-facts.md', projectFactsDoc],
+  ['docs/ai-prompts.md', aiPromptsDoc],
+  [builtinFile, builtinRaw],
+  [manifestFile, manifestRaw],
+  [extraFile, extraRaw],
+]) {
+  forbidden(text, /(?<!\d)(?:271|401)\s*条/, label, '271 条/401 条（规则数旧口径）')
+}
+
 if (failures.length) {
   console.error('\n文档口径检查失败：')
   for (const failure of failures) console.error('  - ' + failure)
-  console.error(`\n共检查 ${checked.length} 个文件；请先运行 pnpm facts，再按 docs/project-facts.md 修改文档。`)
+  console.error(`\n共检查 ${checked.length} 个文件；请先运行 pnpm facts（及必要的生成命令，如 pnpm plugins:generate），再按 docs/project-facts.md 修改文档。`)
   process.exit(1)
 }
 console.log(`docs:check 通过（${checked.length} 个文件）；facts snapshot：${n.plugins} 插件 / ${n.tasks} 任务 / ${n.rpc} RPC / ${n.testFiles} 测试文件 / ${n.testCases} 用例 / ${n.rules} 条规则（需结合 project-facts.md 生成时间判断是否为当前口径）`)

@@ -47,6 +47,7 @@ function hasInject(code: string, service: string): boolean {
 const FORBIDDEN: Array<{ pattern: RegExp; message: string }> = [
   { pattern: /child_process/, message: '禁止使用 child_process（不能起子进程）' },
   { pattern: /process\.exit/, message: '禁止调用 process.exit' },
+  { pattern: /\beval\s*\(|\bnew\s+Function\s*\(/, message: '禁止动态代码执行（eval / new Function），静态契约无法审查动态生成代码' },
   { pattern: /\b(fs|require\(['"]node:fs['"]\))\.(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync)\b/, message: '禁止直接删除文件，删除必须交给内核' },
   { pattern: /\b(rmSync|unlinkSync|rmdirSync)\s*\(/, message: '禁止直接删除文件，删除必须交给内核' },
   { pattern: /\b(fetch|axios|XMLHttpRequest)\b|from ['"]node:https?['"]/, message: '禁止插件内发起网络请求' },

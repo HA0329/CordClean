@@ -63,8 +63,12 @@ const schemas: Record<string, z.ZodTypeAny> = {
   'plugins/disable': z.object({ id: z.string().min(1) }).strict(),
   'plugins/reload': z.object({ id: z.string().min(1) }).strict(),
   'plugins/config': z.object({ id: z.string().min(1), config: z.record(z.string(), z.unknown()) }).strict(),
-  'plugins/install': z.object({ path: z.string().min(1), allowCustomClean: z.boolean().optional() }).strict(),
-  'plugins/install-native': z.object({ path: z.string().min(1).max(500) }).strict(),
+  'plugins/install': z
+    .object({ path: z.string().min(1), allowCustomClean: z.boolean().optional(), acknowledgePermissions: z.boolean().optional() })
+    .strict(),
+  'plugins/install-native': z
+    .object({ path: z.string().min(1).max(500), acknowledgePermissions: z.boolean().optional() })
+    .strict(),
   'ui/contributions': z.object({}).strict().optional(),
   'ui/resolve': z
     .object({
@@ -88,6 +92,7 @@ const schemas: Record<string, z.ZodTypeAny> = {
       path: z.string().min(1).max(500),
       enable: z.boolean().optional(),
       upgrade: z.boolean().optional(),
+      acknowledgePermissions: z.boolean().optional(),
     })
     .strict(),
   'plugins/uninstall-package': z.object({ id: z.string().min(1) }).strict(),

@@ -135,6 +135,34 @@ export function createHandlers(api: ApiContext): HandlerMap {
   }
 
   const { ctx } = api
+  /**
+   * 安装 RPC 的权限确认闸门：所有会把插件代码装入宿主进程的入口都必须收到显式
+   * `acknowledgePermissions: true`。UI 通过审阅勾选产生该确认；RPC 层强制校验，
+   * 避免绕过界面直接调用（服务层 install* 仍保持可供内部可信调用）。
+   */
+  const requireInstallAcknowledgement = (acknowledgePermissions: unknown, subject: string): void => {
+    if (acknowledgePermissions !== true) {
+      throw new Error(`${subject}以宿主用户权限运行，需要先确认清单、权限与风险（acknowledgePermissions=true）`)
+    }
+  }
+  /**
+   * 单文件外部插件（旧式 worker / 原生 Cordis）在 import 之前先做与工坊同一套
+   * 静态校验；不通过直接拒绝，避免 `plugins/install*` RPC 成为绕过静态契约的入口。
+   */
+  const validateExternalPluginFile = async (
+    filePath: string,
+    mode: 'worker' | 'native',
+    subject: string,
+  ): Promise<string> => {
+    const abs = path.resolve(String(filePath ?? ''))
+    if (!existsSync(abs)) throw new Error(`${subject}文件不存在：${abs}`)
+    const code = readFileSync(abs, 'utf8')
+    const checked = await validatePluginCode(code, {}, mode)
+    if (!checked.ok) {
+      throw new Error(`${subject}源码静态校验未通过：${checked.errors.slice(0, 3).join('；') || '未知错误'}`)
+    }
+    return abs
+  }
   const readJournal = (): JournalSession[] => {
     try {
       const lines = readFileSync(CLEAN_JOURNAL_FILE, 'utf8').split(/\r?\n/).filter(Boolean)
@@ -447,10 +475,16 @@ export function createHandlers(api: ApiContext): HandlerMap {
     'plugins/disable': async ({ id }) => {
       await ctx.plugins.disable(id)
     },
-    'plugins/install': ({ path, allowCustomClean }) => ctx.plugins.installExternal(path, { allowCustomClean: allowCustomClean === true }),
-    'plugins/install-native': async ({ path }) => {
+    'plugins/install': async ({ path: filePath, allowCustomClean, acknowledgePermissions }) => {
+      requireInstallAcknowledgement(acknowledgePermissions, '外部插件')
+      const abs = await validateExternalPluginFile(String(filePath ?? ''), 'worker', '外部插件')
+      return ctx.plugins.installExternal(abs, { allowCustomClean: allowCustomClean === true })
+    },
+    'plugins/install-native': async ({ path: filePath, acknowledgePermissions }) => {
+      requireInstallAcknowledgement(acknowledgePermissions, '原生 Cordis 插件')
       if (typeof ctx.plugins.installNativePlugin !== 'function') throw new Error('当前插件管理器不支持原生外部插件')
-      return ctx.plugins.installNativePlugin(path)
+      const abs = await validateExternalPluginFile(String(filePath ?? ''), 'native', '原生 Cordis 插件')
+      return ctx.plugins.installNativePlugin(abs)
     },
     'ui/contributions': () => ctx.ui.list(),
     'ui/resolve': ({ pluginId, id, params }) => ctx.ui.resolveValue(pluginId, id, params),
@@ -480,7 +514,8 @@ export function createHandlers(api: ApiContext): HandlerMap {
       if (typeof ctx.plugins.inspectPackage !== 'function') throw new Error('当前插件管理器不支持 v2 插件包')
       return ctx.plugins.inspectPackage(String(sourceDir ?? ''))
     },
-    'plugins/install-package': async ({ path: sourceDir, enable, upgrade }) => {
+    'plugins/install-package': async ({ path: sourceDir, enable, upgrade, acknowledgePermissions }) => {
+      requireInstallAcknowledgement(acknowledgePermissions, '插件包')
       if (typeof ctx.plugins.installPackage !== 'function') throw new Error('当前插件管理器不支持 v2 插件包')
       return ctx.plugins.installPackage(String(sourceDir ?? ''), { enable, upgrade })
     },
@@ -665,6 +700,9 @@ export function createHandlers(api: ApiContext): HandlerMap {
       } = params
       const deps = dependencies ?? {}
       const wantsPackage = format === 'package' || Boolean(manifest) || Boolean(files?.length)
+      if (acknowledgePermissions !== true) {
+        throw new Error('插件以宿主用户权限运行，需要先确认清单、权限与代码（acknowledgePermissions）')
+      }
       if (wantsPackage) {
         const draft = {
           name: String(name ?? ''),
@@ -679,9 +717,6 @@ export function createHandlers(api: ApiContext): HandlerMap {
         const validation = await validateAiPluginPackage(draft, api.version)
         if (!validation.ok) {
           throw new Error('插件包校验未通过：' + validation.errors.slice(0, 3).join('；'))
-        }
-        if (acknowledgePermissions !== true) {
-          throw new Error('该插件包以宿主用户权限运行，需要先确认清单与权限（acknowledgePermissions）')
         }
         const dependencyCount = Object.keys(validation.manifest!.dependencies ?? {}).length
         if (dependencyCount > 0 && acknowledgeDependencies !== true) {

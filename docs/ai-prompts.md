@@ -1,6 +1,6 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：v0.17.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：v0.18.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
 > 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 
 ## 1. 提示词分层
@@ -10,7 +10,7 @@
 | 插件 | 内置基线/契约 | 用户补充所在阶段 |
 | --- | --- | --- |
 | AI 清理顾问 | `packages/plugins/ai/src/profile.ts` 的 `DEFAULT_SYSTEM_PROMPT`（**提示词契约版本：5**；版本/规则 schema 由 `PROJECT_BASELINE` 与 `CURRENT_RULE_SCHEMA_VERSION` 自动派生） | `buildSystemPrompt()` 将 `config.systemPrompt` 作为 JSON 编码的偏好数据追加在基线和 JSON 输出契约之后 |
-| AI 插件工坊 | `packages/plugins/ai/src/draft.ts` 的 `PLUGIN_SYSTEM_PROMPT` + `packages/plugins/ai-workshop/src/contract.ts` 的 `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt()`（`packages/shared/src/ai-workshop.ts`）+ 宿主工程上下文（`projectBaseline.asOf = v0.16.0`） | `createEngineeringPlan()` 与 `runDraft()` 都会在安全基线之后追加 `<USER_WORKSHOP_PREFERENCES>` 包裹的 JSON 文本 |
+| AI 插件工坊 | `packages/plugins/ai/src/draft.ts` 的 `PLUGIN_SYSTEM_PROMPT` + `packages/plugins/ai-workshop/src/contract.ts` 的 `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt()`（`packages/shared/src/ai-workshop.ts`）+ 宿主工程上下文（`projectBaseline.asOf` 由 `PROJECT_BASELINE.asOf` 自动派生） | `createEngineeringPlan()` 与 `runDraft()` 都会在安全基线之后追加 `<USER_WORKSHOP_PREFERENCES>` 包裹的 JSON 文本 |
 
 ### 1.1 AI 清理顾问（v0.17.0 契约版本 5，自动派生基线）
 
@@ -37,6 +37,7 @@
 - 用户自定义补充提示词同时追加到**工程规划**与**代码生成**两个阶段的 system prompt；仍是不可信偏好，不能覆盖安全基线、包契约或权限。
 - **v0.17.0 自动派生项目基线**：`buildWorkshopContextSnapshot()` 的 `projectBaseline.asOf` 改为 `PROJECT_BASELINE.asOf`，`projectBaseline.facts` 直接来自 `PROJECT_BASELINE.facts`（plugins/tasks/rpc/rules/testFiles/testCases 等），`focus` 与 Source 说明也从基线对象派生；`WORKSHOP_CONTEXT_SCHEMA_VERSION` 升级为 5。`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()`、工程规划 prompt 同样引用 `PROJECT_BASELINE`，不再手写当前版本、测试数、规则数；旧的过期基线陈述已移除（计数以当前 `docs/project-facts.md` 为准）。
 - 自动派生链路：源码/facts → `scripts/collect-facts.ts`（`pnpm facts`）→ `docs/project-facts.json` + `packages/shared/src/project-baseline.generated.json` → `packages/shared/src/project-baseline.ts`（`PROJECT_BASELINE` / `formatProjectBaselineSummary()`）→ AI 提示词 / 工坊上下文。`pnpm docs:check` 校验基线 JSON 与 facts/package/SDK 版本、提示词契约版本、工坊上下文 schema、当前文档版本一致，并禁止提示词/工坊源文件再写过期轮次/日期或固定 asOf。
+- **v0.18.0 安装闸门（不改提示词契约版本）**：`ai/plugin/install` 的 package 与单文件路径都强制 `acknowledgePermissions: true`；工坊本地静态检查报告为 `blocked` 时安装按钮禁用；`eval` / `new Function` 纳入宿主静态契约禁止项。提示词契约版本保持 5、`WORKSHOP_CONTEXT_SCHEMA_VERSION` 保持 5（本轮只加固安装入口与静态契约，未改提示词/上下文结构）。
 
 ### 1.3 当前壳层实现位置（v0.10.0 起）
 

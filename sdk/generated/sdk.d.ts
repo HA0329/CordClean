@@ -291,12 +291,14 @@ export interface ApiMap {
         params: {
             path: string;
             allowCustomClean?: boolean;
+            acknowledgePermissions: boolean;
         };
         result: void;
     };
     'plugins/install-native': {
         params: {
             path: string;
+            acknowledgePermissions: boolean;
         };
         result: {
             id: string;
@@ -376,6 +378,7 @@ export interface ApiMap {
             path: string;
             enable?: boolean;
             upgrade?: boolean;
+            acknowledgePermissions: boolean;
         };
         result: {
             id: string;

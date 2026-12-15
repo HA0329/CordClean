@@ -37,7 +37,7 @@ pnpm plugin:test .\plugin-a --no-stage
 | 阶段 | 使用函数 | 说明 |
 | --- | --- | --- |
 | 清单与兼容性 | `inspectPluginPackage`（core）→ `validatePluginManifest` / 兼容检查 | `plugin.json` 必填字段、`apiVersion=2`、`engines.cordclean` 与当前宿主版本兼容、权限/服务/依赖、`client.nav` 合法性等 |
-| 入口静态契约 | `inspectPluginPackage` → `checkPluginSource` | `apply(ctx)`、`name`、`inject` 声明、未声明依赖、禁止网络/子进程/直接删除/框架内部包等 |
+| 入口静态契约 | `inspectPluginPackage` → `checkPluginSource` | `apply(ctx)`、`name`、`inject` 声明、未声明依赖、禁止网络/子进程/直接删除/动态代码执行（v0.18.0 起含 `eval` / `new Function`）/框架内部包等 |
 | 包内其他脚本 | `inspectPluginPackage` → `auditPluginPackageSources`（v0.14.0 起；helper 使用 `checkPluginSource(..., { entryShape: false })`） | 对全部 `.mjs/.js`（`client/` 下页面脚本除外）检查危险 API/import 画像与相对导入；避免入口合法但被引用的 helper 偷偷 `fetch` / `rmSync` / 未声明依赖等 |
 | 相对导入 | `validatePluginRelativeImports` | 包内相对模块路径必须精确可解析（ESM 不自动补扩展名） |
 | 包结构 | 遍历 + `lstat` | 拒绝符号链接/联接点；统计文件数与字节数（不跟随链接） |
@@ -52,6 +52,7 @@ pnpm plugin:test .\plugin-a --no-stage
   - 运行时 Cordis 加载与服务能力检查；
 - 不执行插件代码意味着运行期错误（如 `apply` 抛错、缺少服务、页面脚本错误）不会被 testkit 发现；
 - 原生插件仍以宿主用户权限运行，Manifest 权限目前是审阅/声明层，不是 OS 沙箱；
+- v0.18.0 起宿主在 `plugins/install*` 与 `ai/plugin/install` RPC 上强制权限确认，UI 工坊在本地静态报告 `blocked` 时禁用安装；这些是安装闸门，不改变 testkit 的静态性质，也不替代运行时隔离；
 - CordClean **不提供**签名包、发布者信任或插件市场；testkit 不是这些能力的替代。
 
 ## 四、从 AI 工坊到 testkit

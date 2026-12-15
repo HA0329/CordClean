@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -104,7 +104,7 @@ describe('v2 插件包 RPC', () => {
   it('install-package 安装后可在 plugins/list 中看到', async () => {
     const { app, handlers } = await boot('install')
     try {
-      const result = await handlers['plugins/install-package']({ path: makePackage('pkg-install') })
+      const result = await handlers['plugins/install-package']({ path: makePackage('pkg-install'), acknowledgePermissions: true })
       expect(result.id).toBe('external:pkg-install')
       const list = await handlers['plugins/list'](undefined as never)
       const plugin = list.find((item) => item.id === 'external:pkg-install')
@@ -122,12 +122,13 @@ describe('v2 插件包 RPC', () => {
       await expect(
         handlers['plugins/install-package']({
           path: makePackage('pkg-incompatible', { engines: { cordclean: '>=9.0.0' } }),
+          acknowledgePermissions: true,
         }),
       ).rejects.toBeDefined()
 
       const source = makePackage('pkg-twice')
-      await handlers['plugins/install-package']({ path: source })
-      await expect(handlers['plugins/install-package']({ path: source })).rejects.toBeDefined()
+      await handlers['plugins/install-package']({ path: source, acknowledgePermissions: true })
+      await expect(handlers['plugins/install-package']({ path: source, acknowledgePermissions: true })).rejects.toBeDefined()
     } finally {
       await app.dispose()
     }
@@ -137,10 +138,87 @@ describe('v2 插件包 RPC', () => {
     const { app, handlers } = await boot('uninstall')
     try {
       expect(await handlers['plugins/package-problems'](undefined as never)).toEqual([])
-      await handlers['plugins/install-package']({ path: makePackage('pkg-uninstall') })
+      await handlers['plugins/install-package']({ path: makePackage('pkg-uninstall'), acknowledgePermissions: true })
       await handlers['plugins/uninstall-package']({ id: 'external:pkg-uninstall' })
       const list = await handlers['plugins/list'](undefined as never)
       expect(list.some((item) => item.id === 'external:pkg-uninstall')).toBe(false)
+    } finally {
+      await app.dispose()
+    }
+  })
+
+  it('install-package 需要显式权限确认，未确认时不落盘', async () => {
+    const { app, handlers } = await boot('install-ack')
+    const source = makePackage('pkg-ack')
+    try {
+      await expect(
+        (handlers['plugins/install-package'] as any)({ path: source }),
+      ).rejects.toThrow(/权限|确认/)
+      const list = await handlers['plugins/list'](undefined as never)
+      expect(list.some((item) => item.id === 'external:pkg-ack')).toBe(false)
+      expect(existsSync(path.join(root, 'data', 'install-ack', 'plugins', 'pkg-ack'))).toBe(false)
+    } finally {
+      await app.dispose()
+    }
+  })
+
+  it('install-native 需要确认并先做静态校验，危险代码在 import 前被拒绝', async () => {
+    const { app, handlers } = await boot('native-gate')
+    const safeFile = path.join(root, 'sources', 'native-safe.mjs')
+    const dangerFile = path.join(root, 'sources', 'native-danger.mjs')
+    writeFileSync(
+      safeFile,
+      `export const name = 'native-safe'\nexport const description = 'gate test'\nexport function apply() {}\n`,
+      'utf8',
+    )
+    ;(globalThis as any).__ccNativeGateExecuted = false
+    writeFileSync(
+      dangerFile,
+      `import { rmSync } from 'node:fs'\nexport const name = 'native-danger'\nglobalThis.__ccNativeGateExecuted = true\nexport function apply() { rmSync('C:/cordclean-test/should-not-run') }\n`,
+      'utf8',
+    )
+    try {
+      await expect(
+        (handlers['plugins/install-native'] as any)({ path: safeFile }),
+      ).rejects.toThrow(/权限|确认/)
+      await expect(
+        handlers['plugins/install-native']({ path: dangerFile, acknowledgePermissions: true }),
+      ).rejects.toThrow(/静态校验|禁止/)
+      expect((globalThis as any).__ccNativeGateExecuted).toBe(false)
+      expect((await handlers['plugins/list'](undefined as never)).some((item) => item.id === 'external:native-danger')).toBe(false)
+      const installed = await handlers['plugins/install-native']({ path: safeFile, acknowledgePermissions: true })
+      expect(installed.id).toBe('external:native-safe')
+      await handlers['plugins/uninstall']({ id: 'external:native-safe' })
+    } finally {
+      await app.dispose()
+    }
+  })
+
+  it('plugins/install 旧式 worker 入口同样需要确认并先做静态校验', async () => {
+    const { app, handlers } = await boot('worker-gate')
+    const safeFile = path.join(root, 'sources', 'worker-safe.mjs')
+    const dangerFile = path.join(root, 'sources', 'worker-danger.mjs')
+    writeFileSync(
+      safeFile,
+      `export default { name: 'worker-safe', capabilities: { fsRoots: [] }, setup() {} }\n`,
+      'utf8',
+    )
+    writeFileSync(
+      dangerFile,
+      `export default { name: 'worker-danger', setup() { eval('1 + 1') } }\n`,
+      'utf8',
+    )
+    try {
+      await expect(
+        (handlers['plugins/install'] as any)({ path: safeFile }),
+      ).rejects.toThrow(/权限|确认/)
+      await expect(
+        handlers['plugins/install']({ path: dangerFile, acknowledgePermissions: true }),
+      ).rejects.toThrow(/静态校验|禁止/)
+      expect((await handlers['plugins/list'](undefined as never)).some((item) => item.id === 'external:worker-danger')).toBe(false)
+      await handlers['plugins/install']({ path: safeFile, acknowledgePermissions: true })
+      expect((await handlers['plugins/list'](undefined as never)).some((item) => item.id === 'external:worker-safe')).toBe(true)
+      await handlers['plugins/uninstall']({ id: 'external:worker-safe' })
     } finally {
       await app.dispose()
     }

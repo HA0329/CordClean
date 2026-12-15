@@ -53,10 +53,23 @@ async function makeHandlers(name: string, version?: string) {
 }
 
 describe('插件工坊安装 API 与残留清理', () => {
+  it('缺少权限确认时拒绝安装单文件插件，不落文件', async () => {
+    const { app, dataDir, handlers } = await makeHandlers('need-permission-ack')
+    try {
+      await expect(
+        handlers['ai/plugin/install']({ name: 'workshop-e2e', code: NO_DEPS_CODE }),
+      ).rejects.toThrow(/权限|确认/)
+      expect(existsSync(path.join(dataDir, 'generated-plugins', 'workshop-e2e.mjs'))).toBe(false)
+      expect(app.ctx.plugins.list().some((item) => item.id === 'external:workshop-e2e')).toBe(false)
+    } finally {
+      await app.dispose()
+    }
+  })
+
   it('零依赖插件：安装成功 → 卸载删除生成文件', async () => {
     const { app, dataDir, handlers } = await makeHandlers('no-deps')
     try {
-      const result = await handlers['ai/plugin/install']({ name: 'workshop-e2e', code: NO_DEPS_CODE })
+      const result = await handlers['ai/plugin/install']({ name: 'workshop-e2e', code: NO_DEPS_CODE, acknowledgePermissions: true })
       expect(result.id).toBe('external:workshop-e2e')
       expect(existsSync(result.path)).toBe(true)
       const plugin = app.ctx.plugins.list().find((item) => item.id === 'external:workshop-e2e')
@@ -80,6 +93,7 @@ describe('插件工坊安装 API 与残留清理', () => {
           name: 'workshop-dep',
           code: DEP_CODE,
           dependencies: { 'is-number': '^7.0.0' },
+          acknowledgePermissions: true,
         }),
       ).rejects.toThrow(/确认/)
       expect(existsSync(path.join(dataDir, 'generated-plugins', 'workshop-dep'))).toBe(false)
@@ -99,6 +113,7 @@ describe('插件工坊安装 API 与残留清理', () => {
           code: DEP_CODE,
           dependencies: { 'is-number': '^7.0.0' },
           acknowledgeDependencies: true,
+          acknowledgePermissions: true,
         }),
       ).rejects.toThrow(/安装失败/)
       expect(existsSync(path.join(dataDir, 'generated-plugins', 'workshop-dep'))).toBe(false)
@@ -162,7 +177,7 @@ export function apply(ctx) {
     const { app, dataDir, handlers } = await makeHandlers('persist')
     let file = ''
     try {
-      const installed = await handlers['ai/plugin/install']({ name: 'workshop-e2e', code: NO_DEPS_CODE })
+      const installed = await handlers['ai/plugin/install']({ name: 'workshop-e2e', code: NO_DEPS_CODE, acknowledgePermissions: true })
       file = installed.path
       expect(existsSync(file)).toBe(true)
     } finally {
@@ -202,6 +217,7 @@ export function apply(ctx) {
         name: 'native-widget',
         code,
         native: true,
+        acknowledgePermissions: true,
       } as any)
       expect(result.id).toBe('external:native-widget')
       const plugin = app.ctx.plugins.list().find((item) => item.id === result.id)

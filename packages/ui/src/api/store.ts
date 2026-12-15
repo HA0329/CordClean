@@ -391,14 +391,14 @@ export async function setPluginEnabled(id: string, enabled: boolean): Promise<vo
   await refreshTasks()
 }
 
-export async function installPlugin(filePath: string, allowCustomClean = false): Promise<void> {
-  await requireTransport().request('plugins/install', { path: filePath, allowCustomClean })
+export async function installPlugin(filePath: string, allowCustomClean = false, acknowledgePermissions = false): Promise<void> {
+  await requireTransport().request('plugins/install', { path: filePath, allowCustomClean, acknowledgePermissions })
   await refreshPlugins()
 }
 
 /** 安装原生 Cordis 通用插件（P1；完整 ctx，与内置插件同权） */
-export async function installNativePlugin(filePath: string): Promise<{ id: string }> {
-  const result = await requireTransport().request('plugins/install-native', { path: filePath })
+export async function installNativePlugin(filePath: string, acknowledgePermissions = false): Promise<{ id: string }> {
+  const result = await requireTransport().request('plugins/install-native', { path: filePath, acknowledgePermissions })
   await refreshPlugins()
   return result
 }
@@ -411,9 +411,9 @@ export async function inspectPluginPackage(path: string): Promise<PluginPackageR
 /** v2 插件包：审阅通过后安装 */
 export async function installPluginPackage(
   path: string,
-  options: { enable?: boolean; upgrade?: boolean } = {},
+  options: { enable?: boolean; upgrade?: boolean; acknowledgePermissions?: boolean } = {},
 ): Promise<{ id: string; manifest: PluginManifest; warnings: PluginManifestIssue[] }> {
-  const result = await requireTransport().request('plugins/install-package', { path, ...options })
+  const result = await requireTransport().request('plugins/install-package', { path, ...options, acknowledgePermissions: options.acknowledgePermissions === true })
   await refreshPlugins()
   await refreshTasks()
   return result
