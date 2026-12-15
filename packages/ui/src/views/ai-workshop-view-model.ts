@@ -432,6 +432,8 @@ export interface InstallGateInput {
   validationStatus: ValidationStatus
   /** 校验结果是否对应当前代码/清单（编辑后为 false） */
   validationFresh: boolean
+  /** 本地静态安全检查结论；blocked 时禁止安装 */
+  staticStatus: 'passed' | 'attention' | 'blocked'
   manifestError: string
   reviewed: boolean
   installing: boolean
@@ -449,6 +451,7 @@ export function installGate(input: InstallGateInput): Gate {
   }
   if (input.validationStatus === 'failed') return { ok: false, reason: '静态校验未通过：请先修正校验错误' }
   if (!input.validationFresh) return { ok: false, reason: '代码或清单有改动：正在重新校验，请稍候' }
+  if (input.staticStatus === 'blocked') return { ok: false, reason: '本地静态安全检查发现阻断项：请先修正错误后再安装' }
   if (!input.reviewed) return { ok: false, reason: '请先勾选「我已阅读清单与代码」' }
   if (input.dependencyCount > 0 && !input.dependenciesAccepted) {
     return { ok: false, reason: '请先确认插件包声明的第三方依赖' }

@@ -60,6 +60,7 @@ const installOpen = ref(false)
 const installPath = ref('')
 const installing = ref(false)
 const allowCustomClean = ref(false)
+const installAcknowledged = ref(false)
 
 // v2 插件包：检查 → 审阅权限/警告 → 安装
 const packageOpen = ref(false)
@@ -67,7 +68,22 @@ const packagePath = ref('')
 const packageReview = ref<PluginPackageReview | null>(null)
 const packageChecking = ref(false)
 const packageInstalling = ref(false)
+const packageAcknowledged = ref(false)
 const packageProblems = ref<PluginPackageIssue[]>([])
+
+watch(installOpen, (open) => {
+  if (open) installAcknowledged.value = false
+})
+watch(packageOpen, (open) => {
+  if (open) packageAcknowledged.value = false
+})
+watch(installPath, () => {
+  installAcknowledged.value = false
+})
+watch(packagePath, () => {
+  packageAcknowledged.value = false
+  packageReview.value = null
+})
 
 function permissionText(review: PluginPackageReview): string {
   const manifest = review.manifest
@@ -100,6 +116,7 @@ async function checkPackage(): Promise<void> {
   if (!target) return
   packageChecking.value = true
   packageReview.value = null
+  packageAcknowledged.value = false
   try {
     packageReview.value = await inspectPluginPackage(target)
   } catch (error) {
@@ -111,14 +128,15 @@ async function checkPackage(): Promise<void> {
 
 async function doInstallPackage(): Promise<void> {
   const review = packageReview.value
-  if (!review?.manifest) return
+  if (!review?.manifest || !packageAcknowledged.value) return
   packageInstalling.value = true
   try {
-    await installPluginPackage(review.sourceDir, { upgrade: !!review.installedVersion })
+    await installPluginPackage(review.sourceDir, { upgrade: !!review.installedVersion, acknowledgePermissions: true })
     ElMessage.success(`插件包 ${review.manifest.name} 已安装`)
     packageOpen.value = false
     packagePath.value = ''
     packageReview.value = null
+    packageAcknowledged.value = false
     await refreshPackageProblems()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : String(error))
@@ -245,12 +263,17 @@ onUnmounted(() => window.removeEventListener('message', onPageMessage))
 
 async function doInstall() {
   if (!installPath.value.trim()) return
+  if (!installAcknowledged.value) {
+    ElMessage.warning('请先确认第三方插件的权限与风险')
+    return
+  }
   installing.value = true
   try {
-    await installPlugin(installPath.value.trim(), allowCustomClean.value)
+    await installPlugin(installPath.value.trim(), allowCustomClean.value, true)
     ElMessage.success('插件已加载（本次运行有效）')
     installOpen.value = false
     installPath.value = ''
+    installAcknowledged.value = false
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : String(error))
   } finally {
@@ -778,8 +801,8 @@ function categoryName(id: string) {
       <el-alert type="warning" :closable="false" show-icon class="install-warning">
         <template #title>插件包以当前用户权限执行代码</template>
         <p>
-          安装前会校验 plugin.json、apiVersion/engines 兼容范围、权限清单与入口源码；安装后插件仍在宿主进程内运行，没有沙箱。
-          请只安装可信来源的插件包。
+          安装前会校验 plugin.json、apiVersion/engines 兼容范围、权限清单、入口与包内服务端脚本源码；安装后插件仍在宿主进程内运行，没有沙箱。
+          RPC 层要求显式确认（acknowledgePermissions）后才执行安装；请只安装可信来源的插件包。
         </p>
       </el-alert>
       <div style="display: flex; gap: 8px; margin: 12px 0">
@@ -818,13 +841,16 @@ function categoryName(id: string) {
           :title="issue.message"
           style="margin-top: 8px"
         />
+        <el-checkbox v-model="packageAcknowledged" class="install-ack">
+          我已阅读上述清单、权限与来源，确认安装（插件以当前用户权限运行）
+        </el-checkbox>
       </template>
       <template #footer>
         <el-button @click="packageOpen = false">取消</el-button>
         <el-button
           type="primary"
           :loading="packageInstalling"
-          :disabled="!packageReview?.manifest || (packageReview?.errors.length ?? 0) > 0"
+          :disabled="!packageReview?.manifest || (packageReview?.errors.length ?? 0) > 0 || !packageAcknowledged"
           @click="doInstallPackage"
         >安装</el-button>
       </template>
@@ -834,18 +860,21 @@ function categoryName(id: string) {
       <el-alert type="warning" :closable="false" show-icon class="install-warning">
         <template #title>第三方插件以当前用户权限执行代码</template>
         <p>
-          插件可能访问、修改或删除你的文件，读取环境变量，或发起网络请求。能力声明（capabilities）只在安装时做静态检查，
-          不是运行时沙箱；请只加载你信任来源的 <code>.mjs</code> / <code>.js</code> 文件。
+          插件可能访问、修改或删除你的文件，读取环境变量，或发起网络请求。安装前会做源码静态校验（禁止子进程、网络、直接删除、动态代码执行等），
+          能力声明（capabilities）在运行时由 worker 守卫收窄，但都不是 OS 沙箱；请只加载你信任来源的 <code>.mjs</code> / <code>.js</code> 文件。
         </p>
       </el-alert>
       <p class="cc-hint">
-        填写一个本地插件模块的绝对路径（<code>.mjs</code> / <code>.js</code>，需默认导出带 <code>apply()</code> 的 Cordis 插件，通常由 <code>defineCleanerPlugin</code> 生成）。
+        填写一个本地插件模块的绝对路径（<code>.mjs</code> / <code>.js</code>，旧式 worker 插件需默认导出带 <code>setup()</code> 的插件对象）。
         插件只加载到本次运行，CordClean 不会复制插件文件；重启后需重新添加。注意插件代码自身在运行时仍可访问你的文件与环境变量。
       </p>
       <el-input v-model="installPath" placeholder="例如 D:\my-plugins\my-cleaner.mjs" />
+      <el-checkbox v-model="installAcknowledged" class="install-ack">
+        我已阅读上述风险，确认加载该本地插件（以当前用户权限运行）
+      </el-checkbox>
       <template #footer>
         <el-button @click="installOpen = false">取消</el-button>
-        <el-button type="primary" :loading="installing" @click="doInstall">加载插件</el-button>
+        <el-button type="primary" :loading="installing" :disabled="!installAcknowledged" @click="doInstall">加载插件</el-button>
       </template>
     </el-dialog>
 
@@ -1179,6 +1208,8 @@ code {
 .mode-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .form-mode { max-height: 420px; overflow: auto; }
 .install-warning { margin-bottom: 12px; }
+.install-ack { display: flex; margin-top: 12px; white-space: normal; height: auto; align-items: flex-start; }
+.install-ack :deep(.el-checkbox__label) { white-space: normal; line-height: 1.5; }
 </style>
 
 

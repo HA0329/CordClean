@@ -261,6 +261,7 @@ describe('按钮门禁', () => {
       hasDraft: true,
       validationStatus: 'passed' as const,
       validationFresh: true,
+      staticStatus: 'passed' as const,
       manifestError: '',
       reviewed: true,
       installing: false,
@@ -273,6 +274,8 @@ describe('按钮门禁', () => {
     expect(installGate({ ...base, validationStatus: 'pending' }).reason).toContain('校验')
     expect(installGate({ ...base, validationStatus: 'failed' }).reason).toContain('校验未通过')
     expect(installGate({ ...base, validationFresh: false }).reason).toContain('重新校验')
+    expect(installGate({ ...base, staticStatus: 'blocked' }).reason).toContain('静态安全检查')
+    expect(installGate({ ...base, staticStatus: 'attention' })).toEqual({ ok: true })
     expect(installGate({ ...base, reviewed: false }).reason).toContain('阅读')
     expect(installGate({ ...base, dependencyCount: 2 }).reason).toContain('依赖')
   })

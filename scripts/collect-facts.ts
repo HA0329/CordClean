@@ -1,14 +1,15 @@
 /**
- * 生成项目事实表（docs/project-facts.json / docs/project-facts.md）。
+ * 生成或校验项目事实表（docs/project-facts.json / docs/project-facts.md / 派生基线）。
  *
- *   pnpm facts
+ *   pnpm facts        # 重新生成三份生成物
+ *   pnpm facts:check  # 只读校验已提交生成物是否漂移（不写任何文件）
  *
  * 目的：把「插件数、任务数、RPC 数、测试文件/用例数、规则条数」从源码和
  * 测试运行器中直接算出来，避免 README、论文大纲、导师材料各自维护一套数字。
  * 历史文档（release notes / verification）保留发布时口径，不回改。
  */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createApp } from '@cordclean/core'
@@ -17,6 +18,7 @@ import { CURRENT_RULE_SCHEMA_VERSION, PLUGIN_API_VERSION } from '@cordclean/shar
 const root = process.cwd()
 const read = (relative: string) => readFileSync(path.join(root, relative), 'utf8')
 const readJson = (relative: string) => JSON.parse(read(relative))
+const checkOnly = process.argv.includes('--check')
 
 function gitCommit(): string {
   try {
@@ -180,7 +182,7 @@ const projectBaseline = {
     signatureMarket: false,
   },
 }
-writeFileSync(path.join(root, 'packages/shared/src/project-baseline.generated.json'), JSON.stringify(projectBaseline, null, 2) + '\n', 'utf8')
+const baselineText = JSON.stringify(projectBaseline, null, 2) + '\n'
 
 const markdown = [
   '# CordClean 项目事实表',
@@ -208,6 +210,126 @@ const markdown = [
   '',
 ].join('\n')
 
-writeFileSync(path.join(root, 'docs/project-facts.json'), JSON.stringify(facts, null, 2) + '\n', 'utf8')
-writeFileSync(path.join(root, 'docs/project-facts.md'), markdown, 'utf8')
-console.log(`facts: ${facts.plugins.total} plugins, ${facts.tasks} tasks, ${facts.rpcMethods} RPC, ${facts.tests.files} files / ${facts.tests.cases} cases, ${facts.rules.totalRules} rules`)
+const factsText = JSON.stringify(facts, null, 2) + '\n'
+
+const ARTIFACT_FACTS = 'docs/project-facts.json'
+const ARTIFACT_BASELINE = 'packages/shared/src/project-baseline.generated.json'
+const ARTIFACT_MARKDOWN = 'docs/project-facts.md'
+const MAX_MARKDOWN_DIFF_LINES = 10
+
+// 以下比较逻辑只依赖 JSON.parse 后的结构与文本行，不引第三方 diff 依赖；
+// 生成时间/commit 属于每次运行都会变化的元数据，不参与 facts 对比。
+function formatValue(value: unknown): string {
+  if (value === undefined) return '(缺失)'
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? String(value)
+  if (Array.isArray(value)) return `数组(${value.length} 项)`
+  return `对象(${Object.keys(value).length} 个字段)`
+}
+
+function diffJson(committed: unknown, computed: unknown, field: string, diffs: string[]): void {
+  if (Object.is(committed, computed)) return
+  if (Array.isArray(committed) && Array.isArray(computed)) {
+    const length = Math.max(committed.length, computed.length)
+    for (let index = 0; index < length; index++) {
+      diffJson(committed[index], computed[index], `${field}[${index}]`, diffs)
+    }
+    return
+  }
+  const committedIsRecord = committed !== null && typeof committed === 'object' && !Array.isArray(committed)
+  const computedIsRecord = computed !== null && typeof computed === 'object' && !Array.isArray(computed)
+  if (!committedIsRecord || !computedIsRecord) {
+    diffs.push(`${field ? `字段 ${field} ` : ''}不一致：已提交 ${formatValue(committed)}，当前计算 ${formatValue(computed)}`)
+    return
+  }
+  const committedRecord = committed as Record<string, unknown>
+  const computedRecord = computed as Record<string, unknown>
+  const keys = [...new Set([...Object.keys(committedRecord), ...Object.keys(computedRecord)])].sort()
+  for (const key of keys) {
+    diffJson(committedRecord[key], computedRecord[key], field ? `${field}.${key}` : key, diffs)
+  }
+}
+
+function withoutTopLevelKeys(value: unknown, keys: string[]): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
+  const copy = { ...(value as Record<string, unknown>) }
+  for (const key of keys) delete copy[key]
+  return copy
+}
+
+function checkJsonArtifact(relative: string, computed: unknown, ignoreKeys: string[] = []): string[] {
+  const absolute = path.join(root, relative)
+  if (!existsSync(absolute)) return [`${relative}: 文件不存在，请运行 pnpm facts 生成`]
+  let committed: unknown
+  try {
+    committed = JSON.parse(readFileSync(absolute, 'utf8'))
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    return [`${relative}: 无法解析为合法 JSON（${reason}），请运行 pnpm facts 重新生成`]
+  }
+  const diffs: string[] = []
+  diffJson(withoutTopLevelKeys(committed, ignoreKeys), withoutTopLevelKeys(computed, ignoreKeys), '', diffs)
+  return diffs.map((diff) => `${relative}: ${diff}`)
+}
+
+function markdownLines(content: string): Array<{ line: number; text: string }> {
+  return content
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((text, index) => ({ line: index + 1, text }))
+    .filter((entry) => !entry.text.startsWith('> 生成时间：'))
+}
+
+function diffMarkdown(committed: string, computed: string): string[] {
+  const left = markdownLines(committed)
+  const right = markdownLines(computed)
+  const diffs: string[] = []
+  const length = Math.max(left.length, right.length)
+  for (let index = 0; index < length; index++) {
+    const committedLine = left[index]
+    const computedLine = right[index]
+    if ((committedLine?.text ?? '') === (computedLine?.text ?? '')) continue
+    if (diffs.length >= MAX_MARKDOWN_DIFF_LINES) {
+      diffs.push(`其余 ${length - index} 行差异已省略`)
+      break
+    }
+    const lineNumber = computedLine?.line ?? committedLine?.line ?? index + 1
+    diffs.push(
+      `第 ${lineNumber} 行不一致：已提交 ${committedLine ? JSON.stringify(committedLine.text) : '(缺失)'}，当前计算 ${computedLine ? JSON.stringify(computedLine.text) : '(缺失)'}`,
+    )
+  }
+  return diffs
+}
+
+function checkMarkdownArtifact(relative: string, computed: string): string[] {
+  const absolute = path.join(root, relative)
+  if (!existsSync(absolute)) return [`${relative}: 文件不存在，请运行 pnpm facts 生成`]
+  let committed: string
+  try {
+    committed = readFileSync(absolute, 'utf8')
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    return [`${relative}: 读取失败（${reason}），请运行 pnpm facts 重新生成`]
+  }
+  return diffMarkdown(committed, computed).map((diff) => `${relative}: ${diff}`)
+}
+
+if (checkOnly) {
+  // 只读模式：不写任何生成物，只把计算值与已提交文件逐项比较。
+  const diffs = [
+    ...checkJsonArtifact(ARTIFACT_FACTS, facts, ['generatedAt', 'commit']),
+    ...checkJsonArtifact(ARTIFACT_BASELINE, projectBaseline),
+    ...checkMarkdownArtifact(ARTIFACT_MARKDOWN, markdown),
+  ]
+  if (diffs.length > 0) {
+    console.error('facts:check 失败：已提交的生成物与当前源码不一致，请运行 `pnpm facts` 重新生成：')
+    for (const diff of diffs) console.error(`  - ${diff}`)
+    process.exitCode = 1
+  } else {
+    console.log(`facts:check 通过：${ARTIFACT_FACTS}、${ARTIFACT_BASELINE}、${ARTIFACT_MARKDOWN} 与当前源码一致（${facts.plugins.total} 插件 / ${facts.tasks} 任务 / ${facts.rpcMethods} RPC / ${facts.tests.files} 文件 / ${facts.tests.cases} 用例 / ${facts.rules.totalRules} 规则）`)
+  }
+} else {
+  writeFileSync(path.join(root, ARTIFACT_BASELINE), baselineText, 'utf8')
+  writeFileSync(path.join(root, ARTIFACT_FACTS), factsText, 'utf8')
+  writeFileSync(path.join(root, ARTIFACT_MARKDOWN), markdown, 'utf8')
+  console.log(`facts: ${facts.plugins.total} plugins, ${facts.tasks} tasks, ${facts.rpcMethods} RPC, ${facts.tests.files} files / ${facts.tests.cases} cases, ${facts.rules.totalRules} rules`)
+}

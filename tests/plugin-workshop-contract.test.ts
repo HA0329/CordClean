@@ -84,6 +84,17 @@ export default { name: 'bad', setup() { fs.rmSync('C:/tmp') } }
     expect(result.errors.join(' ')).toMatch(/删除|rmSync/)
   })
 
+  it('拒绝 eval / new Function 动态代码执行（静态契约无法审查动态代码）', () => {
+    for (const code of [
+      `export default { name: 'bad-eval', setup() { eval('1 + 1') } }`,
+      `export default { name: 'bad-fn', setup() { new Function('return 1')() } }`,
+    ]) {
+      const result = checkPluginSource(code)
+      expect(result.ok).toBe(false)
+      expect(result.errors.join(' ')).toContain('动态代码')
+    }
+  })
+
   it('声明依赖后允许 import 对应 npm 包，未声明则拒绝', () => {
     const code = `import fg from 'fast-glob'
 export default {
@@ -150,4 +161,3 @@ export function apply(ctx) {
     expect(result.errors.join(' ')).toContain('cleaner')
   })
 })
-

@@ -165,8 +165,8 @@ export interface ApiMap {
   'scheduler/authorize': { params: { planId?: string; everyMinutes?: number; taskIds?: string[] }; result: { hash: string } }
   'scheduler/run': { params: { planId?: string }; result: { ok: true } }
   'scheduler/revoke': { params: { planId?: string }; result: { ok: true } }
-  'plugins/install': { params: { path: string; allowCustomClean?: boolean }; result: void }
-  'plugins/install-native': { params: { path: string }; result: { id: string } }
+  'plugins/install': { params: { path: string; allowCustomClean?: boolean; acknowledgePermissions: boolean }; result: void }
+  'plugins/install-native': { params: { path: string; acknowledgePermissions: boolean }; result: { id: string } }
   'ui/contributions': { params: void; result: UiContributionEntry[] }
   'ui/resolve': { params: { pluginId: string; id: string; params?: Record<string, unknown> }; result: unknown }
   'ui/command': { params: { pluginId: string; id: string; params?: Record<string, unknown> }; result: unknown }
@@ -181,7 +181,7 @@ export interface ApiMap {
   'plugins/inspect-package': { params: { path: string }; result: PluginPackageReview }
   /** v2 插件包：审阅通过后安装（stage → commit → 登记 → 可选启用） */
   'plugins/install-package': {
-    params: { path: string; enable?: boolean; upgrade?: boolean }
+    params: { path: string; enable?: boolean; upgrade?: boolean; acknowledgePermissions: boolean }
     result: { id: string; manifest: PluginManifest; warnings: PluginManifestIssue[] }
   }
   /** v2 插件包：卸载（目录移入 .trash） */

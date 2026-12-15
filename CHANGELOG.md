@@ -1,3 +1,16 @@
+## v0.18.0 — 2026-12-15
+
+> 发布说明：[docs/release-notes-v0.18.0.md](docs/release-notes-v0.18.0.md)
+
+主题：**安装入口闸门 + 自动化校验加固**（不改运行时权限模型，不是 OS 沙箱）。
+
+- **修复真实漂移**：`rule-pack` 文案 `271→265`（builtin JSON、生成的 manifest、extra.json 去硬编码）；`docs:check` 从 16 扩到 **22 个检查文件**，新增规则数派生校验与旧口径 `271/401` 禁止；修复 `check-product-baseline.mjs` 的 CRLF 解析缺陷（此前 12 个插件全报 missing）并新增 7 个 CRLF/漂移回归用例。
+- **自动化校验加固**：`pnpm facts:check` 只读比较 facts/派生基线/Markdown（忽略 generatedAt/commit/生成时间行），CI 由 `pnpm facts` 改为 `facts:check`；CI 新增 `product:baseline:check`、`ui:layout:check`；新增 `pnpm verify:checks` 聚合静态门禁。
+- **安装入口闸门**：`plugins/install-package` / `plugins/install-native` / `plugins/install` / `ai/plugin/install` 在 RPC 层强制 `acknowledgePermissions: true`；`plugins/install` 与 `plugins/install-native` 在 `import()` 前执行 `validatePluginCode` 静态校验；`ai/plugin/install` 单文件路径也强制确认；静态契约新增禁止 `eval`/`new Function`。
+- **UI 闸门**：插件包弹窗与本地插件弹窗新增审阅确认勾选，未勾选禁用安装；AI 工坊 `installGate` 将本地静态报告 `blocked` 纳入安装闸门；`scripts/e2e-ui.mjs` 同步确认参数；SDK 生成物重新生成。
+- **测试/文档**：事实表 **141 文件 / 1167 用例**；新增/更新 `tests/plugin-package-api.test.ts`、`tests/workshop-api.test.ts`、`tests/plugin-workshop-contract.test.ts`、`tests/ai-workshop-view-model.test.ts`、`tests/product-baseline.test.ts`；更新 `docs/plugin-package-v2.md`、`docs/threat-model.md`、`docs/plugin-testkit.md`、`docs/plugin-usage.md`、`docs/current-baseline.md`、`docs/ai-prompts.md`、`docs/proposal-alignment.md`（D17）、`docs/release-process.md`、README、导师简报。
+- **边界不变**：native 插件仍进程内运行、静态契约/确认闸门不是 OS 沙箱；legacy worker 仍是 JS 层守卫；native Worker-first 与 OS 级隔离为下一阶段；签名包/插件市场不做。
+
 ## v0.17.0 — 2026-12-14
 
 > 发布说明：[docs/release-notes-v0.17.0.md](docs/release-notes-v0.17.0.md)

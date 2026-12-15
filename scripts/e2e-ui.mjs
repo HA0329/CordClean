@@ -176,7 +176,13 @@ try {
   console.log('IPC 通道可用：', transport)
 
   // 清理上一次 UI 验收遗留的本地偏好（例如 clean 视图模式），保证分组表格一定渲染
-  await evaluate(`(() => { try { localStorage.removeItem('cordclean.clean.view'); localStorage.removeItem('cordclean.clean.selected'); localStorage.removeItem('cordclean.clean.session'); } catch {} return true })()`)
+  // 重置本页持久化偏好，避免上次运行遗留的侧边栏折叠/页面选择影响断言；
+  // 若当前已被折叠，则先展开（否则折叠态不渲染 nav-label / 插件入口文本）。
+  await evaluate(`(() => { try { for (const key of ['cordclean.clean.view', 'cordclean.clean.selected', 'cordclean.clean.session', 'cordclean.nav.collapsed', 'cordclean.nav.groups', 'cordclean.nav.lastPage']) localStorage.removeItem(key) } catch {} return true })()`)
+  if (await evaluate("document.querySelector('.sidebar')?.classList.contains('collapsed') ?? false")) {
+    await evaluate("document.querySelector('.sidebar-toggle')?.click()")
+    await new Promise((resolve) => setTimeout(resolve, 350))
+  }
 
   const navNames = await evaluate('[...document.querySelectorAll(".nav-item")].map(el => (el.querySelector(".nav-label")?.textContent ?? el.textContent).trim())')
   console.log('侧边栏：', navNames.join(' / '))
@@ -226,7 +232,7 @@ try {
   await waitFor('退出确认取消', async () => evaluate(`!document.querySelector('.el-message-box')`), 10_000)
 
   // 1.2 v0.9.0：安装一个带 client.mode=page 的临时 v2 插件包，验证宿主侧边栏插件入口
-  const installedDemo = await evaluate(`window.cordclean.invoke('plugins/install-package', { path: ${JSON.stringify(demoPkg)} })`, true)
+  const installedDemo = await evaluate(`window.cordclean.invoke('plugins/install-package', { path: ${JSON.stringify(demoPkg)}, acknowledgePermissions: true })`, true)
   console.log('✓ 侧边栏演示插件安装：', installedDemo?.id ?? installedDemo?.result?.id ?? 'ok')
   const pluginEntry = await waitFor('侧边栏插件页面入口', async () => evaluate(`(() => {
     const el = [...document.querySelectorAll('.sidebar .plugin-nav-item')].find((node) => node.textContent.includes('侧边栏演示插件'))

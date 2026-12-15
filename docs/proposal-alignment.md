@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.17.0（自动派生项目基线：`PROJECT_BASELINE` 统一供 AI 提示词/工坊上下文读取版本与事实；`docs:check` 覆盖提示词/工坊上下文/基线版本计数；v0.16.0 基线同步；v0.15.0 Worker 运行时能力守卫、规则 schema v2、增量目录索引），自 2026-10 起持续迭代 | `package.json` 0.17.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.18.0（安装入口闸门：`plugins/install*` / `ai/plugin/install` RPC 强制权限确认 + 单文件 import 前静态校验 + UI 审阅勾选 + 工坊静态报告 `blocked` 闸门；自动化校验：`facts:check`、`product:baseline:check` CRLF 修复、`ui:layout:check` 入 CI、`docs:check` 扩至 22 文件并校验规则数口径，修复 271→265 文案漂移；自动派生项目基线：`PROJECT_BASELINE` 统一供 AI 提示词/工坊上下文读取版本与事实；v0.16.0 基线同步；v0.15.0 Worker 运行时能力守卫、规则 schema v2、增量目录索引），自 2026-10 起持续迭代 | `package.json` 0.18.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -142,6 +142,12 @@
 - AI 清理顾问 `DEFAULT_SYSTEM_PROMPT`（契约 v5）通过 `PROJECT_BASELINE.asOf` 与 `CURRENT_RULE_SCHEMA_VERSION` 插值；工坊 `PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt`、工程规划 prompt、`projectBaseline.asOf/facts/focus` 与 `WORKSHOP_CONTEXT_SCHEMA_VERSION=5` 全部从 `PROJECT_BASELINE` 派生；不再手写当前版本、测试数或规则数。
 - `docs:check` 新增：派生基线 vs `docs/project-facts.json` / `package.json` / SDK meta 的版本与计数一致；AI 顾问契约版本、工坊上下文 schema 版本与 docs/ai-prompts 一致；提示词/工坊源文件必须引用 `PROJECT_BASELINE` 与 `CURRENT_RULE_SCHEMA_VERSION`，禁止 `round46`/`第四十六轮`/`2026-11-30` 与硬编码 `projectBaseline.asOf`；README/current-baseline/benchmark/proposal 当前版本同步；并修复 facts 中内置插件 defaultEnabled/ids 解析。
 - 证据：`pnpm facts`、`pnpm docs:check`、`tests/ai-hardening.test.ts`、`tests/ai-workshop-contract.test.ts`；具体验证见 [release-notes-v0.17.0.md](release-notes-v0.17.0.md)。
+
+### ✅ D17. 安装入口闸门与自动化校验加固（2026-12-15 v0.18.0）
+
+- **安装入口闸门**：`plugins/install-package`、`plugins/install-native`、`plugins/install`、`ai/plugin/install` 在 RPC 层强制 `acknowledgePermissions: true`，缺失时在落盘/import 前拒绝；`plugins/install`（旧式 worker 单文件）与 `plugins/install-native`（原生 Cordis 单文件）在 `import()` 前执行 `validatePluginCode` 静态校验；UI 插件包/本地插件弹窗要求审阅勾选后才启用安装；工坊 `installGate` 将本地静态报告 `blocked` 纳入闸门；`eval`/`new Function` 纳入静态契约禁止项。native 插件仍在宿主进程内运行，静态闸门不是 OS 沙箱。
+- **自动化校验加固**：`pnpm facts:check` 只读比较 `docs/project-facts.json`（忽略 `generatedAt`/`commit`）、`packages/shared/src/project-baseline.generated.json` 与 `docs/project-facts.md`；CI 改用 `facts:check` 并新增 `product:baseline:check`、`ui:layout:check`；修复 `check-product-baseline.mjs` 的 CRLF 解析缺陷（此前 `manifest.ts` 为 CRLF 时 12 个插件全报 missing），新增 CRLF 回归测试；`docs:check` 扩至 22 文件，新增规则数派生校验与 `271/401` 旧口径禁止，修复 `rule-pack` 文案 `271→265` 与 `extra.json` 硬编码数字漂移；新增 `pnpm verify:checks` 聚合静态门禁。
+- **证据**：`pnpm verify:checks`、`pnpm typecheck`、`pnpm typecheck:ui`、`pnpm exec vitest run`、`pnpm build`、Electron E2E；新增/更新测试见 `tests/plugin-package-api.test.ts`、`tests/workshop-api.test.ts`、`tests/plugin-workshop-contract.test.ts`、`tests/ai-workshop-view-model.test.ts`、`tests/product-baseline.test.ts`；具体验证见 [release-notes-v0.18.0.md](release-notes-v0.18.0.md)。
 
 ## 4. 论文里建议怎么写
 

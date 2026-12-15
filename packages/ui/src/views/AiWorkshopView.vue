@@ -347,6 +347,7 @@ const installAvailability = computed<Gate>(() =>
     hasDraft: Boolean(draft.value),
     validationStatus: validationSummary.value.status,
     validationFresh: validationFresh.value,
+    staticStatus: staticTestReport.value?.status ?? 'blocked',
     manifestError: manifestError.value,
     reviewed: reviewed.value,
     installing: installing.value,

@@ -14,12 +14,14 @@
 4. **文档同步**：README 版本/统计、架构/测试计划/论文大纲、导师简报、基准文档；
 5. **验证**：
    ```bash
+   pnpm verify:checks   # facts:check / docs:check / sdk:check / test:sdk / plugins:check / product:baseline:check / ui:layout:check
    npx tsc -p tsconfig.json --noEmit
    npx vue-tsc -p tsconfig.ui.json --noEmit
    pnpm test
    pnpm build
    pnpm bench:logging   # 涉及日志/性能时
    ```
+   > `pnpm facts` 仍用于本地重新生成 facts/派生基线；CI 使用只读的 `pnpm facts:check`，避免覆盖未提交漂移。改了 RPC/共享契约后先 `pnpm sdk:generate`，改了内置插件清单后先 `pnpm plugins:generate`。
 6. **发布包**：`node scripts/package-release.mjs --intro`，压缩为 `CordClean-vX.Y.Z.zip`；
 7. **提交**：提交信息包含版本与更新摘要；
 8. **Tag**：annotated tag，消息写本次更新摘要 + 更新说明路径：

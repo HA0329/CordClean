@@ -1,6 +1,6 @@
 {
   "name": "@cordclean/shared",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -13,4 +13,3 @@
     "cordis": "4.0.0-rc.12"
   }
 }
-

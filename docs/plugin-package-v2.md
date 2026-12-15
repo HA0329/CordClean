@@ -100,6 +100,7 @@ plugins/<id>/
 - `fsRoots`：worker/清理类插件的可访问目录根（绝对路径或 `%VAR%` 模板；≤20 项；拒绝盘符根与 `..`）。
 - `client.nav`（`page` 模式可选，v0.12.0）：`label`（1..24 字符，默认 `manifest.name`）、`icon`（白名单 `puzzle/home/broom/flask/sparkles/clock/gear/scan`，默认 `puzzle`）、`order`（-1000..1000 整数，较小者靠前，默认 0）；非法值使清单校验失败，非 page 模式声明只警告并忽略。
 - `network` / `subprocess`：v2 **默认 false**；声明为 `true` 时会进入权限审阅/管理页展示，安装事务必须要求用户显式确认（`acknowledgePermissions`）。静态源码契约仍禁止网络/子进程代码模式；是否允许由安装端与人工审阅共同决定。
+- **安装入口闸门（v0.18.0）**：`plugins/install-package`、`plugins/install-native`、`plugins/install` 与 `ai/plugin/install` 在 RPC 层都要求 `acknowledgePermissions: true`（缺失时拒绝，不落盘/不 import）；UI 安装弹窗要求勾选审阅确认后才启用安装按钮。`plugins/install` 与 `plugins/install-native` 在 import 前还会执行与工坊同一套静态校验（旧式 worker 用 `worker` 契约，原生单文件用 `native` 契约），失败直接拒绝。`eval` / `new Function` 已纳入静态契约禁止项（v0.18.0）；静态契约仍是文本/形状检查，不是沙箱。
 - 权限声明是**安装前审阅**与**管理页展示**的依据。**v2 native Cordis 包插件的权限不是运行时强制**：它们仍在宿主进程内运行并拥有宿主用户权限（见 §8 与 [current-baseline.md](current-baseline.md)）。v0.15.0 的运行时能力守卫只覆盖 legacy worker 插件（`ExternalPluginProxy` / `installExternal`），不覆盖本节的 native 包插件；签名/OS 沙箱未实现。
 
 ## 5. 兼容性
@@ -138,7 +139,7 @@ plugins/<id>/
 ```
 选择包目录
   → 读取并校验 plugin.json（语法 + 契约 + apiVersion/engines 兼容）
-  → 静态检查入口源码（体积上限 + 不支持子进程/网络/直删等）
+  → 静态检查入口源码（体积上限 + 不支持子进程/网络/直删/动态代码执行等）
   → v0.14.0：全包审计全部服务端 .mjs/.js（helper 用 entryShape:false 的通用危险 API/import 画像）与相对导入
   → 复制到 plugins/.staging/<id>-<ts>/（拒绝符号链接；限制文件数/体积/深度）
   → 复查暂存副本（清单 + 入口 + 全包审计）
@@ -149,6 +150,8 @@ plugins/<id>/
 要点：
 
 - 已存在同 id 时默认拒绝（`already-installed`）；显式 `upgrade: true` 才替换，旧版本移到 `plugins/.trash/<id>-<ts>/`，可人工回滚；
+- v0.18.0 起 `plugins/install-package` RPC 需要显式 `acknowledgePermissions: true`；UI 插件包弹窗在审阅后必须勾选确认，未勾选时安装按钮禁用。该确认是 RPC 层强制闸门，不是仅 UI 提示；
+- v0.18.0 起 `plugins/install`（旧式 worker 单文件）与 `plugins/install-native`（原生 Cordis 单文件）RPC 同样强制确认，并在 `import()` 前用 `validatePluginCode` 执行静态校验；`install-native` 不接受绕过原生 Cordis 契约的单文件。内部可信调用（AI 工坊已校验路径、持久化自动重载）不经过该 RPC 包装；
 - 卸载默认移入 `.trash`（`backup: false` 才直接删除）；
 - 启动时扫描 `dataDir/plugins` 并登记为 `external:<id>` 记录，按 settings 的 `enabled` 自动启用；
 - v0.14.0 起启用/重载前除入口复查外，还会重新审计包内全部服务端脚本与相对导入（防止安装后 helper 被替换绕过）；这只属于 native 插件的静态边界，不是运行时沙箱；
@@ -199,8 +202,8 @@ AI 工坊的产物从“单文件”升级为“v2 插件包”，但保留旧�
   - 校验：清单契约、文件路径安全（`/` 分隔、不越界）、单文件 ≤256 KB / 总数 ≤50 / 总体积 ≤4 MB、入口文件存在且通过静态契约、客户端页面存在、`plugin.json` 不允许出现在 files；
   - **依赖安装**：声明第三方依赖时，安装事务在 staging 内写入 `package.json` 并通过 `prepareStaging` 钩子执行 `npm/pnpm install --ignore-scripts`，把 `node_modules` 一起提交；用户必须先确认依赖清单。
 - **安装**：写到 `dataDir/.ai-packages/<id>-<ts>/` → `PluginManager.installPackage()`（staging → commit → 登记 → 启用）→ 清理临时目录。安装前必须 `acknowledgePermissions: true`（UI 的“已阅读代码”勾选即视为权限确认）。
-- **RPC**：`ai/plugin/validate` 与 `ai/plugin/install` 新增 `format` / `manifest` / `files` / `acknowledgePermissions`；结果增加 `manifest`。
-- **UI**：插件草稿审阅弹窗显示“v2 插件包 / id / 版本 / 兼容范围 / 权限服务 / 文件列表”，安装按钮复用安装事务；多文件包当前只支持编辑入口代码。
+- **RPC**：`ai/plugin/validate` 与 `ai/plugin/install` 新增 `format` / `manifest` / `files` / `acknowledgePermissions`；结果增加 `manifest`。v0.18.0 起单文件兼容路径也强制 `acknowledgePermissions: true`（此前只对 package 路径强制），未确认时在写文件/导入前拒绝。
+- **UI**：插件草稿审阅弹窗显示“v2 插件包 / id / 版本 / 兼容范围 / 权限服务 / 文件列表”，安装按钮复用安装事务；多文件包当前只支持编辑入口代码。v0.18.0 起 `installGate` 纳入本地静态安全检查结论：报告状态为 `blocked`（如发现 `eval`/子进程/直接写删等错误项）时禁用安装按钮并给出原因；`attention` 仅告警，需配合“已阅读清单与代码”确认。
 
 ## 10. 代码位置与后续路线
 
@@ -212,7 +215,7 @@ AI 工坊的产物从“单文件”升级为“v2 插件包”，但保留旧�
 | 4 | 自定义协议 / HTTP 路由加载 `client/` 资源 | ✅ 已完成 |
 | 5 | AI 工坊产出 v2 插件包 + 审阅 | ✅ 已完成 |
 | 6 | UI、文档、测试、发布 | ✅ 已完成 |
-| 7 | 入口元数据 `client.nav`、壳层统一贡献、全包静态契约、testkit、legacy worker 运行时守卫 | ✅ v0.9–v0.15（详见 [current-baseline.md](current-baseline.md)） |
+| 7 | 入口元数据 `client.nav`、壳层统一贡献、全包静态契约、testkit、legacy worker 运行时守卫、安装 RPC 确认/静态闸门与安装前校验加固 | ✅ v0.9–v0.18（详见 [current-baseline.md](current-baseline.md)） |
 | 8 | native Cordis 包插件 Worker-first + OS 级隔离 | ⏳ 下一阶段，未开始；当前 native 包插件仍在宿主进程内 |
 
 ## 11. 验收记录（v0.6.0 历史快照）

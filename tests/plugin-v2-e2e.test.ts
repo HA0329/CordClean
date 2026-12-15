@@ -111,7 +111,7 @@ describe('插件系统 v2 端到端', () => {
       expect(review.result.manifest.id).toBe('e2e-demo')
       expect(review.result.errors).toEqual([])
 
-      const installed = await rpc('plugins/install-package', { path: source })
+      const installed = await rpc('plugins/install-package', { path: source, acknowledgePermissions: true })
       expect(installed.result.id).toBe('external:e2e-demo')
       expect(installed.result.manifest.apiVersion).toBe(2)
       const list = await rpc('plugins/list')
@@ -151,7 +151,7 @@ describe('插件系统 v2 端到端', () => {
         (await rpc('plugins/list')).result.find((item: any) => item.id === 'external:e2e-demo').status,
       ).toBe('active')
 
-      const duplicate = await rpc('plugins/install-package', { path: source })
+      const duplicate = await rpc('plugins/install-package', { path: source, acknowledgePermissions: true })
       expect(duplicate.error).toBeDefined()
       expect(duplicate.error.message).toMatch(/已安装|already-installed/)
 

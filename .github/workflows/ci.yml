@@ -34,8 +34,9 @@ jobs:
       # rpc.test.ts 的静态资源/SPA 回退用例需要 packages/ui/dist；先构建再收集/跑测试
       - name: Build UI
         run: pnpm build:ui
+      # facts 只校验生成物是否与源码一致，不写工作区；本地刷新用 pnpm facts。
       - name: Project facts
-        run: pnpm facts
+        run: pnpm facts:check
       - name: Docs consistency
         run: pnpm docs:check
       # 第48轮：生成物漂移必须让 CI 红；CI 只检查，绝不自动改写 SDK 产物。
@@ -46,6 +47,11 @@ jobs:
       # 第49轮：内置插件只能来自显式信任清单；CI 只检查，不扫描目录自动注册/执行。
       - name: Builtin plugin manifest drift check
         run: pnpm plugins:check
+      # 产品基线与 UI 布局规则同样是只读门禁，避免 manifest/版本/响应式规则静默漂移。
+      - name: Product baseline
+        run: pnpm product:baseline:check
+      - name: UI layout rules
+        run: pnpm ui:layout:check
       - name: Typecheck
         run: pnpm typecheck
       - name: Typecheck UI (vue-tsc)
