@@ -1,0 +1,41 @@
+name: Regen SDK artifacts
+
+on:
+  push:
+    branches: [sync/sdk-regen]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Regenerate
+        run: |
+          pnpm sdk:generate
+          pnpm sdk:check
+          git status --porcelain
+      - name: Commit and push
+        run: |
+          git config user.name "CordClean release bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no drift"; exit 0; fi
+          git commit -m "chore: 在锁定工具链下重新生成 SDK 产物（修 sdk:check 漂移）"
+          git push origin HEAD:main
