@@ -79,4 +79,4 @@ worker 内的 `ctx` 由运行时构造（不是完整 Cordis Context）：
 - 配置更新会重启 worker 重新 `apply`；非法配置在重启前被 `validate-config` 拒绝，旧 worker 保持运行；
 - 签名包、发布者信任、插件市场仍不做；`CORDCLEAN_NATIVE_WORKER=0` 仅作诊断回退。
 
-下一阶段（未开始）：Windows OS 级隔离可行性 spike —— 独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界，明确写/读/网络/资源残余边界，不承诺完整 OS 沙箱。
+v0.20.0 已完成 Windows OS 级隔离**可行性 spike**（`spike/os-isolation/`：独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，写/删拒绝与 Job kill-on-close 实测通过；读/网络/子进程/工具兼容性残余见 [os-isolation-spike.md](os-isolation-spike.md)）；**未接入生产**，生产运行时仍是本页描述的 worker_threads + RPC façade。生产化（独立子进程替换 worker_threads、IPC、ACL 生命周期等）尚未开始。

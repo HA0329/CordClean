@@ -12,7 +12,7 @@
 | 注册表 | `startup` / `registry` / `leftovers` 会删除 Run/RunOnce、卸载项；删除前导出 `.reg` 备份 |
 | AI API Key | 保存在数据目录 `config.json` 或环境变量 |
 | 本机服务端口 | Web 外壳的 HTTP/WebSocket（默认 7801，仅回环） |
-| 插件执行权限 | 内置 / desktop / integration / 旧式单文件 native 在宿主进程；v2 cleaner/widget/active 在 worker_threads（RPC façade）；legacy worker 在线程内（均**非 OS 沙箱**） |
+| 插件执行权限 | 内置 / desktop / integration / 旧式单文件 native 在宿主进程；v2 cleaner/widget/active 在 worker_threads（RPC façade）；legacy worker 在线程内（均**非 OS 沙箱**）；v0.20.0 的 OS 隔离原型未接入生产 |
 
 威胁来源按优先级：
 
@@ -98,6 +98,14 @@
 - **签名包 / 发布者信任 / 插件市场尚未实现**。
 
 **残余风险**：v2 cleaner/widget/active 虽在 worker_threads 中运行并经 RPC façade 访问宿主，但仍共享宿主进程/Node 运行时，可读取文件、发起网络请求、直接调用 fs 绕过补偿链，worker 崩溃/资源耗尽也不是 OS 级边界；desktop/integration、内置与旧式单文件 native 插件仍拥有完整宿主权限；legacy worker 插件虽有 v0.15 JS 守卫，也不是 OS 级隔离。v0.18.0 的安装确认/静态闸门与 v0.19.0 的 worker-first 分别提高「误装」门槛与提供崩溃/生命周期/宿主唯一删除入口的架构边界，**均不是 OS 沙箱**。CordClean 当前目标是「删除链唯一入口 + 静态契约 + legacy worker JS 层收窄 + 外部 cleaner/widget/active worker-first + 故障隔离 + 风险提示 + 安装入口闸门」，**不是**「不可信插件 OS 沙箱」。生产使用只应安装可信来源插件；下一阶段 Windows OS 级隔离 spike 见 [current-baseline.md](current-baseline.md) 与 [native-worker-runtime.md](native-worker-runtime.md)。
+
+### 3.3 Windows OS 级隔离可行性 spike（v0.20.0，仅原型、未接入生产）
+
+- **位置**：`spike/os-isolation/`；报告 [os-isolation-spike.md](os-isolation-spike.md)；测试 `tests/os-isolation-spike.test.ts`；
+- **已实测（Windows 11 10.0.26100、标准用户）**：`allowed` 目录写/读/删允许；`outside`（Medium、无能力 ACE）写/删 `EPERM` 且 sentinel 保留；`lowonly`（Low 标签、无能力 ACE）写 `EPERM`；Job kill-on-close 生效；临时目录清理成功；
+- **已实测残余**：`outside` 读允许（读未隔离）；回环 TCP 允许（网络未隔离）；Node 子进程可创建（进程创建未禁止）；`cmd.exe` 子进程失败（工具兼容性风险）；Job 内存上限已配置 192 MB 但未压力验证；无 CPU/IO/句柄配额；
+- **尚未覆盖/生产化缺口**：Everyone 广泛授权对象、硬链接、ACL 可写路径、`FILE_DELETE_CHILD` Deny、per-session temp SID/撤销、ACL 持久化/修复/诊断、IPC、Job breakaway、部署/CI；`PluginManager`/worker 运行时未切换到独立子进程；
+- **结论**：局部可行；不得把该 spike 描述为“插件已 OS 沙箱化”。生产接入另行评审。
 
 ## 4. 删除安全链与威胁覆盖
 

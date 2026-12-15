@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.19.0（外部 native 插件 Worker-first：v2 cleaner/widget/active 在 worker_threads 中运行，RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings，宿主唯一删除入口、只支持 scan 候选、拒绝自定义 clean；desktop/integration 与内置插件保持进程内；worker 不是 OS 沙箱。v0.18.0 安装入口闸门 + 自动化校验加固、v0.17.0 自动派生基线、v0.15.0 legacy worker 守卫/规则 schema v2/增量索引保持），自 2026-10 起持续迭代 | `package.json` 0.19.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.20.0（Windows OS 级隔离可行性 spike：独立子进程 + Job Object + WRITE_RESTRICTED/Low IL/能力 SID ACL 写边界原型，实测写/删拒绝与 Job kill-on-close，读/网络/子进程/工具兼容性残余如实记录；未接入生产。v0.19.0 外部 native Worker-first、v0.18.0 安装闸门 + 自动化校验、v0.17.0 自动派生基线、v0.15.0 legacy worker 守卫/规则 schema v2/增量索引保持），自 2026-10 起持续迭代 | `package.json` 0.20.0；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -157,6 +157,16 @@
 - **提示词/基线**：`WORKSHOP_CONTEXT_SCHEMA_VERSION` 5→6；AI 工坊提示词/契约/工程上下文/`docs/ai-prompts.md`、`docs/native-worker-runtime.md`、`docs/threat-model.md`、`docs/plugin-package-v2.md` 同步 worker 边界；`PROJECT_BASELINE` 能力标记新增 `nativeRuntime=worker-first-external` 与 `nativeWorker`（transport/externalKinds/inProcessKinds/rpcFacade/hostSoleDeleter/osSandbox=false），`docs:check` 强制校验。
 - **边界**：worker_threads 共享宿主进程与 Node 运行时，**不是 OS 沙箱/OS 级隔离**；无 Job Object/受限令牌/Low IL/ACL/独立子进程；worker 仍可 import Node fs；静态契约（禁直删/网络/子进程/`eval`）非运行时强制；desktop/integration 与内置插件仍拥有完整宿主权限；自定义 `clean` 是本轮兼容性收紧。
 - **证据**：`tests/native-worker-runtime.test.ts`（cleaner 扫描+宿主隔离区删除、widget UI RPC/事件/通知、active、desktop/integration 进程内、自定义 clean 拒绝、配置校验/更新、扫描取消、worker 崩溃隔离）；`pnpm verify:checks`、全量测试、typecheck、build、Electron E2E（widget 插件 worker 运行时）；详见 [release-notes-v0.19.0.md](release-notes-v0.19.0.md)。
+
+### ✅ D19. Windows OS 级隔离可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界）（2026-12-15 v0.20.0）
+
+- **目标**：Phase 3 只做可行性 spike，回答“独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界”能否在 Windows 落地、残余边界是什么；不接入生产、不承诺完整 OS 沙箱。
+- **原型**：`spike/os-isolation/`——`SandboxLauncher.cs`（C# P/Invoke，Add-Type 编译，无新 npm 依赖）+ `run-spike.ps1` + `probe.mjs` + `run.mjs`；参考 DSH `dsh-sandbox-windows-acl` 的 `WRITE_RESTRICTED` 受限令牌、logon SID + Everyone + 路径派生能力 SID（`S-1-4-a-b`）、Low IL、令牌默认 DACL 能力 SID、Job Object `KILL_ON_JOB_CLOSE` 与 fail-closed spawn。
+- **实测（Win11 10.0.26100，Node 24.24.0，标准用户；PowerShell 7.6.6 与 5.1 均通过）**：allowed 写/读/删允许；outside 写/删 `EPERM` 且 sentinel 保留；lowonly（Low 标签、无能力 ACE）写 `EPERM`；Job kill-on-close 生效（400ms 关 Job，1.5s 后写 marker 的子进程未写出）；临时目录清理成功。
+- **实测残余**：outside 读允许（读未隔离）；回环 TCP 允许（网络未隔离）；Node 子进程可创建（进程创建未禁止）；`cmd.exe` 子进程失败（工具兼容性风险）；Job 内存上限已配置 192MB 但未压力验证；无 CPU/IO/句柄配额。
+- **明确边界**：Everyone 广泛授权对象/硬链接/ACL 可写路径未验证或已知风险；未实现 `FILE_DELETE_CHILD` Deny、per-session temp SID/撤销缓存、read-only 模式、ACL 修复/诊断、生产 IPC、Job breakaway、部署/CI；`PluginManager`/worker 运行时未切换到独立子进程；生产仍是 worker_threads（非 OS 沙箱）。
+- **证据**：`tests/os-isolation-spike.test.ts`（1 用例；非 Windows 跳过）、`docs/os-isolation-spike.md`、`spike/os-isolation/README.md`、`pnpm verify:checks`、全量测试/typecheck/build/E2E；详见 [release-notes-v0.20.0.md](release-notes-v0.20.0.md)。
+- **结论**：局部可行；生产化需另行评审与实施，不在 v0.20.0 范围；不得宣称“插件已 OS 沙箱化”。
 
 ## 4. 论文里建议怎么写
 

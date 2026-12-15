@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "projectVersion": "0.19.0",
-  "sdkVersion": "sdk-800429c623b8f7be",
+  "projectVersion": "0.20.0",
+  "sdkVersion": "sdk-dc1939bf8bfae82c",
   "typescriptVersion": "5.9.3",
   "generatorVersion": "48.1.0",
-  "knowledgeHash": "62ac3e53efbe8ac4008cf404d213bc53f23309077f3c84dde0db7e6383f616f6",
+  "knowledgeHash": "1b06a01ed7b5846f3fde7d2e0d095f18943e498960b9714a7767d3f4383348f5",
   "types": [
     {
       "symbol": "AiWorkshopEngineeringPlan",

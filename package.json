@@ -1,6 +1,6 @@
 {
   "name": "cordclean",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "type": "module",
   "description": "CordClean - 基于 Cordis 插件架构的 Windows 安全清理工具（本科毕业设计）",

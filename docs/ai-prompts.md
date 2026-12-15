@@ -1,6 +1,6 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：v0.19.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：v0.20.0。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
 > 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 
 ## 1. 提示词分层
@@ -40,6 +40,7 @@
 - 自动派生链路：源码/facts → `scripts/collect-facts.ts`（`pnpm facts`）→ `docs/project-facts.json` + `packages/shared/src/project-baseline.generated.json` → `packages/shared/src/project-baseline.ts`（`PROJECT_BASELINE` / `formatProjectBaselineSummary()`）→ AI 提示词 / 工坊上下文。`pnpm docs:check` 校验基线 JSON 与 facts/package/SDK 版本、提示词契约版本、工坊上下文 schema、当前文档版本一致，并禁止提示词/工坊源文件再写过期轮次/日期或固定 asOf。
 - **v0.18.0 安装闸门（不改提示词契约版本）**：`ai/plugin/install` 的 package 与单文件路径都强制 `acknowledgePermissions: true`；工坊本地静态检查报告为 `blocked` 时安装按钮禁用；`eval` / `new Function` 纳入宿主静态契约禁止项。提示词契约版本保持 5。
 - **v0.19.0 Worker-first（`WORKSHOP_CONTEXT_SCHEMA_VERSION` 5→6）**：`sdkContract.lifecycle`、`projectBaseline.focus/completed/knownLimits/boundaries`、`WORKSHOP_PACKAGE_CONTRACT`、`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()` 与工程规划 prompt 同步：外部 cleaner/widget/active 走 `worker_threads` + RPC façade、宿主为唯一删除入口、只支持 scan 候选；desktop/integration 与内置插件保持进程内；worker 非 OS 沙箱。AI 清理顾问提示词未改契约结构（仍为 v5）。
+- **v0.20.0 OS 隔离 spike（不改提示词契约/上下文 schema）**：`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT` 的 knownLimits、工程规划 prompt 补充“Windows OS 级隔离仅完成可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，未接入生产运行时）”；生产运行时仍是 worker_threads（非 OS 沙箱）。AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
 
 ### 1.3 当前壳层实现位置（v0.10.0 起）
 

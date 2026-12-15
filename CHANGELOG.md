@@ -1,3 +1,15 @@
+## v0.20.0 — 2026-12-15
+
+> 发布说明：[docs/release-notes-v0.20.0.md](docs/release-notes-v0.20.0.md) · spike 报告：[docs/os-isolation-spike.md](docs/os-isolation-spike.md) · 原型：[spike/os-isolation/README.md](spike/os-isolation/README.md)
+
+主题：**Windows OS 级隔离可行性 spike**（独立子进程 + Job Object + `WRITE_RESTRICTED` 受限令牌/Low IL/能力 SID ACL 写边界）；**未接入生产，不是完整 OS 沙箱**。
+
+- **原型**：`spike/os-isolation/`——`SandboxLauncher.cs`（C# P/Invoke，PowerShell Add-Type 编译，无新 npm 依赖）+ `run-spike.ps1` + `probe.mjs` + `run.mjs`；参考 DSH `dsh-sandbox-windows-acl` 的 WRITE_RESTRICTED 受限令牌、logon SID + Everyone + 路径派生能力 SID（`S-1-4-a-b`）、Low IL、默认 DACL 能力 SID、Job kill-on-close 与 fail-closed spawn。
+- **实测（Win11 10.0.26100，Node 24.24.0，标准用户；PowerShell 7.6.6 与 5.1 均通过）**：allowed 写/读/删允许；outside 写/删 `EPERM` 且 sentinel 保留；lowonly（Low 标签、无能力 ACE）写 `EPERM`；Job kill-on-close 生效（400ms 关 Job，1.5s 后写 marker 的子进程未写出）；临时目录清理成功。
+- **残余边界**：outside 读允许（读未隔离）；回环 TCP 允许（网络未隔离）；Node 子进程可创建（进程创建未禁止）；`cmd.exe` 子进程失败（工具兼容性风险）；Job 内存上限已配置 192MB 但未压力验证；无 CPU/IO/句柄配额；Everyone 广泛授权对象/硬链接/ACL 可写路径、`FILE_DELETE_CHILD` Deny、per-session temp SID/撤销、ACL 生命周期、IPC、Job breakaway、部署/CI 均未覆盖或未生产化。
+- **测试/文档**：新增 `tests/os-isolation-spike.test.ts`（1 用例；非 Windows 跳过）；事实表 **143 文件 / 1174 用例**；`docs/os-isolation-spike.md`、`spike/os-isolation/README.md`、`docs/release-notes-v0.20.0.md`、`docs/current-baseline.md`、`docs/threat-model.md`、`docs/proposal-alignment.md`（D19）、README、导师简报、thesis、benchmark、AI 提示词/`docs/ai-prompts.md` 同步“仅完成可行性 spike、未接入生产”；`WORKSHOP_CONTEXT_SCHEMA_VERSION` 仍 6、AI 顾问契约仍 v5。
+- **未改变**：生产运行时仍是 worker_threads + RPC façade（非 OS 沙箱）；插件 API、RPC 82、规则 395、任务 38、安装闸门、worker-first 语义、数据格式不变；签名包/市场不做；OS 隔离生产化需另行评审。
+
 ## v0.19.0 — 2026-12-15
 
 > 发布说明：[docs/release-notes-v0.19.0.md](docs/release-notes-v0.19.0.md) · 运行时说明：[docs/native-worker-runtime.md](docs/native-worker-runtime.md)

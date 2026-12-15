@@ -365,7 +365,7 @@ export function buildWorkshopContextSnapshot(input: {
     projectBaseline: {
       asOf: PROJECT_BASELINE.asOf,
       facts: PROJECT_BASELINE.facts,
-      focus: `当前基线 ${PROJECT_BASELINE.asOf}（自动派生自 ${PROJECT_BASELINE.source}）：${PROJECT_BASELINE.facts.plugins} 个内置插件、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.rules} 条规则。插件包 v2（client.nav 入口元数据）、全包静态契约、testkit、legacy worker 运行时能力守卫、规则 schema v${PROJECT_BASELINE.capabilities.ruleSchemaVersion} 与 rule-pack 增量目录索引已落地；自 ${PROJECT_BASELINE.asOf} 起外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade、宿主唯一删除入口），desktop/integration 与内置插件保持进程内；下一阶段是 Windows OS 级隔离评估（独立子进程 + Job Object + 受限令牌/Low IL/ACL），当前 worker 不是 OS 沙箱。`,
+      focus: `当前基线 ${PROJECT_BASELINE.asOf}（自动派生自 ${PROJECT_BASELINE.source}）：${PROJECT_BASELINE.facts.plugins} 个内置插件、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.rules} 条规则。插件包 v2（client.nav 入口元数据）、全包静态契约、testkit、legacy worker 运行时能力守卫、规则 schema v${PROJECT_BASELINE.capabilities.ruleSchemaVersion} 与 rule-pack 增量目录索引已落地；自 ${PROJECT_BASELINE.asOf} 起外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade、宿主唯一删除入口），desktop/integration 与内置插件保持进程内；Windows OS 级隔离已完成可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，未接入生产运行时），当前 worker 不是 OS 沙箱。`,
       completed: [
         `事实基线（自动派生）：${PROJECT_BASELINE.facts.plugins} 个内置插件（默认启用 ${PROJECT_BASELINE.facts.defaultEnabledPlugins} 个）、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.ruleCategories} 类 / ${PROJECT_BASELINE.facts.rules} 条规则、${PROJECT_BASELINE.facts.testFiles} 个测试文件 / ${PROJECT_BASELINE.facts.testCases} 个自动化用例（以当前 docs/project-facts.md 为准）。`,
         '插件包 v2 清单/安装事务/客户端页面与侧边栏入口元数据 client.nav（label/icon/order）。',
@@ -378,6 +378,7 @@ export function buildWorkshopContextSnapshot(input: {
       knownLimits: [
         '覆盖报告仍依赖插件主动上报，不是宿主对文件系统穷尽范围的独立证明。',
         '外部 cleaner/widget/active 包在 worker_threads 中运行，但 worker_threads 共享宿主进程资源，不是 OS 级隔离或安全沙箱；desktop/integration、内置插件与旧式单文件 native 插件仍在宿主进程内并拥有完整宿主 Node 权限。',
+        'OS 级隔离目前只是可行性 spike（spike/os-isolation：独立子进程 + Job Object + WRITE_RESTRICTED/Low IL/能力 SID ACL 写边界原型），尚未接入 PluginManager/worker 运行时；读/网络/子进程/工具兼容性等残余边界见 docs/os-isolation-spike.md。',
         'legacy worker 的 JS 层能力守卫只是 worker 线程内 API 包装，不能防御原生扩展、Node 内部实现漏洞、资源耗尽或绕过 JS 层的攻击；不是绝对安全。',
         '增量目录索引仅在 rule-pack 插件生命周期内的内存中，依赖文件系统更新目录 mtime/ctime；不缓存清理结果、规则判断或安全授权。',
         '签名包、发布者信任与插件市场尚未实现；生产使用只应安装可信来源插件并保留人工审阅。',

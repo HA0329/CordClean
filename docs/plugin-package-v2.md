@@ -218,7 +218,7 @@ AI 工坊的产物从“单文件”升级为“v2 插件包”，但保留旧�
 | 6 | UI、文档、测试、发布 | ✅ 已完成 |
 | 7 | 入口元数据 `client.nav`、壳层统一贡献、全包静态契约、testkit、legacy worker 运行时守卫、安装 RPC 确认/静态闸门与安装前校验加固 | ✅ v0.9–v0.18（详见 [current-baseline.md](current-baseline.md)） |
 | 7.1 | 外部 v2 `cleaner/widget/active` Worker-first（worker_threads + RPC façade、宿主唯一删除入口）；`desktop/integration` 与内置插件保持进程内 | ✅ v0.19.0（详见 [native-worker-runtime.md](native-worker-runtime.md)） |
-| 8 | 外部 cleaner/widget/active 的 **OS 级隔离**（独立子进程 + Job Object + 受限令牌/Low IL/ACL） | ⏳ 下一阶段 Phase 3 spike，未开始；当前 worker 线程不是 OS 沙箱 |
+| 8 | 外部 cleaner/widget/active 的 **OS 级隔离**（独立子进程 + Job Object + 受限令牌/Low IL/ACL） | ⏳ 生产化未开始；v0.20.0 仅完成可行性 spike（写/删边界 + Job 回收原型，未接入生产；读/网络/子进程/工具兼容性残余见 [os-isolation-spike.md](os-isolation-spike.md)）；当前 worker 线程不是 OS 沙箱 |
 
 ## 11. 验收记录（v0.6.0 历史快照）
 

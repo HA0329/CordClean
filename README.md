@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.19.0`（v0.19.0：**外部 native 插件 Worker-first**——外部 v2 包中 `cleaner/widget/active` 在 worker_threads 中运行，经 RPC façade 代理 `cleaner/ui/system/pathPolicy/只读 settings`，宿主保持唯一删除入口、任务只支持 `scan` 候选且拒绝自定义 `clean`；`desktop/integration` 与内置插件保持宿主进程内；**worker 不是 OS 沙箱/OS 级隔离，OS 隔离属下一阶段**。v0.18.0 安装入口闸门（RPC 强制 `acknowledgePermissions`、单文件 import 前静态校验、UI 审阅勾选、工坊静态报告 `blocked` 闸门、`eval`/`new Function` 禁止）与自动化校验（`facts:check`、`product:baseline:check`、`ui:layout:check`、`docs:check` 22 文件/规则数口径、`verify:checks`）保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级、自动派生 `PROJECT_BASELINE`；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
+当前版本 `0.20.0`（v0.20.0：**Windows OS 级隔离可行性 spike**——在 `spike/os-isolation/` 用独立子进程 + Job Object（kill-on-close、192MB 进程内存上限）+ `WRITE_RESTRICTED` 受限令牌/Low IL/能力 SID ACL 写边界验证局部可行性；允许目录写/删成功、非允许目录（含 Low-only 无能力 ACE）写/删 `EPERM`、Job kill-on-close 生效；读/网络/Node 子进程开放、`cmd.exe` 子进程失败等残余边界如实记录；**未接入生产**，生产仍是 worker_threads + RPC façade，**worker 不是 OS 沙箱/OS 级隔离**。v0.19.0 外部 native Worker-first（v2 `cleaner/widget/active` 在 worker_threads 中运行、RPC façade、宿主唯一删除入口、拒绝自定义 `clean`）、v0.18.0 安装入口闸门与自动化校验、自动派生 `PROJECT_BASELINE` 等基础保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -35,7 +35,8 @@ pnpm start:desktop    # Electron 桌面应用
 | 运行时插件管理 | 「插件」页面可启用/停用/热重载插件，配置写入 `config.json`，无需重启应用 |
 | 通用插件框架 P1 | 外部插件可按原生 Cordis 插件加载，拥有完整 `ctx`；可贡献概览卡片、状态栏、命令、iframe 沙箱页面；主动事件/通知可实时刷新 UI；Electron 壳提供悬浮窗口/托盘；旧 worker cleaner 插件继续兼容 |
 | 外部 native Worker-first（v0.19.0） | v2 外部包 `cleaner/widget/active` 在 `worker_threads` 中运行（RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；任务只支持 `scan` 候选，自定义 `clean` 被拒绝；宿主是唯一删除入口；192 MB + 超时/取消/崩溃隔离）；`desktop/integration` 与内置插件保持进程内；worker 线程不是 OS 沙箱 |
-| 插件安全边界（如实说明） | 外部 cleaner/widget/active 走 worker_threads + RPC façade，但**不是 OS 沙箱/OS 级隔离**；desktop/integration、旧式单文件 native 插件与内置插件仍在宿主进程内运行；全包静态契约 + 安装 RPC 权限确认/单文件静态校验 + testkit + UI 静态报告 `blocked` 闸门；legacy worker 插件另有 v0.15 JS 层守卫；`eval`/`new Function` 已禁止；Windows OS 级隔离属下一阶段；签名包/市场不做。详见 [当前基线](docs/current-baseline.md)、[威胁模型](docs/threat-model.md) 与 [Worker 运行时说明](docs/native-worker-runtime.md) |
+| Windows OS 级隔离可行性 spike（v0.20.0，未接入生产） | `spike/os-isolation/`：独立子进程 + Job Object（kill-on-close、192MB 进程内存上限）+ `WRITE_RESTRICTED` 受限令牌/Low IL/能力 SID ACL 写边界；实测允许目录写/读/删成功、outside 写/删 `EPERM`、lowonly 写 `EPERM`、Job kill-on-close 生效；读/网络/Node 子进程开放、`cmd.exe` 失败等残余记录于 [os-isolation-spike.md](docs/os-isolation-spike.md)；**不是完整 OS 沙箱，生产运行时未切换** |
+| 插件安全边界（如实说明） | 外部 cleaner/widget/active 走 worker_threads + RPC façade，但**不是 OS 沙箱/OS 级隔离**；desktop/integration、旧式单文件 native 插件与内置插件仍在宿主进程内运行；全包静态契约 + 安装 RPC 权限确认/单文件静态校验 + testkit + UI 静态报告 `blocked` 闸门；legacy worker 插件另有 v0.15 JS 层守卫；`eval`/`new Function` 已禁止；Windows OS 级隔离仅完成可行性 spike（原型未接入生产）；签名包/市场不做。详见 [当前基线](docs/current-baseline.md)、[威胁模型](docs/threat-model.md)、[OS 隔离 spike 报告](docs/os-isolation-spike.md) 与 [Worker 运行时说明](docs/native-worker-runtime.md) |
 | 插件包 v2 | 外部插件升级为「目录 + `plugin.json` 清单」：`apiVersion`/`engines` 兼容检查、权限清单、staging → 校验 → 原子落盘/回滚安装事务、包内 `client/` 页面经 `cordclean-plugin://` 协议加载；旧单文件插件继续兼容 |
 | 工程门禁 | `pnpm facts:check` 只读校验 facts/派生基线/测试计数；`docs:check`（22 文件）校验版本/计数/规则口径/提示词基线；`sdk:check`、`plugins:check`、`product:baseline:check`、`ui:layout:check`、类型检查、全量测试与桌面构建纳入 CI；`pnpm verify:checks` 本地一键静态门禁 |
 | 安全策略 | 六层删除安全链：路径策略 + 链接祖先 + 补偿链（`CleanTicket`，一次性 + TTL）+ 执行器复核（签发后 size/mtime、受保护目录扫描）+ 内部维护路径受控通道（`deleteInternal`）+ 隔离区/回收站 + 审计；注册表类插件额外 `reg export` 备份；本地服务随机 token + Host/Origin 校验（见 [威胁模型](docs/threat-model.md)） |
@@ -385,7 +386,9 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
-- [当前基线（v0.19.0）](docs/current-baseline.md) —— 下一阶段 OS 级隔离评估前的统一现状、信任边界、提示词口径与文件地图
+- [当前基线（v0.20.0）](docs/current-baseline.md) —— OS 级隔离 spike 之后、生产接入之前的统一现状、信任边界、提示词口径与文件地图
+- [v0.20.0 发布说明](docs/release-notes-v0.20.0.md) —— Windows OS 级隔离可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界）；实测结果与残余边界；未接入生产
+- [OS 级隔离可行性 spike 报告](docs/os-isolation-spike.md) —— DSH 对比、机制、实测写/读/网络/进程残余、可行性与生产化建议；复现入口 [spike/os-isolation/README.md](spike/os-isolation/README.md)
 - [v0.19.0 发布说明](docs/release-notes-v0.19.0.md) —— 外部 v2 cleaner/widget/active Worker-first（worker_threads + RPC façade、宿主唯一删除入口、拒绝自定义 clean）；desktop/integration 与内置进程内；worker 非 OS 沙箱
 - [外部 native 插件 Worker 运行时](docs/native-worker-runtime.md) —— 覆盖范围、RPC façade、宿主权威与删除链、协议与明确边界
 - [v0.18.0 发布说明](docs/release-notes-v0.18.0.md) —— 安装入口闸门（RPC 权限确认/单文件静态校验/UI 审阅勾选/工坊静态报告闸门）+ 自动化校验加固（facts:check、product baseline、docs:check 规则数口径，修复 271→265 文案漂移）
