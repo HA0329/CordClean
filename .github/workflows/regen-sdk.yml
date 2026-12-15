@@ -26,6 +26,20 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Normalize JSDoc newlines in generator
+        run: |
+          python3 - <<'PY'
+          p = 'scripts/sdk/generate.ts'
+          s = open(p, encoding='utf-8').read()
+          old = "      const description = documentationOf(property, ctx.checker)"
+          new = "      // JSDoc 原文可能带 Windows CRLF；生成物必须与平台无关，先归一。\n      const description = normalizeNewlines(documentationOf(property, ctx.checker))"
+          if old not in s:
+              print('already patched')
+          else:
+              s = s.replace(old, new, 1)
+              open(p, 'w', encoding='utf-8').write(s)
+              print('patched')
+          PY
       - name: Regenerate
         run: |
           pnpm sdk:generate
@@ -37,5 +51,5 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "no drift"; exit 0; fi
-          git commit -m "chore: 在锁定工具链下重新生成 SDK 产物（修 sdk:check 漂移）"
+          git commit -m "fix(sdk): 生成器统一归一 JSDoc 换行，产物与平台无关；重生成 SDK 产物"
           git push origin HEAD:main
