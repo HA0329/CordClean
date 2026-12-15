@@ -15,7 +15,7 @@
 defineOptions({ name: 'AiWorkshopView' })
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { AI_WORKSHOP_PROFILES, formatBytes, formatTime, type AiWorkshopProfile } from '@cordclean/shared'
+import { AI_INTERFACE_LIMITS, AI_WORKSHOP_PROFILES, formatBytes, formatTime, type AiWorkshopProfile } from '@cordclean/shared'
 import SectionIcon from '../components/SectionIcon.vue'
 import AiFlowSteps from '../components/AiFlowSteps.vue'
 import AiWorkshopContextCard from '../components/AiWorkshopContextCard.vue'
@@ -148,11 +148,11 @@ const workshopConfig = reactive({
   modelsPath: '/models',
   modelsUrl: '',
   model: 'deepseek-flash',
-  maxInputTokens: 60_000,
-  maxTokens: 60_000,
+  maxInputTokens: Number(AI_INTERFACE_LIMITS.maxInputTokens.default),
+  maxTokens: Number(AI_INTERFACE_LIMITS.maxTokens.default),
   temperature: -1,
-  timeoutMs: 360_000,
-  retries: 1,
+  timeoutMs: Number(AI_INTERFACE_LIMITS.timeoutMs.workshopDefault),
+  retries: Number(AI_INTERFACE_LIMITS.retries.default),
   systemPrompt: '',
   reasoningEffort: 'auto' as 'auto' | 'off' | 'low' | 'medium' | 'high' | 'max',
   jsonMode: 'auto' as 'auto' | 'on' | 'off',
@@ -455,11 +455,17 @@ function loadWorkshopConfig(): void {
   workshopConfig.modelsPath = String(config.modelsPath ?? '/models')
   workshopConfig.modelsUrl = String(config.modelsUrl ?? '')
   workshopConfig.model = String(config.model ?? 'deepseek-flash')
-  workshopConfig.maxInputTokens = Math.min(320_000, Math.max(60_000, Number(config.maxInputTokens ?? 60_000) || 60_000))
-  workshopConfig.maxTokens = Math.min(320_000, Math.max(60_000, Number(config.maxTokens ?? 60_000) || 60_000))
+  workshopConfig.maxInputTokens = Math.min(
+    AI_INTERFACE_LIMITS.maxInputTokens.max,
+    Math.max(AI_INTERFACE_LIMITS.maxInputTokens.min, Number(config.maxInputTokens ?? AI_INTERFACE_LIMITS.maxInputTokens.default) || AI_INTERFACE_LIMITS.maxInputTokens.default),
+  )
+  workshopConfig.maxTokens = Math.min(
+    AI_INTERFACE_LIMITS.maxTokens.max,
+    Math.max(AI_INTERFACE_LIMITS.maxTokens.min, Number(config.maxTokens ?? AI_INTERFACE_LIMITS.maxTokens.default) || AI_INTERFACE_LIMITS.maxTokens.default),
+  )
   workshopConfig.temperature = Number(config.temperature ?? -1)
-  workshopConfig.timeoutMs = Number(config.timeoutMs ?? 360_000) || 360_000
-  workshopConfig.retries = Number(config.retries ?? 1)
+  workshopConfig.timeoutMs = Number(config.timeoutMs ?? AI_INTERFACE_LIMITS.timeoutMs.workshopDefault) || AI_INTERFACE_LIMITS.timeoutMs.workshopDefault
+  workshopConfig.retries = Number(config.retries ?? AI_INTERFACE_LIMITS.retries.default)
   workshopConfig.systemPrompt = String(config.systemPrompt ?? '')
   workshopConfig.reasoningEffort = (['auto', 'off', 'low', 'medium', 'high', 'max'] as const).includes(
     config.reasoningEffort as any,

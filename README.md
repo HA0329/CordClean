@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.20.1`（v0.20.1：**AI 双插件 V4.1 Flash 接口适配与真实深度验证**——官方 `/models` 只返回 ID 时用内置目录补齐 1M 上下文/393K 输出/视觉/推理等级、远端显式字段优先；`deepseek-v4.1-flash` 等常见写法归一化为稳定 ID `deepseek-flash`；SSE 字节上限 8–64MB + `stream_options.include_usage` 解析流式 usage；工坊规划 8K–32K、截断/校验重试、计划字段容错与 `plugin.json` 文件树兼容；提示词补充 worker 服务子集、`Config`、禁止自定义 `clean` 与丰富度要求；真实生成 cleaner/widget/active/modify/repair 与能力边界测试通过。v0.20.0：**Windows OS 级隔离可行性 spike**——独立子进程 + Job Object + `WRITE_RESTRICTED` 受限令牌/Low IL/ACL 写边界，局部可行但**未接入生产**，生产仍是 worker_threads + RPC façade，**worker 不是 OS 沙箱/OS 级隔离**。v0.19.0 外部 native Worker-first、v0.18.0 安装入口闸门与自动化校验、自动派生 `PROJECT_BASELINE` 等基础保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
+当前版本 `0.20.2`（v0.20.2：**AI 接口配置上下限放宽 + 内置插件升级改造可行性评估**——`AI_INTERFACE_LIMITS` 统一把输入预算提到 131,072–4,194,304（默认 262,144）、输出预算 131,072–1,048,576（默认 131,072）、超时 10s–30min（顾问 300s / 工坊 600s）、重试 0–10（默认 2）、未知模型回退 1M/393K、流式响应 16–256MB；内置 12 插件按可迁移性分级：4 个纯扫描型可优先 Worker-first 试点、4 个需宿主注册表/回收站清理代理、4 个规则/调度/AI 核心保持进程内（见 [内置插件升级评估](docs/builtin-plugin-upgrade-assessment.md)）。v0.20.1：AI 双插件 V4.1 Flash 接口适配与真实深度验证（`/models` 元数据合并、V4.1 别名、流式 usage/字节上限、工坊规划重试/容错、`Config`/worker 边界/丰富度提示词、真实生成与边界测试）。v0.20.0：Windows OS 级隔离可行性 spike（未接入生产，**worker 不是 OS 沙箱**）。v0.19.0 外部 native Worker-first、v0.18.0 安装入口闸门与自动化校验、自动派生 `PROJECT_BASELINE` 等基础保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -194,7 +194,8 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `model` | 默认 `deepseek-flash`；自由文本，可手动输入任意模型名；界面「获取模型」从 `/models` 动态拉取候选（失败则用内置目录），并显示模型版本/上下文 |
 | `reasoningEffort` | `auto/off/low/medium/high/max`，按形态映射：chat → `thinking`+`reasoning_effort`，messages → `output_config.effort`，responses → `reasoning.effort` |
 | `jsonMode` | chat 用 `response_format`，responses 用 `text.format`，messages 用提示词约束 |
-| `maxTokens` | 最大输出 token；默认 3000，按 `/models` 的 `max_output_tokens` 上限收敛，不再静默抬高 |
+| `maxTokens` | 最大输出 token（含思维链）；v0.20.2 起默认 131072、范围 131072–1048576，按 `/models`/内置目录的 `max_output_tokens` 收敛（V4.1 Flash 393216） |
+| `maxInputTokens` / `timeoutMs` / `retries` | 输入预算 131072–4194304（默认 262144）；超时 10s–30min（顾问默认 300s、工坊默认 600s）；重试 0–10（默认 2）；详见 [AI 模型兼容策略 §6](docs/ai-model-compatibility.md) |
 | `extraBody` | **逃生舱**：任意 JSON 深合并进请求体，可覆盖上述所有字段；厂商新增参数时改这里即可 |
 | `extraHeaders` | 追加/覆盖请求头（代理、beta 开关、自定义鉴权） |
 | `systemPrompt` | 覆盖内置提示词 |
@@ -391,7 +392,9 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
-- [当前基线（v0.20.1）](docs/current-baseline.md) —— AI V4.1 Flash 适配与深度验证之后、OS 隔离生产接入之前的统一现状、信任边界、提示词口径与文件地图
+- [当前基线（v0.20.2）](docs/current-baseline.md) —— AI 接口上限放宽与内置插件评估之后、OS 隔离生产接入之前的统一现状、信任边界、提示词口径与文件地图
+- [v0.20.2 发布说明](docs/release-notes-v0.20.2.md) —— AI 接口配置上下限放宽（token/超时/重试/模型回退/响应上限）与内置插件升级改造评估
+- [内置插件升级改造可行性评估](docs/builtin-plugin-upgrade-assessment.md) —— 12 个内置插件逐项分级（A 类可 Worker-first / B 类需宿主清理代理 / C 类保持进程内）与分阶段路线
 - [v0.20.1 发布说明](docs/release-notes-v0.20.1.md) —— AI 双插件 V4.1 Flash 接口修复（元数据合并/别名/流式 usage/规划重试）、工坊丰富度与边界提示词、真实深度测试结果
 - [v0.20.0 发布说明](docs/release-notes-v0.20.0.md) —— Windows OS 级隔离可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界）；实测结果与残余边界；未接入生产
 - [OS 级隔离可行性 spike 报告](docs/os-isolation-spike.md) —— DSH 对比、机制、实测写/读/网络/进程残余、可行性与生产化建议；复现入口 [spike/os-isolation/README.md](spike/os-isolation/README.md)

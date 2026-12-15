@@ -203,7 +203,7 @@ describe('AI 插件工坊独立插件 + 独立接口配置', () => {
       expect(captured).toContain('遵循团队插件规范')
       expect(captured).toContain('Cordis 工程架构')
       expect(captured).toContain('原生 Cordis v2 多文件插件包')
-      expect(captured).toContain('"max_tokens":65536')
+      expect(captured).toContain('"max_tokens":131072')
     } finally {
       await app.dispose()
     }

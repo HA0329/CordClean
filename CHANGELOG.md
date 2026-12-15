@@ -1,3 +1,14 @@
+## v0.20.2 — 2026-12-15
+
+> 发布说明：[docs/release-notes-v0.20.2.md](docs/release-notes-v0.20.2.md) · 内置插件评估：[docs/builtin-plugin-upgrade-assessment.md](docs/builtin-plugin-upgrade-assessment.md) · 接口策略：[docs/ai-model-compatibility.md](docs/ai-model-compatibility.md) §6
+
+主题：**AI 接口配置上下限放宽（面向更强模型）+ 内置插件新架构升级改造可行性评估**；OS 隔离生产化按用户要求暂缓，生产运行时不变。
+
+- **AI 配置上下限**：新增共享单一事实来源 `packages/shared/src/ai-limits.ts`：输入 131,072–4,194,304（默认 262,144）、输出 131,072–1,048,576（默认 131,072）、超时 10s–30min（顾问默认 300s、工坊默认 600s）、重试 0–10（默认 2）、未知模型回退 1M/393K、流式响应 16–256MB、非流式 4–64MB；`normalizeConfig`、Config/工坊 schema、service/工坊收敛、HTTP/工坊重试上限、响应字节上限、UI 表单/默认值迁移/一键翻倍、host 状态回退、脚本与单测全部同步。
+- **内置插件升级评估**：新增 [builtin-plugin-upgrade-assessment.md](docs/builtin-plugin-upgrade-assessment.md)，12 个内置插件逐项按 `inject`/清理方式/宿主依赖分级：**A 类可优先 Worker-first 试点**（`shortcuts`、`empty-dirs`、`large-files`、`duplicates`）；**B 类需宿主注册表/回收站/备份清理代理**（`recycle`、`startup`、`registry`、`leftovers`）；**C 类保持宿主进程内**（`rule-pack`、`scheduler`、`ai`、`ai-workshop`）；给出打包、`settings.onChange`、Config、回滚开关、性能与验收路线。本轮不改写内置运行时。
+- **测试/文档**：`tests/ai-token-limits.test.ts` 扩展默认值/上下限/超时重试/响应上限；`ai-model-metadata`/`ai-workshop-plugin` 期望与超时相关测试同步（`ai-hardening`/`ai-robust` 适配 10s 超时下限）；更新 README、当前基线、architecture、ai-model-compatibility、ai-prompts、proposal D21、thesis、benchmark、导师简报、发布说明；facts **143 文件 / 1180 用例**；SDK 重新生成。
+- **边界**：实际请求仍按模型元数据/目录收敛（V4.1 Flash 输出仍 393,216）；未声明输出上限的小代理模型可能需 `/models` 元数据或 `extraBody` 适配；内置插件 A 类迁移、B 类宿主 broker、OS 隔离生产化均未开始。
+
 ## v0.20.1 — 2026-12-15
 
 > 发布说明：[docs/release-notes-v0.20.1.md](docs/release-notes-v0.20.1.md) · 深度测试：[docs/verification/ai-deep-testing-2026-12-15.md](docs/verification/ai-deep-testing-2026-12-15.md) · 接口策略：[docs/ai-model-compatibility.md](docs/ai-model-compatibility.md)

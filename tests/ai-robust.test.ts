@@ -61,7 +61,7 @@ beforeAll(async () => {
         setTimeout(() => {
           res.writeHead(200, { 'Content-Type': 'application/json' })
           res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(OK_BODY) } }] }))
-        }, 7000)
+        }, 12000)
         return
       }
       res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -138,8 +138,8 @@ describe('AI 接口异常', () => {
 
   it('请求超时后返回可读错误', async () => {
     mode = 'slow'
-    // 服务端延迟 7s，客户端 3s 超时，验证超时错误可读且不会无限等待
-    const app = await boot({ ...baseConfig(), timeoutMs: 3000 }, 'timeout')
+    // 服务端延迟 12s，客户端 10s（v0.20.2 起超时下限）超时，验证超时错误可读且不会无限等待
+    const app = await boot({ ...baseConfig(), timeoutMs: 10_000 }, 'timeout')
     try {
       await expect(app.ctx.ai!.analyze()).rejects.toThrow(/超时/)
     } finally {

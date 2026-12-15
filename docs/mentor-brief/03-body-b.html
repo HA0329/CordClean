@@ -135,12 +135,12 @@
       <span class="tag tag-plain">受保护目录的祖目录</span>
     </div>
 
-    <div class="subhead">最新进展（v0.20.1）：AI 双插件 V4.1 Flash 适配与深度验证 + Worker-first + OS 隔离 spike</div>
+    <div class="subhead">最新进展（v0.20.2）：AI 接口上下限放宽 + 内置插件升级评估 + V4.1 Flash 深度验证</div>
     <div class="grid g3" style="margin-top:8px">
       <div class="card">
-        <div class="card-kicker">AI 双插件 V4.1 Flash 适配与深度验证（v0.20.1）</div>
+        <div class="card-kicker">AI 双插件 V4.1 Flash 适配、上下限放宽与深度验证（v0.20.1–v0.20.2）</div>
         <h3>真实接口修复 + 工坊丰富生成与能力边界</h3>
-        <p>修复官方 <code>/models</code> 只返 ID 导致 1M/393K 能力丢失、<code>deepseek-v4.1-flash</code> 别名 400、SSE 字节上限误判、流式 usage 为 0、工坊规划 4K 被思维链截断、计划 <code>plugin.json</code> 文件树不一致。真实生成并安装运行：cleaner（3 文件/762 行/Config/3 卡片+2 命令/覆盖证据）、widget（2 文件/806 行/独立页面）、active（定时事件+通知）、modify/repair；危险能力请求未生成危险实现。</p>
+        <p>修复官方 <code>/models</code> 只返 ID 导致 1M/393K 能力丢失、<code>deepseek-v4.1-flash</code> 别名 400、SSE 字节上限误判、流式 usage 为 0、工坊规划 4K 被思维链截断、计划 <code>plugin.json</code> 文件树不一致；真实生成并安装运行 cleaner（3 文件/762 行/Config/3 卡片+2 命令/覆盖证据）、widget（2 文件/806 行/独立页面）、active（定时事件+通知）、modify/repair。v0.20.2 再把输入预算提到 128K–4M、输出 128K–1M、超时 10s–30min、重试 0–10，并完成 12 个内置插件的升级分级（4 个可优先 Worker-first、4 个需宿主清理代理、4 个保持进程内）。</p>
       </div>
       <div class="card">
         <div class="card-kicker">外部 native Worker-first（v0.19.0）</div>
@@ -396,13 +396,13 @@
       <div class="sec-kicker"><span class="sec-num">08</span><span>Engineering &amp; Verification</span></div>
       <h2 class="sec-title">工程与验证：用数据回答「做完没有、靠不靠谱」</h2>
       <p class="sec-lede">
-        项目从第一天起就把测试、审计、基准与缺陷记录当作交付物：<b>1178 个自动化测试全绿</b>，
+        项目从第一天起就把测试、审计、基准与缺陷记录当作交付物：<b>1180 个自动化测试全绿</b>，
         <b>规则审计 0 错误</b>，性能基准可复现，自测阶段<b>发现并修复 76 个缺陷</b>（含 1 个高危越界删除）。
       </p>
     </div>
 
     <div class="kpi-row">
-      <div class="kpi"><div class="k">自动化测试</div><div class="v">1178<small>用例</small></div><div class="d">143 个测试文件 · 全部通过</div></div>
+      <div class="kpi"><div class="k">自动化测试</div><div class="v">1180<small>用例</small></div><div class="d">143 个测试文件 · 全部通过</div></div>
       <div class="kpi"><div class="k">修复缺陷</div><div class="v">76<small>个</small></div><div class="d">含 1 个高危数据安全缺陷</div></div>
       <div class="kpi"><div class="k">代码提交</div><div class="v">400<small>+</small></div><div class="d">持续迭代，规模以仓库为准</div></div>
       <div class="kpi"><div class="k">规则审计</div><div class="v">0<small>错误</small></div><div class="d">结构 / 死目标 / 重复 / 策略拦截</div></div>
@@ -413,7 +413,7 @@
       <table>
         <thead><tr><th style="width:24%">层次</th><th style="width:31%">方式</th><th>覆盖重点</th></tr></thead>
         <tbody>
-          <tr><td><b>单元 / 集成</b></td><td>Vitest，143 个测试文件 / 1178 个用例</td><td>路径策略与攻击面、文件系统安全、引擎、插件管理、隔离区、设置 / 历史、RPC、AI（V4.1 Flash 接口/流式/工坊契约）、规则纯逻辑、native worker 运行时、OS 隔离 spike</td></tr>
+          <tr><td><b>单元 / 集成</b></td><td>Vitest，143 个测试文件 / 1180 个用例</td><td>路径策略与攻击面、文件系统安全、引擎、插件管理、隔离区、设置 / 历史、RPC、AI（V4.1 Flash 接口/流式/工坊契约/上下限）、规则纯逻辑、native worker 运行时、OS 隔离 spike</td></tr>
           <tr><td><b>安全专项</b></td><td><code>path-attack</code> / <code>fs-safety</code> / <code>compensate</code></td><td>尾点、8.3 短名、UNC、junction 穿透、受保护目录、预算与预览一致性</td></tr>
           <tr><td><b>插件审计</b></td><td><code>scripts/audit-plugins.ts</code></td><td>真实扫描 + 清理项契约不变量（只读，不删除）</td></tr>
           <tr><td><b>规则审计</b></td><td><code>scripts/audit-rules.ts</code></td><td>结构错误、未实现类型、死目标、重复目标、被策略拦截目标</td></tr>
@@ -460,7 +460,7 @@
       <div class="card">
         <div class="card-kicker">交付形态</div>
         <h3>双外壳 + 单文件发布</h3>
-        <p>浏览器版与 Electron 桌面版共用内核与 UI；提供一键启动脚本与 v0.20.1 源码 / zip 包，MIT 许可。</p>
+        <p>浏览器版与 Electron 桌面版共用内核与 UI；提供一键启动脚本与 v0.20.2 源码 / zip 包，MIT 许可。</p>
       </div>
       <div class="card">
         <div class="card-kicker">质量门禁</div>

@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { folderSize } from '@cordclean/utils'
-import { RULE_TARGET_TYPES, SUPPORTED_RULE_TYPES } from '@cordclean/shared'
+import { AI_INTERFACE_LIMITS, RULE_TARGET_TYPES, SUPPORTED_RULE_TYPES } from '@cordclean/shared'
 import { checkPluginSource, isSafeRelativePath, validatePluginDependencies } from '@cordclean/shared'
 import type { AiRuleSuggestion } from '@cordclean/shared'
 /**
@@ -166,14 +166,14 @@ export class AiService extends Service implements AiLike {
     const key = this.requireKey()
     const base = { ...this.rawConfig }
     if (overrides.model) base.model = overrides.model
-    if (overrides.maxTokens && overrides.maxTokens > 0) base.maxTokens = Math.min(320_000, Math.max(60_000, Math.trunc(overrides.maxTokens)))
-    const attempts = Math.max(1, Math.min(5, Math.trunc(overrides.retries ?? 2) + 1))
+    if (overrides.maxTokens && overrides.maxTokens > 0) base.maxTokens = Math.min(AI_INTERFACE_LIMITS.maxTokens.max, Math.max(AI_INTERFACE_LIMITS.maxTokens.min, Math.trunc(overrides.maxTokens)))
+    const attempts = Math.max(1, Math.min(AI_INTERFACE_LIMITS.retries.max + 1, Math.trunc(overrides.retries ?? AI_INTERFACE_LIMITS.retries.default) + 1))
     let lastError = '生成失败'
     let feedback = ''
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       const limits = modelLimits(this.modelCache, this.rawConfig.model)
-      const maxTokens = Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, base.maxTokens) * (attempt ? 2 : 1))
+      const maxTokens = Math.min(AI_INTERFACE_LIMITS.maxTokens.max, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(AI_INTERFACE_LIMITS.maxTokens.min, base.maxTokens) * (attempt ? 2 : 1))
       const config = { ...base, maxTokens }
       const systemPrompt = PLUGIN_SYSTEM_PROMPT + '\n\n' + buildPluginProjectBrief((() => { try { return this.ctx.cleaner.list().slice(0, 80) } catch { return [] } })()) +
         (overrides.systemPromptExtra ? '\n\n' + overrides.systemPromptExtra : '')
@@ -410,7 +410,7 @@ export class AiService extends Service implements AiLike {
     if (!inputs.length) return new Map()
     const key = this.requireKey()
     const limits = modelLimits(this.modelCache, this.rawConfig.model)
-    const config = { ...this.rawConfig, maxTokens: Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, this.rawConfig.maxTokens)) }
+    const config = { ...this.rawConfig, maxTokens: Math.min(AI_INTERFACE_LIMITS.maxTokens.max, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(AI_INTERFACE_LIMITS.maxTokens.min, this.rawConfig.maxTokens)) }
     const signature = JSON.stringify(inputs.map((item) => [item.ruleId, item.name, item.category, item.count, Math.round(item.bytes / 1024), item.risk]))
     const cached = this.evalCache.get(signature)
     if (cached && Date.now() - cached.at < 5 * 60_000) return cached.result
@@ -491,8 +491,8 @@ export class AiService extends Service implements AiLike {
           error.code === 'INVALID_RESPONSE' &&
           !this.analyzeController?.signal.aborted
         if (!retryable || attempt === 1) throw error
-        const baseTokens = Number(this.rawConfig.maxTokens) || 60_000
-        overrideTokens = Math.min(320_000, modelLimits(this.modelCache, this.rawConfig.model).maxOutputTokens, Math.max(60_000, baseTokens * 2))
+        const baseTokens = Number(this.rawConfig.maxTokens) || AI_INTERFACE_LIMITS.maxTokens.default
+        overrideTokens = Math.min(AI_INTERFACE_LIMITS.maxTokens.max, modelLimits(this.modelCache, this.rawConfig.model).maxOutputTokens, Math.max(AI_INTERFACE_LIMITS.maxTokens.min, baseTokens * 2))
         this.ctx.logger.info('AI 输出无效/截断，自动提高 max_tokens 到 %d 重试一次：%s', overrideTokens, errorMessage(error))
       }
     }
@@ -527,7 +527,7 @@ export class AiService extends Service implements AiLike {
     const requestedTokens = Number(maxTokensOverride ?? this.rawConfig.maxTokens)
     const config = {
       ...this.rawConfig,
-      maxTokens: Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, Number.isFinite(requestedTokens) ? requestedTokens : 60_000)),
+      maxTokens: Math.min(AI_INTERFACE_LIMITS.maxTokens.max, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(AI_INTERFACE_LIMITS.maxTokens.min, Number.isFinite(requestedTokens) ? requestedTokens : AI_INTERFACE_LIMITS.maxTokens.default)),
     }
     // 用户在补充说明里明确要求「不要分析 / 只回复」时，走直答路径：
     // 不再拼接清理画像与 JSON 约束，避免模型仍然输出整段清理建议。

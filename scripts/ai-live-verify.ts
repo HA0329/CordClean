@@ -44,8 +44,8 @@ const aiConfig = (patch: Record<string, unknown>) => ({
   baseUrl: BASE_URL,
   apiShape: 'chat',
   model: MODEL,
-  maxTokens: 4096,
-  timeoutMs: 120_000,
+  maxTokens: 131_072,
+  timeoutMs: 300_000,
   retries: 0,
   ...patch,
 })
@@ -166,8 +166,8 @@ try {
     baseUrl: BASE_URL,
     apiShape: 'chat',
     model: MODEL,
-    maxTokens: 32_768,
-    timeoutMs: 300_000,
+    maxTokens: 131_072,
+    timeoutMs: 600_000,
     retries: 1,
   })
   await new Promise((r) => setTimeout(r, 300))

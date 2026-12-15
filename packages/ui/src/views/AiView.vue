@@ -2,7 +2,7 @@
 defineOptions({ name: 'AiView' })
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { RISK_META, formatBytes, formatTime } from '@cordclean/shared'
+import { AI_INTERFACE_LIMITS, RISK_META, formatBytes, formatTime } from '@cordclean/shared'
 import SectionIcon from '../components/SectionIcon.vue'
 import AiFlowSteps from '../components/AiFlowSteps.vue'
 import AiInterfaceSettingsCard from '../components/AiInterfaceSettingsCard.vue'
@@ -82,9 +82,9 @@ const form = reactive({
   effort: 'auto',
   stream: true,
   jsonMode: 'auto',
-  maxInputTokens: 60_000,
-  maxTokens: 60_000,
-  timeoutMs: 90000,
+  maxInputTokens: Number(AI_INTERFACE_LIMITS.maxInputTokens.default),
+  maxTokens: Number(AI_INTERFACE_LIMITS.maxTokens.default),
+  timeoutMs: Number(AI_INTERFACE_LIMITS.timeoutMs.default),
   apiKey: '',
   asEvaluator: false,
   systemPrompt: '',
@@ -320,12 +320,16 @@ function syncFromConfig() {
     form.effort = String(config.reasoningEffort ?? status.effort ?? 'auto')
     form.stream = config.stream !== false
     form.jsonMode = String(config.jsonMode ?? status.jsonMode ?? 'auto')
-    // 旧版低 token 配置统一迁移到 60000；输入与输出分别预算
+    // 旧版低 token 配置统一迁移到当前下限；输入与输出分别预算（v0.20.2 起上下限来自共享常量）
     const savedInputTokens = Number(config.maxInputTokens)
-    form.maxInputTokens = Number.isFinite(savedInputTokens) ? Math.min(320_000, Math.max(60_000, savedInputTokens)) : 60_000
+    form.maxInputTokens = Number.isFinite(savedInputTokens)
+      ? Math.min(AI_INTERFACE_LIMITS.maxInputTokens.max, Math.max(AI_INTERFACE_LIMITS.maxInputTokens.min, savedInputTokens))
+      : AI_INTERFACE_LIMITS.maxInputTokens.default
     const savedMaxTokens = Number(config.maxTokens)
-    form.maxTokens = Number.isFinite(savedMaxTokens) && savedMaxTokens > 0 ? Math.min(320_000, Math.max(60_000, savedMaxTokens)) : 60_000
-    form.timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : 90000
+    form.maxTokens = Number.isFinite(savedMaxTokens) && savedMaxTokens > 0
+      ? Math.min(AI_INTERFACE_LIMITS.maxTokens.max, Math.max(AI_INTERFACE_LIMITS.maxTokens.min, savedMaxTokens))
+      : AI_INTERFACE_LIMITS.maxTokens.default
+    form.timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : AI_INTERFACE_LIMITS.timeoutMs.default
     form.apiKey = String(config.apiKey ?? '')
     form.asEvaluator = config.asEvaluator === true
     form.systemPrompt = String(config.systemPrompt ?? '')
@@ -961,11 +965,11 @@ function focusTimeout(): void {
 
 /** 截断/长度不足时一键翻倍最大输出 token（重新分析时会自动保存） */
 function increaseMaxTokens(): void {
-  const current = Number(form.maxTokens) || 60_000
-  const next = Math.min(320_000, Math.max(60_000, Math.round(current) * 2))
+  const current = Number(form.maxTokens) || AI_INTERFACE_LIMITS.maxTokens.default
+  const next = Math.min(AI_INTERFACE_LIMITS.maxTokens.max, Math.max(AI_INTERFACE_LIMITS.maxTokens.min, Math.round(current) * 2))
   focusMaxTokens()
   if (next === current) {
-    ElMessage.info('最大输出 token 已是上限 320000')
+    ElMessage.info(`最大输出 token 已是上限 ${AI_INTERFACE_LIMITS.maxTokens.max}`)
     return
   }
   form.maxTokens = next

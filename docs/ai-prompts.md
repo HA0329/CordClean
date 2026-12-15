@@ -1,6 +1,6 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：v0.20.1。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：v0.20.2。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
 > 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 
 ## 1. 提示词分层
@@ -43,6 +43,7 @@
 - **v0.19.0 Worker-first（`WORKSHOP_CONTEXT_SCHEMA_VERSION` 5→6）**：`sdkContract.lifecycle`、`projectBaseline.focus/completed/knownLimits/boundaries`、`WORKSHOP_PACKAGE_CONTRACT`、`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()` 与工程规划 prompt 同步：外部 cleaner/widget/active 走 `worker_threads` + RPC façade、宿主为唯一删除入口、只支持 scan 候选；desktop/integration 与内置插件保持进程内；worker 非 OS 沙箱。AI 清理顾问提示词未改契约结构（仍为 v5）。
 - **v0.20.0 OS 隔离 spike（不改提示词契约/上下文 schema）**：`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT` 的 knownLimits、工程规划 prompt 补充“Windows OS 级隔离仅完成可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，未接入生产运行时）”；生产运行时仍是 worker_threads（非 OS 沙箱）。AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
 - **v0.20.1 生成能力边界与丰富度（不改上下文 schema，仍 6）**：真实 V4.1 Flash 深度测试后，`PLUGIN_SYSTEM_PROMPT` 与 `WORKSHOP_PACKAGE_CONTRACT` 增补：外部 cleaner/widget/active 的 worker 服务子集（`cleaner/ui/system/pathPolicy/只读 settings`）、`export function Config(raw)` 默认配置约定、禁止自定义 `clean` 回调、以及“除非最小示例否则不要生成空壳”的丰富度要求。工程规划：输出预算从 4000 提高到 8K–32K、截断自动提高并重试、校验/类型错误带反馈重试；计划 `scanScope`/`risks`/`tests` 容忍字符串/对象数组，计划与草稿文件树比对忽略宿主生成的 `plugin.json`。工坊草稿 `notes` 优先取工具参数 `notes`（不再截断成 JSON 前缀）。
+- **v0.20.2 接口配置上下限放宽（不改提示词契约/上下文 schema）**：`AI_INTERFACE_LIMITS` 统一放宽输入/输出预算、超时、重试、模型回退能力与响应字节上限（见 [ai-model-compatibility.md](ai-model-compatibility.md) §6）；提示词内容未改，AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
 
 ### 1.3 当前壳层实现位置（v0.10.0 起）
 

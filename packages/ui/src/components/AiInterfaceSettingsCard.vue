@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SectionIcon from './SectionIcon.vue'
 import type { AiModelInfo } from '@cordclean/shared'
+import { AI_INTERFACE_LIMITS } from '@cordclean/shared'
 
 defineProps<{
   form: Record<string, any>
@@ -115,16 +116,17 @@ defineEmits<{
       </el-form-item>
 
       <el-form-item label="最大输入 token 预算" id="ai-max-input-tokens">
-        <el-input-number v-model="form.maxInputTokens" :min="60000" :max="320000" :step="10000" :step-strictly="false" style="width: 100%" />
-        <div class="cc-hint">控制发送给模型的文本提示词与上下文预算；截图按图片输入处理，视觉 token 由模型侧计算。</div>
+        <el-input-number v-model="form.maxInputTokens" :min="AI_INTERFACE_LIMITS.maxInputTokens.min" :max="AI_INTERFACE_LIMITS.maxInputTokens.max" :step="65536" :step-strictly="false" style="width: 100%" />
+        <div class="cc-hint">控制发送给模型的文本提示词与上下文预算（可设 131,072–4,194,304，默认 262,144）；截图按图片输入处理，视觉 token 由模型侧计算；实际仍受模型上下文窗口限制。</div>
       </el-form-item>
       <el-form-item label="最大输出 token（含推理 token）" id="ai-max-tokens">
-        <el-input-number v-model="form.maxTokens" :min="60000" :max="320000" :step="10000" :step-strictly="false" style="width: 100%" />
-        <div class="cc-hint">建议 60000 起步，最高 320000；模型实际输出上限较低时会自动按模型能力收敛。</div>
+        <el-input-number v-model="form.maxTokens" :min="AI_INTERFACE_LIMITS.maxTokens.min" :max="AI_INTERFACE_LIMITS.maxTokens.max" :step="65536" :step-strictly="false" style="width: 100%" />
+        <div class="cc-hint">可设 131,072–1,048,576（默认 131,072），面向未来更强模型；模型实际输出上限较低时会自动按模型能力收敛（V4.1 Flash 上限 393,216）。</div>
       </el-form-item>
 
       <el-form-item label="超时（毫秒）" id="ai-timeout">
-        <el-input-number v-model="form.timeoutMs" :min="3000" :max="600000" :step="5000" style="width: 100%" />
+        <el-input-number v-model="form.timeoutMs" :min="AI_INTERFACE_LIMITS.timeoutMs.min" :max="AI_INTERFACE_LIMITS.timeoutMs.max" :step="5000" style="width: 100%" />
+        <div class="cc-hint">10,000–1,800,000 毫秒（默认 300,000；工坊默认 600,000），面向更强/更慢模型。</div>
       </el-form-item>
 
       <el-form-item label="作为规则评估器">

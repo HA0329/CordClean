@@ -12,6 +12,7 @@
  * - `extraBody` / `extraHeaders`：任意新增参数与请求头的逃生舱，深合并进最终请求。
  */
 import Schema from 'schemastery'
+import { AI_INTERFACE_LIMITS } from '@cordclean/shared'
 
 /** 三种接口形态 */
 export type ApiShape = 'chat' | 'messages' | 'responses'
@@ -92,14 +93,14 @@ const SchemaConfig = Schema.object({
   model: Schema.string().default('deepseek-flash').description('模型名，可任意填写；界面可从 /models 拉取候选'),
   reasoningEffort: Schema.union(EFFORT_LEVELS).default('auto').description('推理等级：auto=不干预，off=关闭思考，low/medium/high/max=开启并指定强度'),
   jsonMode: Schema.union(['auto', 'on', 'off']).default('auto').description('JSON 输出：auto=接口支持时启用'),
-  maxInputTokens: Schema.number().default(60_000).min(0).max(1_000_000).description('最大输入 token 预算（提示词/上下文）；建议 60000 起步，最高 320000；实际还受模型上下文窗口限制'),
-  maxTokens: Schema.number().default(60_000).min(0).max(1_000_000).description('最大输出 token（含思维链）；建议 60000 起步，最高 320000；实际还受模型输出上限限制'),
+  maxInputTokens: Schema.number().default(AI_INTERFACE_LIMITS.maxInputTokens.default).min(0).max(AI_INTERFACE_LIMITS.maxInputTokens.max).description('最大输入 token 预算（提示词/上下文）；默认 262144，可设 131072–4194304；实际还受模型上下文窗口限制'),
+  maxTokens: Schema.number().default(AI_INTERFACE_LIMITS.maxTokens.default).min(0).max(AI_INTERFACE_LIMITS.maxTokens.max).description('最大输出 token（含思维链）；默认 131072，可设 131072–1048576；实际还受模型输出上限限制'),
   temperature: Schema.number().default(-1).min(-1).max(2).description('温度，-1 表示不发送（思考模式下该参数不生效）'),
-  timeoutMs: Schema.number().default(0).min(0).max(600_000).description('单次请求超时（毫秒）；0=使用默认值 90000'),
+  timeoutMs: Schema.number().default(0).min(0).max(AI_INTERFACE_LIMITS.timeoutMs.max).description('单次请求超时（毫秒）；0=使用默认值 300000；允许 10000–1800000'),
   /** 以下两个字段仅为兼容 v1 配置，新配置请使用 timeoutMs / maxTokens */
   timeout: Schema.number().default(0).description('[已废弃] 旧字段，等价于 timeoutMs'),
   max_tokens: Schema.number().default(0).description('[已废弃] 旧字段，等价于 maxTokens'),
-  retries: Schema.number().default(1).min(0).max(5).description('失败重试次数（超时/429/5xx）'),
+  retries: Schema.number().default(AI_INTERFACE_LIMITS.retries.default).min(AI_INTERFACE_LIMITS.retries.min).max(AI_INTERFACE_LIMITS.retries.max).description('失败重试次数（超时/429/5xx），0–10'),
   contextProviders: Schema.array(Schema.string()).default([]).description('启用的 AI 上下文采集器 id（空=默认集合）'),
   includeObservations: Schema.boolean().default(true).description('是否让模型附带其它观察'),
   asEvaluator: Schema.boolean().default(false).description('作为规则评估器：扫描时用 AI 决定每类规则的风险与是否默认勾选（默认关闭，走内置启发式）'),
@@ -169,11 +170,13 @@ export function normalizeConfig(raw: Partial<AiConfig> | undefined): AiConfig {
   const baseUrl = String(input.baseUrl ?? '').trim() || DEFAULT_BASE_URLS[shape]
   const chatPath = String(input.chatPath ?? '').trim() || DEFAULT_PATHS[shape]
   const model = resolveModelAlias(String(input.model ?? ''))
-  // 兼容旧字段；新配置默认输入/输出均为 60000 tokens
-  const timeoutMs = Number(input.timeoutMs ?? 0) || Number(input.timeout ?? 0) || 90_000
-  const rawInputTokens = Number(input.maxInputTokens ?? 60_000)
-  const maxInputTokens = Number.isFinite(rawInputTokens) ? Math.min(320_000, Math.max(60_000, Math.trunc(rawInputTokens))) : 60_000
-  const maxTokens = Number(input.maxTokens ?? 0) || Number((input as any).max_tokens ?? 0) || 60_000
+  // 兼容旧字段；v0.20.2 起输入默认 262144、输出默认 131072，上下限统一由 AI_INTERFACE_LIMITS 定义
+  const timeoutMs = Number(input.timeoutMs ?? 0) || Number(input.timeout ?? 0) || AI_INTERFACE_LIMITS.timeoutMs.default
+  const rawInputTokens = Number(input.maxInputTokens ?? AI_INTERFACE_LIMITS.maxInputTokens.default)
+  const maxInputTokens = Number.isFinite(rawInputTokens)
+    ? Math.min(AI_INTERFACE_LIMITS.maxInputTokens.max, Math.max(AI_INTERFACE_LIMITS.maxInputTokens.min, Math.trunc(rawInputTokens)))
+    : AI_INTERFACE_LIMITS.maxInputTokens.default
+  const maxTokens = Number(input.maxTokens ?? 0) || Number((input as any).max_tokens ?? 0) || AI_INTERFACE_LIMITS.maxTokens.default
 
   return {
     stream: input.stream !== false,
@@ -187,10 +190,16 @@ export function normalizeConfig(raw: Partial<AiConfig> | undefined): AiConfig {
     reasoningEffort: pickEffort(input.reasoningEffort),
     jsonMode: (['auto', 'on', 'off'] as const).includes(input.jsonMode as any) ? (input.jsonMode as JsonMode) : 'auto',
     maxInputTokens,
-    maxTokens: Number.isFinite(maxTokens) ? Math.min(320_000, Math.max(60_000, Math.trunc(maxTokens))) : 60_000,
+    maxTokens: Number.isFinite(maxTokens)
+      ? Math.min(AI_INTERFACE_LIMITS.maxTokens.max, Math.max(AI_INTERFACE_LIMITS.maxTokens.min, Math.trunc(maxTokens)))
+      : AI_INTERFACE_LIMITS.maxTokens.default,
     temperature: Number.isFinite(Number(input.temperature)) ? Number(input.temperature) : -1,
-    timeoutMs: Number.isFinite(timeoutMs) ? Math.min(600_000, Math.max(3_000, Math.trunc(timeoutMs))) : 90_000,
-    retries: Number.isFinite(Number(input.retries)) ? Math.min(5, Math.max(0, Math.trunc(Number(input.retries)))) : 1,
+    timeoutMs: Number.isFinite(timeoutMs)
+      ? Math.min(AI_INTERFACE_LIMITS.timeoutMs.max, Math.max(AI_INTERFACE_LIMITS.timeoutMs.min, Math.trunc(timeoutMs)))
+      : AI_INTERFACE_LIMITS.timeoutMs.default,
+    retries: Number.isFinite(Number(input.retries))
+      ? Math.min(AI_INTERFACE_LIMITS.retries.max, Math.max(AI_INTERFACE_LIMITS.retries.min, Math.trunc(Number(input.retries))))
+      : AI_INTERFACE_LIMITS.retries.default,
     includeObservations: input.includeObservations !== false,
     contextProviders: Array.isArray(input.contextProviders) ? input.contextProviders.map(String) : [],
     asEvaluator: input.asEvaluator === true,

@@ -143,7 +143,7 @@ describe('模型元数据与未来变化兼容', () => {
       expect(app.ctx.ai!.status().contextWindow).toBe(1_048_576)
       expect(app.ctx.ai!.status().maxOutputTokens).toBe(393_216)
       await app.ctx.ai!.analyze()
-      expect(JSON.parse(capturedBody).max_tokens).toBe(60_000)
+      expect(JSON.parse(capturedBody).max_tokens).toBe(131_072)
     } finally {
       await app.dispose()
     }
