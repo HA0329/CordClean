@@ -1,4 +1,5 @@
 import type { AiModelInfo, TaskDescriptor } from '@cordclean/shared'
+import { AI_INTERFACE_LIMITS } from '@cordclean/shared'
 
 /** AI 清理建议的自有产物过滤：CordClean 数据目录/测试临时目录不参与推荐。 */
 export function isOwnArtifact(value: string, dataDir?: string): boolean {
@@ -16,8 +17,8 @@ export function modelLimits(
 ): { contextWindow: number; maxOutputTokens: number } {
   const model = cache?.models?.find((item) => item.id === modelId)
   return {
-    contextWindow: model?.contextWindow ?? 128_000,
-    maxOutputTokens: model?.maxOutputTokens ?? 320_000,
+    contextWindow: model?.contextWindow ?? AI_INTERFACE_LIMITS.modelFallback.contextWindow,
+    maxOutputTokens: model?.maxOutputTokens ?? AI_INTERFACE_LIMITS.modelFallback.maxOutputTokens,
   }
 }
 

@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { folderSize } from '@cordclean/utils'
-import { RULE_TARGET_TYPES, SUPPORTED_RULE_TYPES } from '@cordclean/shared'
+import { AI_INTERFACE_LIMITS, RULE_TARGET_TYPES, SUPPORTED_RULE_TYPES } from '@cordclean/shared'
 import { checkPluginSource, isSafeRelativePath, validatePluginDependencies } from '@cordclean/shared'
 import type { AiRuleSuggestion } from '@cordclean/shared'
 /**
@@ -32,10 +32,10 @@ import type {
   RiskLevel,
   TaskDescriptor,
 } from '@cordclean/shared'
-import { buildRequest, isTruncatedFinish, parseResponse, parseSseDelta, sseFinishReason } from './adapters.ts'
+import { buildRequest, isTruncatedFinish, mergeUsage, parseResponse, parseSseDelta, parseSseUsage, sseFinishReason } from './adapters.ts'
 import { normalizeConfig, wantsJson, type AiConfig } from './config.ts'
-import { requestSse } from './http.ts'
-import { AiError, requestJson } from './http.ts'
+import { requestSse, streamResponseLimit } from './http.ts'
+import { AiError, jsonResponseLimit, requestJson } from './http.ts'
 import { fetchModelList, FALLBACK_MODELS } from './models.ts'
 import { buildSystemPrompt, buildUserPrompt, type SystemProfile } from './profile.ts'
 import { errorMessage } from '@cordclean/utils'
@@ -166,14 +166,14 @@ export class AiService extends Service implements AiLike {
     const key = this.requireKey()
     const base = { ...this.rawConfig }
     if (overrides.model) base.model = overrides.model
-    if (overrides.maxTokens && overrides.maxTokens > 0) base.maxTokens = Math.min(320_000, Math.max(60_000, Math.trunc(overrides.maxTokens)))
-    const attempts = Math.max(1, Math.min(5, Math.trunc(overrides.retries ?? 2) + 1))
+    if (overrides.maxTokens && overrides.maxTokens > 0) base.maxTokens = Math.min(AI_INTERFACE_LIMITS.maxTokens.max, Math.max(AI_INTERFACE_LIMITS.maxTokens.min, Math.trunc(overrides.maxTokens)))
+    const attempts = Math.max(1, Math.min(AI_INTERFACE_LIMITS.retries.max + 1, Math.trunc(overrides.retries ?? AI_INTERFACE_LIMITS.retries.default) + 1))
     let lastError = '生成失败'
     let feedback = ''
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       const limits = modelLimits(this.modelCache, this.rawConfig.model)
-      const maxTokens = Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, base.maxTokens) * (attempt ? 2 : 1))
+      const maxTokens = Math.min(AI_INTERFACE_LIMITS.maxTokens.max, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(AI_INTERFACE_LIMITS.maxTokens.min, base.maxTokens) * (attempt ? 2 : 1))
       const config = { ...base, maxTokens }
       const systemPrompt = PLUGIN_SYSTEM_PROMPT + '\n\n' + buildPluginProjectBrief((() => { try { return this.ctx.cleaner.list().slice(0, 80) } catch { return [] } })()) +
         (overrides.systemPromptExtra ? '\n\n' + overrides.systemPromptExtra : '')
@@ -195,7 +195,7 @@ export class AiService extends Service implements AiLike {
         body: request.body,
         timeoutMs: config.timeoutMs,
         retries: config.retries,
-        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+        maxResponseBytes: jsonResponseLimit(config.maxTokens),
       })
       const parsed = parseResponse(config, result.payload)
       if (estimateTokens(String(parsed.text ?? '') + JSON.stringify(parsed.toolCalls ?? [])) > maxTokens) parsed.truncated = true
@@ -410,7 +410,7 @@ export class AiService extends Service implements AiLike {
     if (!inputs.length) return new Map()
     const key = this.requireKey()
     const limits = modelLimits(this.modelCache, this.rawConfig.model)
-    const config = { ...this.rawConfig, maxTokens: Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, this.rawConfig.maxTokens)) }
+    const config = { ...this.rawConfig, maxTokens: Math.min(AI_INTERFACE_LIMITS.maxTokens.max, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(AI_INTERFACE_LIMITS.maxTokens.min, this.rawConfig.maxTokens)) }
     const signature = JSON.stringify(inputs.map((item) => [item.ruleId, item.name, item.category, item.count, Math.round(item.bytes / 1024), item.risk]))
     const cached = this.evalCache.get(signature)
     if (cached && Date.now() - cached.at < 5 * 60_000) return cached.result
@@ -443,7 +443,7 @@ export class AiService extends Service implements AiLike {
       body: request.body,
       timeoutMs: config.timeoutMs,
       retries: config.retries,
-      maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+      maxResponseBytes: jsonResponseLimit(config.maxTokens),
     })
     const parsed = parseResponse(config, result.payload)
     if (estimateTokens(parsed.text + String(parsed.reasoning ?? '')) > config.maxTokens) {
@@ -491,8 +491,8 @@ export class AiService extends Service implements AiLike {
           error.code === 'INVALID_RESPONSE' &&
           !this.analyzeController?.signal.aborted
         if (!retryable || attempt === 1) throw error
-        const baseTokens = Number(this.rawConfig.maxTokens) || 60_000
-        overrideTokens = Math.min(320_000, modelLimits(this.modelCache, this.rawConfig.model).maxOutputTokens, Math.max(60_000, baseTokens * 2))
+        const baseTokens = Number(this.rawConfig.maxTokens) || AI_INTERFACE_LIMITS.maxTokens.default
+        overrideTokens = Math.min(AI_INTERFACE_LIMITS.maxTokens.max, modelLimits(this.modelCache, this.rawConfig.model).maxOutputTokens, Math.max(AI_INTERFACE_LIMITS.maxTokens.min, baseTokens * 2))
         this.ctx.logger.info('AI 输出无效/截断，自动提高 max_tokens 到 %d 重试一次：%s', overrideTokens, errorMessage(error))
       }
     }
@@ -527,7 +527,7 @@ export class AiService extends Service implements AiLike {
     const requestedTokens = Number(maxTokensOverride ?? this.rawConfig.maxTokens)
     const config = {
       ...this.rawConfig,
-      maxTokens: Math.min(320_000, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(60_000, Number.isFinite(requestedTokens) ? requestedTokens : 60_000)),
+      maxTokens: Math.min(AI_INTERFACE_LIMITS.maxTokens.max, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(AI_INTERFACE_LIMITS.maxTokens.min, Number.isFinite(requestedTokens) ? requestedTokens : AI_INTERFACE_LIMITS.maxTokens.default)),
     }
     // 用户在补充说明里明确要求「不要分析 / 只回复」时，走直答路径：
     // 不再拼接清理画像与 JSON 约束，避免模型仍然输出整段清理建议。
@@ -566,7 +566,7 @@ export class AiService extends Service implements AiLike {
         timeoutMs: config.timeoutMs,
         retries: config.retries,
         signal,
-        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+        maxResponseBytes: jsonResponseLimit(config.maxTokens),
       })
       const parsed = parseResponse(plainConfig, result.payload)
       const text = parsed.text.trim()
@@ -652,16 +652,23 @@ export class AiService extends Service implements AiLike {
     if (config.stream !== false) {
       const streamStartedAt = Date.now()
       let truncatedInStream = false
+      let streamUsage: import('@cordclean/shared').AiUsage | undefined
       try {
         let text = ''
         let reasoning = ''
         let finish: string | undefined
+        const streamBody = {
+          ...request.body,
+          stream: true,
+          // chat 形态请求末尾的 usage chunk；旧实现流式路径 token 统计恒为 0。
+          ...(config.apiShape === 'chat' ? { stream_options: { include_usage: true } } : {}),
+        }
         await requestSse(request.url, {
           headers: request.headers,
-          body: JSON.stringify({ ...request.body, stream: true }),
+          body: JSON.stringify(streamBody),
           timeoutMs: config.timeoutMs,
           signal,
-          maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+          maxResponseBytes: streamResponseLimit(config.maxTokens),
           // 已识别到 finish_reason=length 时立刻停止读取：真实服务端/测试 mock 可能保持连接，
           // 不能依赖「响应自然结束」才发现截断。
           stopWhen: () => truncatedInStream,
@@ -680,6 +687,8 @@ export class AiService extends Service implements AiLike {
           // 结束原因只在最后一个增量里，必须单独记录：否则被 max_tokens 截断的流式输出
           // 会被误判成「JSON 不合法」，用户不知道其实是 token 不够。
           finish = sseFinishReason(config.apiShape, payload) ?? finish
+          const usage = parseSseUsage(config.apiShape, payload)
+          if (usage) streamUsage = mergeUsage(streamUsage, usage)
           if (isTruncatedFinish(finish)) truncatedInStream = true
         })
         if (text.trim()) {
@@ -690,7 +699,7 @@ export class AiService extends Service implements AiLike {
             reasoning: reasoning || undefined,
             finish: finish ?? 'stop',
             truncated: truncatedInStream || isTruncatedFinish(finish),
-            usage: undefined,
+            usage: streamUsage,
             raw: {},
           }
         }
@@ -714,7 +723,7 @@ export class AiService extends Service implements AiLike {
         timeoutMs: config.timeoutMs,
         retries: config.retries,
         signal,
-        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+        maxResponseBytes: jsonResponseLimit(config.maxTokens),
       })
       parsed = parseResponse(config, result.payload)
     }

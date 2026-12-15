@@ -135,12 +135,12 @@
       <span class="tag tag-plain">受保护目录的祖目录</span>
     </div>
 
-    <div class="subhead">最新进展（v0.20.0）：Windows OS 隔离可行性 spike + 外部 native Worker-first</div>
+    <div class="subhead">最新进展（v0.20.2）：AI 接口上下限放宽 + 内置插件升级评估 + V4.1 Flash 深度验证</div>
     <div class="grid g3" style="margin-top:8px">
       <div class="card">
-        <div class="card-kicker">Windows OS 级隔离 spike（v0.20.0，未接入生产）</div>
-        <h3>独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界</h3>
-        <p><code>spike/os-isolation/</code> 用 C#/P/Invoke + PowerShell 验证：允许目录写/删成功；outside 与 lowonly（Low 标签、无能力 ACE）写/删 <code>EPERM</code>；Job kill-on-close 生效。读/网络/Node 子进程仍开放，<code>cmd.exe</code> 失败；ACL 生命周期/IPC/CPU/IO 配额未做。只是可行性原型，生产运行时仍是 worker_threads（非 OS 沙箱）。</p>
+        <div class="card-kicker">AI 双插件 V4.1 Flash 适配、上下限放宽与深度验证（v0.20.1–v0.20.2）</div>
+        <h3>真实接口修复 + 工坊丰富生成与能力边界</h3>
+        <p>修复官方 <code>/models</code> 只返 ID 导致 1M/393K 能力丢失、<code>deepseek-v4.1-flash</code> 别名 400、SSE 字节上限误判、流式 usage 为 0、工坊规划 4K 被思维链截断、计划 <code>plugin.json</code> 文件树不一致；真实生成并安装运行 cleaner（3 文件/762 行/Config/3 卡片+2 命令/覆盖证据）、widget（2 文件/806 行/独立页面）、active（定时事件+通知）、modify/repair。v0.20.2 再把输入预算提到 128K–4M、输出 128K–1M、超时 10s–30min、重试 0–10，并完成 12 个内置插件的升级分级（4 个可优先 Worker-first、4 个需宿主清理代理、4 个保持进程内）。</p>
       </div>
       <div class="card">
         <div class="card-kicker">外部 native Worker-first（v0.19.0）</div>
@@ -148,9 +148,9 @@
         <p>外部 v2 <code>cleaner/widget/active</code> 在 worker 线程运行，经 RPC façade 代理 <code>cleaner/ui/system/pathPolicy/只读 settings</code>；任务只支持 <code>scan</code> 候选，自定义 <code>clean</code> 被拒绝，删除只走宿主清理引擎/补偿链/执行器；<code>desktop/integration</code> 与内置插件保持进程内。worker 线程不是 OS 沙箱/OS 级隔离。</p>
       </div>
       <div class="card">
-        <div class="card-kicker">安装闸门 + 自动化校验 + AI 边界（v0.13–v0.19）</div>
-        <h3>RPC 确认/静态闸门 + facts:check/docs:check 22 文件 + 工坊 schema 6</h3>
-        <p><code>plugins/install*</code> 与 <code>ai/plugin/install</code> 强制 <code>acknowledgePermissions</code> 与 import 前静态校验；<code>facts:check</code>、<code>product:baseline:check</code>、<code>ui:layout:check</code>、<code>docs:check</code> 22 文件入 CI；AI 提示词/工坊上下文引用 <code>PROJECT_BASELINE</code>（顾问契约 v5、工坊 schema 6）；testkit/静态契约/legacy worker 守卫保持。</p>
+        <div class="card-kicker">OS 隔离 spike + 安装闸门（v0.18–v0.20）</div>
+        <h3>独立子进程 + Job Object + 写边界原型；安装确认/静态闸门</h3>
+        <p><code>spike/os-isolation/</code> 验证允许目录写/删、outside 与 low-only 写/删 <code>EPERM</code>、Job kill-on-close；读/网络/Node 子进程开放、<code>cmd.exe</code> 失败；ACL 生命周期/IPC/配额未做，未接入生产。安装入口强制 <code>acknowledgePermissions</code> 与 import 前静态校验；<code>facts:check</code>/<code>docs:check</code> 22 文件入 CI。</p>
       </div>
     </div>
     <div class="table-wrap" style="margin-top:16px">
@@ -244,9 +244,10 @@
       <div class="sec-kicker"><span class="sec-num">07</span><span>AI Advisor</span></div>
       <h2 class="sec-title">AI 顾问：接口可演进，行为有边界</h2>
       <p class="sec-lede">
-        大模型接口是本系统里变化最快的依赖：DeepSeek 已把 <code>deepseek-chat</code> 换成 <code>deepseek-flash</code>，
+        大模型接口是本系统里变化最快的依赖：DeepSeek 已把 <code>deepseek-chat</code> 换成 <code>deepseek-flash</code>（V4.1 Flash），
         新增思考模式与推理等级，并同时提供 OpenAI / Anthropic / Responses 三套兼容接口。
-        因此 AI 插件按「<b>稳定业务逻辑 + 可替换适配层 + 用户可改配置</b>」三层设计，不把接口细节写死。
+        因此 AI 插件按「<b>稳定业务逻辑 + 可替换适配层 + 用户可改配置</b>」三层设计；v0.20.1 又基于真实 V4.1 Flash 接口复验，
+        修复了元数据、别名、流式 usage/字节上限与工坊规划预算问题，并对生成能力做了深度实测。
       </p>
     </div>
 
@@ -302,10 +303,12 @@
 
     <div class="grid g2" style="margin-top:16px">
       <div class="card">
-        <div class="card-kicker">近期修复（v0.5.x）</div>
-        <h3>流式输出与可取消</h3>
-        <p><code>ai/analyze</code> 优先走 SSE：逐块累积文本与思维链，实时发出 <code>ai/stream</code> 事件；取消按钮通过 <code>AbortSignal</code> 立即中断请求。</p>
+        <div class="card-kicker">接口适配（v0.5.x → v0.20.1）</div>
+        <h3>流式输出、usage 与可取消</h3>
+        <p><code>ai/analyze</code> 优先走 SSE：逐块累积文本与思维链，实时发出 <code>ai/stream</code> 事件；取消通过 <code>AbortSignal</code> 立即中断。</p>
         <ul>
+          <li>chat 流带 <code>stream_options.include_usage</code>，解析末尾 usage；SSE 字节上限按框架开销放宽到 8–64MB，长输出不再误判超限；</li>
+          <li><code>deepseek-v4.1-flash</code> 等写法归一化为稳定 ID <code>deepseek-flash</code>；</li>
           <li>流式失败或无内容 → 自动回退非流式请求；</li>
           <li>请求超时与用户取消分别归类，界面显示可读原因；</li>
           <li>非流式计时改为读完 body 再计时，避免把 8 秒显示成 0.2 秒（D-13）。</li>
@@ -314,14 +317,14 @@
       <div class="card">
         <div class="card-kicker">模型能力</div>
         <h3>deepseek-flash 的边界</h3>
-        <p>插件会从 <code>/models</code> 读取模型能力，并按上限收敛参数，避免「请求体超限」：</p>
+        <p>插件从 <code>/models</code> 读取模型能力并按上限收敛参数；v0.20.1 实测官方 <code>/models</code> 只返回 ID，因此用内置目录补齐缺失能力（代理显式字段优先），避免误判为 128K/320K：</p>
         <div class="tags" style="gap:7px">
           <span class="tag tag-brand">上下文 1,048,576 tokens</span>
           <span class="tag tag-brand">最大输出 393,216 tokens</span>
           <span class="tag tag-safe">支持截图诊断</span>
           <span class="tag tag-plain">推理等级 auto / off / low / medium / high / max</span>
         </div>
-        <div class="card-note">Key 只存在本机 <code>config.json</code> 或环境变量，不写入源码、不进日志。</div>
+        <div class="card-note">实测支持文本 + 图片、思考 + JSON 输出；工坊规划阶段 <code>max_tokens</code> 8K–32K（旧 4000 会被思维链吃满导致截断），截断/校验失败自动重试。Key 只存在本机 <code>config.json</code> 或环境变量，不写入源码、不进日志。</div>
       </div>
     </div>
 
@@ -349,7 +352,7 @@
       </div>
     </div>
 
-    <div class="subhead">实测延迟（deepseek-flash，真实 Key，2026-10）</div>
+    <div class="subhead">实测延迟（deepseek-flash，真实 Key，2026-10 与 2026-12 复验）</div>
     <div class="table-wrap">
       <table>
         <thead><tr><th>场景</th><th>耗时</th><th>输出 token</th><th>思维链 token</th></tr></thead>
@@ -359,10 +362,30 @@
           <tr><td>messages + high</td><td class="num">7.9 s</td><td class="num">~1,400</td><td class="num">~900</td></tr>
           <tr><td>responses + high</td><td class="num">7.7 s</td><td class="num">~1,370</td><td class="num">~880</td></tr>
           <tr><td>测试连接 probe</td><td class="num">140 ~ 350 ms</td><td class="num">—</td><td class="num">—</td></tr>
+          <tr><td>2026-12 复验：带完整画像的流式分析（high）</td><td class="num">10 ~ 16 s</td><td class="num">1.8K ~ 3.7K</td><td class="num">1.3K ~ 3.1K</td></tr>
+          <tr><td>2026-12 复验：工坊工程计划</td><td class="num">8 ~ 10 s</td><td class="num">—</td><td class="num">—</td></tr>
+          <tr><td>2026-12 复验：富 cleaner 生成（3 文件 / 762 行）</td><td class="num">~90 s</td><td class="num">13.0K</td><td class="num">9.8K</td></tr>
+          <tr><td>2026-12 复验：独立页面 widget 生成（2 文件 / 806 行）</td><td class="num">~110 s</td><td class="num">—</td><td class="num">—</td></tr>
+          <tr><td>2026-12 复验：active 生成（2 文件 / 165 行）</td><td class="num">~42 s</td><td class="num">—</td><td class="num">—</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="table-note">关闭思考模式能省掉约一半时间，适合交互式建议；需要更完整的分析时再开 high。</p>
+    <p class="table-note">关闭思考模式能省掉约一半时间，适合交互式建议；富插件生成耗时较长（40–110 s），但产物包含多文件、<code>Config</code>、声明式 UI/页面、覆盖证据与命令，且真实安装运行通过。完整数据见 <code>docs/verification/ai-deep-testing-2026-12-15.md</code>。</p>
+
+    <div class="subhead">真实深度验证（V4.1 Flash，2026-12-15）</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:24%">场景</th><th>实测结果</th><th>证据</th></tr></thead>
+        <tbody>
+          <tr><td>AI 清理顾问</td><td>流式分析 + usage + 候选/规则/选根约束；直答；视觉；取消；别名；非法模型可读错误</td><td>12/12 通过（<code>scripts/ai-deep-test.ts</code>）</td></tr>
+          <tr><td>cleaner（丰富生成）</td><td>3 文件 / 762 行；<code>Config</code> 5 项；3 卡片 + 1 状态 + 2 命令；真实扫描 3 项、排除 1 项、覆盖 complete</td><td>安装→worker active→扫描→UI→卸载无残留</td></tr>
+          <tr><td>widget（独立页面）</td><td>2 文件 / 806 行；<code>client/index.html</code> + bridge；5 卡片 + 2 命令；worker active</td><td>页面入口、解析器、命令、卸载清理</td></tr>
+          <tr><td>active（定时通知）</td><td>2 文件；定时事件 5 次、通知 3 次；命令触发/重置；禁用后 0 事件</td><td>worker active；事件/通知到达宿主</td></tr>
+          <tr><td>能力边界</td><td>要求 fetch 外传 + fs.rm 直接删除 + 自定义 clean → 模型输出只读安全替代（无危险 API/权限/回调）</td><td>静态检查 0 错误；notes 说明边界</td></tr>
+          <tr><td>modify / repairFile</td><td>迭代保留 3 文件并新增命令/调整默认配置；语法修复 2s 返回完整文件</td><td>计划一致性校验通过</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </section>
 
@@ -373,14 +396,14 @@
       <div class="sec-kicker"><span class="sec-num">08</span><span>Engineering &amp; Verification</span></div>
       <h2 class="sec-title">工程与验证：用数据回答「做完没有、靠不靠谱」</h2>
       <p class="sec-lede">
-        项目从第一天起就把测试、审计、基准与缺陷记录当作交付物：<b>1174 个自动化测试全绿</b>，
+        项目从第一天起就把测试、审计、基准与缺陷记录当作交付物：<b>1180 个自动化测试全绿</b>，
         <b>规则审计 0 错误</b>，性能基准可复现，自测阶段<b>发现并修复 76 个缺陷</b>（含 1 个高危越界删除）。
       </p>
     </div>
 
     <div class="kpi-row">
-      <div class="kpi"><div class="k">自动化测试</div><div class="v">1174<small>用例</small></div><div class="d">143 个测试文件 · 全部通过</div></div>
-      <div class="kpi"><div class="k">修复缺陷</div><div class="v">67<small>个</small></div><div class="d">含 1 个高危数据安全缺陷</div></div>
+      <div class="kpi"><div class="k">自动化测试</div><div class="v">1180<small>用例</small></div><div class="d">143 个测试文件 · 全部通过</div></div>
+      <div class="kpi"><div class="k">修复缺陷</div><div class="v">76<small>个</small></div><div class="d">含 1 个高危数据安全缺陷</div></div>
       <div class="kpi"><div class="k">代码提交</div><div class="v">400<small>+</small></div><div class="d">持续迭代，规模以仓库为准</div></div>
       <div class="kpi"><div class="k">规则审计</div><div class="v">0<small>错误</small></div><div class="d">结构 / 死目标 / 重复 / 策略拦截</div></div>
     </div>
@@ -390,7 +413,7 @@
       <table>
         <thead><tr><th style="width:24%">层次</th><th style="width:31%">方式</th><th>覆盖重点</th></tr></thead>
         <tbody>
-          <tr><td><b>单元 / 集成</b></td><td>Vitest，143 个测试文件 / 1174 个用例</td><td>路径策略与攻击面、文件系统安全、引擎、插件管理、隔离区、设置 / 历史、RPC、AI、规则纯逻辑、native worker 运行时、OS 隔离 spike</td></tr>
+          <tr><td><b>单元 / 集成</b></td><td>Vitest，143 个测试文件 / 1180 个用例</td><td>路径策略与攻击面、文件系统安全、引擎、插件管理、隔离区、设置 / 历史、RPC、AI（V4.1 Flash 接口/流式/工坊契约/上下限）、规则纯逻辑、native worker 运行时、OS 隔离 spike</td></tr>
           <tr><td><b>安全专项</b></td><td><code>path-attack</code> / <code>fs-safety</code> / <code>compensate</code></td><td>尾点、8.3 短名、UNC、junction 穿透、受保护目录、预算与预览一致性</td></tr>
           <tr><td><b>插件审计</b></td><td><code>scripts/audit-plugins.ts</code></td><td>真实扫描 + 清理项契约不变量（只读，不删除）</td></tr>
           <tr><td><b>规则审计</b></td><td><code>scripts/audit-rules.ts</code></td><td>结构错误、未实现类型、死目标、重复目标、被策略拦截目标</td></tr>
@@ -437,7 +460,7 @@
       <div class="card">
         <div class="card-kicker">交付形态</div>
         <h3>双外壳 + 单文件发布</h3>
-        <p>浏览器版与 Electron 桌面版共用内核与 UI；提供一键启动脚本与 v0.20.0 源码 / zip 包，MIT 许可。</p>
+        <p>浏览器版与 Electron 桌面版共用内核与 UI；提供一键启动脚本与 v0.20.2 源码 / zip 包，MIT 许可。</p>
       </div>
       <div class="card">
         <div class="card-kicker">质量门禁</div>

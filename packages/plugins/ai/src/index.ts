@@ -15,10 +15,10 @@ import { Config, normalizeConfig, type AiConfig } from './config.ts'
 import { AiService, toAiEvaluatorResult } from './service.ts'
 
 export { Config, normalizeConfig, resolveModelAlias, LEGACY_MODEL_ALIASES, applyEffort, resolveChatUrl, resolveModelsUrl, DEFAULT_PATHS, DEFAULT_BASE_URLS, API_SHAPES, EFFORT_LEVELS } from './config.ts'
-export { buildRequest, parseResponse, parseSseDelta, sseFinishReason, isTruncatedFinish, authHeaders, mergeHeaders } from './adapters.ts'
-export { FALLBACK_MODELS, fetchModelList } from './models.ts'
+export { buildRequest, parseResponse, parseSseDelta, parseSseUsage, mergeUsage, sseFinishReason, isTruncatedFinish, authHeaders, mergeHeaders } from './adapters.ts'
+export { FALLBACK_MODELS, fetchModelList, mergeKnownModel } from './models.ts'
 export { AiService, createAiService, estimateTokens, fitContextSectionsToBudget, extractJsonObject, normalizeRuleEvalResults, normalizeRuleSuggestions, extractPluginCode, extractToolArgsFromText, normalizeSuggestions, sanitizeAiDisplayText, sanitizeSuggestionTasks, toAiEvaluatorResult, normalizePluginFiles, normalizePluginManifest, normalizeDependencies, preparePluginDraft, toPackagePath, PLUGIN_TOOL, PLUGIN_SYSTEM_PROMPT, PLUGIN_USER_PREFIX, PLUGIN_KINDS, pickPluginKind, checkPluginSyntax } from './service.ts'
-export { AiError, requestJson, requestSse, isRetryableAiCode, retryAfterMs, retryDelayMs, extractErrorMessage } from './http.ts'
+export { AiError, requestJson, requestSse, isRetryableAiCode, retryAfterMs, retryDelayMs, extractErrorMessage, streamResponseLimit, jsonResponseLimit } from './http.ts'
 export type { AiConfig } from './config.ts'
 export type { RuleEvalInput, RuleEvalResult } from './service.ts'
 

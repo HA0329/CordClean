@@ -76,6 +76,27 @@ function normalizeModel(raw: any): AiModelInfo | undefined {
   }
 }
 
+/**
+ * DeepSeek 的 `/models` 只返回 `{id, object, owned_by}`，不携带上下文窗口、输出上限、
+ * 视觉能力与推理等级；如果直接用远端条目替换内置目录，`modelLimits()` 会退回到
+ * 128K / 320K 的保守默认值，工坊也会误以为模型只有 128K 上下文（实际 V4.1-Flash 为
+ * 1M 上下文 / 393K 输出）。这里用内置目录补齐缺失字段，远端显式提供的字段仍优先。
+ */
+export function mergeKnownModel(model: AiModelInfo): AiModelInfo {
+  const known = FALLBACK_MODELS.find((item) => item.id === model.id)
+  if (!known) return model
+  return {
+    id: model.id,
+    name: model.name ?? known.name,
+    description: model.description ?? known.description,
+    contextWindow: model.contextWindow ?? known.contextWindow,
+    maxOutputTokens: model.maxOutputTokens ?? known.maxOutputTokens,
+    inputModalities: model.inputModalities ?? known.inputModalities,
+    effortLevels: model.effortLevels ?? known.effortLevels,
+    defaultEffort: model.defaultEffort ?? known.defaultEffort,
+  }
+}
+
 /** 从任意兼容形态里提取模型数组 */
 function extractModels(payload: any): AiModelInfo[] {
   const candidates: any[] = Array.isArray(payload?.data)
@@ -88,7 +109,8 @@ function extractModels(payload: any): AiModelInfo[] {
   const models: AiModelInfo[] = []
   const seen = new Set<string>()
   for (const item of candidates) {
-    const model = normalizeModel(item)
+    const normalized = normalizeModel(item)
+    const model = normalized ? mergeKnownModel(normalized) : undefined
     if (!model || seen.has(model.id)) continue
     seen.add(model.id)
     models.push(model)

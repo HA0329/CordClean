@@ -119,6 +119,9 @@ describe('输出契约（提示词）', () => {
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('OS 沙箱')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('worker_threads')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('宿主是唯一删除入口')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('export function Config')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('不得提供自定义 clean 回调')
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('只支持 cleaner/ui/system/pathPolicy/只读 settings')
   })
 
   it('工程上下文快照只包含白名单服务与脱敏任务事实，并显式标记未知能力', () => {
@@ -195,6 +198,41 @@ describe('输出契约（提示词）', () => {
     expect(validateDraftAgainstWorkshopPlan(aligned.draft, plan).join(' ')).toContain('文件树与计划不一致')
     const alignedPlan = { ...plan, files: [{ path: 'index.mjs', purpose: '入口' }] }
     expect(validateDraftAgainstWorkshopPlan(aligned.draft, alignedPlan)).toEqual([])
+  })
+
+  it('工程计划容错：字符串 scanScope、plan 中的 plugin.json、字符串 files/deps 可归一化', () => {
+    // 真实 V4.1-Flash 规划输出曾出现 scanScope 为字符串、files 含 plugin.json / 字符串条目；
+    // 这些偏差不影响安全边界，应归一化而不是让整个工坊失败。
+    const tolerant = validateWorkshopEngineeringPlan({
+      summary: '只读扫描临时目录',
+      kind: 'cleaner',
+      services: 'cleaner',
+      permissions: { network: false, subprocess: false },
+      dependencies: ['is-number'],
+      files: ['plugin.json', 'index.mjs', 'lib/scan.mjs'],
+      scanScope: '用户 TEMP 目录中大于 1MB 的文件',
+      ui: 'declarative',
+      risks: '扫描结果需确认',
+      tests: { description: '验证不删除文件' },
+    })
+    expect(tolerant.errors).toEqual([])
+    expect(tolerant.plan?.files.map((file) => file.path)).toEqual(['index.mjs', 'lib/scan.mjs'])
+    expect(tolerant.plan?.scanScope).toEqual(['用户 TEMP 目录中大于 1MB 的文件'])
+    expect(tolerant.plan?.dependencies).toEqual([{ name: 'is-number', reason: '模型声明的第三方依赖' }])
+    expect(tolerant.plan?.risks).toEqual(['扫描结果需确认'])
+    expect(tolerant.plan?.tests).toEqual(['验证不删除文件'])
+
+    // 文件树一致性比较忽略宿主生成的 plugin.json
+    const aligned = prepareWorkshopDraft({ name: 'contract-demo', code: GOOD_CODE })
+    const planWithManifest = {
+      ...tolerant.plan!,
+      dependencies: [],
+      files: [
+        { path: 'plugin.json', purpose: '宿主生成的清单' },
+        { path: 'index.mjs', purpose: '入口' },
+      ],
+    }
+    expect(validateDraftAgainstWorkshopPlan(aligned.draft, planWithManifest)).toEqual([])
   })
 
   it('只向工坊上下文提供脱敏插件运行元数据', () => {

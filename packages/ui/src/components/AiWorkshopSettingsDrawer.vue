@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { AI_INTERFACE_LIMITS } from '@cordclean/shared'
 
 defineProps<{
   modelValue: boolean
@@ -76,7 +77,7 @@ const showAdvanced = ref(false)
             <span v-if="item.name" class="option-hint">{{ item.name }}</span>
           </el-option>
         </el-select>
-        <div class="cc-hint">生成长代码建议 deepseek-flash。</div>
+        <div class="cc-hint">生成长代码建议 <code>deepseek-flash</code>（DeepSeek V4.1 Flash，1M 上下文）；生成插件导出 <code>Config</code> 时可在插件页配置默认值。</div>
       </el-form-item>
       <div class="form-section-title">生成参数</div>
       <div class="config-grid">
@@ -98,19 +99,20 @@ const showAdvanced = ref(false)
           </el-select>
         </el-form-item>
         <el-form-item label="最大输入 token 预算">
-          <el-input-number v-model="config.maxInputTokens" :min="60000" :max="320000" :step="10000" style="width: 100%" />
-          <div class="cc-hint">需求、项目契约与上下文的输入预算；超出时明确报错，不静默截断需求。</div>
+          <el-input-number v-model="config.maxInputTokens" :min="AI_INTERFACE_LIMITS.maxInputTokens.min" :max="AI_INTERFACE_LIMITS.maxInputTokens.max" :step="65536" style="width: 100%" />
+          <div class="cc-hint">需求、项目契约与上下文的输入预算（可设 131,072–4,194,304，默认 262,144）；超出时明确报错，不静默截断需求。</div>
         </el-form-item>
         <el-form-item label="最大输出 token">
-          <el-input-number v-model="config.maxTokens" :min="60000" :max="320000" :step="10000" style="width: 100%" />
-          <div class="cc-hint">建议 60000 起步，最高 320000；实际受模型输出上限约束。</div>
+          <el-input-number v-model="config.maxTokens" :min="AI_INTERFACE_LIMITS.maxTokens.min" :max="AI_INTERFACE_LIMITS.maxTokens.max" :step="65536" style="width: 100%" />
+          <div class="cc-hint">可设 131,072–1,048,576（默认 131,072）；实际受模型输出上限约束（V4.1 Flash 上限 393,216）。</div>
         </el-form-item>
         <p class="cc-hint">{{ tokenCapacityHint }}</p>
         <el-form-item label="失败重试">
-          <el-input-number v-model="config.retries" :min="0" :max="5" style="width: 100%" />
+          <el-input-number v-model="config.retries" :min="AI_INTERFACE_LIMITS.retries.min" :max="AI_INTERFACE_LIMITS.retries.max" style="width: 100%" />
         </el-form-item>
         <el-form-item label="超时（毫秒）">
-          <el-input-number v-model="config.timeoutMs" :min="0" :max="600000" :step="10000" style="width: 100%" />
+          <el-input-number v-model="config.timeoutMs" :min="AI_INTERFACE_LIMITS.timeoutMs.min" :max="AI_INTERFACE_LIMITS.timeoutMs.max" :step="10000" style="width: 100%" />
+          <div class="cc-hint">10,000–1,800,000 毫秒（默认 600,000）；复杂插件生成建议 600,000–1,200,000。</div>
         </el-form-item>
         <el-form-item label="温度">
           <el-input-number v-model="config.temperature" :min="-1" :max="2" :step="0.1" style="width: 100%" />

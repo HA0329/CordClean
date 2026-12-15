@@ -7,6 +7,7 @@
  * - 429/5xx/网络抖动自动退避重试；
  * - 401/403、参数错误等不重试，并把厂商返回的错误信息原样带给用户。
  */
+import { AI_INTERFACE_LIMITS } from '@cordclean/shared'
 
 export type AiErrorCode =
   | 'AUTH'
@@ -67,6 +68,28 @@ export function retryDelayMs(attempt: number, retryAfter?: string | null): numbe
     if (Number.isFinite(at)) return Math.min(10_000, Math.max(0, at - Date.now()))
   }
   return Math.min(4000, 400 * 2 ** Math.max(0, attempt - 1)) + Math.round(Math.random() * 200)
+}
+
+/**
+ * 流式响应的字节上限。
+ *
+ * SSE 是 token 级增量：每个 chunk 都重复 `choices[].delta`、`reasoning_content` 等 JSON 框架，
+ * 真实字节数远高于正文（V4.1-Flash 长思维链 + tool_calls 下可达 100+ bytes / token）。旧实现按
+ * `maxTokens * 12` 估算（60000 tokens 仅 785KB），会把正常的长输出误判为“超过接收上限”并
+ * 回退非流式（真实工坊长代码生成实测超过 4MB）。v0.20.2 面向更长输出进一步放宽：
+ * 至少 16MB，按 256 bytes/token 估算，最高 256MB。
+ */
+export function streamResponseLimit(maxTokens: number): number {
+  const limits = AI_INTERFACE_LIMITS.streamMaxBytes
+  const tokens = Number.isFinite(Number(maxTokens)) && Number(maxTokens) > 0 ? Number(maxTokens) : AI_INTERFACE_LIMITS.maxTokens.default
+  return Math.min(limits.max, Math.max(limits.min, Math.trunc(tokens * limits.perToken) + limits.base))
+}
+
+/** 非流式 JSON 响应的字节上限：正文 + reasoning_content，比正文 token 数留更宽余量。 */
+export function jsonResponseLimit(maxTokens: number): number {
+  const limits = AI_INTERFACE_LIMITS.jsonMaxBytes
+  const tokens = Number.isFinite(Number(maxTokens)) && Number(maxTokens) > 0 ? Number(maxTokens) : AI_INTERFACE_LIMITS.maxTokens.default
+  return Math.min(limits.max, Math.max(limits.min, Math.trunc(tokens * limits.perToken) + limits.base))
 }
 
 export interface RequestOptions {
@@ -168,7 +191,7 @@ async function readResponseText(response: Response, maxBytes?: number): Promise<
 
 /** 发起一次 JSON 请求（带重试与错误归类） */
 export async function requestJson(url: string, options: RequestOptions): Promise<RequestResult> {
-  const attempts = Math.max(1, Math.min(6, options.retries + 1))
+  const attempts = Math.max(1, Math.min(AI_INTERFACE_LIMITS.retries.max + 1, options.retries + 1))
   let lastError: AiError | undefined
 
   for (let attempt = 1; attempt <= attempts; attempt++) {

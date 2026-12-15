@@ -611,7 +611,8 @@ describe('服务层边界', () => {
   })
 
   it('流式超时后不继续回退非流式（不把一次请求拖成两次超时）', async () => {
-    const app = await boot({ ...baseConfig('sse-hang'), timeoutMs: 300 }, 'sse-hang')
+    // v0.20.2 起超时下限为 10s：这里用最低允许超时，验证仍不会在超时后回退非流式。
+    const app = await boot({ ...baseConfig('sse-hang'), timeoutMs: 10_000 }, 'sse-hang')
     await seedLastScan(app)
     stripSlowContext(app)
     const chatCalls: string[] = []

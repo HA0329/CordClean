@@ -18,9 +18,11 @@ beforeAll(async () => {
       captured = Buffer.concat(chunks).toString('utf8')
       res.writeHead(200, { 'Content-Type': 'text/event-stream' })
       const json = JSON.stringify({ summary: '流式摘要', observations: [], suggestions: [], rules: [] })
+      res.write('data: ' + JSON.stringify({ choices: [{ delta: { reasoning_content: '先看画像，再给建议。' } }] }) + '\n\n')
       for (let i = 0; i < json.length; i += 20) {
         res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: json.slice(i, i + 20) } }] }) + '\n\n')
       }
+      res.write('data: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200, completion_tokens_details: { reasoning_tokens: 20 } } }) + '\n\n')
       res.end('data: [DONE]\n\n')
     })
   })
@@ -47,12 +49,16 @@ describe('analyze 流式路径', () => {
       const analysis = await app.ctx.ai!.analyze()
       expect(analysis.summary).toContain('流式摘要')
       expect(captured).toContain('"stream":true')
+      // chat 流式请求显式要求 usage chunk；旧实现流式路径 token 统计恒为 0。
+      expect(captured).toContain('"stream_options":{"include_usage":true}')
       // 内核必须逐条广播增量（界面/外壳依赖这些事件渲染流式输出），而不是只发最终结果
       const deltas = events.filter((event) => event.kind === 'delta')
       expect(deltas.length).toBeGreaterThan(1)
       expect(deltas.map((event) => event.text).join('')).toContain('流式摘要')
       expect(events.some((event) => event.kind === 'done')).toBe(true)
       expect(new Set(events.map((event) => event.kind))).toEqual(new Set(['delta', 'done']))
+      expect(analysis.usage).toMatchObject({ inputTokens: 120, outputTokens: 80, reasoningTokens: 20, totalTokens: 200 })
+      expect(analysis.reasoning).toContain('先看画像')
     } finally {
       await app.dispose()
     }

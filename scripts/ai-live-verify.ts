@@ -1,6 +1,7 @@
 /**
  * 真实模型 + 真实插件全链路验证（临时数据目录；Key 只从环境变量读取，绝不落盘）。
- * 运行：$env:AI_KEY=... ; pnpm exec tsx .run/ai-real-e2e.ts
+ * 运行：$env:DEEPSEEK_API_KEY=... ; pnpm exec tsx scripts/ai-live-verify.ts
+ * （也兼容旧变量 AI_KEY；Key 只从环境变量读取，绝不落盘。）
  */
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { promises as fsp } from 'node:fs'
@@ -8,9 +9,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { createApp } from '@cordclean/core'
 
-const KEY = String(process.env.AI_KEY ?? '').trim()
+const KEY = String(process.env.AI_KEY ?? process.env.DEEPSEEK_API_KEY ?? '').trim()
 if (!KEY) {
-  console.error('缺少环境变量 AI_KEY')
+  console.error('缺少环境变量 DEEPSEEK_API_KEY（或 AI_KEY）')
   process.exit(2)
 }
 const BASE_URL = 'https://api.deepseek.com'
@@ -43,8 +44,8 @@ const aiConfig = (patch: Record<string, unknown>) => ({
   baseUrl: BASE_URL,
   apiShape: 'chat',
   model: MODEL,
-  maxTokens: 4096,
-  timeoutMs: 120_000,
+  maxTokens: 131_072,
+  timeoutMs: 300_000,
   retries: 0,
   ...patch,
 })
@@ -123,7 +124,7 @@ try {
   const cancelled = await cancelPromise
   record('AI 分析取消 → CANCELLED', cancelled.rejected && cancelled.code === 'CANCELLED', cancelled)
 
-  // 6a) 真实模型请求级截断（绕过 normalizeConfig 的 <=2048 自动抬升，直接发 max_tokens=4）
+  // 6a) 真实模型请求级截断（绕过 normalizeConfig 的 60000 下限，直接发 max_tokens=4）
   const pluginAi: any = await import('../packages/plugins/ai/src/index.ts')
   const rawBase = pluginAi.normalizeConfig({ apiKey: KEY, baseUrl: BASE_URL, apiShape: 'chat', model: MODEL, stream: false, timeoutMs: 30_000, retries: 0 })
   const rawReq = pluginAi.buildRequest({ ...rawBase, maxTokens: 4 }, KEY, '只输出 JSON：{"a":1}', '请输出一个 JSON 对象，字段 a 的值必须是一段至少 200 字的说明。')
@@ -138,7 +139,7 @@ try {
     status: rawRes.status,
   })
 
-  // 6b) 应用层：maxTokens=2049（高于自动抬升阈值）真实分析，允许成功或明确截断错误
+  // 6b) 应用层：maxTokens=2049（normalizeConfig 会抬到 60000）真实分析，允许成功或明确截断错误
   await ctx.plugins.updateConfig('ai', aiConfig({ maxTokens: 2049 }))
   await new Promise((r) => setTimeout(r, 300))
   ai = ctx.ai
@@ -165,8 +166,8 @@ try {
     baseUrl: BASE_URL,
     apiShape: 'chat',
     model: MODEL,
-    maxTokens: 32_768,
-    timeoutMs: 300_000,
+    maxTokens: 131_072,
+    timeoutMs: 600_000,
     retries: 1,
   })
   await new Promise((r) => setTimeout(r, 300))

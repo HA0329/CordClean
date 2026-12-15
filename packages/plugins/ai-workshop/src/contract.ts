@@ -142,27 +142,61 @@ export type WorkshopEngineeringPlan = AiWorkshopEngineeringPlan
 const WORKSHOP_GENERATABLE_KINDS = new Set(['cleaner', 'widget', 'active', 'desktop', 'integration'])
 const NPM_PACKAGE_RE = /^(?:@[a-z0-9._-]+\/[a-z0-9._-]+|[a-z0-9][a-z0-9._-]*)$/i
 
+/**
+ * 规划阶段模型偶尔会把 `scanScope`/`risks`/`tests` 写成字符串、嵌套对象或对象数组；
+ * 这些字段只是生成约束/说明，不是安全授权，统一宽松归一化为受长度限制的字符串数组，
+ * 避免「计划字段类型小偏差 → 整个工坊不可用」。安全边界仍由 services/permissions/files 校验。
+ */
+function planStringList(value: unknown, maxItems: number, maxLength: number): string[] {
+  const collect = (item: unknown, depth: number): string[] => {
+    if (depth > 3 || item === null || item === undefined) return []
+    if (typeof item === 'string') return item.trim() ? [item.trim()] : []
+    if (Array.isArray(item)) return item.flatMap((child) => collect(child, depth + 1))
+    if (typeof item === 'object') {
+      const preferred = ['description', 'path', 'pattern', 'name', 'reason', 'scope', 'roots']
+      const values = preferred.map((key) => (item as Record<string, unknown>)[key]).filter((entry) => entry !== undefined)
+      const source = values.length ? values : Object.values(item as Record<string, unknown>)
+      return source.flatMap((child) => collect(child, depth + 1))
+    }
+    return []
+  }
+  return [...new Set(collect(value, 0).map((item) => item.slice(0, maxLength)))].slice(0, maxItems)
+}
+
 /** 防御性校验模型计划：未知服务/危险权限/不安全路径不能进入代码生成上下文。 */
 export function validateWorkshopEngineeringPlan(input: unknown): { plan?: WorkshopEngineeringPlan; errors: string[] } {
   const errors: string[] = []
   const raw = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, any> : {}
-  if (raw.schemaVersion !== 1) errors.push('工程计划 schemaVersion 必须为 1')
+  if (raw.schemaVersion !== undefined && raw.schemaVersion !== 1 && raw.schemaVersion !== '1') errors.push('工程计划 schemaVersion 必须为 1')
   const kind = String(raw.kind ?? '')
   if (!WORKSHOP_GENERATABLE_KINDS.has(kind)) errors.push('插件类型不受当前生成器支持')
   const summary = typeof raw.summary === 'string' ? raw.summary.trim().slice(0, 500) : ''
   if (!summary) errors.push('缺少工程计划摘要')
-  const servicesRaw = Array.isArray(raw.services) ? raw.services : []
+  const servicesRaw = typeof raw.services === 'string' ? [raw.services] : Array.isArray(raw.services) ? raw.services : []
   const services = [...new Set(servicesRaw.filter((item: unknown): item is string => typeof item === 'string' && KNOWN_SERVICES.has(item)))].slice(0, 20).sort()
   if (services.length !== servicesRaw.length) errors.push('工程计划包含未知或重复服务')
   const depsRaw = Array.isArray(raw.dependencies) ? raw.dependencies : []
   const dependencies = depsRaw.slice(0, MAX_DEPENDENCIES).flatMap((item: any) => {
+    if (typeof item === 'string') {
+      const name = item.trim()
+      return NPM_PACKAGE_RE.test(name) ? [{ name, reason: '模型声明的第三方依赖' }] : []
+    }
     const name = typeof item?.name === 'string' ? item.name.trim() : ''
     const reason = typeof item?.reason === 'string' ? item.reason.trim().slice(0, 240) : ''
     return NPM_PACKAGE_RE.test(name) && reason ? [{ name, reason }] : []
   })
   if (depsRaw.length > MAX_DEPENDENCIES || dependencies.length !== depsRaw.length) errors.push('依赖清单不合法或超过数量限制')
-  const filesRaw = Array.isArray(raw.files) ? raw.files : []
+  // 清单由宿主单独生成（manifest 字段），模型有时会把 plugin.json 也列进 files；
+  // 这不是安全风险，忽略该条目即可，避免“计划多写一个清单文件 → 整个生成失败”。
+  const filesRaw = (Array.isArray(raw.files) ? raw.files : []).filter((item: any) => {
+    const candidate = typeof item === 'string' ? item : item?.path
+    return String(candidate ?? '').trim().replace(/\\/g, '/') !== 'plugin.json'
+  })
   const files = filesRaw.slice(0, MAX_FILES).flatMap((item: any) => {
+    if (typeof item === 'string') {
+      const filePath = item.trim()
+      return isSafeRelativePath(filePath) ? [{ path: filePath, purpose: '生成文件' }] : []
+    }
     const filePath = typeof item?.path === 'string' ? item.path.trim() : ''
     const purpose = typeof item?.purpose === 'string' ? item.purpose.trim().slice(0, 240) : ''
     return isSafeRelativePath(filePath) && purpose ? [{ path: filePath, purpose }] : []
@@ -171,9 +205,9 @@ export function validateWorkshopEngineeringPlan(input: unknown): { plan?: Worksh
   if (filesRaw.length === 0 || filesRaw.length > MAX_FILES || files.length !== filesRaw.length || !files.some((file) => file.path === 'index.mjs')) {
     errors.push('文件计划必须包含合法的 index.mjs 入口，且路径和数量符合限制')
   }
-  const scanScope = (Array.isArray(raw.scanScope) ? raw.scanScope : []).filter((item: unknown): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 12).map((item: string) => item.trim().slice(0, 180))
-  const risks = (Array.isArray(raw.risks) ? raw.risks : []).filter((item: unknown): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 12).map((item: string) => item.trim().slice(0, 240))
-  const tests = (Array.isArray(raw.tests) ? raw.tests : []).filter((item: unknown): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 12).map((item: string) => item.trim().slice(0, 240))
+  const scanScope = planStringList(raw.scanScope, 12, 180)
+  const risks = planStringList(raw.risks, 12, 240)
+  const tests = planStringList(raw.tests, 12, 240)
   const ui = ['none', 'declarative', 'page'].includes(String(raw.ui)) ? raw.ui as WorkshopEngineeringPlan['ui'] : 'none'
   if (raw.permissions?.network === true || raw.permissions?.subprocess === true) errors.push('当前自动工程计划不允许网络或子进程权限')
   if (kind === 'cleaner' && !services.includes('cleaner')) errors.push('清理插件计划必须声明 cleaner 服务')
@@ -214,8 +248,10 @@ export function validateDraftAgainstWorkshopPlan(
   if (JSON.stringify(actualDependencies) !== JSON.stringify(plannedDependencies)) {
     errors.push(`依赖清单与计划不一致：计划 [${plannedDependencies.join(', ')}]，实际 [${actualDependencies.join(', ')}]`)
   }
-  const plannedFiles = plan.files.map((item) => item.path).sort()
-  const actualFiles = (draft.files ?? []).map((item) => item.path).sort()
+  // plugin.json 由宿主按 manifest 生成，不属于 draft.files；比较文件树时两边都排除，
+  // 兼容模型在工程计划里把清单文件也列出来的情况。
+  const plannedFiles = plan.files.map((item) => item.path).filter((filePath) => filePath !== 'plugin.json').sort()
+  const actualFiles = (draft.files ?? []).map((item) => item.path).filter((filePath) => filePath !== 'plugin.json').sort()
   if (JSON.stringify(actualFiles) !== JSON.stringify(plannedFiles)) {
     errors.push(`文件树与计划不一致：计划 [${plannedFiles.join(', ')}]，实际 [${actualFiles.join(', ')}]`)
   }
@@ -414,13 +450,17 @@ export const WORKSHOP_PACKAGE_CONTRACT = [
   '2. files 必填且必须包含入口文件 index.mjs（manifest.entry 必须指向 files 内的 .mjs/.js 文件，默认 index.mjs）；files 内不能出现 plugin.json；路径用 / 分隔，不能以 / 开头、不能含 .. 或反斜杠。允许按职责拆分 lib/、services/、client/ 等目录，不能把复杂插件强行塞成一个超长入口文件。',
   '3. manifest 必须齐全且字段合法：id（2-40 位小写字母/数字/连字符）、name（≤64 字符）、version（严格 semver，如 1.0.0）、apiVersion: 2、engines.cordclean（合法 semver range，如 ">=0.6.0 <1.0.0"）、kind（cleaner/widget/active/desktop/integration）、entry、permissions{services,network:false,subprocess:false}。',
   '4. permissions.services 只能列出插件真正 inject 的宿主服务（cleaner/ui/window/settings/system/pathPolicy/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress）；不要声明没 inject 的服务，也不要注入不存在的服务。',
+  '4.1 cleaner/widget/active 在 worker_threads 中运行，只支持 cleaner/ui/system/pathPolicy/只读 settings；不要声明 window/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress（需要这些能力请选择 desktop/integration）。',
   '5. inject 必须与 ctx 使用一致：用 ctx.cleaner 就 export const inject = ["cleaner"]；用 ctx.ui 就加 "ui"；禁止 if (ctx.xxx) 探测未声明的服务，禁止臆造宿主 API。副作用注册（resolver、command、事件监听、定时器）必须由 ctx.effect 管理，并返回完整 dispose/clear 函数。',
+  '5.1 cleaner/widget/active 推荐导出 export function Config(raw) { return { ...默认值, ...(raw || {}) } }，用 apply(ctx, config) / scan.config 读取；worker 内 ctx.settings 是只读快照，不得写配置。desktop/integration 可不导出 Config。',
   '6. 只允许 import node:fs、node:fs/promises、node:path、node:os、node:url、node:util、node:crypto，以及 dependencies 中声明的 npm 包；禁止 import @cordisjs/*、@cordclean/* 或未声明包，不要臆造包名。零依赖时 dependencies 输出 {}。',
   '7. 禁止 child_process、process.exit、fs.rm/rmSync/unlink/rmdir、直接删除文件、fetch/axios/XMLHttpRequest/任何网络请求、process.env 读取密钥、eval/new Function；删除一律交给内核（scan 只 emit 候选）。',
   '8. kind=cleaner 的插件必须在 apply 中用 ctx.effect(() => ctx.cleaner.define({...})) 注册任务，scan 只读取目标并 emit({path, kind, size})；不得自行删除、移动、覆盖或改写用户数据。',
   '8.1 扫描覆盖证据是清理插件的必做契约：scan(ctx) 对每个声明根调用 reportRoot(root, status, reason?, phase?)；过程态用 phase=progress，只有遍历确实正常结束后才报告 scanned。根状态仅允许 scanned/inaccessible/excluded/unsupported/incomplete。',
   '8.2 主动策略排除调用 markExcluded(path, reason)；权限拒绝、IO/解析错误、无法确认的范围、遍历/候选/哈希预算上限调用 addError 或 markIncomplete(reason, path?)。不要 catch 后静默忽略，也不要在发生缺口后把同一根改报 scanned。',
   '8.3 complete/partial/limited/cancelled 由宿主 getScanCompleteness 根据任务状态、错误、取消、截断和覆盖统计交叉计算；插件不能自行设置 complete，也不能把“已扫描声明根”表述为“全盘穷尽”。覆盖证据是插件自报，不是安全沙箱或宿主独立证明。',
+  '8.4 外部 cleaner 任务不得提供自定义 clean 回调（worker 运行时会拒绝）；文件/目录删除只能由宿主清理引擎执行。',
+  '8.5 除非用户明确要求最小示例，不要生成空壳：按需求提供 Config、多文件 helper、多种 UI 贡献（overviewCards/statusItems/commands 或独立页面）、空态/错误/取消/覆盖处理，并在 notes 说明测试建议与未验证事项。',
   '9. 需要独立页面时必须输出 client/index.html，并写 manifest.client = {"mode":"page","entry":"client/index.html"}；页面只能通过 {type:"cordclean/plugin-page",method:"resolve",id,resolverId,params} 取数、监听 cordclean/plugin-page-result 回包，禁止自定义字段；不需要页面时 client 写 {"mode":"declarative"}。宿主左侧边栏支持插件页面入口：启用含 client.mode=page 的 v2 包后，宿主自动把 manifest.name 加入「插件页面」分组并在主内容区以 sandbox iframe 打开 client/index.html；核心导航（概览/清理/插件/工坊/AI/历史/设置）不可被插件修改或替换。禁止 import SidebarNav 或访问宿主 DOM；如页面还需多 section 导航，可在 client/index.html 内自建页面级左侧导航（自包含、响应式）。插件禁用/卸载时入口由宿主自动移除。可选 manifest.client.nav = {"label":"入口名","icon":"sparkles","order":10} 控制入口展示（label ≤24 字符、icon 仅限 puzzle/home/broom/flask/sparkles/clock/gear/scan、order 为 -1000..1000 整数）；默认 manifest.name / puzzle / 0，仅影响「插件页面」分组，不能修改核心导航。',
   '10. 所有 .mjs/.js 文件都会分别执行语法检查；所有相对 import 都必须能解析到包内文件（必须写出完整扩展名并与文件路径精确一致），禁止悬空引用。入口、helper、client 资源按职责拆分，避免循环依赖与重复实现。',
   '10.1 生成后可用 pnpm plugin:test <插件包目录> 做静态自检与暂存演练（不执行插件代码、不安装依赖）；安装检查/暂存/启用前宿主会复核包内全部服务端脚本静态契约。testkit 与静态契约不代替运行时沙箱、安全认证或安装授权；当前生成物的 cleaner/widget/active 会在 worker_threads 中运行（RPC façade，宿主是唯一删除入口，只支持 scan 候选），desktop/integration 与内置插件仍在宿主进程；legacy worker 另有 JS 层守卫；worker 线程不是 OS 沙箱，不得宣称已 OS 隔离。',

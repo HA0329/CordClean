@@ -10,6 +10,7 @@ const sandbox = createSandbox()
 let server: Server
 let port = 0
 let captured = ''
+const planBodies: string[] = []
 
 const MULTI_ENTRY = `export const name = 'multi-demo'
 export const kind = 'cleaner'
@@ -55,6 +56,12 @@ beforeAll(async () => {
       // 新一轮工坊先请求工程计划，再请求代码；mock 必须分别响应，否则旧测试会
       // 把代码误当成计划。计划请求不计入 captured（测试只检查代码请求）。
       if (raw.includes('插件架构规划器') || raw.includes('工程规划阶段')) {
+        planBodies.push(raw)
+        if (raw.includes('规划截断重试') && planBodies.filter((body) => body.includes('规划截断重试')).length === 1) {
+          res.writeHead(200, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '{"schemaVersion":1' }, finish_reason: 'length' }], usage: {} }))
+          return
+        }
         const multi = raw.includes('生成多文件插件')
         const plan = {
           schemaVersion: 1,
@@ -196,7 +203,24 @@ describe('AI 插件工坊独立插件 + 独立接口配置', () => {
       expect(captured).toContain('遵循团队插件规范')
       expect(captured).toContain('Cordis 工程架构')
       expect(captured).toContain('原生 Cordis v2 多文件插件包')
-      expect(captured).toContain('"max_tokens":65536')
+      expect(captured).toContain('"max_tokens":131072')
+    } finally {
+      await app.dispose()
+    }
+  })
+
+  it('工程规划输出预算 >= 8K，截断时自动提高 max_tokens 重试而不是直接失败', async () => {
+    const app = await boot()
+    try {
+      planBodies.length = 0
+      const draft = await (app.ctx as any).aiWorkshop.draftPlugin('规划截断重试：写一个清理临时文件的插件')
+      expect(draft.code).toContain('export function apply(')
+      const bodies = planBodies.filter((body) => body.includes('规划截断重试'))
+      expect(bodies.length).toBeGreaterThanOrEqual(2)
+      const first = JSON.parse(bodies[0])
+      const second = JSON.parse(bodies[1])
+      expect(first.max_tokens).toBeGreaterThanOrEqual(8192)
+      expect(second.max_tokens).toBeGreaterThan(first.max_tokens)
     } finally {
       await app.dispose()
     }
