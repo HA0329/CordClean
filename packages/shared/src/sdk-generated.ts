@@ -11,7 +11,7 @@ export const SDK_BUNDLE = {
     "sdkVersion": "sdk-dc1939bf8bfae82c",
     "typescriptVersion": "5.9.3",
     "generatorVersion": "48.1.0",
-    "knowledgeHash": "1b06a01ed7b5846f3fde7d2e0d095f18943e498960b9714a7767d3f4383348f5",
+    "knowledgeHash": "c9ef91162b90d1a00d975174b460210e1be3348cb76d1bbb765ecfec6d03cb34",
     "types": [
       {
         "symbol": "AiWorkshopEngineeringPlan",
@@ -1365,7 +1365,7 @@ export const SDK_BUNDLE = {
           "type": "boolean | undefined",
           "optional": true,
           "readonly": false,
-          "description": "是否进入「默认推荐」集合。\r\nfalse 表示虽然安全、但不应被一键推荐自动勾选（例如 0 B 空目录、整体临时目录）。\r\n缺省按风险策略推断。"
+          "description": "是否进入「默认推荐」集合。\nfalse 表示虽然安全、但不应被一键推荐自动勾选（例如 0 B 空目录、整体临时目录）。\n缺省按风险策略推断。"
         },
         {
           "name": "risk",
@@ -2541,7 +2541,7 @@ export const SDK_BUNDLE = {
           "type": "(path: string) => PathPolicyCheck",
           "optional": false,
           "readonly": false,
-          "description": "清空白名单校验：允许清空受保护目录的内容，但不删除目录本身。\r\n对应规则里的 action=clear（如 C:\\Windows\\System32\\LogFiles）。"
+          "description": "清空白名单校验：允许清空受保护目录的内容，但不删除目录本身。\n对应规则里的 action=clear（如 C:\\Windows\\System32\\LogFiles）。"
         },
         {
           "name": "containsProtected",
@@ -4868,7 +4868,7 @@ export const SDK_BUNDLE = {
           "type": "((items: Array<CleanItem>, ctx: TaskCleanContext) => Promise<Array<CleanItemResult>>) | undefined",
           "optional": true,
           "readonly": false,
-          "description": "自定义清理逻辑。缺省时内核使用通用文件删除引擎（适用于 kind 为 file/directory 的项）。\r\n适用于注册表、命令行等非文件系统对象。"
+          "description": "自定义清理逻辑。缺省时内核使用通用文件删除引擎（适用于 kind 为 file/directory 的项）。\n适用于注册表、命令行等非文件系统对象。"
         },
         {
           "name": "defaultSelected",
@@ -4931,7 +4931,7 @@ export const SDK_BUNDLE = {
           "type": "(ctx: TaskScanContext) => void | Array<CleanItemDraft> | Promise<void | Array<CleanItemDraft>>",
           "optional": false,
           "readonly": false,
-          "description": "扫描：插件负责枚举可清理项。\r\n可通过 `ctx.emit()` 流式上报，也可以直接返回数组。"
+          "description": "扫描：插件负责枚举可清理项。\n可通过 `ctx.emit()` 流式上报，也可以直接返回数组。"
         },
         {
           "name": "targets",
