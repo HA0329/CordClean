@@ -74,7 +74,7 @@ record.taskIds = [...after].filter(id => !before.has(id))
 
 代价是**插件必须顺序加载**（并发加载会互相污染差分结果），换取插件零感知。
 `packages/core/src/domains/kernel/plugins.ts` 中的 `loadAll()` 因此是串行的；12 个插件顺序加载的开销
-相对完整启动（167.6 ms，含服务初始化）很小，可接受。
+相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 v0.20.2 重测**）很小，可接受。
 
 ## 4. 清理引擎设计（CleanerService）
 
@@ -321,7 +321,7 @@ ctx.effect(() => {
 | 进度事件 120 ms 节流 | `core/domains/engine/cleaner.ts` | 避免 IPC/WS 洪泛 |
 | 插件懒加载（`import()`） | `core/manifest.ts` | 启动只加载启用的插件 |
 | 重复文件三级筛选 | `plugins/duplicates` | 只对同尺寸+同前缀文件做全量哈希，实测 342 MB/s |
-| 删除并发池（上限 6） | `core/domains/engine/cleaner.ts` | 2 031 文件/秒（4000 个文件 1.97 s） |
+| 删除并发池（上限 6） | `core/domains/engine/cleaner.ts` | 2 031 文件/秒（4000 个文件 1.97 s；v0.6.10 快照） |
 | 系统信息缓存（5 s / 10 s / 60 s） | `core/domains/engine/system.ts` | 界面刷新不重复探测磁盘 |
 
 > 性能数字均在 `pnpm bench` 中可复现，原始表格见 [性能基准](benchmark.md)。
@@ -507,9 +507,9 @@ catalog.json / 用户规则（数据）
 ### 11.4 已导入规模
 
 从 PC-Cleaner **v0.9.11**（规则数据 0.9.9）初始导入；2026-11-24 参考 **v0.9.19** 扩充 10 条安全规则并校正风险等级（见 [扩展记录](verification/rule-pack-pc-v0919.md)）。`catalog.json` 为 **28 个分类 / 265 条规则**，
-`extra.json` 为 9 个分类 / 130 条规则，两套合计 37 类 / 395 条（默认装载 31 类 / 306 条）（同一目标可能被多个分类引用）。
+`extra.json` 为 9 个分类 / 130 条规则，两套合计 37 类 / 395 条（默认装载 35 类 / 344 条）（同一目标可能被多个分类引用）。
 7 种目标类型全部已实现，**不存在“未实现类型”**；`scripts/audit-rules.ts` 目前只审计 `catalog.json`
-（报告见 [规则库审计报告](rules-report.md)）。默认装载非高风险、非 `deepOnly` 的规则，约 31 个分类 / 306 条规则（总库 37 类/395 条）。
+（报告见 [规则库审计报告](rules-report.md)）。默认装载以 `rules.includeDeep=false` 为准：标记 `target.deepOnly` 的 51 条不装载，其余 35 类 / 344 条生效（`office_caches`、`media_caches` 两类全为 `deepOnly`，整类不装载）；打开 `includeDeep` 后为 37 类 / 395 条。风险等级只有 `safe`/`caution`/`risky`，无 `high`/`critical`，因此 `risky` 类（浏览器隐私、Windows.old、Downloads）**仍会装载**，只是不默认勾选。
 
 ## 12. 补偿链与唯一删除入口
 

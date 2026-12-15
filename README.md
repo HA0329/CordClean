@@ -159,7 +159,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 
 | 插件 | 任务 | 风险 | 说明 |
 | --- | --- | --- | --- |
-| `rule-pack` | 规则库（默认 31 类 / 306 条规则任务；总库 37 类/395 条） | 安全~高风险 | 数据驱动：catalog + extra 两套 JSON，新增清理域只需加数据（见 §6.2） |
+| `rule-pack` | 规则库（总库 37 类 / 395 条；默认装载 35 类 / 344 条，见 §6.2） | 安全~高风险 | 数据驱动：catalog + extra 两套 JSON，新增清理域只需加数据（见 §6.2） |
 | `scheduler` | —（定时扫描，不产生清理任务） | — | 多计划扫描并通知；每个任务可自定义名称；默认禁用，`clean` 模式需显式授权，授权与任务范围/模式绑定 |
 | `shortcuts` | 失效快捷方式 | 高风险 | 纯二进制解析 `.lnk`，只清理目标不存在的死链；默认禁用 |
 | `recycle` | 回收站 | 安全 | 解析 `$I/$R` 结构，按原始路径展示 |
@@ -172,7 +172,8 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `ai` | —（提供 `ctx.ai` 服务） | — | 三种接口形态、模型与推理等级可配置；默认禁用（见 §6.1） |
 
 > 默认启用 8 个插件（rule-pack + recycle/large-files/duplicates/empty-dirs/leftovers/startup/registry），
-> 默认任务 38 个 = 规则库 31 + 插件 7；在设置里启用 `shortcuts` 后会多一个任务。
+> 默认任务 38 个（`rule-pack` 按分类注册任务，其余来自各插件；精确构成以 [项目事实表](docs/project-facts.md) 为准）；
+> 在设置里启用 `shortcuts` 后会多一个任务。
 
 ### 6.1 AI 顾问：接口可配置、可演进
 
@@ -228,9 +229,11 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - **来源**：从 [PC-Cleaner](https://github.com/HA0329/PC-Cleaner) **v0.9.11**（规则数据 0.9.9）导入，2026-11-24 参考 **v0.9.19** 扩充 10 条安全规则；两套数据文件：
   - `catalog.json`：**28 个分类 / 265 条规则**（原始导入 + v0.9.19 安全扩充；上游 `broken_shortcuts` 由 `shortcuts` 插件实现、`dev_purge` 依赖 `<CWD>` 语义未导入）；
   - `extra.json`：**9 个分类 / 130 条规则**（后续扩充）；
-  - 合计 37 类 / 395 条（默认装载 31 类 / 306 条；同一目标可能被多个分类引用）。
-- **默认装载**：非高风险、非 `deepOnly` 的规则默认生效，约 **31 类 / 306 条**；高风险分类（浏览器密码/Cookie、Windows.old、Downloads 大文件等）
-  与 `deepOnly` 规则默认不装载，可在设置里打开；
+  - 合计 37 类 / 395 条（默认装载 35 类 / 344 条，见下一条；同一目标可能被多个分类引用）。
+- **默认装载**：`rules.includeDeep` 默认为 `false`，标记 `target.deepOnly` 的 51 条规则不装载，其余 **35 类 / 344 条**生效
+  （`office_caches`、`media_caches` 两类规则全为 `deepOnly`，整类不装载）；在设置里打开 `includeDeep` 后为 37 类 / 395 条；
+- **默认勾选**：任务是否在界面里预选由 `risk === 'safe'` 且无需管理员决定（当前 16 类 / 178 条）；`risky` 类（浏览器密码/Cookie、Windows.old、Downloads 大文件等）
+  **仍会装载并出现在任务列表**，只是不预选，需要手动勾选——「装载」与「预选」是两件事，不要混用；
 - **分类 → 任务**：一个分类一个任务（`rule:<category>`），风险取组内最高；
 - **规则 → 扫描**：支持 7 种已实现类型：`clear_dir`（清空内容）、`delete_dir`、`glob_files`、`glob_dirs`、
   `files_by_rule`（按大小/年龄）、`find_dirs`（按目录名递归找）、`compact_db`（SQLite VACUUM，不删数据）；
@@ -320,7 +323,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `sdk-generator` / `sdk-baseline` / `sdk-context` | 第48轮：白名单 TypeChecker 提取、确定性生成、六类基线差异、五态完整性检查 |
 | `ai-workshop-context-check` | 工坊生成前强制上下文检查；RPC、批准计划/定点修复入口不可绕过 |
 
-实测（2026-11-23 重跑，Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1，详见 [性能基准](docs/benchmark.md)）：
+实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 v0.20.2 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
 
 | 指标 | 数值 |
 | --- | --- |

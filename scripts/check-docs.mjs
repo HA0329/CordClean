@@ -86,6 +86,18 @@ forbidden(thesis, /5\.4 ms|162\.6 ms|26 770|2 178|1\.84 s/, 'thesis', '旧 bench
 forbidden(thesis, /共 29 个|D-01~D-29/, 'thesis', '旧缺陷数')
 
 /* ------------------------------------------------------------------ */
+/* 贡献指南                                                            */
+/* ------------------------------------------------------------------ */
+// CONTRIBUTING 声明的是「当前版本 + 测试基线」。它此前不在任何门禁列表里，
+// 于是从 v0.6.15 起再没人改过（曾长期停在 0.6.15 / 107 文件 / 946 用例）。
+// 这里与 README 同级强校验：版本号必须等于 package.json，测试基线必须等于事实表。
+const contributing = requireFile('CONTRIBUTING.md')
+const pkgVersion = JSON.parse(read('package.json')).version
+requireText(contributing, `当前版本：\`${pkgVersion}\``, 'CONTRIBUTING 版本号')
+requireText(contributing, `${n.testFiles} 个测试文件 / ${n.testCases} 个用例`, 'CONTRIBUTING 测试基线')
+requireText(contributing, 'docs/project-facts.md', 'CONTRIBUTING 事实表链接')
+
+/* ------------------------------------------------------------------ */
 /* 测试设计                                                            */
 /* ------------------------------------------------------------------ */
 const testPlan = requireFile('docs/test-plan.md')
@@ -400,10 +412,17 @@ requireText(
   'project-facts 规则数',
 )
 
-// 4) 旧口径（271/401）不得在当前口径文件中复活；历史 release notes / verification / CHANGELOG 不在范围内。
-for (const [label, text] of [
+// 4) 旧口径不得在当前口径文件中复活；历史 release notes / verification / CHANGELOG / defect-log 不在范围内。
+//
+//    这里维护一份集中的「过期数字黑名单」，而不是每轮只补某几个具体字面量：
+//    v0.20.2 审查发现，旧实现只拦 271/401 两个规则数，于是 306 条、946 用例、107 文件、
+//    71 文件/716 用例 这些同样过期的口径一直留在 README / CONTRIBUTING / 论文大纲里，
+//    门禁全绿但文档已经和源码脱节。新增一轮口径变化时，请把被替代的旧值加到这里。
+const CURRENT_SCOPE_FILES = [
   ['README.md', readme],
+  ['CONTRIBUTING.md', contributing],
   ['docs/architecture.md', architecture],
+  ['docs/thesis-outline.md', thesis],
   ['docs/plugin-authoring.md', pluginAuthoring],
   ['docs/rules-report.md', rulesReport],
   ['docs/current-baseline.md', currentBaselineDoc],
@@ -412,8 +431,35 @@ for (const [label, text] of [
   [builtinFile, builtinRaw],
   [manifestFile, manifestRaw],
   [extraFile, extraRaw],
+]
+
+const STALE_CLAIMS = [
+  [/(?<!\d)(?:271|401)\s*条/, '271 条/401 条（规则数旧口径；当前 395 条）'],
+  [/306\s*条/, '306 条（规则数旧口径；当前 395 条）'],
+  [/(?<!\d)31\s*(?:个)?(?:类|分类)/, '31 类（规则分类旧口径；当前 37 类）'],
+  [/(?<!\d)946\s*个?(?:自动化)?用例/, '946 用例（测试基线旧口径；当前 1180 用例）'],
+  [/(?<!\d)716\s*个?(?:自动化)?用例/, '716 用例（测试基线旧口径；当前 1180 用例）'],
+  [/(?<!\d)107\s*个测试文件/, '107 个测试文件（测试基线旧口径；当前 143 个）'],
+  [/(?<!\d)71\s*(?:个)?文件\s*\/\s*716/, '71 文件 / 716 用例（测试基线旧口径）'],
+  [/(?<!\d)487\s*个?(?:自动化)?用例/, '487 用例（测试基线旧口径）'],
+]
+
+for (const [label, text] of CURRENT_SCOPE_FILES) {
+  for (const [regex, description] of STALE_CLAIMS) forbidden(text, regex, label, description)
+}
+
+// 5) 性能数字必须带代码版本或明确标注为历史快照，防止再把 v0.6.10 的 benchmark
+//    换个日期当成「最近一次重测」引用（v0.20.2 审查在论文大纲里发现过这种写法）。
+for (const [label, text] of [
+  ['README.md', readme],
+  ['docs/architecture.md', architecture],
+  ['docs/thesis-outline.md', thesis],
 ]) {
-  forbidden(text, /(?<!\d)(?:271|401)\s*条/, label, '271 条/401 条（规则数旧口径）')
+  const mentionsSnapshot = /v0\.6\.10|历史快照|快照生成于/.test(text)
+  const hasBenchmarkNumbers = /(?:25\s?786|2\s?031|167\.6\s*ms)/.test(text)
+  if (hasBenchmarkNumbers && !mentionsSnapshot) {
+    failures.push(`${label}: 引用了 benchmark 数字但未标注代码版本或历史快照（须写 v0.6.10 / 快照生成于 / 历史快照 之一）`)
+  }
 }
 
 if (failures.length) {

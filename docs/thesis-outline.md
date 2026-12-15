@@ -26,7 +26,7 @@
 3. 实现结果：系统包含 12 个内置插件（8 个默认启用）、默认 38 个清理任务、82 个 RPC 方法，覆盖系统垃圾、
    浏览器缓存、开发者缓存、磁盘分析、应用残留与启动项等场景；并实现基于 DeepSeek 的 AI 清理顾问与
    插件工坊。
-4. 测试结论：143 个测试文件 / 1180 个自动化用例全部通过（含 Windows OS 隔离 spike 1 用例；非 Windows 跳过）；最近一次 Windows 11 实跑重测（2026-12-15）：
+4. 测试结论：143 个测试文件 / 1180 个自动化用例全部通过（含 Windows OS 隔离 spike 1 用例；非 Windows 跳过）；性能数字引自 Windows 11 实跑快照（2026-11-23、代码版本 **v0.6.10**、commit `08507de`），**尚未在 v0.20.2 上重测**，引用时必须同时标注代码版本与快照日期，不得写成"最近一次重测"：
    内核冷启动 6.5 ms、完整启动（38 个任务）167.6 ms、扫描吞吐 25 786 文件/秒、删除吞吐 2 031 文件/秒；
    4 000 个文件扫描 0.16 s、删除 1.97 s。
 
@@ -171,7 +171,7 @@ Windows 11、Node 24.19、pnpm 12、VS Code、Electron 38、Vue 3.5。
 全部可通过命令复现：
 
 ```bash
-pnpm test                                  # 71 文件 / 716 用例
+pnpm test                                  # 143 文件 / 1180 用例（以 pnpm facts 为准）
 pnpm exec tsx scripts/audit-plugins.ts     # 插件契约审计（只读）
 pnpm build:desktop && node scripts/e2e-ui.mjs   # Electron 端到端（CDP 点击 6 个页面 + 真实扫描）
 $env:DEEPSEEK_API_KEY='sk-...'; pnpm exec tsx scripts/ai-live-test.ts   # 真实接口（三形态/推理等级/模型列表/错误路径）
