@@ -32,10 +32,10 @@ import type {
   RiskLevel,
   TaskDescriptor,
 } from '@cordclean/shared'
-import { buildRequest, isTruncatedFinish, parseResponse, parseSseDelta, sseFinishReason } from './adapters.ts'
+import { buildRequest, isTruncatedFinish, mergeUsage, parseResponse, parseSseDelta, parseSseUsage, sseFinishReason } from './adapters.ts'
 import { normalizeConfig, wantsJson, type AiConfig } from './config.ts'
-import { requestSse } from './http.ts'
-import { AiError, requestJson } from './http.ts'
+import { requestSse, streamResponseLimit } from './http.ts'
+import { AiError, jsonResponseLimit, requestJson } from './http.ts'
 import { fetchModelList, FALLBACK_MODELS } from './models.ts'
 import { buildSystemPrompt, buildUserPrompt, type SystemProfile } from './profile.ts'
 import { errorMessage } from '@cordclean/utils'
@@ -195,7 +195,7 @@ export class AiService extends Service implements AiLike {
         body: request.body,
         timeoutMs: config.timeoutMs,
         retries: config.retries,
-        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+        maxResponseBytes: jsonResponseLimit(config.maxTokens),
       })
       const parsed = parseResponse(config, result.payload)
       if (estimateTokens(String(parsed.text ?? '') + JSON.stringify(parsed.toolCalls ?? [])) > maxTokens) parsed.truncated = true
@@ -443,7 +443,7 @@ export class AiService extends Service implements AiLike {
       body: request.body,
       timeoutMs: config.timeoutMs,
       retries: config.retries,
-      maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+      maxResponseBytes: jsonResponseLimit(config.maxTokens),
     })
     const parsed = parseResponse(config, result.payload)
     if (estimateTokens(parsed.text + String(parsed.reasoning ?? '')) > config.maxTokens) {
@@ -566,7 +566,7 @@ export class AiService extends Service implements AiLike {
         timeoutMs: config.timeoutMs,
         retries: config.retries,
         signal,
-        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+        maxResponseBytes: jsonResponseLimit(config.maxTokens),
       })
       const parsed = parseResponse(plainConfig, result.payload)
       const text = parsed.text.trim()
@@ -652,16 +652,23 @@ export class AiService extends Service implements AiLike {
     if (config.stream !== false) {
       const streamStartedAt = Date.now()
       let truncatedInStream = false
+      let streamUsage: import('@cordclean/shared').AiUsage | undefined
       try {
         let text = ''
         let reasoning = ''
         let finish: string | undefined
+        const streamBody = {
+          ...request.body,
+          stream: true,
+          // chat 形态请求末尾的 usage chunk；旧实现流式路径 token 统计恒为 0。
+          ...(config.apiShape === 'chat' ? { stream_options: { include_usage: true } } : {}),
+        }
         await requestSse(request.url, {
           headers: request.headers,
-          body: JSON.stringify({ ...request.body, stream: true }),
+          body: JSON.stringify(streamBody),
           timeoutMs: config.timeoutMs,
           signal,
-          maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+          maxResponseBytes: streamResponseLimit(config.maxTokens),
           // 已识别到 finish_reason=length 时立刻停止读取：真实服务端/测试 mock 可能保持连接，
           // 不能依赖「响应自然结束」才发现截断。
           stopWhen: () => truncatedInStream,
@@ -680,6 +687,8 @@ export class AiService extends Service implements AiLike {
           // 结束原因只在最后一个增量里，必须单独记录：否则被 max_tokens 截断的流式输出
           // 会被误判成「JSON 不合法」，用户不知道其实是 token 不够。
           finish = sseFinishReason(config.apiShape, payload) ?? finish
+          const usage = parseSseUsage(config.apiShape, payload)
+          if (usage) streamUsage = mergeUsage(streamUsage, usage)
           if (isTruncatedFinish(finish)) truncatedInStream = true
         })
         if (text.trim()) {
@@ -690,7 +699,7 @@ export class AiService extends Service implements AiLike {
             reasoning: reasoning || undefined,
             finish: finish ?? 'stop',
             truncated: truncatedInStream || isTruncatedFinish(finish),
-            usage: undefined,
+            usage: streamUsage,
             raw: {},
           }
         }
@@ -714,7 +723,7 @@ export class AiService extends Service implements AiLike {
         timeoutMs: config.timeoutMs,
         retries: config.retries,
         signal,
-        maxResponseBytes: Math.min(16 * 1024 * 1024, config.maxTokens * 12 + 65_536),
+        maxResponseBytes: jsonResponseLimit(config.maxTokens),
       })
       parsed = parseResponse(config, result.payload)
     }

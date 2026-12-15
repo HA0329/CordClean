@@ -616,7 +616,7 @@ export function createHandlers(api: ApiContext): HandlerMap {
           contextWindow: 0,
           maxOutputTokens: 0,
           retries: 1,
-          timeoutMs: 180_000,
+          timeoutMs: 360_000,
           systemPromptExtra: '',
           apiKeySource: 'none',
           effort: 'auto',

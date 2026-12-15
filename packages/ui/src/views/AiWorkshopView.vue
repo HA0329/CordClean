@@ -151,7 +151,7 @@ const workshopConfig = reactive({
   maxInputTokens: 60_000,
   maxTokens: 60_000,
   temperature: -1,
-  timeoutMs: 180_000,
+  timeoutMs: 360_000,
   retries: 1,
   systemPrompt: '',
   reasoningEffort: 'auto' as 'auto' | 'off' | 'low' | 'medium' | 'high' | 'max',
@@ -458,7 +458,7 @@ function loadWorkshopConfig(): void {
   workshopConfig.maxInputTokens = Math.min(320_000, Math.max(60_000, Number(config.maxInputTokens ?? 60_000) || 60_000))
   workshopConfig.maxTokens = Math.min(320_000, Math.max(60_000, Number(config.maxTokens ?? 60_000) || 60_000))
   workshopConfig.temperature = Number(config.temperature ?? -1)
-  workshopConfig.timeoutMs = Number(config.timeoutMs ?? 180_000) || 180_000
+  workshopConfig.timeoutMs = Number(config.timeoutMs ?? 360_000) || 360_000
   workshopConfig.retries = Number(config.retries ?? 1)
   workshopConfig.systemPrompt = String(config.systemPrompt ?? '')
   workshopConfig.reasoningEffort = (['auto', 'off', 'low', 'medium', 'high', 'max'] as const).includes(

@@ -125,11 +125,14 @@ function pickEffort(value: unknown): EffortLevel {
 /**
  * 官方模型 ID 与历史别名的映射。
  *
- * 依据 DeepSeek 官方文档（2026-10）：
+ * 依据 DeepSeek 官方文档与 2026-12 真实接口验证：
  * - 请求里的稳定模型 ID 是 `deepseek-flash`（实际由 DeepSeek-V4.1-Flash-1017 提供服务）
  *   与 `deepseek-v4-pro`（DeepSeek-V4-Pro-0813）；
  * - `deepseek-v4-flash` / `deepseek-v4-flash-vision-exp` 旧名仍被接受，
  *   但对应模型已退役、请求会被路由到 V4.1-Flash；这里统一迁移到稳定 ID；
+ * - `deepseek-v4.1-flash` / `deepseek-v4.1-flash-1017` / `deepseek v4.1 flash` 等
+ *   常见写法不是官方 API 可接受的 ID（官方会返回 400 并列出 `deepseek-flash`、
+ *   `deepseek-v4-pro`），这里同样迁移到稳定 ID，避免用户填写“版本别名”后请求失败；
  * - `deepseek-chat` / `deepseek-reasoner` / `deepseek-coder` 是更早的旧名。
  *
  * 迁移只做「有明确官方说明的别名」，未知模型名原样保留——
@@ -141,6 +144,13 @@ export const LEGACY_MODEL_ALIASES: Record<string, string> = {
   'deepseek-coder': 'deepseek-flash',
   'deepseek-v4-flash': 'deepseek-flash',
   'deepseek-v4-flash-vision-exp': 'deepseek-flash',
+  'deepseek-v4.1-flash': 'deepseek-flash',
+  'deepseek-v4.1-flash-1017': 'deepseek-flash',
+  'deepseek v4.1 flash': 'deepseek-flash',
+  'deepseek-v4.1': 'deepseek-flash',
+  'deepseek-v4.1-pro': 'deepseek-v4-pro',
+  'deepseek-v4.1-pro-0813': 'deepseek-v4-pro',
+  'deepseek v4.1 pro': 'deepseek-v4-pro',
 }
 
 /** 把旧模型名解析成官方稳定 ID；未知名称原样返回 */

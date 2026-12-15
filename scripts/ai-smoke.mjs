@@ -22,7 +22,22 @@ const app = await createApp({
   loadPlugins: true,
   manifest,
   settingsOverrides: {
-    plugins: { ai: { enabled: true, config: { apiKey: key, baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', contextProviders: [], maxOutputTokens: 8192, reasoningEffort: 'low' } } },
+    plugins: {
+      ai: {
+        enabled: true,
+        config: {
+          apiKey: key,
+          baseUrl: 'https://api.deepseek.com',
+          model: 'deepseek-flash',
+          stream: true,
+          maxTokens: 60_000,
+          maxInputTokens: 60_000,
+          timeoutMs: 120_000,
+          contextProviders: [],
+          reasoningEffort: 'high',
+        },
+      },
+    },
   },
 })
 

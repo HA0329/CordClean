@@ -62,7 +62,7 @@ plugins/<id>/
 | `client.mode` | enum | `none` / `declarative`（默认能力）/ `page` |
 | `client.entry` | string | `page` 模式必填，必须在 `client/` 下，`.html/.htm/.js` |
 | `client.nav` | object | v0.12.0：`page` 模式的宿主侧边栏入口元数据：`label`（1..24 字符，默认 `manifest.name`）、`icon`（`puzzle/home/broom/flask/sparkles/clock/gear/scan`，默认 `puzzle`）、`order`（-1000..1000 整数，较小者靠前，默认 0） |
-| `configSchema` | string | 包内 `.json` 相对路径 |
+| `configSchema` | string | 包内 `.json` 相对路径（当前用于声明/展示配置 schema；运行时默认值与校验由入口模块导出的 `Config` 提供，见 §3.1） |
 | `contributes` | object | `tasks` / `overviewCards` / `pages` / `statusItems` / `commands`，每项为 kebab-case id 数组（每类 ≤64） |
 | `dependencies` | object | 插件自己的 npm 依赖，名称 → semver 范围（沿用 `plugin-code.ts` 的校验：≤8 个、不能是路径/git/URL、不能依赖框架内部包） |
 
@@ -93,6 +93,16 @@ plugins/<id>/
   }
 }
 ```
+
+## 3.1 模块契约（`apply` / `Config` / worker 子集）
+
+入口模块导出 `name`、`kind`、`inject`、`apply(ctx, config)`，按需导出 `contributes` 与 `Config`：
+
+- **运行时范围（v0.19.0+）**：外部 v2 `cleaner`/`widget`/`active` 在 `worker_threads` 中运行，支持 `cleaner`、`ui`、`system`、`pathPolicy` 与只读 `settings`；`window`/`rules`/`evaluator`/`history`/`quarantine`/`compensate`/`executor`/`recycleBin`/`ai`/`aiContext`/`egress` 只属于 `desktop`/`integration` 或内置插件。`desktop`/`integration` 保持宿主进程内；
+- **配置（`Config`）**：worker 插件推荐导出 `export function Config(raw) { const v = raw && typeof raw === 'object' ? raw : {}; return { /* 默认值 */, ...v } }`。宿主 `plugins/defaults` 调用它得到默认配置，插件页显示“支持配置”并可编辑 JSON；`plugins/config` 先调用 `Config` 校验/补默认值，再重启 worker 重新 `apply(ctx, config)`；`scan(scan)` 可通过 `scan.config` 读取。不导出 `Config` 的插件不可配置。`desktop`/`integration` 的 `Config` 需 Schemastery `~standard` 兼容（自动生成的插件可不导出）。
+- **清理任务**：`kind=cleaner` 通过 `ctx.cleaner.define({..., scan})` 注册任务，只 `scan.emit` 候选；**不得提供 `clean` 回调**，文件/目录删除只能由宿主清理引擎执行（worker 在 `define` 阶段拒绝 `clean`）；
+- **副作用**：解析器、命令、事件监听、定时器必须通过 `ctx.effect` 注册并在 dispose 清理；`worker` 内 `ctx.on/ctx.emit` 为插件本地事件总线，`ctx.ui.emit/notify` 转发到宿主；
+- **生成器**：AI 工坊提示词/契约已教模型按上述子集生成多文件插件、`Config` 默认值、声明式 UI 与页面 bridge；详细示例见 [docs/ai-prompts.md](ai-prompts.md) 与 `packages/plugins/ai/src/draft.ts`。
 
 ## 4. 权限声明
 

@@ -1,17 +1,17 @@
-# CordClean 当前基线（v0.20.0）
+# CordClean 当前基线（v0.20.1）
 
-> 本文是 **OS 级隔离可行性 spike 之后、生产接入之前**的统一现状说明，最后同步于 v0.20.0（2026-12-15）。
+> 本文是 **AI 双插件 V4.1 Flash 接口适配与深度验证之后、OS 隔离生产接入之前**的统一现状说明，最后同步于 v0.20.1（2026-12-15）。
 > 口径优先级：可执行代码与测试 > `docs/project-facts.md/json` 事实表（`pnpm facts` 重新生成）> 本文与专题文档 > 历史发布说明/验收记录。
 > 历史 release notes、verification、defect-log 保留当时快照，不应当作当前状态引用。
 
 ## 0. 版本与发布状态
 
-- 当前版本：**0.20.0**（package.json、内核 `APP_VERSION`、SDK 基线、自动派生 `PROJECT_BASELINE` 一致）；v0.20.0 完成 **Windows OS 级隔离可行性 spike**（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，位于 `spike/os-isolation/`）；**未接入生产运行时**，生产仍是 v0.19.0 的 worker_threads + RPC façade，**worker 不是 OS 沙箱**；
+- 当前版本：**0.20.1**（package.json、内核 `APP_VERSION`、SDK 基线、自动派生 `PROJECT_BASELINE` 一致）；v0.20.1 面向真实 **DeepSeek-V4.1-Flash（`deepseek-flash`）** 修复模型接口与工坊生成链路并完成深度验证（元数据合并、V4.1 别名、流式 usage/字节上限、工坊规划预算与重试、计划容错、Config/worker 边界提示词、真实生成插件安装运行）；v0.20.0 完成 Windows OS 级隔离可行性 spike（未接入生产）；生产运行时仍是 v0.19.0 的 worker_threads + RPC façade，**worker 不是 OS 沙箱**；
 - 为什么仍是 0.x：既有 v2 插件包普遍声明 `engines.cordclean` 为 `>=0.x <1.0.0` 一类范围；直接升 1.0.0 会让既有插件因 semver 上限被拒绝加载。进入 1.x 前需要先准备插件 engines 迁移策略；
 - 最新提交/标签/源码包以每轮最终说明与 `git tag` 为准；不推送远端（除非用户明确要求）；
 - 签名包、发布者信任、插件市场**未实现**，近期不做。
 
-## 1. 当前能力矩阵（截至 v0.20.0）
+## 1. 当前能力矩阵（截至 v0.20.1）
 
 | 方向 | 状态 | 关键位置 / 证据 |
 | --- | --- | --- |
@@ -27,7 +27,8 @@
 | 规则 schema v2 + v1 兼容迁移（`CURRENT_RULE_SCHEMA_VERSION=2`、`normalizeRuleSchema`） | ✅ v0.15.0 | `packages/shared/src/rules.ts`、[docs/rule-schema-and-scan-index.md](rule-schema-and-scan-index.md) |
 | 增量目录枚举索引（rule-pack 内共享、目录 mtime+ctime 失效、逐文件 lstat、4096 LRU） | ✅ v0.15.0（内存、rule-pack 范围） | `packages/utils/src/walk-index.ts`、`walk.ts`、rule-pack 插件 |
 | 两个 AI 插件全流程体验：流程步骤条、输入/提示词状态、结果/草稿总览 | ✅ v0.11.0 | `AiFlowSteps.vue`、`AiView.vue`、`AiWorkshopView.vue`、[v0.11.0](release-notes-v0.11.0.md) |
-| AI 提示词：AI 清理顾问契约 v5（自动派生基线/规则 schema；规则建议只是候选）；工坊 `WORKSHOP_CONTEXT_SCHEMA_VERSION=5` 自动派生 `projectBaseline.asOf/facts` | ✅ v0.17.0 自动派生 | `packages/plugins/ai/src/profile.ts`、`plugins/ai/src/draft.ts`、`plugins/ai-workshop/src/contract.ts`、[docs/ai-prompts.md](ai-prompts.md) |
+| AI 提示词：AI 清理顾问契约 v5（自动派生基线/规则 schema；规则建议只是候选）；工坊 `WORKSHOP_CONTEXT_SCHEMA_VERSION=6` 自动派生 `projectBaseline.asOf/facts` | ✅ v0.17.0 自动派生 / v0.19.0 schema 6 | `packages/plugins/ai/src/profile.ts`、`plugins/ai/src/draft.ts`、`plugins/ai-workshop/src/contract.ts`、[docs/ai-prompts.md](ai-prompts.md) |
+| AI 双插件 V4.1 Flash 适配与深度验证：`/models` 元数据合并、V4.1 别名、SSE 字节上限与 usage、工坊规划 8K–32K + 截断/校验重试、计划字段容错、`Config`/worker 子集/禁止自定义 clean/丰富度提示词；真实生成 cleaner/widget/active/modify/repair/边界测试 | ✅ v0.20.1 | `packages/plugins/ai/src/{config,models,http,adapters,service}.ts`、`packages/plugins/ai-workshop/src/{index,contract}.ts`、[ai-model-compatibility.md](ai-model-compatibility.md)、[ai-deep-testing-2026-12-15.md](verification/ai-deep-testing-2026-12-15.md)、`scripts/ai-deep-test.ts` |
 | 安装入口闸门：`plugins/install*` 与 `ai/plugin/install` RPC 强制 `acknowledgePermissions`；`plugins/install` / `install-native` import 前静态校验；UI 审阅勾选；工坊静态报告 `blocked` 禁用安装；`eval`/`new Function` 禁止 | ✅ v0.18.0 | `packages/host/src/api.ts`、`packages/shared/src/rpc.ts`、`packages/ui/src/views/PluginsView.vue`、`AiWorkshopView.vue`、`ai-workshop-view-model.ts`、[plugin-package-v2.md](plugin-package-v2.md) |
 | 外部 native 插件 Worker-first：v2 `cleaner/widget/active` 在 worker_threads 中运行（RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；任务只支持 scan 候选；宿主唯一删除入口）；desktop/integration 与内置插件保持进程内 | ✅ v0.19.0 | `packages/core/src/domains/kernel/native-worker-proxy.ts`、`plugins.ts`、[native-worker-runtime.md](native-worker-runtime.md)、`tests/native-worker-runtime.test.ts` |
 | Windows OS 级隔离可行性 spike：独立子进程 + Job Object（kill-on-close、192MB 内存上限）+ `WRITE_RESTRICTED` 受限令牌/Low IL/能力 SID ACL 写边界原型；写/删拒绝、读/网络/Node 子进程/工具兼容性残余实测；**未接入生产** | ✅ v0.20.0（spike） | `spike/os-isolation/`、[os-isolation-spike.md](os-isolation-spike.md)、`tests/os-isolation-spike.test.ts` |
@@ -60,10 +61,10 @@
 - ❌ 持久化增量索引与跨进程失效策略（当前只在 rule-pack 生命周期内存中）；
 - ❌ 签名包、发布者信任、插件市场。
 
-## 3. 当前提示词与文档口径（v0.20.0）
+## 3. 当前提示词与文档口径（v0.20.1）
 
 - **AI 清理顾问** `DEFAULT_SYSTEM_PROMPT`：`提示词契约版本：5`（`AI_ADVISOR_PROMPT_CONTRACT_VERSION`）；项目版本/规则 schema 通过 `PROJECT_BASELINE.asOf` / `CURRENT_RULE_SCHEMA_VERSION` 自动派生。规则契约：新规则建议只是候选数据，采纳前必须经 `validateRules` / `normalizeRuleSchema` 与用户确认，不得声称已导入/已生效；
-- **AI 插件工坊** `PLUGIN_SYSTEM_PROMPT` + `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt` + 工程规划 prompt：已同步 `client.nav`、`pnpm plugin:test` 自检、全包静态契约、legacy worker 守卫范围与“外部 cleaner/widget/active 在 worker_threads 运行（RPC façade、宿主唯一删除入口、仅 scan 候选）；desktop/integration 与内置插件进程内；worker 非 OS 沙箱；OS 级隔离仅完成可行性 spike、未接入生产”的边界；`PLUGIN_SYSTEM_PROMPT` 的项目基线从 `PROJECT_BASELINE` 动态生成；
+- **AI 插件工坊** `PLUGIN_SYSTEM_PROMPT` + `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt` + 工程规划 prompt：已同步 `client.nav`、`pnpm plugin:test` 自检、全包静态契约、legacy worker 守卫范围与“外部 cleaner/widget/active 在 worker_threads 运行（RPC façade、宿主唯一删除入口、仅 scan 候选）；desktop/integration 与内置插件进程内；worker 非 OS 沙箱；OS 级隔离仅完成可行性 spike、未接入生产”的边界；v0.20.1 补充 worker 服务子集、`export function Config(raw)` 约定、禁止自定义 `clean` 回调与丰富度要求；`PLUGIN_SYSTEM_PROMPT` 的项目基线从 `PROJECT_BASELINE` 动态生成；
 - 工坊工程事实快照：`projectBaseline.asOf = PROJECT_BASELINE.asOf`（当前 v0.20.0）、`projectBaseline.facts = PROJECT_BASELINE.facts`；`WORKSHOP_CONTEXT_SCHEMA_VERSION = 6`（v0.20.0 未改 schema）；计数以当前 `docs/project-facts.md` 为准；
 - 安装闸门口径：`docs/plugin-package-v2.md` / `docs/plugin-usage.md` / `docs/threat-model.md` 已写明 RPC 强制 `acknowledgePermissions`、单文件 import 前静态校验、UI 审阅勾选、工坊静态报告 `blocked` 闸门与 `eval`/`new Function` 禁止；同时明确这些都**不是运行时沙箱**；
 - 可手动编辑的补充提示词入口不变：AI 顾问与工坊各自 `config.systemPrompt`（最多 20,000 字符），只追加为不可信偏好，不覆盖安全基线；详见 [docs/ai-prompts.md](ai-prompts.md)；
@@ -80,6 +81,7 @@
 | worker 运行时守卫 | [docs/runtime-capability-guard.md](runtime-capability-guard.md)、`packages/core/src/domains/kernel/worker-capability-guard.ts` |
 | 外部 native Worker-first 运行时 | [docs/native-worker-runtime.md](native-worker-runtime.md)、`packages/core/src/domains/kernel/native-worker-proxy.ts`、`plugins.ts` |
 | Windows OS 级隔离 spike | [docs/os-isolation-spike.md](os-isolation-spike.md)、[spike/os-isolation/README.md](../spike/os-isolation/README.md)、`spike/os-isolation/*`、`tests/os-isolation-spike.test.ts` |
+| AI 模型兼容与真实深度验证 | [docs/ai-model-compatibility.md](ai-model-compatibility.md)、[docs/verification/ai-deep-testing-2026-12-15.md](verification/ai-deep-testing-2026-12-15.md)、`scripts/ai-live-verify.ts`、`scripts/ai-deep-test.ts` |
 | 规则 schema 与索引 | [docs/rule-schema-and-scan-index.md](rule-schema-and-scan-index.md)、`packages/shared/src/rules.ts`、`packages/utils/src/walk-index.ts` |
 | AI 提示词 | [docs/ai-prompts.md](ai-prompts.md)、`plugins/ai/src/profile.ts`、`plugins/ai/src/draft.ts`、`plugins/ai-workshop/src/contract.ts`、`plugins/ai-workshop/src/index.ts` |
 | SDK / 工坊上下文 | `sdk/generated/*`、`packages/shared/src/sdk-*`、`scripts/sdk/cli.ts`；`pnpm sdk:generate` / `sdk:check` |
@@ -138,3 +140,12 @@ v0.20.0 已完成 Windows OS 级隔离**可行性 spike**；生产运行时仍�
 - **残余边界**：读/网络/进程创建未隔离；Everyone 广泛授权对象、硬链接、ACL 可写路径未验证/已知风险；无 `FILE_DELETE_CHILD` Deny、per-session temp SID/撤销缓存、`read-only` 模式；Job 内存上限已配置但未压力验证；无 CPU/IO/句柄配额；无生产 IPC/ACL 生命周期/部署/CI；
 - **结论**：局部可行；**未接入** `PluginManager`/`NativeWorkerProxy`，生产仍是 worker_threads（非 OS 沙箱）；生产化需另行评审与实施（见 §5 与 [os-isolation-spike.md](os-isolation-spike.md)）；
 - **提示词/文档**：AI 工坊提示词/契约/工程规划补充“OS 级隔离仅完成可行性 spike、未接入生产”；`WORKSHOP_CONTEXT_SCHEMA_VERSION` 仍 6、AI 顾问契约仍 v5；`docs:check` 继续校验既有能力标记（nativeWorker.osSandbox=false / runtimeGuard.osSandbox=false）；新增 [os-isolation-spike.md](os-isolation-spike.md)、`spike/os-isolation/README.md`、发布说明与 D19。
+
+## 10. v0.20.1：AI 双插件 V4.1 Flash 接口适配与深度验证
+
+- **真实模型结论（`https://api.deepseek.com`，`deepseek-flash` = DeepSeek-V4.1-Flash-1017）**：官方 `/models` 只返回 `{id, object, owned_by}`；请求必须使用稳定 ID `deepseek-flash` / `deepseek-v4-pro`，传 `deepseek-v4.1-flash` 会 HTTP 400；chat 流支持 `stream_options.include_usage`；thinking + `response_format` 可用；
+- **模型接口修复**：`mergeKnownModel` 用内置目录补齐缺失能力（1M 上下文 / 393K 输出 / 视觉 / 推理等级），远端显式字段优先；`LEGACY_MODEL_ALIASES` 增加 v4.1 常见写法；`streamResponseLimit` 8–64MB + `jsonResponseLimit` 1–16MB；chat SSE 请求 `stream_options.include_usage` 并解析 usage（`parseSseUsage`/`mergeUsage`），顾问流式分析 usage 不再为 0；
+- **工坊生成链路**：规划 `max_tokens` 8K–32K（截断翻倍重试、校验/类型错误带反馈重试）；`scanScope`/`risks`/`tests` 容忍字符串/对象数组；计划与草稿文件树比对忽略宿主生成的 `plugin.json`；草稿 `notes` 优先取工具参数 `notes`；提示词/契约增补 worker 服务子集、`Config`、禁止自定义 `clean` 与丰富度要求；
+- **深度验证**：`scripts/ai-deep-test.ts` 覆盖顾问（模型元数据、流式分析/usage、候选/任务约束、直答、视觉、取消、别名、非法模型）与工坊（丰富 cleaner：多文件+Config+覆盖证据+声明式 UI；独立页面 widget；active 定时/通知；危险能力请求；modify；repairFile），并真实安装/启用/扫描/UI 调用/卸载生成插件；结果见 [verification/ai-deep-testing-2026-12-15.md](verification/ai-deep-testing-2026-12-15.md)；
+- **文档**：新增/更新 [ai-model-compatibility.md](ai-model-compatibility.md)、[ai-prompts.md](ai-prompts.md)、[architecture.md](architecture.md) §10、[plugin-package-v2.md](plugin-package-v2.md) §3.1、README、导师简报、事实表与发布说明；
+- **未变**：生产运行时仍为 worker_threads + RPC façade（非 OS 沙箱）；工坊上下文 schema 仍 6、AI 顾问契约仍 v5；OS 级隔离生产化仍待拍板。

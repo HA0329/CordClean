@@ -1,3 +1,16 @@
+## v0.20.1 — 2026-12-15
+
+> 发布说明：[docs/release-notes-v0.20.1.md](docs/release-notes-v0.20.1.md) · 深度测试：[docs/verification/ai-deep-testing-2026-12-15.md](docs/verification/ai-deep-testing-2026-12-15.md) · 接口策略：[docs/ai-model-compatibility.md](docs/ai-model-compatibility.md)
+
+主题：**AI 双插件面向真实 DeepSeek-V4.1-Flash（`deepseek-flash`）的接口适配、工坊生成能力/边界增强与深度验证**；不改生产运行时（worker_threads / OS 隔离状态不变）。
+
+- **模型接口修复**：`mergeKnownModel` 在官方 `/models` 只返回 ID 时用内置目录补齐 1M 上下文/393K 输出/视觉/推理等级（远端显式字段优先）；`deepseek-v4.1-flash` / `deepseek v4.1 flash` 等归一化为官方稳定 ID `deepseek-flash`（Pro 同理）；SSE 字节上限从 `maxTokens*12` 放宽为 8–64MB；chat 流请求带 `stream_options.include_usage` 并解析 usage（顾问流式分析 usage 不再为 0）；非流式 JSON 上限 1–16MB。
+- **工坊生成链路**：工程规划 `max_tokens` 由 4000 提升为 8K–32K，截断自动翻倍重试、校验/类型错误带反馈重试；`scanScope`/`risks`/`tests` 容忍字符串/对象数组；计划与草稿文件树比对忽略宿主生成的 `plugin.json`；草稿 `notes` 优先取工具参数 `notes`；规划提示词明确字段类型与“files 不含 plugin.json”。
+- **提示词/契约**：`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT` 增补外部 cleaner/widget/active 的 worker 服务子集（`cleaner/ui/system/pathPolicy/只读 settings`）、`export function Config(raw)` 默认配置约定、禁止自定义 `clean` 回调、以及丰富度要求；`docs/ai-prompts.md`、`docs/plugin-package-v2.md` §3.1、`docs/ai-model-compatibility.md`、`docs/architecture.md` §10 同步；`WORKSHOP_CONTEXT_SCHEMA_VERSION` 仍 6、AI 顾问契约仍 v5。
+- **测试/深度验证**：新增 `scripts/ai-deep-test.ts`（顾问 + 工坊真实深度测试，Key 仅环境变量、临时目录、不落盘）；`scripts/ai-live-verify.ts` 兼容 `DEEPSEEK_API_KEY`；`scripts/ai-smoke.mjs` 配置字段更新；新增/更新单测（别名、远端元数据补齐、流式 usage/`stream_options`、规划预算/截断重试、计划容错/`plugin.json` 树比对）；真实生成并安装运行丰富 cleaner、独立页面 widget、active、modify、repairFile 与危险能力边界场景。
+- **文档/口径**：README、当前基线、导师简报、thesis-outline、benchmark、proposal D20、AI 模型兼容策略、架构、插件包规范、AI 提示词同步；UI 设置提示更新为 V4.1 Flash 与 `Config` 说明；事实表 **143 文件 / 1178 用例**；SDK 重新生成。
+- **边界**：生成质量仍受模型波动影响；富插件生成约 40–110 s；未做完整浏览器视觉验收；危险能力请求由模型输出安全替代或静态校验拒绝；OS 级隔离生产化仍待拍板，生产运行时仍是 worker_threads（非 OS 沙箱）。
+
 ## v0.20.0 — 2026-12-15
 
 > 发布说明：[docs/release-notes-v0.20.0.md](docs/release-notes-v0.20.0.md) · spike 报告：[docs/os-isolation-spike.md](docs/os-isolation-spike.md) · 原型：[spike/os-isolation/README.md](spike/os-isolation/README.md)

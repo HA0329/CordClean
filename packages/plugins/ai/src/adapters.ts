@@ -350,3 +350,57 @@ export function sseFinishReason(shape: string, payload: any): string | undefined
 export function isTruncatedFinish(finish: string | undefined): boolean {
   return finish === 'length' || finish === 'max_tokens' || finish === 'incomplete'
 }
+
+/** 合并两次部分 usage（例如 Anthropic SSE 的 message_start / message_delta），后到的非零字段优先。 */
+export function mergeUsage(base: AiUsage | undefined, next: AiUsage | undefined): AiUsage | undefined {
+  if (!base) return next
+  if (!next) return base
+  return {
+    inputTokens: next.inputTokens || base.inputTokens,
+    outputTokens: next.outputTokens || base.outputTokens,
+    reasoningTokens: next.reasoningTokens || base.reasoningTokens,
+    totalTokens: next.totalTokens ?? base.totalTokens,
+  }
+}
+
+/**
+ * 从 SSE 事件里提取 usage。
+ *
+ * chat 形态需要请求带 `stream_options: { include_usage: true }`，服务端会在末尾发送
+ * 一个 `choices: []` 的 usage chunk；旧实现忽略它，导致流式分析完成后 token 统计恒为 0。
+ * messages/responses 形态也尽量兼容常见事件结构。
+ */
+export function parseSseUsage(shape: string, payload: any): AiUsage | undefined {
+  if (!payload || typeof payload !== 'object') return undefined
+  if (shape === 'chat') {
+    const usage = payload.usage
+    if (!usage || typeof usage !== 'object') return undefined
+    return normalizeUsage(
+      usage.prompt_tokens ?? usage.input_tokens,
+      usage.completion_tokens ?? usage.output_tokens,
+      usage.completion_tokens_details?.reasoning_tokens,
+      usage.total_tokens,
+    )
+  }
+  if (shape === 'responses') {
+    const usage = payload.response?.usage ?? payload.usage
+    if (!usage || typeof usage !== 'object') return undefined
+    return normalizeUsage(
+      usage.input_tokens,
+      usage.output_tokens,
+      usage.output_tokens_details?.reasoning_tokens,
+      usage.total_tokens,
+    )
+  }
+  if (shape === 'messages') {
+    const usage = payload.message?.usage ?? payload.usage
+    if (!usage || typeof usage !== 'object') return undefined
+    return normalizeUsage(
+      usage.input_tokens,
+      usage.output_tokens,
+      usage.output_tokens_details?.reasoning_tokens,
+      usage.total_tokens,
+    )
+  }
+  return undefined
+}

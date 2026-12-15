@@ -404,12 +404,15 @@ service.ts      业务：取画像 → 发请求 → 解析建议（不含任何
 ### 10.3 模型发现与探测
 
 - `GET {baseUrl}/models` 解析 `context_window`、`max_output_tokens`、`input_modalities`、
-  `effort.supported_levels` 等能力信息；失败时回落到内置目录（保证离线可用）。
+  `effort.supported_levels` 等能力信息；**2026-12-15 复验发现官方 `/models` 只返回 ID**，
+  因此远端缺失字段由内置目录补齐（`mergeKnownModel`），远端显式能力优先；拉取失败回落到内置目录。
 - `probe()` 发一条最小请求（“回复 OK”），返回 HTTP 状态、耗时、模型原文，
   用于快速定位「Key 错 / 地址错 / 模型名错 / 参数不兼容」。
 - 实测（2026-10，`deepseek-flash`）：probe 约 140~350 ms；
   完整分析 `effort=high` 约 7~8 s（输出 ~1370 token，其中思维链 ~850），
   `effort=off` 约 4 s（无思维链）—— 关闭思考能省一半时间，适合交互式场景。
+  2026-12 复验（V4.1 Flash，真实 Key）：probe 约 0.3–1.3 s；带完整画像的流式分析约 10–16 s
+  （输出 1.8K–3.7K token，其中思维链 1.3K–3.1K）；工坊工程计划约 8–10 s，富插件生成约 40–110 s。
 
 ### 10.4 两个实测踩到的坑
 
@@ -420,6 +423,24 @@ service.ts      业务：取画像 → 发请求 → 解析建议（不含任何
 2. **延迟计时点**：非流式响应可能先回响应头、后回 body，
    若在 `fetch` 返回时计时，会把 8 秒的生成过程显示成 0.2 秒。
    `requestJson()` 改为读完 `response.text()` 再计时。
+
+### 10.5 2026-12-15 V4.1 Flash 适配记录
+
+1. **`/models` 元数据缺失**：官方只返回 `{id, object, owned_by}`；旧逻辑用远端条目替换内置目录，
+   导致 1M 上下文/393K 输出/视觉/推理等级丢失，模型状态与工坊上下文窗口退化为 128K。
+   现 `mergeKnownModel()` 用内置目录补齐缺失字段、远端字段优先（`tests/ai-model-metadata.test.ts`）。
+2. **模型版本写法**：`deepseek-v4.1-flash` 不是合法请求 ID（HTTP 400 列出 `deepseek-flash`/`deepseek-v4-pro`）；
+   `LEGACY_MODEL_ALIASES` 增加 v4.1 常见写法，界面/日志提示迁移。
+3. **SSE 字节上限与 usage**：token 级 SSE 的 JSON 框架使实际字节数远高于正文；按 `maxTokens*12` 限制
+   会在长回答/长代码生成时误判超限并回退。现使用 `streamResponseLimit()`（8–64MB），chat 流式请求带
+   `stream_options.include_usage`，解析 usage chunk，顾问流式分析 usage 不再为 0（`parseSseUsage`/`mergeUsage`）。
+4. **工坊规划阶段**：`max_tokens` 原上限 4000 被 V4.1 Flash 思维链吃满 → “工程规划阶段输出被截断”；
+   现预算 8K–32K，截断自动翻倍重试，校验/类型错误带反馈重试；`scanScope`/`risks`/`tests` 容忍字符串或对象数组；
+   计划与草稿文件树比对忽略宿主生成的 `plugin.json`；草稿 `notes` 优先取工具参数 `notes`。
+5. **生成能力与边界**：提示词/契约增补 worker 服务子集、`export function Config(raw)` 约定、禁止自定义
+   `clean` 回调、丰富度要求；真实深度测试覆盖多文件 cleaner（Config + 覆盖证据 + 声明式 UI）、
+   独立页面 widget、active 定时通知、modify/repair、危险能力请求的安全替代，详见
+   `docs/verification/ai-deep-testing-2026-12-15.md`。
 
 ## 11. 规则库：让内容与代码分离
 
@@ -549,7 +570,6 @@ catalog.json / 用户规则（数据）
 4. **AI 只做建议不做执行**：模型输出不直接触发删除，必须由用户勾选，避免「幻觉导致误删」；
 5. **未做插件市场**：目前插件为内置包，`PluginManifestEntry` 已预留 `source: 'external'` 字段，
    后续可通过扫描插件目录加载第三方包（需配合签名校验）。
-
 
 
 

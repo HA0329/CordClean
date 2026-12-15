@@ -69,6 +69,26 @@ export function retryDelayMs(attempt: number, retryAfter?: string | null): numbe
   return Math.min(4000, 400 * 2 ** Math.max(0, attempt - 1)) + Math.round(Math.random() * 200)
 }
 
+/**
+ * 流式响应的字节上限。
+ *
+ * SSE 是 token 级增量：每个 chunk 都重复 `choices[].delta`、`reasoning_content` 等 JSON 框架，
+ * 真实字节数远高于正文（V4.1-Flash 长思维链 + tool_calls 下可达 100+ bytes / token）。旧实现按
+ * `maxTokens * 12` 估算（60000 tokens 仅 785KB），会把正常的长输出误判为“超过接收上限”并
+ * 回退非流式（真实工坊长代码生成实测超过 4MB）。这里改用更宽的上限：至少 8MB，
+ * 按 256 bytes/token 估算，最高 64MB。
+ */
+export function streamResponseLimit(maxTokens: number): number {
+  const tokens = Number.isFinite(Number(maxTokens)) && Number(maxTokens) > 0 ? Number(maxTokens) : 60_000
+  return Math.min(64 * 1024 * 1024, Math.max(8 * 1024 * 1024, Math.trunc(tokens * 256) + 512 * 1024))
+}
+
+/** 非流式 JSON 响应的字节上限：正文 + reasoning_content，比正文 token 数留更宽余量。 */
+export function jsonResponseLimit(maxTokens: number): number {
+  const tokens = Number.isFinite(Number(maxTokens)) && Number(maxTokens) > 0 ? Number(maxTokens) : 60_000
+  return Math.min(16 * 1024 * 1024, Math.max(1024 * 1024, Math.trunc(tokens * 16) + 128 * 1024))
+}
+
 export interface RequestOptions {
   /** 外部取消信号（与超时合并） */
   signal?: AbortSignal

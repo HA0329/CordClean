@@ -76,7 +76,7 @@ const showAdvanced = ref(false)
             <span v-if="item.name" class="option-hint">{{ item.name }}</span>
           </el-option>
         </el-select>
-        <div class="cc-hint">生成长代码建议 deepseek-flash。</div>
+        <div class="cc-hint">生成长代码建议 <code>deepseek-flash</code>（DeepSeek V4.1 Flash，1M 上下文）；生成插件导出 <code>Config</code> 时可在插件页配置默认值。</div>
       </el-form-item>
       <div class="form-section-title">生成参数</div>
       <div class="config-grid">

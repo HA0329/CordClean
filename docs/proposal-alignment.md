@@ -11,7 +11,7 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 v0.20.0（Windows OS 级隔离可行性 spike：独立子进程 + Job Object + WRITE_RESTRICTED/Low IL/能力 SID ACL 写边界原型，实测写/删拒绝与 Job kill-on-close，读/网络/子进程/工具兼容性残余如实记录；未接入生产。v0.19.0 外部 native Worker-first、v0.18.0 安装闸门 + 自动化校验、v0.17.0 自动派生基线、v0.15.0 legacy worker 守卫/规则 schema v2/增量索引保持），自 2026-10 起持续迭代 | `package.json` 0.20.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| 当前版本 v0.20.1（AI 双插件 V4.1 Flash 接口适配与深度验证：`/models` 元数据合并、V4.1 别名、SSE 字节上限/usage、工坊规划 8K–32K+重试、计划字段与 `plugin.json` 容错、`Config`/worker 子集/禁止自定义 clean/丰富度提示词；真实生成 cleaner/widget/active/modify/repair 与边界验证。v0.20.0 OS 隔离可行性 spike、v0.19.0 外部 native Worker-first、v0.18.0 安装闸门+自动化校验、v0.17.0 自动派生基线保持），自 2026-10 起持续迭代 | `package.json` 0.20.1；`git log` 2026-10-18 起 | `git log --reverse` |
 | 12 个内置插件（8 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
 | 82 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
@@ -167,6 +167,14 @@
 - **明确边界**：Everyone 广泛授权对象/硬链接/ACL 可写路径未验证或已知风险；未实现 `FILE_DELETE_CHILD` Deny、per-session temp SID/撤销缓存、read-only 模式、ACL 修复/诊断、生产 IPC、Job breakaway、部署/CI；`PluginManager`/worker 运行时未切换到独立子进程；生产仍是 worker_threads（非 OS 沙箱）。
 - **证据**：`tests/os-isolation-spike.test.ts`（1 用例；非 Windows 跳过）、`docs/os-isolation-spike.md`、`spike/os-isolation/README.md`、`pnpm verify:checks`、全量测试/typecheck/build/E2E；详见 [release-notes-v0.20.0.md](release-notes-v0.20.0.md)。
 - **结论**：局部可行；生产化需另行评审与实施，不在 v0.20.0 范围；不得宣称“插件已 OS 沙箱化”。
+
+### ✅ D20. AI 双插件 V4.1 Flash 接口适配与工坊深度验证（2026-12-15 v0.20.1）
+
+- **真实接口发现与修复**：官方 `/models` 只返回 ID → `mergeKnownModel` 用内置目录补齐 1M/393K/视觉/推理等级（远端显式字段优先）；`deepseek-v4.1-flash` 等写法被官方 400 拒绝 → 别名归一化到 `deepseek-flash`；SSE token 级框架开销使 `maxTokens*12` 字节上限误判超限 → `streamResponseLimit` 8–64MB；chat 流带 `stream_options.include_usage` 并解析 usage；工坊规划 4000 输出预算被思维链吃满 → 8K–32K + 截断/校验反馈重试；计划 `scanScope` 字符串/对象容错；plan/draft 文件树比对忽略宿主生成的 `plugin.json`；草稿 `notes` 取工具参数。
+- **生成能力与边界**：提示词/契约补充外部 cleaner/widget/active 的 worker 服务子集、`export function Config(raw)` 默认配置、禁止自定义 `clean` 回调、丰富度要求（多文件/Config/声明式 UI/页面 bridge/覆盖证据/空态错误取消）。
+- **真实深度测试**：`scripts/ai-deep-test.ts`（顾问 + 工坊；Key 只走环境变量、临时目录、不落盘）；真实生成并安装运行：丰富 cleaner（3 文件 / 762 行 / Config / 3 卡片+1 状态+2 命令 / 覆盖 scanned+excluded / 真实扫描 3 项）、独立页面 widget（2 文件 / 806 行 / 5 卡片+2 命令+bridge 页面）、active（2 文件 / 定时事件+通知+命令）、modify、repairFile、危险能力请求安全替代/拒绝；`scripts/ai-live-verify.ts` 16/16；新增单测 +4，facts 143 文件/1178 用例。
+- **证据**：[ai-deep-testing-2026-12-15.md](verification/ai-deep-testing-2026-12-15.md)、[ai-model-compatibility.md](ai-model-compatibility.md)、[release-notes-v0.20.1.md](release-notes-v0.20.1.md)、`tests/ai-{config-defaults,model-metadata,stream-analyze,workshop-plugin,workshop-contract}.test.ts`。
+- **边界**：模型生成质量仍受模型波动影响；真实 UI 视觉只在生成插件安装后验证 RPC/页面入口，未做完整浏览器截图验收；测试 Key 为临时 Key，已按约定不落盘；OS 隔离生产化仍未开始。
 
 ## 4. 论文里建议怎么写
 

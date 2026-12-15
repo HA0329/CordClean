@@ -26,6 +26,12 @@ beforeAll(async () => {
     req.on('data', (chunk) => chunks.push(chunk as Buffer))
     req.on('end', () => {
       const body = Buffer.concat(chunks).toString('utf8')
+      if (req.url?.includes('/models-minimal')) {
+        modelRequests++
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ object: 'list', data: [{ id: 'deepseek-flash', object: 'model', owned_by: 'deepseek' }] }))
+        return
+      }
       if (req.url?.includes('/models')) {
         modelRequests++
         res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -110,6 +116,34 @@ describe('模型元数据与未来变化兼容', () => {
     try {
       await app.ctx.ai!.analyze()
       expect(JSON.parse(capturedBody).model).toBe('my-custom-model')
+    } finally {
+      await app.dispose()
+    }
+  })
+
+  it('远端 /models 缺少能力字段时用内置目录补齐（V4.1 Flash 仍为 1M 上下文 / 393K 输出）', async () => {
+    const app = await boot({
+      apiKey: 'test-key',
+      baseUrl: `http://127.0.0.1:${port}`,
+      modelsUrl: '/models-minimal',
+      model: 'deepseek-flash',
+      stream: false,
+      maxTokens: 3000,
+    })
+    try {
+      const models = await app.ctx.ai!.models({ refresh: true })
+      expect(models.source).toBe('remote')
+      expect(models.models[0]).toMatchObject({
+        id: 'deepseek-flash',
+        name: 'DeepSeek-V4.1-Flash',
+        contextWindow: 1_048_576,
+        maxOutputTokens: 393_216,
+        inputModalities: ['text', 'image'],
+      })
+      expect(app.ctx.ai!.status().contextWindow).toBe(1_048_576)
+      expect(app.ctx.ai!.status().maxOutputTokens).toBe(393_216)
+      await app.ctx.ai!.analyze()
+      expect(JSON.parse(capturedBody).max_tokens).toBe(60_000)
     } finally {
       await app.dispose()
     }

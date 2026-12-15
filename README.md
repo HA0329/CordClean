@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.20.0`（v0.20.0：**Windows OS 级隔离可行性 spike**——在 `spike/os-isolation/` 用独立子进程 + Job Object（kill-on-close、192MB 进程内存上限）+ `WRITE_RESTRICTED` 受限令牌/Low IL/能力 SID ACL 写边界验证局部可行性；允许目录写/删成功、非允许目录（含 Low-only 无能力 ACE）写/删 `EPERM`、Job kill-on-close 生效；读/网络/Node 子进程开放、`cmd.exe` 子进程失败等残余边界如实记录；**未接入生产**，生产仍是 worker_threads + RPC façade，**worker 不是 OS 沙箱/OS 级隔离**。v0.19.0 外部 native Worker-first（v2 `cleaner/widget/active` 在 worker_threads 中运行、RPC façade、宿主唯一删除入口、拒绝自定义 `clean`）、v0.18.0 安装入口闸门与自动化校验、自动派生 `PROJECT_BASELINE` 等基础保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
+当前版本 `0.20.1`（v0.20.1：**AI 双插件 V4.1 Flash 接口适配与真实深度验证**——官方 `/models` 只返回 ID 时用内置目录补齐 1M 上下文/393K 输出/视觉/推理等级、远端显式字段优先；`deepseek-v4.1-flash` 等常见写法归一化为稳定 ID `deepseek-flash`；SSE 字节上限 8–64MB + `stream_options.include_usage` 解析流式 usage；工坊规划 8K–32K、截断/校验重试、计划字段容错与 `plugin.json` 文件树兼容；提示词补充 worker 服务子集、`Config`、禁止自定义 `clean` 与丰富度要求；真实生成 cleaner/widget/active/modify/repair 与能力边界测试通过。v0.20.0：**Windows OS 级隔离可行性 spike**——独立子进程 + Job Object + `WRITE_RESTRICTED` 受限令牌/Low IL/ACL 写边界，局部可行但**未接入生产**，生产仍是 worker_threads + RPC façade，**worker 不是 OS 沙箱/OS 级隔离**。v0.19.0 外部 native Worker-first、v0.18.0 安装入口闸门与自动化校验、自动派生 `PROJECT_BASELINE` 等基础保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -181,8 +181,11 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 
 > 官方当前请求 ID：`deepseek-flash`（实际由 **DeepSeek-V4.1-Flash-1017** 提供服务）与
 > `deepseek-v4-pro`（DeepSeek-V4-Pro-0813）；旧 ID `deepseek-v4-flash` 等仍被接受但已退役。
-> 插件会把有官方说明的旧 ID 迁移到稳定 ID；`/models` 的显示名/上下文/输出上限才是运行时依据，
-> 未知模型名则原样保留。完整约定见 [AI 模型与接口兼容策略](docs/ai-model-compatibility.md)。
+> v0.20.1 实测：`deepseek-v4.1-flash` 等“版本写法”会被官方 400 拒绝，插件会归一化为稳定 ID；
+> 官方 `/models` 只返回 ID，插件用内置目录补齐 1M 上下文/393K 输出/视觉/推理等级（代理显式字段优先），
+> 未知模型名原样保留。chat 流式请求带 `stream_options.include_usage` 并把 usage 回填到分析结果；
+> 工坊规划输出预算 8K–32K、截断自动重试。完整约定见 [AI 模型与接口兼容策略](docs/ai-model-compatibility.md)
+> 与 [AI 深度测试记录（2026-12-15）](docs/verification/ai-deep-testing-2026-12-15.md)。
 
 | 配置项 | 作用 |
 | --- | --- |
@@ -292,6 +295,8 @@ pnpm exec tsx scripts/audit-rules.ts     # 规则库审计（校验/死目标/�
 pnpm exec tsx scripts/import-rules.ts    # 从 PC-Cleaner 重新导入规则目录
 pnpm exec tsx scripts/dryrun-clean.ts    # 真实环境预演清理验证（不删除文件）
 $env:DEEPSEEK_API_KEY='sk-...'; pnpm exec tsx scripts/ai-live-test.ts   # AI 插件真实接口联调（三形态）
+$env:DEEPSEEK_API_KEY='sk-...'; pnpm exec tsx scripts/ai-live-verify.ts # AI 消费链路真实回归（16 项，Key 不落盘）
+$env:DEEPSEEK_API_KEY='sk-...'; pnpm exec tsx scripts/ai-deep-test.ts   # AI 顾问+工坊深度测试（丰富生成/边界/安装运行）
 pnpm build:desktop && node scripts/e2e-ui.mjs   # Electron 界面端到端点检（CDP）
 node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选择体验验收（无头 Edge）
 ```
@@ -386,7 +391,8 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
-- [当前基线（v0.20.0）](docs/current-baseline.md) —— OS 级隔离 spike 之后、生产接入之前的统一现状、信任边界、提示词口径与文件地图
+- [当前基线（v0.20.1）](docs/current-baseline.md) —— AI V4.1 Flash 适配与深度验证之后、OS 隔离生产接入之前的统一现状、信任边界、提示词口径与文件地图
+- [v0.20.1 发布说明](docs/release-notes-v0.20.1.md) —— AI 双插件 V4.1 Flash 接口修复（元数据合并/别名/流式 usage/规划重试）、工坊丰富度与边界提示词、真实深度测试结果
 - [v0.20.0 发布说明](docs/release-notes-v0.20.0.md) —— Windows OS 级隔离可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界）；实测结果与残余边界；未接入生产
 - [OS 级隔离可行性 spike 报告](docs/os-isolation-spike.md) —— DSH 对比、机制、实测写/读/网络/进程残余、可行性与生产化建议；复现入口 [spike/os-isolation/README.md](spike/os-isolation/README.md)
 - [v0.19.0 发布说明](docs/release-notes-v0.19.0.md) —— 外部 v2 cleaner/widget/active Worker-first（worker_threads + RPC façade、宿主唯一删除入口、拒绝自定义 clean）；desktop/integration 与内置进程内；worker 非 OS 沙箱
@@ -433,7 +439,8 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [AI 插件工坊真实模型验收（2026-10-26）](docs/verification/ai-workshop-live-test-2026-10-26.md) —— cleaner/widget/active/多文件页面插件生成、安装、调用与卸载记录
 - [通用插件框架（P1 实施记录）](docs/generic-plugin-framework.md) —— 原生 Cordis 外部插件、`ctx.ui` 贡献、通用插件契约的当前进度
 - [插件怎么用：被动插件、主动运行与持久化](docs/plugin-usage.md) —— 安装后如何扫描、如何加入定时任务、为什么没有后台常驻插件
-- [AI 模型与接口兼容策略](docs/ai-model-compatibility.md) —— 官方模型 ID/版本对照、别名迁移、`/models` 元数据、未来接口变化应对清单
+- [AI 模型与接口兼容策略](docs/ai-model-compatibility.md) —— 官方模型 ID/版本对照、V4.1 别名迁移、`/models` 元数据合并、流式 usage/字节上限、工坊规划预算、未来接口变化应对清单
+- [AI 双插件深度测试（2026-12-15）](docs/verification/ai-deep-testing-2026-12-15.md) —— V4.1 Flash 真实接口复验、工坊丰富生成（cleaner/widget/active/modify/repair）与能力边界、生成插件真实安装运行记录
 - [扫描结果选择设计](docs/scan-selection-design.md) —— 分组/推荐/风险分层/批量选择/详情说明
 - [市面清理工具选择交互调研](docs/research/scan-selection-ux.md) —— 11 个产品的横向对比与可借鉴模式
 - [v2 选择体验验收报告](docs/verification/scan-selection-verify.md) —— 验收时的 289 条单测、真实 E2E、3000 条数据的语义与性能验收（历史快照；当前全量 468 条单测）
