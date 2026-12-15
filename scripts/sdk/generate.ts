@@ -158,7 +158,8 @@ function propertyFacts(ctx: ProgramContext, symbol: ts.Symbol): SdkFieldFact[] {
     .filter((property) => !property.name.startsWith('__@'))
     .map((property): SdkFieldFact => {
       const declaration = property.declarations?.[0] ?? declarationOf(symbol)
-      const description = documentationOf(property, ctx.checker)
+      // JSDoc 原文可能带 Windows CRLF；生成物必须与平台无关，先归一。
+      const description = normalizeNewlines(documentationOf(property, ctx.checker))
       return {
         name: property.name,
         type: formattedType(ctx, ctx.checker.getTypeOfSymbolAtLocation(property, declaration)),
