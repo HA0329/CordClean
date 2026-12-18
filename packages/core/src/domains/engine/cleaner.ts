@@ -51,7 +51,7 @@ const MAX_ERRORS = 200
 const DELETE_CONCURRENCY = 6
 
 export class CleanerService extends Service implements CleanerLike {
-  static inject = ['settings', 'pathPolicy', 'quarantine', 'history', 'system', 'compensate', 'executor']
+  static inject = ['settings', 'pathPolicy', 'quarantine', 'history', 'system', 'compensate', 'executor', 'actionPlan']
 
   private tasks = new Map<string, RegisteredTask>()
   private scanController?: AbortController
@@ -68,6 +68,8 @@ export class CleanerService extends Service implements CleanerLike {
 
   constructor(ctx: Context) {
     super(ctx, 'cleaner')
+    // 把「最近扫描结果」提供给 ActionPlan，避免 ActionPlan → Cleaner 的反向依赖
+    this.ctx.actionPlan?.setScanProvider?.(() => this.lastScanReport)
   }
 
   /* ------------------------------------------------------------------ */
@@ -493,14 +495,29 @@ export class CleanerService extends Service implements CleanerLike {
 
   async clean(options: CleanOptions = {}): Promise<CleanReport> {
     const settings = this.ctx.settings.get()
-    const dryRun = options.dryRun ?? settings.clean.dryRunDefault
+    // ActionPlan 是删除意图的唯一入口：beginExecution 会校验状态/过期/确认并原子占用计划
+    const plan = options.planId
+      ? this.ctx.actionPlan.beginExecution(String(options.planId), { requireApproval: true })
+      : undefined
+    const dryRun = plan ? plan.dryRun : (options.dryRun ?? settings.clean.dryRunDefault)
     // 去重：同一清理项被重复提交时只清理一次，避免重复计数
-    const unique = new Map<string, CleanItem>()
-    for (const item of this.resolveItems(options)) {
-      if (!unique.has(item.id)) unique.set(item.id, item)
+    let items: CleanItem[]
+    try {
+      const unique = new Map<string, CleanItem>()
+      const resolved = plan
+        ? plan.items
+            .map((planned) => this.lastItems.get(planned.id))
+            .filter((item): item is CleanItem => !!item && !item.protected)
+        : this.resolveItems(options)
+      for (const item of resolved) {
+        if (!unique.has(item.id)) unique.set(item.id, item)
+      }
+      items = [...unique.values()]
+      if (!items.length) throw new Error('没有选中任何可清理的项')
+    } catch (error) {
+      if (plan) this.ctx.actionPlan.finishExecution(plan.id, { status: 'failed', error: errorMessage(error) })
+      throw error
     }
-    const items = [...unique.values()]
-    if (!items.length) throw new Error('没有选中任何可清理的项')
 
     const controller = new AbortController()
     if (options.signal) {
@@ -753,6 +770,14 @@ export class CleanerService extends Service implements CleanerLike {
       ...(childAudit.length ? { childAudit } : {}),
       ...(childAuditTruncated ? { childAuditTruncated: true } : {}),
       undo,
+      ...(plan ? { planId: plan.id } : {}),
+    }
+
+    if (plan) {
+      this.ctx.actionPlan.finishExecution(plan.id, {
+        sessionId,
+        status: report.cancelled ? 'cancelled' : 'completed',
+      })
     }
 
     if (!dryRun && (cleaned > 0 || childAudit.length > 0)) {
@@ -793,6 +818,17 @@ export class CleanerService extends Service implements CleanerLike {
       }
       if (this.cleanController === controller) this.cleanController = undefined
       this.currentSessionId = undefined
+      if (plan && plan.status === 'executing') {
+        try {
+          this.ctx.actionPlan.finishExecution(plan.id, {
+            sessionId,
+            status: controller.signal.aborted ? 'cancelled' : 'failed',
+            error: '清理执行中断',
+          })
+        } catch {
+          /* 计划收尾失败不影响清理结果 */
+        }
+      }
       if (!dryRun && !sessionReported) this.ctx.emit('cleaner/session-journal', { phase: 'finish', sessionId, outcome: 'interrupted' })
       this.ctx.history.finishSession(sessionId, cleaned, controller.signal.aborted ? 'interrupted' : 'done')
     }

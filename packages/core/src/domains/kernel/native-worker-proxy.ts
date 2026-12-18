@@ -89,6 +89,19 @@ export interface NativeWorkerHostCallbacks {
   onFatal?(error: Error): void
 }
 
+export interface NativeWorkerSandboxOptions {
+  /** 允许读取的根（Node 权限模型 --allow-fs-read）；未列出的路径读取会抛 ERR_ACCESS_DENIED */
+  readRoots: string[]
+  /** 允许写入的根（默认空 = 禁止写入） */
+  writeRoots?: string[]
+  /** 是否允许网络全局 API（默认 false：禁用 fetch/WebSocket 等全局） */
+  allowNetwork?: boolean
+  /** 是否允许 child_process（默认 false） */
+  allowSubprocess?: boolean
+  /** 是否允许再创建 worker_threads（默认 false） */
+  allowWorkerThreads?: boolean
+}
+
 export interface NativeWorkerProxyOptions {
   pluginId: string
   manifestKind: string
@@ -101,6 +114,8 @@ export interface NativeWorkerProxyOptions {
   scanTimeoutMs?: number
   rpcTimeoutMs?: number
   resourceLimitsMb?: number
+  /** 启用 Node 权限模型沙箱（跨平台）：限制文件读写、子进程/worker 创建并禁用网络全局 */
+  sandbox?: NativeWorkerSandboxOptions
 }
 
 interface PendingRequest {
@@ -119,6 +134,12 @@ const { pathToFileURL } = require('node:url')
 
 const SUPPORTED_SERVICES = Array.isArray(workerData.supportedServices) ? workerData.supportedServices : []
 const UNSUPPORTED_SERVICES = ['window', 'rules', 'evaluator', 'history', 'quarantine', 'compensate', 'executor', 'recycleBin', 'ai', 'aiContext', 'egress']
+// P6 沙箱：网络权限默认关闭（Node 权限模型不覆盖网络，因此在这里移除网络全局作为第二道闸）
+if (workerData.sandbox && workerData.sandbox.allowNetwork !== true) {
+  for (const key of ['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest']) {
+    try { Object.defineProperty(globalThis, key, { value: undefined, configurable: false, writable: false }) } catch {}
+  }
+}
 const env = workerData.env || {}
 const envVars = env.vars || {}
 const settings = workerData.settings || {}
@@ -135,6 +156,7 @@ const state = {
   disposed: false,
   seq: 0,
   pendingHost: new Map(),
+  scoped: [],
 }
 
 function safeString(value) {
@@ -377,6 +399,34 @@ function makeCtx() {
     system: makeSystem(),
     settings: makeSettings(),
     pathPolicy: makePathPolicy(),
+    pluginScope: function (options) {
+      if (state.disposed) throw new Error('worker 已卸载，不能创建新的 pluginScope')
+      const scopeId = String((options && options.pluginId) || (state.plugin && state.plugin.name) || (state.module && state.module.name) || workerData.pluginId || '')
+      const disposers = []
+      const track = function (fn) { if (typeof fn === 'function') disposers.push(fn); return fn }
+      const scope = {
+        pluginId: scopeId,
+        disposed: false,
+        cleaner: { define: function (task, pluginId) { const d = ctx.cleaner.define(task, pluginId || scopeId); return track(function () { try { d() } catch {} }) } },
+        ui: {
+          register: function (contributions, kind) { return track(ctx.ui.register(scopeId, contributions, kind)) },
+          resolve: function (id, handler) { return track(ctx.ui.resolve(scopeId, id, handler)) },
+          command: function (id, handler) { return track(ctx.ui.command(scopeId, id, handler)) },
+          emit: function (event, payload) { ctx.ui.emit(scopeId, event, payload) },
+          notify: function (notification) { ctx.ui.notify(scopeId, notification) },
+        },
+        pathPolicy: { addRoot: function (target, source) { return track(ctx.pathPolicy.addRoot(target, source || scopeId)) } },
+        track: track,
+        onDispose: function (fn) { track(fn); return function () {} },
+        dispose: function () {
+          if (scope.disposed) return
+          scope.disposed = true
+          for (const fn of disposers.splice(0).reverse()) { try { fn() } catch {} }
+        },
+      }
+      state.scoped.push(scope)
+      return scope
+    },
     plugin: function () { throw new Error('worker 外部插件不支持 ctx.plugin(...) 嵌套插件') },
   }
   for (const service of UNSUPPORTED_SERVICES) {
@@ -532,6 +582,9 @@ async function handleRequest(message) {
     if (message.type === 'dispose') {
       if (!state.disposed) {
         state.disposed = true
+        for (const scope of state.scoped.splice(0).reverse()) {
+          try { scope.dispose() } catch (error) { log('warn', ['pluginScope dispose 异常：' + safeString(error)]) }
+        }
         const effects = state.effects.slice().reverse()
         state.effects.length = 0
         for (const cleanup of effects) {
@@ -622,10 +675,20 @@ export class NativeWorkerProxy {
       env: options.env,
       settings: options.settings,
       supportedServices: ['cleaner', 'ui', 'system', 'pathPolicy', 'settings'],
+      sandbox: options.sandbox ?? null,
+    }
+    const execArgv: string[] = []
+    if (options.sandbox) {
+      execArgv.push('--permission')
+      for (const root of new Set(options.sandbox.readRoots.filter(Boolean))) execArgv.push(`--allow-fs-read=${root}`)
+      for (const root of new Set((options.sandbox.writeRoots ?? []).filter(Boolean))) execArgv.push(`--allow-fs-write=${root}`)
+      if (options.sandbox.allowSubprocess) execArgv.push('--allow-child-process')
+      if (options.sandbox.allowWorkerThreads) execArgv.push('--allow-worker')
     }
     const worker = new Worker(WORKER_SCRIPT, {
       eval: true,
       workerData,
+      execArgv,
       resourceLimits: { maxOldGenerationSizeMb: options.resourceLimitsMb ?? 192 },
     })
     worker.unref()

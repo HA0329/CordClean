@@ -40,6 +40,7 @@
     "test:windows": "vitest run tests/windows-platform-integration.test.ts tests/windows-native-fs.test.ts tests/fs-safety.test.ts tests/scan-completeness.test.ts tests/engine-robust.test.ts tests/external-proxy.test.ts tests/scheduler.test.ts tests/scheduler-catchup.test.ts",
     "test:sdk": "vitest run --config vitest.sdk.config.ts",
     "plugin:test": "tsx scripts/plugin-testkit-cli.ts",
+    "plugin:test:run": "tsx scripts/plugin-testkit-cli.ts --run",
     "plugins:generate": "tsx scripts/plugins/generate-builtin-manifest.ts",
     "plugins:check": "tsx scripts/plugins/generate-builtin-manifest.ts --check",
     "test:plugins": "vitest run tests/builtin-manifest.test.ts",
