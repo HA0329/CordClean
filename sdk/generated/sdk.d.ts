@@ -221,11 +221,41 @@ export interface ApiMap {
             }>;
         };
     };
+    'clean/plan/create': {
+        params: {
+            itemIds?: string[];
+            scanId?: string;
+            dryRun?: boolean;
+            ttlMs?: number;
+            requiresConfirmation?: boolean;
+            summary?: string;
+            sourcePlugin?: string;
+        };
+        result: ActionPlan;
+    };
+    'clean/plan/approve': {
+        params: {
+            id: string;
+            approvedBy?: string;
+        };
+        result: ActionPlan;
+    };
+    'clean/plan/cancel': {
+        params: {
+            id: string;
+        };
+        result: ActionPlan;
+    };
+    'clean/plan/list': {
+        params: void;
+        result: ActionPlan[];
+    };
     'clean/start': {
         params: {
             itemIds?: string[];
             dryRun?: boolean;
             forceQuarantine?: boolean;
+            planId?: string;
         };
         result: CleanReport;
     };
@@ -234,6 +264,16 @@ export interface ApiMap {
             sessionId?: string;
         };
         result: void;
+    };
+    /** Capability Broker 授予表与最近决策审计（用于插件详情/诊断） */
+    'plugins/capabilities': {
+        params: {
+            id?: string;
+        };
+        result: {
+            grants: CapabilityGrant[];
+            decisions: CapabilityDecision[];
+        };
     };
     'plugins/source': {
         params: {
@@ -597,6 +637,75 @@ export interface ApiMap {
             models: AiModelInfo[];
         };
     };
+    /** 工坊 IDE 化：持久化项目工作区（文件树/清单编辑/测试报告/安全报告/安装历史） */
+    'ai/workshop/workspaces/list': {
+        params: void;
+        result: import('../../packages/shared/src/ai-workshop.ts').WorkshopWorkspaceSummary[];
+    };
+    'ai/workshop/workspaces/get': {
+        params: {
+            id: string;
+        };
+        result: import('../../packages/shared/src/ai-workshop.ts').WorkshopWorkspace;
+    };
+    'ai/workshop/workspaces/create': {
+        params: {
+            name?: string;
+            requirement?: string;
+            plan?: import('../../packages/shared/src/ai-workshop.ts').AiWorkshopEngineeringPlan;
+            manifest?: PluginManifest;
+            files?: Array<{
+                path: string;
+                content: string;
+            }>;
+        };
+        result: import('../../packages/shared/src/ai-workshop.ts').WorkshopWorkspace;
+    };
+    'ai/workshop/workspaces/save': {
+        params: {
+            id: string;
+            name?: string;
+            requirement?: string;
+            plan?: import('../../packages/shared/src/ai-workshop.ts').AiWorkshopEngineeringPlan;
+            manifest?: PluginManifest | null;
+            files?: Array<{
+                path: string;
+                content: string;
+            }>;
+        };
+        result: import('../../packages/shared/src/ai-workshop.ts').WorkshopWorkspace;
+    };
+    'ai/workshop/workspaces/delete': {
+        params: {
+            id: string;
+        };
+        result: void;
+    };
+    'ai/workshop/workspaces/test': {
+        params: {
+            id: string;
+        };
+        result: import('../../packages/shared/src/ai-workshop.ts').WorkshopWorkspace;
+    };
+    'ai/workshop/workspaces/security-check': {
+        params: {
+            id: string;
+        };
+        result: import('../../packages/shared/src/ai-workshop.ts').WorkshopWorkspace;
+    };
+    'ai/workshop/workspaces/install': {
+        params: {
+            id: string;
+            acknowledgePermissions?: boolean;
+            enable?: boolean;
+        };
+        result: {
+            id: string;
+            manifest: PluginManifest;
+            warnings: PluginManifestIssue[];
+            workspace: import('../../packages/shared/src/ai-workshop.ts').WorkshopWorkspace;
+        };
+    };
     'ai/plugin/validate': {
         params: {
             code: string;
@@ -751,6 +860,8 @@ export interface CleanOptions {
     dryRun?: boolean;
     /** 强制走隔离区 */
     forceQuarantine?: boolean;
+    /** 使用已确认的 ActionPlan 执行（项集合、dryRun 以计划为准） */
+    planId?: string;
     signal?: AbortSignal;
     onProgress?(event: CleanProgressEvent): void;
 }
