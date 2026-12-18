@@ -6,6 +6,7 @@ import { ElMessage, ElNotification } from 'element-plus'
  */
 import { computed, reactive } from 'vue'
 import type {
+  ActionPlan,
   AiAnalysis,
   AiModelInfo,
   AiPluginDraft,
@@ -35,6 +36,9 @@ import type {
   SystemInfo,
   TaskDescriptor,
   UiContributionEntry,
+  WorkshopWorkspace,
+  WorkshopWorkspaceSummary,
+  PluginManifest as WorkshopPluginManifest,
 } from '@cordclean/shared'
 import { createTransport, type ApiTransport } from './client.ts'
 
@@ -344,7 +348,26 @@ export async function cancelScan(): Promise<void> {
   await requireTransport().request('scan/cancel', {})
 }
 
-export async function startClean(itemIds: string[], options: { dryRun?: boolean; forceQuarantine?: boolean } = {}): Promise<CleanReport> {
+/** 创建 ActionPlan（扫描项 → 待确认计划） */
+export async function createCleanPlan(itemIds: string[], options: { dryRun?: boolean; ttlMs?: number; summary?: string } = {}): Promise<ActionPlan> {
+  return requireTransport().request('clean/plan/create', {
+    itemIds,
+    dryRun: options.dryRun,
+    ...(options.ttlMs !== undefined ? { ttlMs: options.ttlMs } : {}),
+    ...(options.summary ? { summary: options.summary } : {}),
+    sourcePlugin: 'ui',
+  })
+}
+
+export async function approveCleanPlan(id: string, approvedBy = 'user'): Promise<ActionPlan> {
+  return requireTransport().request('clean/plan/approve', { id, approvedBy })
+}
+
+export async function cancelCleanPlan(id: string): Promise<ActionPlan> {
+  return requireTransport().request('clean/plan/cancel', { id })
+}
+
+export async function startClean(itemIds: string[], options: { dryRun?: boolean; forceQuarantine?: boolean; planId?: string } = {}): Promise<CleanReport> {
   state.cleaning = true
   state.error = undefined
   // 关键：先清掉上一次结果，避免切到进度页时旧「清理完成」闪一下
@@ -355,6 +378,7 @@ export async function startClean(itemIds: string[], options: { dryRun?: boolean;
       itemIds,
       dryRun: options.dryRun,
       forceQuarantine: options.forceQuarantine,
+      ...(options.planId ? { planId: options.planId } : {}),
     })
     state.lastClean = report
     return report
@@ -765,6 +789,50 @@ export async function exportDiagnosticsJson(): Promise<string> {
 
 export async function openLogDir(): Promise<void> {
   await requireTransport().request('app/logs/open', undefined)
+}
+
+/* ------------------------------- 工坊项目工作区 ------------------------------- */
+
+export async function listWorkshopWorkspaces(): Promise<WorkshopWorkspaceSummary[]> {
+  return requireTransport().request('ai/workshop/workspaces/list', undefined)
+}
+
+export async function getWorkshopWorkspace(id: string): Promise<WorkshopWorkspace | undefined> {
+  return requireTransport().request('ai/workshop/workspaces/get', { id })
+}
+
+export async function createWorkshopWorkspace(input: {
+  name?: string
+  requirement?: string
+  manifest?: WorkshopPluginManifest
+  files?: Array<{ path: string; content: string }>
+}): Promise<WorkshopWorkspace> {
+  return requireTransport().request('ai/workshop/workspaces/create', input)
+}
+
+export async function saveWorkshopWorkspace(id: string, patch: {
+  name?: string
+  requirement?: string
+  manifest?: WorkshopPluginManifest | null
+  files?: Array<{ path: string; content: string }>
+}): Promise<WorkshopWorkspace> {
+  return requireTransport().request('ai/workshop/workspaces/save', { id, ...patch })
+}
+
+export async function deleteWorkshopWorkspace(id: string): Promise<void> {
+  await requireTransport().request('ai/workshop/workspaces/delete', { id })
+}
+
+export async function testWorkshopWorkspace(id: string): Promise<WorkshopWorkspace> {
+  return requireTransport().request('ai/workshop/workspaces/test', { id })
+}
+
+export async function securityCheckWorkshopWorkspace(id: string): Promise<WorkshopWorkspace> {
+  return requireTransport().request('ai/workshop/workspaces/security-check', { id })
+}
+
+export async function installWorkshopWorkspace(id: string, acknowledgePermissions = true): Promise<{ id: string; manifest: WorkshopPluginManifest; warnings: PluginManifestIssue[]; workspace: WorkshopWorkspace }> {
+  return requireTransport().request('ai/workshop/workspaces/install', { id, acknowledgePermissions, enable: true })
 }
 
 export async function exportDiagnostics(): Promise<string> {

@@ -168,6 +168,8 @@ export interface CleanOptions {
   dryRun?: boolean
   /** 强制走隔离区 */
   forceQuarantine?: boolean
+  /** 使用已确认的 ActionPlan 执行（项集合、dryRun 以计划为准） */
+  planId?: string
   signal?: AbortSignal
   onProgress?(event: CleanProgressEvent): void
 }
@@ -455,6 +457,12 @@ declare module 'cordis' {
 declare module 'cordis' {
   interface Context {
     cleaner: CleanerLike
+    /** 统一计划/审批对象（ActionPlan） */
+    actionPlan: import('./action-plan.ts').ActionPlanLike
+    /** 能力代理：宿主侧强制检查插件权限 */
+    capabilities: import('./capability.ts').CapabilityBrokerLike
+    /** 插件注册作用域：作用域级回收（宿主在加载插件时注入） */
+    pluginScope: import('./plugin-scope.ts').PluginScopeFactory
     /** 通用插件 UI 贡献注册表 */
     ui: import('./plugin-api.ts').UiContributionApi
     /** 桌面窗口/托盘能力（仅 Electron 壳注入后端） */
