@@ -2940,9 +2940,9 @@
                       "ui",
                       "executor",
                       "scan",
+                      "manifest",
                       "clean-item",
                       "task",
-                      "manifest",
                       "rpc",
                       "execution",
                       "filesystem",
@@ -4576,6 +4576,4358 @@
           ],
           "additionalProperties": false
         },
+        "ai/workshop/workspaces/create": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "content",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "manifest": {
+                  "type": "object",
+                  "properties": {
+                    "apiVersion": {
+                      "type": "number"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "configSchema": {
+                      "type": "string"
+                    },
+                    "contributes": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "overviewCards": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "statusItems": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "cordclean": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cordclean"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "homepage": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "fsRoots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "network": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "quarantine",
+                              "system",
+                              "ai",
+                              "cleaner",
+                              "ui",
+                              "window",
+                              "settings",
+                              "pathPolicy",
+                              "rules",
+                              "evaluator",
+                              "history",
+                              "compensate",
+                              "executor",
+                              "recycleBin",
+                              "aiContext",
+                              "egress"
+                            ]
+                          }
+                        },
+                        "subprocess": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "services",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "apiVersion",
+                    "engines",
+                    "entry",
+                    "id",
+                    "kind",
+                    "name",
+                    "permissions",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {
+                    "dependencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "purpose"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "network": {
+                          "type": "boolean"
+                        },
+                        "subprocess": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "risks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scanScope": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "schemaVersion": {
+                      "type": "number"
+                    },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ui": {
+                      "enum": [
+                        "none",
+                        "declarative",
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dependencies",
+                    "files",
+                    "kind",
+                    "permissions",
+                    "risks",
+                    "scanScope",
+                    "schemaVersion",
+                    "services",
+                    "summary",
+                    "tests",
+                    "ui"
+                  ],
+                  "additionalProperties": false
+                },
+                "requirement": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "createdAt": {
+                  "type": "number"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "content",
+                      "path",
+                      "updatedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "id": {
+                  "type": "string"
+                },
+                "installHistory": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "install",
+                          "uninstall"
+                        ]
+                      },
+                      "at": {
+                        "type": "number"
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "at",
+                      "pluginId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "lastSecurity": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "checks",
+                    "errors",
+                    "ok",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                },
+                "lastTest": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "executed": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "skipped": {
+                      "type": "string"
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "number"
+                          },
+                          "drafts": {
+                            "type": "number"
+                          },
+                          "elapsedMs": {
+                            "type": "number"
+                          },
+                          "errors": {
+                            "type": "number"
+                          },
+                          "taskId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "drafts",
+                          "elapsedMs",
+                          "errors",
+                          "taskId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "violations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "errors",
+                    "executed",
+                    "logs",
+                    "ok",
+                    "tasks",
+                    "violations"
+                  ],
+                  "additionalProperties": false
+                },
+                "manifest": {
+                  "type": "object",
+                  "properties": {
+                    "apiVersion": {
+                      "type": "number"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "configSchema": {
+                      "type": "string"
+                    },
+                    "contributes": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "overviewCards": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "statusItems": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "cordclean": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cordclean"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "homepage": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "fsRoots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "network": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "quarantine",
+                              "system",
+                              "ai",
+                              "cleaner",
+                              "ui",
+                              "window",
+                              "settings",
+                              "pathPolicy",
+                              "rules",
+                              "evaluator",
+                              "history",
+                              "compensate",
+                              "executor",
+                              "recycleBin",
+                              "aiContext",
+                              "egress"
+                            ]
+                          }
+                        },
+                        "subprocess": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "services",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "apiVersion",
+                    "engines",
+                    "entry",
+                    "id",
+                    "kind",
+                    "name",
+                    "permissions",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {
+                    "dependencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "purpose"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "network": {
+                          "type": "boolean"
+                        },
+                        "subprocess": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "risks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scanScope": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "schemaVersion": {
+                      "type": "number"
+                    },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ui": {
+                      "enum": [
+                        "none",
+                        "declarative",
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dependencies",
+                    "files",
+                    "kind",
+                    "permissions",
+                    "risks",
+                    "scanScope",
+                    "schemaVersion",
+                    "services",
+                    "summary",
+                    "tests",
+                    "ui"
+                  ],
+                  "additionalProperties": false
+                },
+                "requirement": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "createdAt",
+                "files",
+                "id",
+                "installHistory",
+                "name",
+                "requirement",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "ai/workshop/workspaces/delete": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "result": {}
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "ai/workshop/workspaces/get": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "createdAt": {
+                  "type": "number"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "content",
+                      "path",
+                      "updatedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "id": {
+                  "type": "string"
+                },
+                "installHistory": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "install",
+                          "uninstall"
+                        ]
+                      },
+                      "at": {
+                        "type": "number"
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "at",
+                      "pluginId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "lastSecurity": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "checks",
+                    "errors",
+                    "ok",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                },
+                "lastTest": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "executed": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "skipped": {
+                      "type": "string"
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "number"
+                          },
+                          "drafts": {
+                            "type": "number"
+                          },
+                          "elapsedMs": {
+                            "type": "number"
+                          },
+                          "errors": {
+                            "type": "number"
+                          },
+                          "taskId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "drafts",
+                          "elapsedMs",
+                          "errors",
+                          "taskId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "violations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "errors",
+                    "executed",
+                    "logs",
+                    "ok",
+                    "tasks",
+                    "violations"
+                  ],
+                  "additionalProperties": false
+                },
+                "manifest": {
+                  "type": "object",
+                  "properties": {
+                    "apiVersion": {
+                      "type": "number"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "configSchema": {
+                      "type": "string"
+                    },
+                    "contributes": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "overviewCards": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "statusItems": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "cordclean": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cordclean"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "homepage": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "fsRoots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "network": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "quarantine",
+                              "system",
+                              "ai",
+                              "cleaner",
+                              "ui",
+                              "window",
+                              "settings",
+                              "pathPolicy",
+                              "rules",
+                              "evaluator",
+                              "history",
+                              "compensate",
+                              "executor",
+                              "recycleBin",
+                              "aiContext",
+                              "egress"
+                            ]
+                          }
+                        },
+                        "subprocess": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "services",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "apiVersion",
+                    "engines",
+                    "entry",
+                    "id",
+                    "kind",
+                    "name",
+                    "permissions",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {
+                    "dependencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "purpose"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "network": {
+                          "type": "boolean"
+                        },
+                        "subprocess": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "risks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scanScope": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "schemaVersion": {
+                      "type": "number"
+                    },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ui": {
+                      "enum": [
+                        "none",
+                        "declarative",
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dependencies",
+                    "files",
+                    "kind",
+                    "permissions",
+                    "risks",
+                    "scanScope",
+                    "schemaVersion",
+                    "services",
+                    "summary",
+                    "tests",
+                    "ui"
+                  ],
+                  "additionalProperties": false
+                },
+                "requirement": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "createdAt",
+                "files",
+                "id",
+                "installHistory",
+                "name",
+                "requirement",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "ai/workshop/workspaces/install": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "acknowledgePermissions": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "enable": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "manifest": {
+                  "type": "object",
+                  "properties": {
+                    "apiVersion": {
+                      "type": "number"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "enum": [
+                                "puzzle",
+                                "home",
+                                "broom",
+                                "flask",
+                                "sparkles",
+                                "clock",
+                                "gear",
+                                "scan"
+                              ]
+                            },
+                            "label": {
+                              "description": "string"
+                            },
+                            "order": {
+                              "description": "number"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "configSchema": {
+                      "type": "string"
+                    },
+                    "contributes": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "overviewCards": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "statusItems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "cordclean": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cordclean"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "homepage": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "fsRoots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "network": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "quarantine",
+                              "system",
+                              "ai",
+                              "cleaner",
+                              "ui",
+                              "window",
+                              "settings",
+                              "pathPolicy",
+                              "rules",
+                              "evaluator",
+                              "history",
+                              "compensate",
+                              "executor",
+                              "recycleBin",
+                              "aiContext",
+                              "egress"
+                            ]
+                          }
+                        },
+                        "subprocess": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "services",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "apiVersion",
+                    "engines",
+                    "entry",
+                    "id",
+                    "kind",
+                    "name",
+                    "permissions",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "workspace": {
+                  "type": "object",
+                  "properties": {
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "content": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "content",
+                          "path",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "installHistory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "enum": [
+                              "install",
+                              "uninstall"
+                            ]
+                          },
+                          "at": {
+                            "type": "number"
+                          },
+                          "pluginId": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "at",
+                          "pluginId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "lastSecurity": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number"
+                        },
+                        "checks": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "errors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "ok": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "warnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "checks",
+                        "errors",
+                        "ok",
+                        "warnings"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "lastTest": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number"
+                        },
+                        "errors": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "executed": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "logs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ok": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "skipped": {
+                          "type": "string"
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "bytes": {
+                                "type": "number"
+                              },
+                              "drafts": {
+                                "type": "number"
+                              },
+                              "elapsedMs": {
+                                "type": "number"
+                              },
+                              "errors": {
+                                "type": "number"
+                              },
+                              "taskId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "bytes",
+                              "drafts",
+                              "elapsedMs",
+                              "errors",
+                              "taskId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "violations": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "errors",
+                        "executed",
+                        "logs",
+                        "ok",
+                        "tasks",
+                        "violations"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "manifest": {
+                      "type": "object",
+                      "properties": {
+                        "apiVersion": {
+                          "type": "number"
+                        },
+                        "author": {
+                          "type": "string"
+                        },
+                        "client": {
+                          "type": "object",
+                          "properties": {
+                            "entry": {
+                              "description": "string"
+                            },
+                            "mode": {
+                              "enum": [
+                                "none",
+                                "declarative",
+                                "page"
+                              ]
+                            },
+                            "nav": {
+                              "description": "PluginClientNav"
+                            }
+                          },
+                          "required": [
+                            "mode"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "configSchema": {
+                          "type": "string"
+                        },
+                        "contributes": {
+                          "type": "object",
+                          "properties": {
+                            "commands": {
+                              "description": "Array<string>"
+                            },
+                            "overviewCards": {
+                              "description": "Array<string>"
+                            },
+                            "pages": {
+                              "description": "Array<string>"
+                            },
+                            "statusItems": {
+                              "description": "Array<string>"
+                            },
+                            "tasks": {
+                              "description": "Array<string>"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "dependencies": {
+                          "description": "Record<string, string>"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "engines": {
+                          "type": "object",
+                          "properties": {
+                            "cordclean": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "cordclean"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "entry": {
+                          "type": "string"
+                        },
+                        "homepage": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "cleaner",
+                            "widget",
+                            "active",
+                            "desktop",
+                            "integration"
+                          ]
+                        },
+                        "license": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "permissions": {
+                          "type": "object",
+                          "properties": {
+                            "fsRoots": {
+                              "type": "array",
+                              "items": {
+                                "description": "string"
+                              }
+                            },
+                            "network": {
+                              "enum": [
+                                false,
+                                true
+                              ]
+                            },
+                            "services": {
+                              "type": "array",
+                              "items": {
+                                "enum": [
+                                  "quarantine",
+                                  "system",
+                                  "ai",
+                                  "cleaner",
+                                  "ui",
+                                  "window",
+                                  "settings",
+                                  "pathPolicy",
+                                  "rules",
+                                  "evaluator",
+                                  "history",
+                                  "compensate",
+                                  "executor",
+                                  "recycleBin",
+                                  "aiContext",
+                                  "egress"
+                                ]
+                              }
+                            },
+                            "subprocess": {
+                              "enum": [
+                                false,
+                                true
+                              ]
+                            }
+                          },
+                          "required": [
+                            "network",
+                            "services",
+                            "subprocess"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "apiVersion",
+                        "engines",
+                        "entry",
+                        "id",
+                        "kind",
+                        "name",
+                        "permissions",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "plan": {
+                      "type": "object",
+                      "properties": {
+                        "dependencies": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "purpose": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "purpose"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "kind": {
+                          "enum": [
+                            "cleaner",
+                            "widget",
+                            "active",
+                            "desktop",
+                            "integration"
+                          ]
+                        },
+                        "permissions": {
+                          "type": "object",
+                          "properties": {
+                            "network": {
+                              "type": "boolean"
+                            },
+                            "subprocess": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "network",
+                            "subprocess"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "risks": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "scanScope": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "schemaVersion": {
+                          "type": "number"
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "tests": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "ui": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "dependencies",
+                        "files",
+                        "kind",
+                        "permissions",
+                        "risks",
+                        "scanScope",
+                        "schemaVersion",
+                        "services",
+                        "summary",
+                        "tests",
+                        "ui"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requirement": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "createdAt",
+                    "files",
+                    "id",
+                    "installHistory",
+                    "name",
+                    "requirement",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "manifest",
+                "warnings",
+                "workspace"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "ai/workshop/workspaces/list": {
+          "type": "object",
+          "properties": {
+            "params": {},
+            "result": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "createdAt": {
+                    "type": "number"
+                  },
+                  "fileCount": {
+                    "type": "number"
+                  },
+                  "hasManifest": {
+                    "enum": [
+                      false,
+                      true
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "lastSecurityOk": {
+                    "enum": [
+                      false,
+                      true
+                    ]
+                  },
+                  "lastTestOk": {
+                    "enum": [
+                      false,
+                      true
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "requirement": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "createdAt",
+                  "fileCount",
+                  "hasManifest",
+                  "id",
+                  "name",
+                  "requirement",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "ai/workshop/workspaces/save": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "content",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "id": {
+                  "type": "string"
+                },
+                "manifest": {
+                  "type": "object",
+                  "properties": {
+                    "apiVersion": {
+                      "type": "number"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "configSchema": {
+                      "type": "string"
+                    },
+                    "contributes": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "overviewCards": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "statusItems": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "cordclean": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cordclean"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "homepage": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "fsRoots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "network": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "quarantine",
+                              "system",
+                              "ai",
+                              "cleaner",
+                              "ui",
+                              "window",
+                              "settings",
+                              "pathPolicy",
+                              "rules",
+                              "evaluator",
+                              "history",
+                              "compensate",
+                              "executor",
+                              "recycleBin",
+                              "aiContext",
+                              "egress"
+                            ]
+                          }
+                        },
+                        "subprocess": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "services",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "apiVersion",
+                    "engines",
+                    "entry",
+                    "id",
+                    "kind",
+                    "name",
+                    "permissions",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {
+                    "dependencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "purpose"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "network": {
+                          "type": "boolean"
+                        },
+                        "subprocess": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "risks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scanScope": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "schemaVersion": {
+                      "type": "number"
+                    },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ui": {
+                      "enum": [
+                        "none",
+                        "declarative",
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dependencies",
+                    "files",
+                    "kind",
+                    "permissions",
+                    "risks",
+                    "scanScope",
+                    "schemaVersion",
+                    "services",
+                    "summary",
+                    "tests",
+                    "ui"
+                  ],
+                  "additionalProperties": false
+                },
+                "requirement": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "createdAt": {
+                  "type": "number"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "content",
+                      "path",
+                      "updatedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "id": {
+                  "type": "string"
+                },
+                "installHistory": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "install",
+                          "uninstall"
+                        ]
+                      },
+                      "at": {
+                        "type": "number"
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "at",
+                      "pluginId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "lastSecurity": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "checks",
+                    "errors",
+                    "ok",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                },
+                "lastTest": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "executed": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "skipped": {
+                      "type": "string"
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "number"
+                          },
+                          "drafts": {
+                            "type": "number"
+                          },
+                          "elapsedMs": {
+                            "type": "number"
+                          },
+                          "errors": {
+                            "type": "number"
+                          },
+                          "taskId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "drafts",
+                          "elapsedMs",
+                          "errors",
+                          "taskId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "violations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "errors",
+                    "executed",
+                    "logs",
+                    "ok",
+                    "tasks",
+                    "violations"
+                  ],
+                  "additionalProperties": false
+                },
+                "manifest": {
+                  "type": "object",
+                  "properties": {
+                    "apiVersion": {
+                      "type": "number"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "configSchema": {
+                      "type": "string"
+                    },
+                    "contributes": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "overviewCards": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "statusItems": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "cordclean": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cordclean"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "homepage": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "fsRoots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "network": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "quarantine",
+                              "system",
+                              "ai",
+                              "cleaner",
+                              "ui",
+                              "window",
+                              "settings",
+                              "pathPolicy",
+                              "rules",
+                              "evaluator",
+                              "history",
+                              "compensate",
+                              "executor",
+                              "recycleBin",
+                              "aiContext",
+                              "egress"
+                            ]
+                          }
+                        },
+                        "subprocess": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "services",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "apiVersion",
+                    "engines",
+                    "entry",
+                    "id",
+                    "kind",
+                    "name",
+                    "permissions",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {
+                    "dependencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "purpose"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "network": {
+                          "type": "boolean"
+                        },
+                        "subprocess": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "risks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scanScope": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "schemaVersion": {
+                      "type": "number"
+                    },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ui": {
+                      "enum": [
+                        "none",
+                        "declarative",
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dependencies",
+                    "files",
+                    "kind",
+                    "permissions",
+                    "risks",
+                    "scanScope",
+                    "schemaVersion",
+                    "services",
+                    "summary",
+                    "tests",
+                    "ui"
+                  ],
+                  "additionalProperties": false
+                },
+                "requirement": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "createdAt",
+                "files",
+                "id",
+                "installHistory",
+                "name",
+                "requirement",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "ai/workshop/workspaces/security-check": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "createdAt": {
+                  "type": "number"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "content",
+                      "path",
+                      "updatedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "id": {
+                  "type": "string"
+                },
+                "installHistory": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "install",
+                          "uninstall"
+                        ]
+                      },
+                      "at": {
+                        "type": "number"
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "at",
+                      "pluginId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "lastSecurity": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "checks",
+                    "errors",
+                    "ok",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                },
+                "lastTest": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "executed": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "skipped": {
+                      "type": "string"
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "number"
+                          },
+                          "drafts": {
+                            "type": "number"
+                          },
+                          "elapsedMs": {
+                            "type": "number"
+                          },
+                          "errors": {
+                            "type": "number"
+                          },
+                          "taskId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "drafts",
+                          "elapsedMs",
+                          "errors",
+                          "taskId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "violations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "errors",
+                    "executed",
+                    "logs",
+                    "ok",
+                    "tasks",
+                    "violations"
+                  ],
+                  "additionalProperties": false
+                },
+                "manifest": {
+                  "type": "object",
+                  "properties": {
+                    "apiVersion": {
+                      "type": "number"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "configSchema": {
+                      "type": "string"
+                    },
+                    "contributes": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "overviewCards": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "statusItems": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "cordclean": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cordclean"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "homepage": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "fsRoots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "network": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "quarantine",
+                              "system",
+                              "ai",
+                              "cleaner",
+                              "ui",
+                              "window",
+                              "settings",
+                              "pathPolicy",
+                              "rules",
+                              "evaluator",
+                              "history",
+                              "compensate",
+                              "executor",
+                              "recycleBin",
+                              "aiContext",
+                              "egress"
+                            ]
+                          }
+                        },
+                        "subprocess": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "services",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "apiVersion",
+                    "engines",
+                    "entry",
+                    "id",
+                    "kind",
+                    "name",
+                    "permissions",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {
+                    "dependencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "purpose"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "network": {
+                          "type": "boolean"
+                        },
+                        "subprocess": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "risks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scanScope": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "schemaVersion": {
+                      "type": "number"
+                    },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ui": {
+                      "enum": [
+                        "none",
+                        "declarative",
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dependencies",
+                    "files",
+                    "kind",
+                    "permissions",
+                    "risks",
+                    "scanScope",
+                    "schemaVersion",
+                    "services",
+                    "summary",
+                    "tests",
+                    "ui"
+                  ],
+                  "additionalProperties": false
+                },
+                "requirement": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "createdAt",
+                "files",
+                "id",
+                "installHistory",
+                "name",
+                "requirement",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "ai/workshop/workspaces/test": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "createdAt": {
+                  "type": "number"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "content": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "content",
+                      "path",
+                      "updatedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "id": {
+                  "type": "string"
+                },
+                "installHistory": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "install",
+                          "uninstall"
+                        ]
+                      },
+                      "at": {
+                        "type": "number"
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "at",
+                      "pluginId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "lastSecurity": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "checks",
+                    "errors",
+                    "ok",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                },
+                "lastTest": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "number"
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "executed": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ok": {
+                      "enum": [
+                        false,
+                        true
+                      ]
+                    },
+                    "skipped": {
+                      "type": "string"
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bytes": {
+                            "type": "number"
+                          },
+                          "drafts": {
+                            "type": "number"
+                          },
+                          "elapsedMs": {
+                            "type": "number"
+                          },
+                          "errors": {
+                            "type": "number"
+                          },
+                          "taskId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "bytes",
+                          "drafts",
+                          "elapsedMs",
+                          "errors",
+                          "taskId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "violations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "errors",
+                    "executed",
+                    "logs",
+                    "ok",
+                    "tasks",
+                    "violations"
+                  ],
+                  "additionalProperties": false
+                },
+                "manifest": {
+                  "type": "object",
+                  "properties": {
+                    "apiVersion": {
+                      "type": "number"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "client": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "enum": [
+                            "none",
+                            "declarative",
+                            "page"
+                          ]
+                        },
+                        "nav": {
+                          "type": "object",
+                          "properties": {
+                            "icon": {
+                              "description": "\"puzzle\" | \"home\" | \"broom\" | \"flask\" | \"sparkles\" | \"clock\" | \"gear\" | \"scan\" | undefined"
+                            },
+                            "label": {
+                              "description": "string | undefined"
+                            },
+                            "order": {
+                              "description": "number | undefined"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "mode"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "configSchema": {
+                      "type": "string"
+                    },
+                    "contributes": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "overviewCards": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "statusItems": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "engines": {
+                      "type": "object",
+                      "properties": {
+                        "cordclean": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "cordclean"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entry": {
+                      "type": "string"
+                    },
+                    "homepage": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "fsRoots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "network": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "services": {
+                          "type": "array",
+                          "items": {
+                            "enum": [
+                              "quarantine",
+                              "system",
+                              "ai",
+                              "cleaner",
+                              "ui",
+                              "window",
+                              "settings",
+                              "pathPolicy",
+                              "rules",
+                              "evaluator",
+                              "history",
+                              "compensate",
+                              "executor",
+                              "recycleBin",
+                              "aiContext",
+                              "egress"
+                            ]
+                          }
+                        },
+                        "subprocess": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "services",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "apiVersion",
+                    "engines",
+                    "entry",
+                    "id",
+                    "kind",
+                    "name",
+                    "permissions",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                "name": {
+                  "type": "string"
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {
+                    "dependencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "purpose"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "network": {
+                          "type": "boolean"
+                        },
+                        "subprocess": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "network",
+                        "subprocess"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "risks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scanScope": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "schemaVersion": {
+                      "type": "number"
+                    },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "ui": {
+                      "enum": [
+                        "none",
+                        "declarative",
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dependencies",
+                    "files",
+                    "kind",
+                    "permissions",
+                    "risks",
+                    "scanScope",
+                    "schemaVersion",
+                    "services",
+                    "summary",
+                    "tests",
+                    "ui"
+                  ],
+                  "additionalProperties": false
+                },
+                "requirement": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "createdAt",
+                "files",
+                "id",
+                "installHistory",
+                "name",
+                "requirement",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
         "app/info": {
           "type": "object",
           "properties": {
@@ -5137,6 +9489,9 @@
                     "additionalProperties": false
                   }
                 },
+                "planId": {
+                  "type": "string"
+                },
                 "quarantined": {
                   "type": "number"
                 },
@@ -5321,6 +9676,725 @@
           ],
           "additionalProperties": false
         },
+        "clean/plan/approve": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "approvedBy": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "approvedAt": {
+                  "type": "number"
+                },
+                "approvedBy": {
+                  "type": "string"
+                },
+                "cancelledAt": {
+                  "type": "number"
+                },
+                "createdAt": {
+                  "type": "number"
+                },
+                "dryRun": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "error": {
+                  "type": "string"
+                },
+                "estimatedBytes": {
+                  "type": "number"
+                },
+                "expiresAt": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "category": {
+                        "enum": [
+                          "system",
+                          "browser",
+                          "privacy",
+                          "disk",
+                          "apps",
+                          "startup",
+                          "dev",
+                          "ai"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "file",
+                          "directory",
+                          "registry",
+                          "command",
+                          "entry"
+                        ]
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "protected": {
+                        "enum": [
+                          false,
+                          true
+                        ]
+                      },
+                      "risk": {
+                        "enum": [
+                          "safe",
+                          "caution",
+                          "risky"
+                        ]
+                      },
+                      "size": {
+                        "type": "number"
+                      },
+                      "taskId": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "category",
+                      "id",
+                      "kind",
+                      "path",
+                      "risk",
+                      "size",
+                      "taskId",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "requiresConfirmation": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "risk": {
+                  "enum": [
+                    "safe",
+                    "caution",
+                    "high"
+                  ]
+                },
+                "scanId": {
+                  "type": "string"
+                },
+                "sessionId": {
+                  "type": "string"
+                },
+                "sourcePlugin": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "cancelled",
+                    "failed",
+                    "expired",
+                    "draft",
+                    "ready",
+                    "approved",
+                    "executing",
+                    "completed"
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "dryRun",
+                "estimatedBytes",
+                "expiresAt",
+                "id",
+                "items",
+                "requiresConfirmation",
+                "risk",
+                "sourcePlugin",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "clean/plan/cancel": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "approvedAt": {
+                  "type": "number"
+                },
+                "approvedBy": {
+                  "type": "string"
+                },
+                "cancelledAt": {
+                  "type": "number"
+                },
+                "createdAt": {
+                  "type": "number"
+                },
+                "dryRun": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "error": {
+                  "type": "string"
+                },
+                "estimatedBytes": {
+                  "type": "number"
+                },
+                "expiresAt": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "category": {
+                        "enum": [
+                          "system",
+                          "browser",
+                          "privacy",
+                          "disk",
+                          "apps",
+                          "startup",
+                          "dev",
+                          "ai"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "file",
+                          "directory",
+                          "registry",
+                          "command",
+                          "entry"
+                        ]
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "protected": {
+                        "enum": [
+                          false,
+                          true
+                        ]
+                      },
+                      "risk": {
+                        "enum": [
+                          "safe",
+                          "caution",
+                          "risky"
+                        ]
+                      },
+                      "size": {
+                        "type": "number"
+                      },
+                      "taskId": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "category",
+                      "id",
+                      "kind",
+                      "path",
+                      "risk",
+                      "size",
+                      "taskId",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "requiresConfirmation": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "risk": {
+                  "enum": [
+                    "safe",
+                    "caution",
+                    "high"
+                  ]
+                },
+                "scanId": {
+                  "type": "string"
+                },
+                "sessionId": {
+                  "type": "string"
+                },
+                "sourcePlugin": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "cancelled",
+                    "failed",
+                    "expired",
+                    "draft",
+                    "ready",
+                    "approved",
+                    "executing",
+                    "completed"
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "dryRun",
+                "estimatedBytes",
+                "expiresAt",
+                "id",
+                "items",
+                "requiresConfirmation",
+                "risk",
+                "sourcePlugin",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "clean/plan/create": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "dryRun": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "itemIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "requiresConfirmation": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "scanId": {
+                  "type": "string"
+                },
+                "sourcePlugin": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "ttlMs": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "approvedAt": {
+                  "type": "number"
+                },
+                "approvedBy": {
+                  "type": "string"
+                },
+                "cancelledAt": {
+                  "type": "number"
+                },
+                "createdAt": {
+                  "type": "number"
+                },
+                "dryRun": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "error": {
+                  "type": "string"
+                },
+                "estimatedBytes": {
+                  "type": "number"
+                },
+                "expiresAt": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "category": {
+                        "enum": [
+                          "system",
+                          "browser",
+                          "privacy",
+                          "disk",
+                          "apps",
+                          "startup",
+                          "dev",
+                          "ai"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "file",
+                          "directory",
+                          "registry",
+                          "command",
+                          "entry"
+                        ]
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "protected": {
+                        "enum": [
+                          false,
+                          true
+                        ]
+                      },
+                      "risk": {
+                        "enum": [
+                          "safe",
+                          "caution",
+                          "risky"
+                        ]
+                      },
+                      "size": {
+                        "type": "number"
+                      },
+                      "taskId": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "category",
+                      "id",
+                      "kind",
+                      "path",
+                      "risk",
+                      "size",
+                      "taskId",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "requiresConfirmation": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "risk": {
+                  "enum": [
+                    "safe",
+                    "caution",
+                    "high"
+                  ]
+                },
+                "scanId": {
+                  "type": "string"
+                },
+                "sessionId": {
+                  "type": "string"
+                },
+                "sourcePlugin": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "cancelled",
+                    "failed",
+                    "expired",
+                    "draft",
+                    "ready",
+                    "approved",
+                    "executing",
+                    "completed"
+                  ]
+                },
+                "summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "createdAt",
+                "dryRun",
+                "estimatedBytes",
+                "expiresAt",
+                "id",
+                "items",
+                "requiresConfirmation",
+                "risk",
+                "sourcePlugin",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "clean/plan/list": {
+          "type": "object",
+          "properties": {
+            "params": {},
+            "result": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "approvedAt": {
+                    "type": "number"
+                  },
+                  "approvedBy": {
+                    "type": "string"
+                  },
+                  "cancelledAt": {
+                    "type": "number"
+                  },
+                  "createdAt": {
+                    "type": "number"
+                  },
+                  "dryRun": {
+                    "enum": [
+                      false,
+                      true
+                    ]
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "estimatedBytes": {
+                    "type": "number"
+                  },
+                  "expiresAt": {
+                    "type": "number"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "category": {
+                          "enum": [
+                            "system",
+                            "browser",
+                            "privacy",
+                            "disk",
+                            "apps",
+                            "startup",
+                            "dev",
+                            "ai"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "file",
+                            "directory",
+                            "registry",
+                            "command",
+                            "entry"
+                          ]
+                        },
+                        "path": {
+                          "type": "string"
+                        },
+                        "protected": {
+                          "enum": [
+                            false,
+                            true
+                          ]
+                        },
+                        "risk": {
+                          "enum": [
+                            "safe",
+                            "caution",
+                            "risky"
+                          ]
+                        },
+                        "size": {
+                          "type": "number"
+                        },
+                        "taskId": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "category",
+                        "id",
+                        "kind",
+                        "path",
+                        "risk",
+                        "size",
+                        "taskId",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "requiresConfirmation": {
+                    "enum": [
+                      false,
+                      true
+                    ]
+                  },
+                  "risk": {
+                    "enum": [
+                      "safe",
+                      "caution",
+                      "high"
+                    ]
+                  },
+                  "scanId": {
+                    "type": "string"
+                  },
+                  "sessionId": {
+                    "type": "string"
+                  },
+                  "sourcePlugin": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "cancelled",
+                      "failed",
+                      "expired",
+                      "draft",
+                      "ready",
+                      "approved",
+                      "executing",
+                      "completed"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "createdAt",
+                  "dryRun",
+                  "estimatedBytes",
+                  "expiresAt",
+                  "id",
+                  "items",
+                  "requiresConfirmation",
+                  "risk",
+                  "sourcePlugin",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
         "clean/recovery-inspect": {
           "type": "object",
           "properties": {
@@ -5484,6 +10558,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "planId": {
+                  "type": "string"
                 }
               },
               "additionalProperties": false
@@ -5684,6 +10761,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "planId": {
+                  "type": "string"
                 },
                 "quarantined": {
                   "type": "number"
@@ -6180,6 +11260,130 @@
                 "cleaned",
                 "freedBytes",
                 "sessions"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        "plugins/capabilities": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "decisions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "allowed": {
+                        "enum": [
+                          false,
+                          true
+                        ]
+                      },
+                      "at": {
+                        "type": "number"
+                      },
+                      "capability": {
+                        "enum": [
+                          "system.read",
+                          "filesystem.read",
+                          "filesystem.scan",
+                          "cleanup.propose",
+                          "cleanup.execute",
+                          "registry.read",
+                          "registry.write",
+                          "network.request",
+                          "process.spawn",
+                          "ui.contribute"
+                        ]
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "resource": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "allowed",
+                      "at",
+                      "capability",
+                      "pluginId",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "grants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "capabilities": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "system.read",
+                            "filesystem.read",
+                            "filesystem.scan",
+                            "cleanup.propose",
+                            "cleanup.execute",
+                            "registry.read",
+                            "registry.write",
+                            "network.request",
+                            "process.spawn",
+                            "ui.contribute"
+                          ]
+                        }
+                      },
+                      "fsRoots": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "pluginId": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "enum": [
+                          "builtin",
+                          "manifest"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "capabilities",
+                      "fsRoots",
+                      "pluginId",
+                      "source"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "decisions",
+                "grants"
               ],
               "additionalProperties": false
             }
@@ -10317,6 +15521,14 @@
         "ai/workshop/plan",
         "ai/workshop/repair-file",
         "ai/workshop/status",
+        "ai/workshop/workspaces/create",
+        "ai/workshop/workspaces/delete",
+        "ai/workshop/workspaces/get",
+        "ai/workshop/workspaces/install",
+        "ai/workshop/workspaces/list",
+        "ai/workshop/workspaces/save",
+        "ai/workshop/workspaces/security-check",
+        "ai/workshop/workspaces/test",
         "app/info",
         "app/logs/entries",
         "app/logs/export",
@@ -10331,6 +15543,10 @@
         "clean/audit-get",
         "clean/audit-list",
         "clean/cancel",
+        "clean/plan/approve",
+        "clean/plan/cancel",
+        "clean/plan/create",
+        "clean/plan/list",
         "clean/recovery-inspect",
         "clean/recovery-list",
         "clean/start",
@@ -10341,6 +15557,7 @@
         "history/list",
         "history/sessions",
         "history/totals",
+        "plugins/capabilities",
         "plugins/client-url",
         "plugins/config",
         "plugins/defaults",
@@ -10822,6 +16039,9 @@
           "description": "function",
           "x-typescript-signature": "(event: CleanProgressEvent) => void"
         },
+        "planId": {
+          "type": "string"
+        },
         "signal": {
           "description": "AbortSignal"
         },
@@ -11030,6 +16250,9 @@
             ],
             "additionalProperties": false
           }
+        },
+        "planId": {
+          "type": "string"
         },
         "quarantined": {
           "type": "number"
