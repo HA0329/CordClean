@@ -1,4 +1,5 @@
 import type { PluginKind } from './plugin-api.ts'
+import type { PluginManifest, PluginManifestIssue } from './plugin-manifest.ts'
 
 /** AI 插件工坊的生成目标；auto 允许模型根据需求选择插件类型。 */
 export type AiWorkshopProfile = 'auto' | PluginKind
@@ -54,4 +55,67 @@ export interface AiWorkshopEngineeringPlan {
   ui: 'none' | 'declarative' | 'page'
   risks: string[]
   tests: string[]
+}
+
+/* ------------------------------------------------------------------ */
+/* 工坊 IDE 化：持久化项目工作区（v0.21.0）                              */
+/* ------------------------------------------------------------------ */
+
+
+export interface WorkshopWorkspaceFile {
+  path: string
+  content: string
+  updatedAt: number
+}
+
+export interface WorkshopWorkspaceTestReport {
+  at: number
+  ok: boolean
+  executed: boolean
+  skipped?: string
+  errors: string[]
+  violations: string[]
+  tasks: Array<{ taskId: string; drafts: number; bytes: number; errors: number; elapsedMs: number }>
+  logs: string[]
+}
+
+export interface WorkshopWorkspaceSecurityReport {
+  at: number
+  ok: boolean
+  errors: PluginManifestIssue[]
+  warnings: PluginManifestIssue[]
+  checks: string[]
+}
+
+export interface WorkshopWorkspaceInstallRecord {
+  at: number
+  pluginId: string
+  version?: string
+  action: 'install' | 'uninstall'
+}
+
+export interface WorkshopWorkspace {
+  id: string
+  name: string
+  requirement: string
+  createdAt: number
+  updatedAt: number
+  plan?: AiWorkshopEngineeringPlan
+  manifest?: PluginManifest
+  files: WorkshopWorkspaceFile[]
+  lastTest?: WorkshopWorkspaceTestReport
+  lastSecurity?: WorkshopWorkspaceSecurityReport
+  installHistory: WorkshopWorkspaceInstallRecord[]
+}
+
+export interface WorkshopWorkspaceSummary {
+  id: string
+  name: string
+  requirement: string
+  createdAt: number
+  updatedAt: number
+  fileCount: number
+  hasManifest: boolean
+  lastTestOk?: boolean
+  lastSecurityOk?: boolean
 }

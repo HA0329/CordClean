@@ -40,6 +40,7 @@ import {
 import { RpcError } from '@cordclean/shared'
 import { validateAiPluginPackage, writeAiPluginPackage } from './ai-plugin-package.ts'
 import { applyJournalEvent, markAbandonedSessions, summarizeInterruptedSessions, reconcileJournalItem, type JournalSession } from './clean-session-journal.ts'
+import { createWorkspace, deleteWorkspace, getWorkspace, listWorkspaces, materializeWorkspaceTemp, recordWorkspaceInstall, runWorkspaceRuntimeTest, runWorkspaceSecurityCheck, saveWorkspace } from './workshop-workspace.ts'
 
 /** 读取系统 PATH 中的 Node 版本；Electron 内置 Node 与系统 Node 可能不同 */
 let systemNodePromise: Promise<string | undefined> | null = null
@@ -457,8 +458,21 @@ export function createHandlers(api: ApiContext): HandlerMap {
       }
     },
     // 只接受 itemIds：从最近一次扫描结果解析清理项，绝不信任界面回传的路径/大小/风险
-    'clean/start': async ({ itemIds, dryRun, forceQuarantine }) => {
-      const result = await ctx.cleaner.clean({ itemIds, dryRun, forceQuarantine })
+    'clean/plan/create': ({ itemIds, scanId, dryRun, ttlMs, requiresConfirmation, summary, sourcePlugin }) =>
+      ctx.actionPlan.create({
+        itemIds: itemIds ?? [],
+        ...(scanId ? { scanId } : {}),
+        ...(dryRun !== undefined ? { dryRun } : {}),
+        ...(ttlMs !== undefined ? { ttlMs } : {}),
+        ...(requiresConfirmation !== undefined ? { requiresConfirmation } : {}),
+        ...(summary ? { summary } : {}),
+        ...(sourcePlugin ? { sourcePlugin } : {}),
+      }),
+    'clean/plan/approve': ({ id, approvedBy }) => ctx.actionPlan.approve(id, approvedBy),
+    'clean/plan/cancel': ({ id }) => ctx.actionPlan.cancel(id),
+    'clean/plan/list': () => ctx.actionPlan.list(),
+    'clean/start': async ({ itemIds, dryRun, forceQuarantine, planId }) => {
+      const result = await ctx.cleaner.clean({ itemIds, dryRun, forceQuarantine, ...(planId ? { planId } : {}) })
       saveUndo(result)
       try { saveCleanAudit(result) } catch (error) { dlog('error', 'clean-audit', '清理已执行，但审计报告持久化失败', { sessionId: result.sessionId, error: String(error) }) }
       dlog('info', 'clean', '清理完成', { mode: result.mode, cleaned: result.cleaned, freed: result.freedBytes, recycled: result.recycledBytes, failed: result.failed })
@@ -469,6 +483,10 @@ export function createHandlers(api: ApiContext): HandlerMap {
     },
 
     'plugins/list': () => ctx.plugins.list(),
+    'plugins/capabilities': ({ id }) => ({
+      grants: ctx.capabilities.list().filter((grant) => !id || grant.pluginId === id),
+      decisions: ctx.capabilities.decisions(id),
+    }),
     'plugins/enable': async ({ id }) => {
       await ctx.plugins.enable(id)
     },
@@ -654,6 +672,49 @@ export function createHandlers(api: ApiContext): HandlerMap {
       const workshop = (ctx as unknown as { aiWorkshop?: { repairFile?(input: any): Promise<string> } }).aiWorkshop
       if (!workshop?.repairFile) throw new Error('AI 插件工坊未启用或版本过旧')
       return { content: await workshop.repairFile({ requirement, filePath, content, errors, context }) }
+    },
+    'ai/workshop/workspaces/list': () => listWorkspaces(api.dataDir),
+    'ai/workshop/workspaces/get': ({ id }) => {
+      const workspace = getWorkspace(api.dataDir, String(id ?? ''))
+      if (!workspace) throw new Error(`工作区不存在：${String(id ?? '')}`)
+      return workspace
+    },
+    'ai/workshop/workspaces/create': ({ name, requirement, plan, manifest, files }) =>
+      createWorkspace(api.dataDir, {
+        ...(name !== undefined ? { name } : {}),
+        ...(requirement !== undefined ? { requirement } : {}),
+        ...(plan !== undefined ? { plan } : {}),
+        ...(manifest !== undefined ? { manifest } : {}),
+        ...(files !== undefined ? { files } : {}),
+      }),
+    'ai/workshop/workspaces/save': ({ id, name, requirement, plan, manifest, files }) =>
+      saveWorkspace(api.dataDir, String(id ?? ''), {
+        ...(name !== undefined ? { name } : {}),
+        ...(requirement !== undefined ? { requirement } : {}),
+        ...(plan !== undefined ? { plan } : {}),
+        ...(manifest !== undefined ? { manifest } : {}),
+        ...(files !== undefined ? { files } : {}),
+      }),
+    'ai/workshop/workspaces/delete': ({ id }) => {
+      deleteWorkspace(api.dataDir, String(id ?? ''))
+    },
+    'ai/workshop/workspaces/test': ({ id }) => runWorkspaceRuntimeTest(api.dataDir, String(id ?? '')),
+    'ai/workshop/workspaces/security-check': ({ id }) => runWorkspaceSecurityCheck(api.dataDir, String(id ?? '')),
+    'ai/workshop/workspaces/install': async ({ id, acknowledgePermissions, enable }) => {
+      requireInstallAcknowledgement(acknowledgePermissions, '工坊工作区插件')
+      if (typeof ctx.plugins.installPackage !== 'function') throw new Error('当前插件管理器不支持 v2 插件包')
+      const temp = materializeWorkspaceTemp(api.dataDir, String(id ?? ''))
+      try {
+        const result = await ctx.plugins.installPackage(temp.dir, { enable: enable !== false })
+        const workspace = recordWorkspaceInstall(api.dataDir, temp.workspace.id, {
+          pluginId: result.id,
+          version: result.manifest.version,
+          action: 'install',
+        })
+        return { ...result, workspace: workspace ?? temp.workspace }
+      } finally {
+        temp.cleanup()
+      }
     },
     'ai/workshop/cancel': () => {
       const workshop = (ctx as unknown as { aiWorkshop?: { cancelDraft?(): boolean } }).aiWorkshop

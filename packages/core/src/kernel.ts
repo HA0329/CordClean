@@ -11,6 +11,8 @@ import { createTaskEnv, defaultDataDir } from './env.ts'
 import { applyLoggingConfig, setupLogger } from './logger.ts'
 import { BUILTIN_MANIFEST } from './manifest.ts'
 import { CleanerService } from './domains/engine/cleaner.ts'
+import { ActionPlanService } from './domains/engine/action-plan.ts'
+import { CapabilityBrokerService } from './domains/kernel/capability-broker.ts'
 import { AiContextService } from './domains/kernel/ai-context.ts'
 import { CompensateService } from './domains/safety/compensate.ts'
 import { EgressService } from './domains/engine/egress.ts'
@@ -84,6 +86,7 @@ export async function createApp(options: AppOptions = {}): Promise<App> {
   loggingContext()
   ctx.effect(() => (ctx as any).settings.onChange(loggingContext))
   await ctx.plugin(SystemService, { env })
+  await ctx.plugin(CapabilityBrokerService)
   await ctx.plugin(PathPolicyService, {})
   await ctx.plugin(QuarantineService, { dataDir })
   await ctx.plugin(HistoryService, { dataDir })
@@ -94,6 +97,7 @@ export async function createApp(options: AppOptions = {}): Promise<App> {
   await ctx.plugin(EvaluatorService)
   await ctx.plugin(CompensateService)
   await ctx.plugin(ExecutorService)
+  await ctx.plugin(ActionPlanService)
   await ctx.plugin(CleanerService)
   await ctx.plugin(UiContributionService)
   await ctx.plugin(PluginWindowService)

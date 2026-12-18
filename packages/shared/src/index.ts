@@ -377,6 +377,8 @@ export interface CleanReport {
   childAuditTruncated?: boolean
   /** 可回滚清单（仅成功项；用于「撤销上次清理」） */
   undo?: Array<{ path: string; mode: string; action?: string; itemId?: string; taskId?: string }>
+  /** 本次执行关联的 ActionPlan id（通过计划执行时） */
+  planId?: string
 }
 
 /** 隔离区记录（可恢复） */
@@ -695,3 +697,6 @@ export * from './sdk-context.ts'
 export * from './sdk-manual-safety.ts'
 export * from './sdk-generated.ts'
 export * from './project-baseline.ts'
+export * from './action-plan.ts'
+export * from './capability.ts'
+export * from './plugin-scope.ts'

@@ -6,6 +6,9 @@
  * 这正是「内核与界面解耦、外壳可替换」的实现基础。
  */
 import type {
+  ActionPlan,
+  CapabilityDecision,
+  CapabilityGrant,
   CleanReport,
   CleanMode,
   EgressRecord,
@@ -149,12 +152,32 @@ export interface ApiMap {
       failures?: Array<{ id?: string; path?: string; reason: string }>
     }
   }
+  'clean/plan/create': {
+    params: {
+      itemIds?: string[]
+      scanId?: string
+      dryRun?: boolean
+      ttlMs?: number
+      requiresConfirmation?: boolean
+      summary?: string
+      sourcePlugin?: string
+    }
+    result: ActionPlan
+  }
+  'clean/plan/approve': { params: { id: string; approvedBy?: string }; result: ActionPlan }
+  'clean/plan/cancel': { params: { id: string }; result: ActionPlan }
+  'clean/plan/list': { params: void; result: ActionPlan[] }
   'clean/start': {
-    params: { itemIds?: string[]; dryRun?: boolean; forceQuarantine?: boolean }
+    params: { itemIds?: string[]; dryRun?: boolean; forceQuarantine?: boolean; planId?: string }
     result: CleanReport
   }
   'clean/cancel': { params: { sessionId?: string }; result: void }
 
+  /** Capability Broker 授予表与最近决策审计（用于插件详情/诊断） */
+  'plugins/capabilities': {
+    params: { id?: string }
+    result: { grants: CapabilityGrant[]; decisions: CapabilityDecision[] }
+  }
   'plugins/source': { params: { id: string }; result: { path: string } }
   /** 读取插件源码文件内容（内置源码查看器；最多 512 KB） */
   'plugins/source-content': {
@@ -230,6 +253,37 @@ export interface ApiMap {
   'ai/workshop/cancel': { params: void; result: { cancelled: boolean } }
   /** AI 插件工坊自己的模型列表（独立接口配置） */
   'ai/workshop/models': { params: { refresh?: boolean }; result: { source: 'remote' | 'fallback'; models: AiModelInfo[] } }
+  /** 工坊 IDE 化：持久化项目工作区（文件树/清单编辑/测试报告/安全报告/安装历史） */
+  'ai/workshop/workspaces/list': { params: void; result: import('./ai-workshop.ts').WorkshopWorkspaceSummary[] }
+  'ai/workshop/workspaces/get': { params: { id: string }; result: import('./ai-workshop.ts').WorkshopWorkspace }
+  'ai/workshop/workspaces/create': {
+    params: {
+      name?: string
+      requirement?: string
+      plan?: import('./ai-workshop.ts').AiWorkshopEngineeringPlan
+      manifest?: PluginManifest
+      files?: Array<{ path: string; content: string }>
+    }
+    result: import('./ai-workshop.ts').WorkshopWorkspace
+  }
+  'ai/workshop/workspaces/save': {
+    params: {
+      id: string
+      name?: string
+      requirement?: string
+      plan?: import('./ai-workshop.ts').AiWorkshopEngineeringPlan
+      manifest?: PluginManifest | null
+      files?: Array<{ path: string; content: string }>
+    }
+    result: import('./ai-workshop.ts').WorkshopWorkspace
+  }
+  'ai/workshop/workspaces/delete': { params: { id: string }; result: void }
+  'ai/workshop/workspaces/test': { params: { id: string }; result: import('./ai-workshop.ts').WorkshopWorkspace }
+  'ai/workshop/workspaces/security-check': { params: { id: string }; result: import('./ai-workshop.ts').WorkshopWorkspace }
+  'ai/workshop/workspaces/install': {
+    params: { id: string; acknowledgePermissions?: boolean; enable?: boolean }
+    result: { id: string; manifest: PluginManifest; warnings: PluginManifestIssue[]; workspace: import('./ai-workshop.ts').WorkshopWorkspace }
+  }
   'ai/plugin/validate': {
     params: {
       code: string

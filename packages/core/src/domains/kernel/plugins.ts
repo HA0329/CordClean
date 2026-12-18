@@ -35,6 +35,8 @@ import {
   type PluginPackageIssue,
   type PluginPackageReview,
   type PluginRuntimeInfo,
+  type PluginScopeOptions,
+  type TaskScanContext,
 } from '@cordclean/shared'
 import { errorMessage, isAbsolutePath, isSubPath } from '@cordclean/utils'
 import {
@@ -45,6 +47,7 @@ import {
   type ScannedPluginPackage,
 } from './plugin-package.ts'
 import { cleanupPluginStaging, inspectPluginPackage, installPluginPackage, removePluginPackage } from './plugin-installer.ts'
+import { PluginScopeManager } from './plugin-scope.ts'
 
 const AUTO_INJECT_SERVICES = new Set([
   'cleaner',
@@ -231,9 +234,10 @@ export function defaultConfigOf(plugin: any): Record<string, any> {
 }
 
 export class PluginManagerService extends Service implements PluginManagerLike {
-  static inject = ['cleaner', 'settings', 'ui', 'window', 'executor', 'system', 'pathPolicy']
+  static inject = ['cleaner', 'settings', 'ui', 'window', 'executor', 'system', 'pathPolicy', 'capabilities']
 
   private records = new Map<string, RuntimeRecord>()
+  private readonly scopes: PluginScopeManager
   private readonly appVersion: string
   /** 最近一次启动扫描 v2 插件包的结果（供管理页展示问题） */
   private packageScan?: PluginPackageScan
@@ -241,6 +245,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
   constructor(ctx: Context, config: PluginManagerConfig) {
     super(ctx, 'plugins')
     this.appVersion = config.appVersion ?? '0.0.0'
+    this.scopes = new PluginScopeManager({ cleaner: ctx.cleaner, ui: ctx.ui, pathPolicy: ctx.pathPolicy })
     for (const entry of config.manifest) {
       const stored = ctx.settings.get().plugins[entry.id]
       this.records.set(entry.id, {
@@ -252,6 +257,9 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     }
     // 应用退出/服务卸载时终止全部 worker，避免后台线程残留；OS 级隔离见下一阶段。
     ctx.effect(() => () => this.disposeAllWorkerRuntimes())
+    ctx.effect(() => () => {
+      for (const record of this.records.values()) this.scopes.disposeOwner(record.entry.id)
+    })
   }
 
   /** 插件维护目录的统一删除出口（staging/已安装包目录都经执行器内部通道） */
@@ -313,6 +321,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       return
     }
     const manifest = pkg.manifest
+    this.ctx.capabilities.register(id, manifest.permissions)
     const stored = this.ctx.settings.get().plugins[id]
     const entry: PluginManifestEntry = {
       id,
@@ -526,7 +535,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         const stored = this.ctx.settings.get().plugins[record.entry.id]?.config
         record.config = stored && Object.keys(stored).length ? stored : defaultConfigOf(plugin)
       }
-      fiber = this.ctx.plugin(plugin as any, record.config) as Fiber
+      fiber = this.ctx.plugin(this.withPluginScope(plugin, id) as any, record.config) as Fiber
       await fiber
       record.fiber = fiber
       record.status = (fiber.state as unknown as number) === FIBER_STATE_ACTIVE ? 'active' : 'stopped'
@@ -570,6 +579,37 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     this.emitChanged()
   }
 
+  /**
+   * 为原生 Cordis 插件注入 ctx.pluginScope：作用域随 fiber 销毁自动回收
+   * （回收其 cleaner.define / ui 注册 / pathPolicy.addRoot / track 的清理函数）。
+   */
+  private withPluginScope(plugin: any, ownerId: string): any {
+    const bind = (ctx: any): any => {
+      const factory = (options: PluginScopeOptions = {}) => this.scopes.create(ownerId, options)
+      const scoped = ctx.extend({ pluginScope: factory })
+      ctx.effect(() => () => this.scopes.disposeOwner(ownerId))
+      return scoped
+    }
+    if (typeof plugin === 'function' && !(plugin as any).apply) {
+      const original = plugin
+      const wrapped: any = function (this: any, ctx: any, config: any) {
+        return original.call(this, bind(ctx), config)
+      }
+      wrapped.name = original.name
+      if (original.inject !== undefined) wrapped.inject = original.inject
+      if (original.reusable !== undefined) wrapped.reusable = original.reusable
+      return wrapped
+    }
+    if (plugin && typeof plugin === 'object' && typeof plugin.apply === 'function') {
+      const originalApply = plugin.apply.bind(plugin)
+      return {
+        ...plugin,
+        apply: (ctx: any, config: any) => originalApply(bind(ctx), config),
+      }
+    }
+    return plugin
+  }
+
   /** v0.19.0：只有外部 v2 包中的 cleaner/widget/active 走 worker；desktop/integration 与内置插件保持同进程。 */
   private shouldUseNativeWorker(record: RuntimeRecord): boolean {
     if (process.env.CORDCLEAN_NATIVE_WORKER === '0') return false
@@ -580,6 +620,19 @@ export class PluginManagerService extends Service implements PluginManagerLike {
   }
 
   /** 传入 worker 的最小设置快照：只含非敏感段与本插件自己的配置，不包含其它插件/API Key。 */
+  /** 解析 worker 沙箱可读根：插件包目录 + manifest.permissions.fsRoots（展开 %VAR% 模板） */
+  private sandboxReadRootsFor(manifest: PluginManifest, entryPath: string): string[] {
+    const roots = new Set<string>([path.dirname(entryPath)])
+    for (const raw of manifest.permissions?.fsRoots ?? []) {
+      const expanded = String(raw).replace(/%([^%]+)%/g, (_, name: string) => {
+        const found = this.ctx.system.env.get(name) ?? process.env[name] ?? process.env[name.toUpperCase()]
+        return typeof found === 'string' && found.trim() ? found : `%${name}%`
+      })
+      if (isAbsolutePath(expanded)) roots.add(expanded)
+    }
+    return [...roots]
+  }
+
   private workerSettings(record: RuntimeRecord): Record<string, unknown> {
     const s: any = this.ctx.settings.get()
     const config = record.config ?? {}
@@ -604,7 +657,9 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     }
   }
 
-  private async systemCallForWorker(method: string, args: unknown[]): Promise<unknown> {
+  private async systemCallForWorker(pluginId: string, method: string, args: unknown[]): Promise<unknown> {
+    // Capability Broker：系统只读接口要求 system.read；探测路径额外要求 filesystem.read + fsRoots 辖区
+    this.ctx.capabilities.assert(pluginId, 'system.read')
     switch (method) {
       case 'system.info':
         return this.ctx.system.info()
@@ -615,8 +670,10 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       case 'system.hotspots':
         return this.ctx.system.hotspots()
       case 'system.exists': {
+        const target = String(args[0] ?? '')
+        this.ctx.capabilities.assert(pluginId, 'filesystem.read', target)
         const exists = (this.ctx.system as any).exists
-        return typeof exists === 'function' ? exists.call(this.ctx.system, String(args[0] ?? '')) : false
+        return typeof exists === 'function' ? exists.call(this.ctx.system, target) : false
       }
       default:
         throw new Error(`不支持的 worker 宿主调用：${method}`)
@@ -638,7 +695,26 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       registerTask: (meta) => {
         const task = normalizeWorkerTaskDefinition(meta, async (scanCtx) => {
           if (!runtime) throw new Error('插件 worker 未就绪')
-          await runtime.scan(meta.id, scanCtx)
+          // Capability Broker：宿主侧拦截越出 permissions.fsRoots 的候选路径（只影响文件/目录类候选）
+          const guardedCtx: TaskScanContext = {
+            ...scanCtx,
+            emit: (draft) => {
+              const kind = draft.kind ?? 'file'
+              if (kind === 'file' || kind === 'directory') {
+                const decision = this.ctx.capabilities.check(id, 'filesystem.scan', draft.path)
+                if (!decision.allowed) {
+                  scanCtx.addError({
+                    path: draft.path,
+                    code: 'capability-denied',
+                    message: `Capability Broker 拒绝扫描路径：${decision.reason}`,
+                  })
+                  return
+                }
+              }
+              scanCtx.emit(draft)
+            },
+          }
+          await runtime.scan(meta.id, guardedCtx)
         })
         const disposeTask = this.ctx.cleaner.define(task, id)
         if (!taskIds.includes(meta.id)) taskIds.push(meta.id)
@@ -652,12 +728,27 @@ export class PluginManagerService extends Service implements PluginManagerLike {
           if (index >= 0) taskIds.splice(index, 1)
         }
       },
-      registerResolver: (pluginName, resolverId, handler) => this.ctx.ui.resolve(pluginName, resolverId, handler),
-      registerCommand: (pluginName, commandId, handler) => this.ctx.ui.command(pluginName, commandId, handler),
-      emitUi: (pluginName, event, payload) => this.ctx.ui.emit(pluginName, event, payload),
-      notifyUi: (pluginName, notification) => this.ctx.ui.notify(pluginName, notification),
-      addRoot: (target, source) => this.ctx.pathPolicy.addRoot(target, source),
-      systemCall: (method, args) => this.systemCallForWorker(method, args),
+      registerResolver: (pluginName, resolverId, handler) => {
+        this.ctx.capabilities.assert(id, 'ui.contribute')
+        return this.ctx.ui.resolve(pluginName, resolverId, handler)
+      },
+      registerCommand: (pluginName, commandId, handler) => {
+        this.ctx.capabilities.assert(id, 'ui.contribute')
+        return this.ctx.ui.command(pluginName, commandId, handler)
+      },
+      emitUi: (pluginName, event, payload) => {
+        this.ctx.capabilities.assert(id, 'ui.contribute')
+        this.ctx.ui.emit(pluginName, event, payload)
+      },
+      notifyUi: (pluginName, notification) => {
+        this.ctx.capabilities.assert(id, 'ui.contribute')
+        this.ctx.ui.notify(pluginName, notification)
+      },
+      addRoot: (target, source) => {
+        this.ctx.capabilities.assert(id, 'filesystem.scan', target)
+        return this.ctx.pathPolicy.addRoot(target, source)
+      },
+      systemCall: (method, args) => this.systemCallForWorker(id, method, args),
       log: (level, message) => {
         try {
           ;(this.ctx.logger as any)?.[level]?.(`[${id}] ${message}`)
@@ -678,6 +769,17 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         env: snapshotTaskEnv(this.ctx.system.env),
         settings: this.workerSettings(record),
         callbacks,
+        // P6 生产化：Node 权限模型沙箱（读=包目录+fsRoots，默认禁写/禁子进程/禁再建 worker），
+        // 网络全局按 manifest.permissions.network 开关；逃生开关 CORDCLEAN_DISABLE_WORKER_SANDBOX=1
+        ...(process.env.CORDCLEAN_DISABLE_WORKER_SANDBOX === '1'
+          ? {}
+          : {
+              sandbox: {
+                readRoots: this.sandboxReadRootsFor(manifest, entryPath),
+                allowNetwork: manifest.permissions?.network === true,
+                allowSubprocess: manifest.permissions?.subprocess === true,
+              },
+            }),
       })
       runtime = created.proxy
       record.workerRuntime = runtime

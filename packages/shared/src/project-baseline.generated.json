@@ -9,11 +9,11 @@
     "defaultEnabledPlugins": 8,
     "activePlugins": 8,
     "tasks": 38,
-    "rpcMethods": 82,
+    "rpcMethods": 95,
     "ruleCategories": 37,
     "rules": 395,
-    "testFiles": 143,
-    "testCases": 1180
+    "testFiles": 148,
+    "testCases": 1187
   },
   "promptContracts": {
     "aiAdvisor": 5,
