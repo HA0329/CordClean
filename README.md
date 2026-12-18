@@ -398,6 +398,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [当前基线（v0.20.2）](docs/current-baseline.md) —— AI 接口上限放宽与内置插件评估之后、OS 隔离生产接入之前的统一现状、信任边界、提示词口径与文件地图
 - [v0.20.2 发布说明](docs/release-notes-v0.20.2.md) —— AI 接口配置上下限放宽（token/超时/重试/模型回退/响应上限）与内置插件升级改造评估
 - [内置插件升级改造可行性评估](docs/builtin-plugin-upgrade-assessment.md) —— 12 个内置插件逐项分级（A 类可 Worker-first / B 类需宿主清理代理 / C 类保持进程内）与分阶段路线
+- [项目设计建议评审（2026-12-18）](docs/design-review-2026-12-18.md) —— 对《项目设计建议.pdf》的逐项评审：公开仓库与本地基线差异、可吸收建议、需打问号的部分与落地优先级
 - [v0.20.1 发布说明](docs/release-notes-v0.20.1.md) —— AI 双插件 V4.1 Flash 接口修复（元数据合并/别名/流式 usage/规划重试）、工坊丰富度与边界提示词、真实深度测试结果
 - [v0.20.0 发布说明](docs/release-notes-v0.20.0.md) —— Windows OS 级隔离可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界）；实测结果与残余边界；未接入生产
 - [OS 级隔离可行性 spike 报告](docs/os-isolation-spike.md) —— DSH 对比、机制、实测写/读/网络/进程残余、可行性与生产化建议；复现入口 [spike/os-isolation/README.md](spike/os-isolation/README.md)
