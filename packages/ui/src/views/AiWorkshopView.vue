@@ -24,6 +24,7 @@ import AiWorkshopPlanDialog from '../components/AiWorkshopPlanDialog.vue'
 import AiWorkshopRepairDialog from '../components/AiWorkshopRepairDialog.vue'
 import AiWorkshopReadinessGuide from '../components/AiWorkshopReadinessGuide.vue'
 import AiWorkshopSettingsDrawer from '../components/AiWorkshopSettingsDrawer.vue'
+import AiWorkshopWorkspacePanel from '../components/AiWorkshopWorkspacePanel.vue'
 import type { AiModelInfo, AiPluginDraft, AiWorkshopEngineeringPlan, AiWorkshopStatus, PluginManifest, SdkContextCheckReport } from '@cordclean/shared'
 import {
   cancelAiWorkshopDraft,
@@ -1748,6 +1749,8 @@ onUnmounted(() => {
         </div>
       </section>
     </div>
+
+    <AiWorkshopWorkspacePanel :current-draft="draft" />
 
     <AiWorkshopSettingsDrawer
       v-model="settingsOpen"

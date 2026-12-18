@@ -26,6 +26,7 @@ import {
   summarizeSelection,
 } from '@cordclean/shared'
 import type {
+  CategoryId,
   CleanItem,
   ItemFilter,
   ItemKind,
@@ -34,7 +35,7 @@ import type {
   TaskDescriptor,
   TaskGroup,
 } from '@cordclean/shared'
-import { cancelClean, cancelScan, moveFiles, openPath, startClean, startScan, state } from '../api/store.ts'
+import { approveCleanPlan, cancelClean, cancelCleanPlan, cancelScan, createCleanPlan, moveFiles, openPath, startClean, startScan, state } from '../api/store.ts'
 
 /* ------------------------------------------------------------------ */
 /* 扫描任务选择                                                         */
@@ -102,6 +103,7 @@ const pageSize = ref([100, 200, 500].includes(loadedPageSize) ? loadedPageSize :
 const loadedSort = loadPref<ItemSort>(SORT_KEY, 'size-desc')
 const SORTS: ItemSort[] = ['size-desc', 'size-asc', 'name', 'mtime-desc', 'risk-desc']
 const sort = ref<ItemSort>(SORTS.includes(loadedSort) ? loadedSort : 'size-desc')
+const categoryFilter = ref<CategoryId | 'all'>('all')
 
 interface RecommendPolicy {
   minSize: number
@@ -267,7 +269,32 @@ const filter = computed<ItemFilter>(() => ({
 }))
 
 /** 当前筛选后、按排序规则排列的全部项目（不含受保护项） */
-const filtered = computed(() => sortItems(filterItems(allItems.value, filter.value), sort.value))
+const filtered = computed(() => {
+  const base = sortItems(filterItems(allItems.value, filter.value), sort.value)
+  return categoryFilter.value === 'all' ? base : base.filter((item) => item.category === categoryFilter.value)
+})
+
+/** 三栏左列：按分类汇总可清理项（点击切换分类过滤） */
+const sidebarCategories = computed(() =>
+  (Object.keys(CATEGORIES) as CategoryId[])
+    .map((id) => {
+      const items = cleanableItems.value.filter((item) => item.category === id)
+      return {
+        id,
+        name: CATEGORIES[id].name,
+        color: CATEGORIES[id].color,
+        count: items.length,
+        bytes: items.reduce((sum, item) => sum + item.size, 0),
+      }
+    })
+    .filter((entry) => entry.count > 0),
+)
+
+function setCategory(id: CategoryId | 'all') {
+  categoryFilter.value = id
+  if (view.value === 'protected') view.value = 'groups'
+  page.value = 1
+}
 
 /** 分组总览：按分类 → 任务聚合当前筛选结果 */
 const categoryGroups = computed(() =>
@@ -291,6 +318,7 @@ const filtersActive = computed(
     riskFilter.value !== 'all' ||
     sizeFilter.value !== 'all' ||
     taskFilter.value !== 'all' ||
+    categoryFilter.value !== 'all' ||
     onlyRecommended.value,
 )
 
@@ -299,6 +327,7 @@ function resetFilters() {
   riskFilter.value = 'all'
   sizeFilter.value = 'all'
   taskFilter.value = 'all'
+  categoryFilter.value = 'all'
   autoTaskFilter.value = null
   onlyRecommended.value = false
 }
@@ -676,11 +705,26 @@ async function confirmClean() {
   state.cleanProgress = undefined
   state.cleaning = true
   state.page = 'cleaning'
+  let planId: string | undefined
   try {
+    // ActionPlan：先创建统一计划对象 → 记录用户确认（审批）→ 再交给执行器消费
+    const plan = await createCleanPlan([...selected.value], {
+      dryRun: dryRun.value,
+      summary: `界面清理：${selectedItems.value.length} 项 / ${formatBytes(selectedBytes.value)}`,
+    })
+    planId = plan.id
+    await approveCleanPlan(plan.id, 'ui')
     // 完成提示由 store 的 clean/done 统一处理：仍在清理页时不重复弹，
     // 切到其他页面时由全局通知提醒，避免同一次清理收到两条消息。
-    await startClean([...selected.value], { dryRun: dryRun.value })
+    await startClean([...selected.value], { dryRun: dryRun.value, planId: plan.id })
   } catch (error) {
+    if (planId) {
+      try {
+        await cancelCleanPlan(planId)
+      } catch {
+        /* 计划可能已被执行器标记失败，忽略取消异常 */
+      }
+    }
     // 只有仍停留在进度页时才把用户带回结果页；已经切走的页面不强行拽回
     if (state.page === 'cleaning') state.page = 'clean'
     ElMessage.error(error instanceof Error ? error.message : String(error))
@@ -867,6 +911,31 @@ async function handleBulkCommand(command: string) {
         </div>
       </div>
 
+      <!-- 三栏工作区：左分类 / 中结果 / 右摘要 -->
+      <div class="clean-three-col">
+        <aside class="clean-col-left cc-card">
+          <div class="clean-col-title">分类</div>
+          <button type="button" class="category-filter-item" :class="{ active: categoryFilter === 'all' }" @click="setCategory('all')">
+            <span class="category-dot" style="background: var(--el-color-primary)" />
+            <span class="cat-name">全部分类</span>
+            <span class="cat-meta">{{ cleanableItems.length }} 项</span>
+          </button>
+          <button
+            v-for="cat in sidebarCategories"
+            :key="cat.id"
+            type="button"
+            class="category-filter-item"
+            :class="{ active: categoryFilter === cat.id }"
+            @click="setCategory(cat.id)"
+          >
+            <span class="category-dot" :style="{ background: cat.color }" />
+            <span class="cat-name">{{ cat.name }}</span>
+            <span class="cat-meta">{{ cat.count }} 项 · {{ formatBytes(cat.bytes) }}</span>
+          </button>
+          <div v-if="!sidebarCategories.length" class="cc-faint clean-col-empty">暂无可清理分类</div>
+        </aside>
+
+        <div class="clean-col-center">
       <!-- 结果面板 -->
       <div class="cc-card result-card">
         <div class="result-head">
@@ -1102,6 +1171,41 @@ async function handleBulkCommand(command: string) {
             <el-button size="small" text @click="search = ''">清除搜索</el-button>
           </div>
         </div>
+      </div>
+        </div>
+
+        <aside class="clean-col-right">
+          <div class="cc-card clean-summary-card">
+            <div class="cc-card-title">
+              <h3>清理摘要</h3>
+              <span class="cc-faint">{{ selected.size }} 项已选</span>
+            </div>
+            <div class="summary-line"><span>已选项目</span><b>{{ selected.size }} 项</b></div>
+            <div class="summary-line"><span>预计释放</span><b>{{ formatBytes(selectedBytes) }}</b></div>
+            <div class="summary-line"><span>推荐项</span><b>{{ recommendedIds.length }} 项 · {{ formatBytes(recommendedBytes) }}</b></div>
+            <div class="summary-risk">
+              <span v-if="selected.size && !selectedCaution && !selectedRisky" class="cc-pill risk-safe">全部为安全项</span>
+              <span v-if="selectedCaution" class="cc-pill risk-caution">谨慎 {{ selectedCaution }} 项</span>
+              <span v-if="selectedRisky" class="cc-pill risk-risky">高风险 {{ selectedRisky }} 项</span>
+            </div>
+            <div v-if="summary.byTask.length" class="summary-tasks">
+              <div v-for="task in summary.byTask.slice(0, 5)" :key="task.taskId" class="summary-task-row">
+                <span>{{ task.name }}</span>
+                <span class="cc-faint">{{ task.count }} 项</span>
+              </div>
+              <div v-if="summary.byTask.length > 5" class="cc-faint">还有 {{ summary.byTask.length - 5 }} 个任务</div>
+            </div>
+            <p class="summary-hint cc-faint">
+              {{ dryRun ? '当前为预演模式：只统计，不删除任何文件。' : '确认后将生成 ActionPlan 并经你批准后执行；高风险项优先进入隔离区。' }}
+            </p>
+            <div class="summary-actions">
+              <el-button size="small" :disabled="!cleanableItems.length" @click="applyRecommendation">应用推荐</el-button>
+              <el-button type="primary" size="small" :disabled="!selected.size || cleaning || scanning" @click="askClean">
+                {{ dryRun ? '预演清理' : '开始清理' }}
+              </el-button>
+            </div>
+          </div>
+        </aside>
       </div>
 
       <!-- 清理结果 -->
@@ -2023,5 +2127,132 @@ async function handleBulkCommand(command: string) {
   .sample-row, .protected-row { grid-template-columns: minmax(0, 1fr); }
   .group-row { grid-template-columns: 26px minmax(0, 1fr); }
   .group-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
+
+/* 清理页三栏布局：左分类 / 中结果 / 右摘要 */
+.clean-three-col {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 270px;
+  gap: 12px;
+  align-items: start;
+}
+.clean-col-left {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: sticky;
+  top: 12px;
+}
+.clean-col-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  margin-bottom: 6px;
+}
+.category-filter-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+}
+.category-filter-item:hover {
+  background: var(--el-fill-color-light);
+}
+.category-filter-item.active {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-7);
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+.category-filter-item .cat-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.category-filter-item .cat-meta {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+.clean-col-empty {
+  padding: 8px 4px;
+  font-size: 12px;
+}
+.clean-col-center {
+  min-width: 0;
+}
+.clean-col-right {
+  min-width: 0;
+  position: sticky;
+  top: 12px;
+}
+.clean-summary-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.summary-risk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.summary-tasks {
+  border-top: 1px dashed var(--el-border-color);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.summary-task-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.summary-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+.summary-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 1200px) {
+  .clean-three-col {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  .clean-col-right {
+    grid-column: 1 / -1;
+    position: static;
+  }
+}
+@media (max-width: 860px) {
+  .clean-three-col {
+    grid-template-columns: 1fr;
+  }
+  .clean-col-left {
+    position: static;
+  }
 }
 </style>
