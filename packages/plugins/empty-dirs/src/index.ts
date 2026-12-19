@@ -328,148 +328,153 @@ async function findEmptyDirs(
   return { dirs, scannedDirs: scanned, truncated }
 }
 
+/** 可复用的插件注册逻辑（进程内 setup 与 worker-entry 共用，v0.22.0）。 */
+export async function setupEmptyDirsPlugin(ctx: any, config: EmptyDirsConfig): Promise<void> {
+  const env = ctx.system.env
+
+  /**
+   * 当前扫描范围：优先使用用户自定义范围（settings.analysis.roots），
+   * 为空时回退到「本地应用数据 + 下载」两个默认目录。
+   */
+  const scanRoots = (): string[] => {
+    const analysis = ctx.settings.get().analysis
+    const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
+      .filter((root: unknown): root is string => typeof root === 'string' && root.trim().length > 0)
+      .map((root: string) => normalizePath(root))
+    const raw = configured.length
+      ? configured
+      : [normalizePath(env.userProfile)]
+    const unique = [...new Set(raw.filter(Boolean))]
+    // 去掉被其它扫描根包含的重复范围（例如同时配置了 D:\Data 与 D:\Data\Cache）
+    return unique.filter((root) => !unique.some((other) => other !== root && isSubPath(other, root)))
+  }
+
+  /** v0.8.0：只读分析根只参与扫描，不登记清理辖区；默认主目录行为在未配置只读根时保留。 */
+  const cleanupRoots = (): string[] => {
+    const analysis = ctx.settings.get().analysis
+    const configured = (analysis.roots ?? [])
+      .filter((root: unknown): root is string => typeof root === 'string' && root.trim().length > 0)
+      .map((root: string) => normalizePath(root))
+    if (configured.length) return configured
+    return (analysis.readOnlyRoots ?? []).some((root: unknown) => typeof root === 'string' && root.trim().length > 0)
+      ? []
+      : [normalizePath(env.userProfile)]
+  }
+
+  /** 安全兜底：盘符根与系统目录不参与空目录清理 */
+  const unsafeRootReason = (root: string): string | undefined => {
+    if (/^[a-zA-Z]:\\?$/.test(root)) return '驱动器根目录'
+    for (const system of [env.windowsDir, env.programFiles, env.programFilesX86, env.programData]) {
+      if (system && isSubPath(system, root)) return `系统目录（${system}）`
+    }
+    return undefined
+  }
+
+  // ① 声明清理辖区：每个扫描根都同时登记为「允许清理根」与「用户扫描根」
+  const declared = new Map<string, Array<() => void>>()
+  const syncRoots = (roots: string[]): void => {
+    const wanted = new Map(roots.map((root) => [pathKey(root), root]))
+    for (const [key, disposers] of declared) {
+      if (wanted.has(key)) continue
+      disposers.forEach((dispose) => dispose())
+      declared.delete(key)
+    }
+    for (const [key, root] of wanted) {
+      if (declared.has(key)) continue
+      declared.set(key, [ctx.pathPolicy.addRoot(root, 'empty-dirs')])
+    }
+  }
+
+  ctx.effect(() => {
+    syncRoots(cleanupRoots())
+    // 用户在设置里修改扫描范围后实时生效，无需重载插件
+    const off = ctx.settings.onChange(() => syncRoots(cleanupRoots()))
+    return () => {
+      off()
+      for (const disposers of declared.values()) disposers.forEach((dispose) => dispose())
+      declared.clear()
+    }
+  })
+
+  // ② 注册清理任务
+  ctx.effect(() =>
+    ctx.cleaner.define({
+      id: 'empty-dirs',
+      name: '空目录',
+      description: '清理没有任何文件（也没有含文件的子目录）的空文件夹，删除不影响数据',
+      category: 'disk',
+      risk: 'safe',
+      icon: '📁',
+      defaultSelected: true,
+      estimatedMs: 4000,
+      targets: scanRoots(),
+      tips: [
+        '空目录里没有任何文件，删除不影响数据',
+        '默认跳过 node_modules、.git、系统卷信息与回收站等目录，以及所有符号链接/联接点',
+        '父子目录都为空时只上报最外层目录，删除一次即可',
+        'AppData、Program Files、Windows、ProgramData 与 CordClean 自身数据目录已列入白名单，不会上报',
+        '可以在「设置 - 扫描范围」中自定义要扫描与清理的目录；只读分析范围只参与扫描，不授权清理',
+      ],
+        async scan(scan: any) {
+        const maxDepth = clampInt(config.maxDepth, 1, 32, 8)
+        const limit = clampInt(config.limit, 1, 50_000, 3000)
+        const excludes = ctx.settings.get().analysis.excludes ?? []
+        const whitelist = buildSkipPrefixes(scan.env)
+
+        const roots: string[] = []
+        for (const root of scanRoots()) {
+          scan.throwIfAborted()
+          const reason = unsafeRootReason(root)
+          if (reason) {
+            scan.reportRoot(root, 'unsupported', reason)
+            scan.addError({ path: root, message: `已跳过扫描根（${reason}）` })
+            continue
+          }
+          const stat = await safeLstat(root)
+          if (!stat || !stat.isDirectory() || stat.isSymbolicLink()) {
+            scan.reportRoot(root, 'inaccessible', '根目录不存在、不是目录或是符号链接')
+            scan.addError({ path: root, message: '扫描根不存在、不是目录或是符号链接，已跳过' })
+            continue
+          }
+          roots.push(root)
+          scan.reportRoot(root, 'scanned')
+        }
+        if (!roots.length) {
+          scan.markIncomplete('没有任何可扫描的根目录')
+          scan.logger.warn('没有可扫描的目录，可在设置中配置自定义扫描范围')
+          return
+        }
+
+        const result = await findEmptyDirs(scan, roots, { maxDepth, limit, excludes, whitelist })
+        if (result.truncated) scan.markIncomplete('空目录扫描达到目录数量上限')
+        for (const dir of result.dirs) {
+          scan.emit({
+            path: dir.path,
+            kind: 'directory',
+            size: 0,
+            risk: 'safe',
+            // 0 B 且可能被用户刻意保留：默认不勾选，也不进入一键推荐
+            defaultSelected: false,
+            recommended: false,
+            note: '空目录（0 B），删除不影响数据；默认不勾选，避免改变目录结构',
+            meta: { depth: dir.depth },
+          })
+        }
+        scan.logger.info(
+          `扫描 ${roots.length} 个根目录、${result.scannedDirs} 个子目录，找到 ${result.dirs.length} 个空目录`,
+        )
+      },
+    }),
+  )
+}
+
 export default defineCleanerPlugin<EmptyDirsConfig>({
   name: 'empty-dirs',
   version: '1.0.0',
   description: '找出并删除没有任何文件的空文件夹，扫描范围可在设置中自定义',
-  inject: ['cleaner', 'pathPolicy', 'system', 'settings'],
+  inject: ["cleaner","pathPolicy","system","settings"],
   Config,
-  setup(ctx, config) {
-    const env = ctx.system.env
-
-    /**
-     * 当前扫描范围：优先使用用户自定义范围（settings.analysis.roots），
-     * 为空时回退到「本地应用数据 + 下载」两个默认目录。
-     */
-    const scanRoots = (): string[] => {
-      const analysis = ctx.settings.get().analysis
-      const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
-        .filter((root): root is string => typeof root === 'string' && root.trim().length > 0)
-        .map((root) => normalizePath(root))
-      const raw = configured.length
-        ? configured
-        : [normalizePath(env.userProfile)]
-      const unique = [...new Set(raw.filter(Boolean))]
-      // 去掉被其它扫描根包含的重复范围（例如同时配置了 D:\Data 与 D:\Data\Cache）
-      return unique.filter((root) => !unique.some((other) => other !== root && isSubPath(other, root)))
-    }
-
-    /** v0.8.0：只读分析根只参与扫描，不登记清理辖区；默认主目录行为在未配置只读根时保留。 */
-    const cleanupRoots = (): string[] => {
-      const analysis = ctx.settings.get().analysis
-      const configured = (analysis.roots ?? [])
-        .filter((root): root is string => typeof root === 'string' && root.trim().length > 0)
-        .map((root) => normalizePath(root))
-      if (configured.length) return configured
-      return (analysis.readOnlyRoots ?? []).some((root) => typeof root === 'string' && root.trim().length > 0)
-        ? []
-        : [normalizePath(env.userProfile)]
-    }
-
-    /** 安全兜底：盘符根与系统目录不参与空目录清理 */
-    const unsafeRootReason = (root: string): string | undefined => {
-      if (/^[a-zA-Z]:\\?$/.test(root)) return '驱动器根目录'
-      for (const system of [env.windowsDir, env.programFiles, env.programFilesX86, env.programData]) {
-        if (system && isSubPath(system, root)) return `系统目录（${system}）`
-      }
-      return undefined
-    }
-
-    // ① 声明清理辖区：每个扫描根都同时登记为「允许清理根」与「用户扫描根」
-    const declared = new Map<string, Array<() => void>>()
-    const syncRoots = (roots: string[]): void => {
-      const wanted = new Map(roots.map((root) => [pathKey(root), root]))
-      for (const [key, disposers] of declared) {
-        if (wanted.has(key)) continue
-        disposers.forEach((dispose) => dispose())
-        declared.delete(key)
-      }
-      for (const [key, root] of wanted) {
-        if (declared.has(key)) continue
-        declared.set(key, [ctx.pathPolicy.addRoot(root, 'empty-dirs')])
-      }
-    }
-
-    ctx.effect(() => {
-      syncRoots(cleanupRoots())
-      // 用户在设置里修改扫描范围后实时生效，无需重载插件
-      const off = ctx.settings.onChange(() => syncRoots(cleanupRoots()))
-      return () => {
-        off()
-        for (const disposers of declared.values()) disposers.forEach((dispose) => dispose())
-        declared.clear()
-      }
-    })
-
-    // ② 注册清理任务
-    ctx.effect(() =>
-      ctx.cleaner.define({
-        id: 'empty-dirs',
-        name: '空目录',
-        description: '清理没有任何文件（也没有含文件的子目录）的空文件夹，删除不影响数据',
-        category: 'disk',
-        risk: 'safe',
-        icon: '📁',
-        defaultSelected: true,
-        estimatedMs: 4000,
-        targets: scanRoots(),
-        tips: [
-          '空目录里没有任何文件，删除不影响数据',
-          '默认跳过 node_modules、.git、系统卷信息与回收站等目录，以及所有符号链接/联接点',
-          '父子目录都为空时只上报最外层目录，删除一次即可',
-          'AppData、Program Files、Windows、ProgramData 与 CordClean 自身数据目录已列入白名单，不会上报',
-          '可以在「设置 - 扫描范围」中自定义要扫描与清理的目录；只读分析范围只参与扫描，不授权清理',
-        ],
-        async scan(scan) {
-          const maxDepth = clampInt(config.maxDepth, 1, 32, 8)
-          const limit = clampInt(config.limit, 1, 50_000, 3000)
-          const excludes = ctx.settings.get().analysis.excludes ?? []
-          const whitelist = buildSkipPrefixes(scan.env)
-
-          const roots: string[] = []
-          for (const root of scanRoots()) {
-            scan.throwIfAborted()
-            const reason = unsafeRootReason(root)
-            if (reason) {
-              scan.reportRoot(root, 'unsupported', reason)
-              scan.addError({ path: root, message: `已跳过扫描根（${reason}）` })
-              continue
-            }
-            const stat = await safeLstat(root)
-            if (!stat || !stat.isDirectory() || stat.isSymbolicLink()) {
-              scan.reportRoot(root, 'inaccessible', '根目录不存在、不是目录或是符号链接')
-              scan.addError({ path: root, message: '扫描根不存在、不是目录或是符号链接，已跳过' })
-              continue
-            }
-            roots.push(root)
-            scan.reportRoot(root, 'scanned')
-          }
-          if (!roots.length) {
-            scan.markIncomplete('没有任何可扫描的根目录')
-            scan.logger.warn('没有可扫描的目录，可在设置中配置自定义扫描范围')
-            return
-          }
-
-          const result = await findEmptyDirs(scan, roots, { maxDepth, limit, excludes, whitelist })
-          if (result.truncated) scan.markIncomplete('空目录扫描达到目录数量上限')
-          for (const dir of result.dirs) {
-            scan.emit({
-              path: dir.path,
-              kind: 'directory',
-              size: 0,
-              risk: 'safe',
-              // 0 B 且可能被用户刻意保留：默认不勾选，也不进入一键推荐
-              defaultSelected: false,
-              recommended: false,
-              note: '空目录（0 B），删除不影响数据；默认不勾选，避免改变目录结构',
-              meta: { depth: dir.depth },
-            })
-          }
-          scan.logger.info(
-            `扫描 ${roots.length} 个根目录、${result.scannedDirs} 个子目录，找到 ${result.dirs.length} 个空目录`,
-          )
-        },
-      }),
-    )
+  async setup(ctx, config) {
+    await setupEmptyDirsPlugin(ctx, config)
   },
 })

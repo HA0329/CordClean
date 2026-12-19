@@ -20,9 +20,10 @@ import {
   type NativeWorkerHostCallbacks,
   type NativeWorkerMeta,
 } from './native-worker-proxy.ts'
+import { callRegistryBroker } from './registry-broker.ts'
 import { auditPluginPackageSources } from './plugin-source-audit.ts'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Service, type Context, type Fiber } from 'cordis'
 import {
   checkPluginManifestCompatibility,
@@ -117,6 +118,21 @@ export interface PluginManifestEntry {
   version?: string
   /** 默认是否启用 */
   defaultEnabled?: boolean
+  /** v0.22.0：可信内置 Worker-first 元数据；worker = 随应用发布的自包含 worker 入口（非 OS 沙箱） */
+  runtime?: 'worker' | 'in-process'
+  workerEntry?: string
+  workerKind?: 'cleaner' | 'widget' | 'active'
+  workerServices?: string[]
+  /** v0.23.0：仅可信内置 B 类 privileged worker 可声明；允许 custom clean + 宿主代理 deleteInternal */
+  workerCustomClean?: boolean
+  /** v0.23.0：C 类受信核心插件显式保持进程内的标记 */
+  trustTier?: 'trusted-core' | 'privileged'
+  /** v0.24.0：仅可信内置 B 类插件可声明；注册表/备份操作经宿主 broker 执行 */
+  workerRegistryBroker?: boolean
+  /** v0.25.0：可信内置 C 类 worker 的显式宿主服务桥（rules/evaluator/...）；按插件白名单授权 */
+  workerCBridge?: boolean
+  /** v0.26.0：仅可信内置 AI worker 显式允许的环境凭据名（注入 worker env 快照） */
+  workerSecretEnv?: string[]
   /** 懒加载插件模块 */
   load(): Promise<{ default?: CleanerPluginModule } & Record<string, unknown>>
 }
@@ -172,6 +188,16 @@ interface RuntimeRecord {
   /** v0.19.0：外部 v2 cleaner/widget/active 的 worker 运行时（非 OS 沙箱） */
   workerRuntime?: NativeWorkerProxy
   workerMeta?: NativeWorkerMeta
+  /** v0.22.0：可信内置 worker 入口（随应用发布、不可通过 settings 篡改；可用 CORDCLEAN_BUILTIN_WORKER=0 回退进程内） */
+  builtinWorker?: { entryPath: string; manifest: PluginManifest; allowCustomClean?: boolean; allowRegistryBroker?: boolean; allowCBridge?: boolean; secretEnv?: string[] }
+  /** v0.25.0：可信内置 C 类 worker 在宿主侧登记的资源清理器（rules/evaluator 等） */
+  workerCleanups?: Array<() => void>
+  /** v0.26.0：可信内置 C 类 worker 的宿主事件处理器（async 事件桥） */
+  workerEventHandlers?: Map<string, { event: string; handlerId: string; dispose: () => void }>
+  /** v0.26.0：宿主为可信 C 类 worker 的 Service 注册的代理（ai / aiWorkshop）清理器 */
+  workerServiceDisposers?: Map<string, () => void>
+  /** v0.26.0：宿主 EvaluatorService 中由 worker 注册的评估策略清理器 */
+  workerEvaluators?: Map<string, () => void>
 }
 
 export interface PluginManagerConfig {
@@ -203,6 +229,44 @@ function packagePluginId(manifestId: string): string {
   return 'external:' + manifestId
 }
 
+/**
+ * 定位随应用发布的可信内置 worker 入口。
+ * - 桌面构建：apps/desktop/dist/builtin-workers/*.mjs（与 main.mjs 同级）；
+ * - 开发/测试/Web：仓库根 builtin-workers/*.mjs。
+ */
+function resolveBuiltinWorkerEntry(relativePath: string): string | undefined {
+  const relative = String(relativePath ?? '').replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!relative || relative.includes('..') || !relative.startsWith('builtin-workers/')) return undefined
+  const here = path.dirname(fileURLToPath(import.meta.url))
+  const candidates = [
+    path.join(here, relative),
+    path.join(here, 'builtin-workers', path.basename(relative)),
+    path.join(process.cwd(), relative),
+    path.resolve(here, '..', '..', '..', '..', '..', relative),
+  ]
+  return candidates.find((candidate) => existsSync(candidate))
+}
+
+/** 可信内置 worker 的最小清单元数据（用于 NativeWorkerProxy 的 kind/inject 约束与 UI 信息，不当作外部安装包）。 */
+function builtinWorkerManifest(entry: PluginManifestEntry, appVersion: string): PluginManifest {
+  return {
+    id: entry.id,
+    name: entry.name,
+    version: entry.version ?? '0.1.0',
+    description: entry.description,
+    apiVersion: 2,
+    engines: { cordclean: `^${appVersion}` },
+    kind: entry.workerKind ?? 'cleaner',
+    entry: path.basename(entry.workerEntry ?? 'worker.mjs'),
+    permissions: {
+      services: [...(entry.workerServices ?? [])] as PluginManifest['permissions']['services'],
+      fsRoots: [],
+      network: false,
+      subprocess: false,
+    },
+  }
+}
+
 /** cordis 的 FiberState.ACTIVE（const enum 在 isolatedModules 下不能直接引用，这里用等值常量） */
 const FIBER_STATE_ACTIVE = 2
 /** cordis 的 FiberState.PENDING：依赖服务暂不可用 */
@@ -231,7 +295,7 @@ export function defaultConfigOf(plugin: any): Record<string, any> {
 }
 
 export class PluginManagerService extends Service implements PluginManagerLike {
-  static inject = ['cleaner', 'settings', 'ui', 'window', 'executor', 'system', 'pathPolicy']
+  static inject = ['cleaner', 'settings', 'ui', 'window', 'executor', 'system', 'pathPolicy', 'rules', 'evaluator', 'egress', 'aiContext']
 
   private records = new Map<string, RuntimeRecord>()
   private readonly appVersion: string
@@ -243,15 +307,35 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     this.appVersion = config.appVersion ?? '0.0.0'
     for (const entry of config.manifest) {
       const stored = ctx.settings.get().plugins[entry.id]
-      this.records.set(entry.id, {
+      const record: RuntimeRecord = {
         entry,
         status: 'stopped',
         config: stored?.config ?? {},
         taskIds: [],
-      })
+      }
+      if (entry.runtime === 'worker' && entry.workerEntry) {
+        const entryPath = resolveBuiltinWorkerEntry(entry.workerEntry)
+        if (entryPath) record.builtinWorker = { entryPath, manifest: builtinWorkerManifest(entry, this.appVersion), allowCustomClean: entry.workerCustomClean === true, allowRegistryBroker: entry.workerRegistryBroker === true, allowCBridge: entry.workerCBridge === true, secretEnv: Array.isArray(entry.workerSecretEnv) ? entry.workerSecretEnv.slice() : [] }
+      }
+      this.records.set(entry.id, record)
     }
     // 应用退出/服务卸载时终止全部 worker，避免后台线程残留；OS 级隔离见下一阶段。
     ctx.effect(() => () => this.disposeAllWorkerRuntimes())
+    // v0.22.0：设置变化时向所有运行中的 worker 推送只读设置快照（不重启 worker）；
+    // 使用 ctx.settings.onChange 的插件（如可信内置 large-files）据此热更新扫描范围/阈值。
+    ctx.effect(() =>
+      ctx.settings.onChange(() => {
+        for (const record of this.records.values()) {
+          const runtime = record.workerRuntime
+          if (!runtime) continue
+          try {
+            runtime.updateSettings(this.workerSettings(record))
+          } catch (error) {
+            this.ctx.logger?.warn?.(`worker ${record.entry.id} 设置同步失败：${errorMessage(error)}`)
+          }
+        }
+      }),
+    )
   }
 
   /** 插件维护目录的统一删除出口（staging/已安装包目录都经执行器内部通道） */
@@ -393,11 +477,14 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         .map((task) => ({ id: task.id, name: task.name, risk: task.risk, description: task.description }))
       const externalType = (record as any).externalType as 'native' | 'worker' | 'package' | undefined
       const manifestKind = (record as any).manifest?.kind as string | undefined
+      const builtinWorker = !externalType && Boolean(record.builtinWorker) && this.shouldUseNativeWorker(record)
       const runtime: PluginRuntimeInfo['runtime'] = externalType === 'worker'
         ? 'legacy-worker'
         : externalType === 'package' && manifestKind && NATIVE_WORKER_KINDS.has(manifestKind) && process.env.CORDCLEAN_NATIVE_WORKER !== '0'
           ? 'worker'
-          : 'in-process'
+          : builtinWorker
+            ? 'worker'
+            : 'in-process'
       return {
         id: record.entry.id,
         name: record.entry.name,
@@ -570,9 +657,17 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     this.emitChanged()
   }
 
-  /** v0.19.0：只有外部 v2 包中的 cleaner/widget/active 走 worker；desktop/integration 与内置插件保持同进程。 */
+  /**
+   * v0.19.0：外部 v2 包中的 cleaner/widget/active 走 worker；
+   * v0.22.0：显式标记 runtime=worker 的可信内置纯扫描插件也可走同一 NativeWorkerProxy；
+   * 其余内置插件、desktop/integration 与旧式 native 留在进程内。
+   */
   private shouldUseNativeWorker(record: RuntimeRecord): boolean {
     if (process.env.CORDCLEAN_NATIVE_WORKER === '0') return false
+    if (record.builtinWorker) {
+      if (process.env.CORDCLEAN_BUILTIN_WORKER === '0') return false
+      return existsSync(record.builtinWorker.entryPath)
+    }
     const manifest = (record as any).manifest as PluginManifest | undefined
     if ((record as any).externalType !== 'package' || !manifest) return false
     if (!NATIVE_WORKER_KINDS.has(manifest.kind)) return false
@@ -590,6 +685,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       ...(s.scan ? { scan: s.scan } : {}),
       ...(s.clean ? { clean: s.clean } : {}),
       ...(s.analysis ? { analysis: s.analysis } : {}),
+      ...(record.builtinWorker?.allowCBridge && s.scheduler ? { scheduler: s.scheduler } : {}),
       ...(s.rules
         ? {
             rules: {
@@ -604,7 +700,22 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     }
   }
 
-  private async systemCallForWorker(method: string, args: unknown[]): Promise<unknown> {
+  /** v0.25.0：显式宿主桥/受控操作的轻量审计（仅方法名、调用方与计数/参数形状，不记录规则正文/脚本） */
+  private auditWorkerCall(record: RuntimeRecord | undefined, method: string, args: unknown[]): void {
+    try {
+      const id = record?.entry.id ?? 'unknown'
+      let detail = ''
+      if (method === 'c.rules.importRules') detail = `rules=${Array.isArray(args[0]) ? args[0].length : 0} roots=${Array.isArray(args[1]) ? args[1].length : 0}`
+      else if (method === 'c.evaluator.evaluate') detail = `inputs=${Array.isArray(args[0]) ? args[0].length : 0}`
+      else if (method === 'broker.reg') detail = `args=${Array.isArray(args[0]) ? args[0].length : 0}`
+      else if (method === 'broker.powershell') detail = `scriptChars=${typeof args[0] === 'string' ? args[0].length : 0}`
+      else if (method === 'executor.deleteInternal') detail = 'reason=' + String(args[1] ?? '')
+      ;(this.ctx.logger as any)?.info?.(`[worker-audit] ${id} ${method}${detail ? ' ' + detail : ''}`)
+    } catch { /* 审计失败不影响主流程 */ }
+  }
+
+  private async systemCallForWorker(method: string, args: unknown[], allowDeleteInternal = false, allowRegistryBroker = false, allowCBridge = false, record?: RuntimeRecord): Promise<unknown> {
+    if (method === 'executor.deleteInternal' || method.startsWith('broker.') || method.startsWith('c.')) this.auditWorkerCall(record, method, args)
     switch (method) {
       case 'system.info':
         return this.ctx.system.info()
@@ -618,9 +729,204 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         const exists = (this.ctx.system as any).exists
         return typeof exists === 'function' ? exists.call(this.ctx.system, String(args[0] ?? '')) : false
       }
+      case 'executor.deleteInternal': {
+        if (!allowDeleteInternal) throw new Error('仅可信内置 B 类 worker 可调用 deleteInternal')
+        return this.ctx.executor.deleteInternal(String(args[0] ?? ''), String(args[1] ?? '') as any)
+      }
+      case 'broker.reg':
+      case 'broker.powershell':
+      case 'broker.backup.ensureDir': {
+        if (!allowRegistryBroker) throw new Error('仅可信内置 B 类注册表/备份插件可调用宿主 broker')
+        return callRegistryBroker(method.slice('broker.'.length), args)
+      }
+      case 'c.rules.importRules': {
+        if (!allowCBridge || !record) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主规则接口')
+        const rules = Array.isArray(args[0]) ? args[0] : []
+        const pairs = Array.isArray(args[1]) ? args[1] : []
+        const roots = new Map<string, string[]>()
+        for (const pair of pairs) if (Array.isArray(pair) && pair.length === 2) roots.set(String(pair[0]), Array.isArray(pair[1]) ? pair[1].map(String) : [])
+        if (!record.workerCleanups) record.workerCleanups = []
+        const scope = {
+          fiber: { name: record.entry.id },
+          effect: (fn: () => unknown) => {
+            const dispose = fn()
+            if (typeof dispose === 'function') record.workerCleanups!.push(dispose as () => void)
+            return dispose
+          },
+          emit: (event: string, ...eventArgs: unknown[]) => (this.ctx as any).emit(event, ...eventArgs),
+        } as any
+        return this.ctx.rules.importRules(scope, rules, (rule: any) => roots.get(String(rule?.id)) ?? [])
+      }
+      case 'c.rules.list':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主规则接口')
+        return this.ctx.rules.list()
+      case 'c.evaluator.evaluate':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主评估接口')
+        return this.ctx.evaluator.evaluate(Array.isArray(args[0]) ? args[0] : [])
+      case 'c.cleaner.list':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主 cleaner 接口')
+        return this.ctx.cleaner.list()
+      case 'c.cleaner.has':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主 cleaner 接口')
+        return typeof (this.ctx.cleaner as any).has === 'function' ? Boolean((this.ctx.cleaner as any).has(String(args[0] ?? ''))) : this.ctx.cleaner.list().some((task) => task.id === String(args[0] ?? ''))
+      case 'c.cleaner.lastScan':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主 cleaner 接口')
+        return typeof (this.ctx.cleaner as any).lastScan === 'function' ? (this.ctx.cleaner as any).lastScan() : null
+      case 'c.cleaner.scan': {
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主 cleaner 接口')
+        const input = args[0] && typeof args[0] === 'object' ? (args[0] as Record<string, unknown>) : {}
+        const options: Record<string, unknown> = {}
+        if (Array.isArray(input.taskIds)) options.taskIds = input.taskIds.map(String)
+        return this.ctx.cleaner.scan(options as any)
+      }
+      case 'c.cleaner.clean': {
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主 cleaner 接口')
+        const input = args[0] && typeof args[0] === 'object' ? (args[0] as Record<string, unknown>) : {}
+        return this.ctx.cleaner.clean({ items: Array.isArray(input.items) ? input.items : [] } as any)
+      }
+      case 'c.plugins.list':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主插件列表接口')
+        return this.ctx.plugins.list()
+      case 'c.settings.set': {
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可修改宿主设置')
+        if (typeof (this.ctx.settings as any).set !== 'function') throw new Error('宿主设置服务不支持 set')
+        ;(this.ctx.settings as any).set(String(args[0] ?? ''), args[1])
+        return true
+      }
+      case 'c.event.emit': {
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可转发宿主事件')
+        const eventArgs = Array.isArray(args[1]) ? args[1] : []
+        ;(this.ctx as any).emit(String(args[0] ?? ''), ...eventArgs)
+        return true
+      }
+      case 'c.event.on': {
+        if (!allowCBridge || !record) throw new Error('仅获授权的可信内置 C 类 worker 可注册宿主事件桥')
+        const eventName = String(args[0] ?? '')
+        const handlerId = String(args[1] ?? '')
+        if (!eventName || !handlerId) throw new Error('事件桥注册缺少 event/handlerId')
+        if (!record.workerEventHandlers) record.workerEventHandlers = new Map()
+        if (record.workerEventHandlers.has(handlerId)) return true
+        const listener = (...eventArgs: unknown[]) => {
+          const runtimeNow = record.workerRuntime
+          if (!runtimeNow) return
+          const callback = eventArgs.find((value) => typeof value === 'function') as ((value: unknown) => void) | undefined
+          const safeArgs = eventArgs.filter((value) => typeof value !== 'function')
+          void runtimeNow.runEvent(handlerId, safeArgs).then((value) => {
+            if (callback && value !== null && value !== undefined) {
+              try { callback(value) } catch { /* 宿主回调异常不影响事件 */ }
+            }
+          }).catch((error) => {
+            try { ;(this.ctx.logger as any)?.warn?.(`[${record.entry.id}] 事件处理器失败 ${eventName}：${errorMessage(error)}`) } catch { /* ignore */ }
+          })
+        }
+        const off = (this.ctx as any).on(eventName, listener)
+        record.workerEventHandlers.set(handlerId, { event: eventName, handlerId, dispose: typeof off === 'function' ? off : () => {} })
+        return true
+      }
+      case 'c.event.off': {
+        if (!allowCBridge || !record) throw new Error('仅获授权的可信内置 C 类 worker 可注销宿主事件桥')
+        const handlerId = String(args[0] ?? '')
+        const entry = record.workerEventHandlers?.get(handlerId)
+        if (entry) {
+          record.workerEventHandlers!.delete(handlerId)
+          try { entry.dispose() } catch { /* ignore */ }
+        }
+        return true
+      }
+      case 'c.service.provide': {
+        if (!allowCBridge || !record) throw new Error('仅获授权的可信内置 C 类 worker 可注册宿主服务代理')
+        const serviceName = String(args[0] ?? '')
+        const methods = Array.isArray(args[1]) ? args[1].map(String) : []
+        if (!serviceName) throw new Error('服务代理缺少名称')
+        if (!record.workerServiceDisposers) record.workerServiceDisposers = new Map()
+        if (record.workerServiceDisposers.has(serviceName)) return true
+        const proxy: Record<string, (...callArgs: unknown[]) => Promise<unknown>> = {}
+        for (const method of methods) {
+          if (!method || method === 'then') continue
+          proxy[method] = (...callArgs: unknown[]) => {
+            const runtimeNow = record.workerRuntime
+            if (!runtimeNow) return Promise.reject(new Error(`插件 worker 未就绪：${record.entry.id}`))
+            return runtimeNow.callService(serviceName, method, callArgs)
+          }
+        }
+        const dispose = (this.ctx as any).reflect.provide(serviceName, proxy)
+        record.workerServiceDisposers.set(serviceName, typeof dispose === 'function' ? dispose : () => {})
+        return true
+      }
+      case 'c.service.unprovide': {
+        if (!allowCBridge || !record) throw new Error('仅获授权的可信内置 C 类 worker 可注销宿主服务代理')
+        const serviceName = String(args[0] ?? '')
+        const dispose = record.workerServiceDisposers?.get(serviceName)
+        if (dispose) {
+          record.workerServiceDisposers!.delete(serviceName)
+          try { dispose() } catch { /* ignore */ }
+        }
+        return true
+      }
+      case 'c.egress.check':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主 egress 接口')
+        return await (this.ctx as any).egress.check(args[0])
+      case 'c.aiContext.list':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主 aiContext 接口')
+        return (this.ctx as any).aiContext.list()
+      case 'c.aiContext.collect':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可调用宿主 aiContext 接口')
+        return await (this.ctx as any).aiContext.collect(args[0])
+      case 'c.evaluator.register': {
+        if (!allowCBridge || !record) throw new Error('仅获授权的可信内置 C 类 worker 可注册宿主评估策略')
+        const id = String(args[0] ?? '')
+        const name = String(args[1] ?? id)
+        if (!id) throw new Error('评估策略缺少 id')
+        if (!record.workerEvaluators) record.workerEvaluators = new Map()
+        if (record.workerEvaluators.has(id)) return true
+        const dispose = this.ctx.evaluator.register({
+          id,
+          name,
+          async evaluate(inputs: any[]) {
+            const runtimeNow = record.workerRuntime
+            if (!runtimeNow) throw new Error(`插件 worker 未就绪：${record.entry.id}`)
+            return (await runtimeNow.callEvaluator(id, inputs)) as any
+          },
+        } as any)
+        record.workerEvaluators.set(id, dispose)
+        return true
+      }
+      case 'c.evaluator.unregister': {
+        if (!allowCBridge || !record) throw new Error('仅获授权的可信内置 C 类 worker 可注销宿主评估策略')
+        const id = String(args[0] ?? '')
+        const dispose = record.workerEvaluators?.get(id)
+        if (dispose) {
+          record.workerEvaluators!.delete(id)
+          try { dispose() } catch { /* ignore */ }
+        }
+        return true
+      }
+      case 'c.evaluator.use':
+        if (!allowCBridge) throw new Error('仅获授权的可信内置 C 类 worker 可切换宿主评估策略')
+        this.ctx.evaluator.use(String(args[0] ?? ''))
+        return true
       default:
         throw new Error(`不支持的 worker 宿主调用：${method}`)
     }
+  }
+
+  /**
+   * v0.26.0：宿主/UI 对可信 C 类 worker 事件处理器的 async 调用入口。
+   * - worker 有该事件处理器：直接 await worker 返回值（用于 scheduler/authorize、scheduler/revoke 等跨线程回调）；
+   * - in-process 插件：回退到宿主 ctx.emit(event, ...args, callback) 的同步返回值。
+   */
+  async dispatchWorkerEvent(pluginId: string, event: string, args: unknown[] = []): Promise<unknown> {
+    const record = this.records.get(pluginId)
+    if (!record) throw new Error(`插件不存在：${pluginId}`)
+    const runtime = record.workerRuntime
+    if (runtime) {
+      const entry = [...(record.workerEventHandlers?.values() ?? [])].find((value) => value.event === event)
+      if (!entry) throw new Error(`插件 ${pluginId} 未注册事件处理器：${event}`)
+      return runtime.runEvent(entry.handlerId ?? '', args)
+    }
+    let result: unknown
+    ;(this.ctx as any).emit(event, ...args, (value: unknown) => { result = value })
+    return result
   }
 
   /**
@@ -629,17 +935,36 @@ export class PluginManagerService extends Service implements PluginManagerLike {
    */
   private async enableNativeWorker(record: RuntimeRecord): Promise<void> {
     const id = record.entry.id
-    const manifest = (record as any).manifest as PluginManifest
-    const entryPath = (record as any).packageEntryPath as string
+    if (!Object.keys(record.config ?? {}).length) {
+      // v0.26.0：worker 启用同样必须优先恢复已持久化配置（AI 工坊 API Key 等），不能直接用空配置覆盖
+      const stored = this.ctx.settings.get().plugins[id]?.config
+      if (stored && Object.keys(stored).length) record.config = stored
+    }
+    const manifest = ((record as any).manifest as PluginManifest | undefined) ?? record.builtinWorker?.manifest
+    const entryPath = ((record as any).packageEntryPath as string | undefined) ?? record.builtinWorker?.entryPath
+    if (!manifest || !entryPath) throw new Error(`插件 ${id} 缺少 worker 清单或入口`)
+    const allowCustomClean = Boolean(record.builtinWorker?.allowCustomClean)
+    const allowRegistryBroker = Boolean(record.builtinWorker?.allowRegistryBroker)
+    const allowCBridge = Boolean(record.builtinWorker?.allowCBridge)
     const taskIds: string[] = []
     record.taskIds = taskIds
     let runtime: NativeWorkerProxy | undefined
     const callbacks: NativeWorkerHostCallbacks = {
       registerTask: (meta) => {
-        const task = normalizeWorkerTaskDefinition(meta, async (scanCtx) => {
-          if (!runtime) throw new Error('插件 worker 未就绪')
-          await runtime.scan(meta.id, scanCtx)
-        })
+        if (meta.hasClean && !allowCustomClean) throw new Error('worker 插件未获授权自定义 clean')
+        const task = normalizeWorkerTaskDefinition(
+          meta,
+          async (scanCtx) => {
+            if (!runtime) throw new Error('插件 worker 未就绪')
+            await runtime.scan(meta.id, scanCtx)
+          },
+          meta.hasClean && allowCustomClean
+            ? async (items, cleanCtx) => {
+                if (!runtime) throw new Error('插件 worker 未就绪')
+                return runtime.clean(meta.id, items, cleanCtx)
+              }
+            : undefined,
+        )
         const disposeTask = this.ctx.cleaner.define(task, id)
         if (!taskIds.includes(meta.id)) taskIds.push(meta.id)
         return () => {
@@ -657,7 +982,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       emitUi: (pluginName, event, payload) => this.ctx.ui.emit(pluginName, event, payload),
       notifyUi: (pluginName, notification) => this.ctx.ui.notify(pluginName, notification),
       addRoot: (target, source) => this.ctx.pathPolicy.addRoot(target, source),
-      systemCall: (method, args) => this.systemCallForWorker(method, args),
+      systemCall: (method, args) => this.systemCallForWorker(method, args, allowCustomClean, allowRegistryBroker, allowCBridge, record),
       log: (level, message) => {
         try {
           ;(this.ctx.logger as any)?.[level]?.(`[${id}] ${message}`)
@@ -670,14 +995,22 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       },
     }
     try {
+      const workerEnv = snapshotTaskEnv(this.ctx.system.env)
+      for (const name of record.builtinWorker?.secretEnv ?? []) {
+        const value = process.env[name]
+        if (typeof value === 'string' && value.length > 0) workerEnv.vars[name] = value
+      }
       const created = await NativeWorkerProxy.create({
         pluginId: id,
         manifestKind: manifest.kind,
         modulePath: entryPath,
         config: record.config ?? {},
-        env: snapshotTaskEnv(this.ctx.system.env),
+        env: workerEnv,
         settings: this.workerSettings(record),
         callbacks,
+        allowCustomClean,
+        allowRegistryBroker,
+        allowCBridge,
       })
       runtime = created.proxy
       record.workerRuntime = runtime
@@ -709,7 +1042,19 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       }
       record.workerRuntime = undefined
       record.workerMeta = undefined
+      record.module = undefined
       record.taskIds = []
+      for (const cleanup of record.workerCleanups?.splice(0) ?? []) {
+        try { cleanup() } catch { /* 清理失败不阻塞 */ }
+      }
+      for (const handler of record.workerEventHandlers?.values() ?? []) {
+        try { handler.dispose() } catch { /* 清理失败不阻塞 */ }
+      }
+      record.workerEventHandlers?.clear()
+      for (const dispose of record.workerServiceDisposers?.values() ?? []) { try { dispose() } catch { /* 清理失败不阻塞 */ } }
+      record.workerServiceDisposers?.clear()
+      for (const dispose of record.workerEvaluators?.values() ?? []) { try { dispose() } catch { /* 清理失败不阻塞 */ } }
+      record.workerEvaluators?.clear()
       throw error
     }
   }
@@ -725,6 +1070,17 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         /* worker 可能已崩溃/退出；继续清理宿主侧资源 */
       }
     }
+    for (const cleanup of record.workerCleanups?.splice(0) ?? []) {
+      try { cleanup() } catch { /* 清理失败不阻塞停用 */ }
+    }
+    for (const handler of record.workerEventHandlers?.values() ?? []) {
+      try { handler.dispose() } catch { /* 清理失败不阻塞停用 */ }
+    }
+    record.workerEventHandlers?.clear()
+      for (const dispose of record.workerServiceDisposers?.values() ?? []) { try { dispose() } catch { /* 清理失败不阻塞 */ } }
+      record.workerServiceDisposers?.clear()
+      for (const dispose of record.workerEvaluators?.values() ?? []) { try { dispose() } catch { /* 清理失败不阻塞 */ } }
+      record.workerEvaluators?.clear()
     const uiDispose = (record as any).uiDispose as (() => void) | undefined
     if (uiDispose) {
       try {
@@ -735,7 +1091,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       ;(record as any).uiDispose = undefined
     }
     record.workerMeta = undefined
-    if ((record as any).externalType === 'package') record.module = undefined
+    record.module = undefined
     record.taskIds = []
   }
 

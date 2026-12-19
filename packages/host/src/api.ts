@@ -39,6 +39,7 @@ import {
 } from './plugin-workshop.ts'
 import { RpcError } from '@cordclean/shared'
 import { validateAiPluginPackage, writeAiPluginPackage } from './ai-plugin-package.ts'
+import { runWorkshopRuntimeTest } from './workshop-runtime-test.ts'
 import { applyJournalEvent, markAbandonedSessions, summarizeInterruptedSessions, reconcileJournalItem, type JournalSession } from './clean-session-journal.ts'
 
 /** 读取系统 PATH 中的 Node 版本；Electron 内置 Node 与系统 Node 可能不同 */
@@ -330,19 +331,31 @@ export function createHandlers(api: ApiContext): HandlerMap {
     },
     'scheduler/authorize': async (patch) => {
       let next: Record<string, any> | undefined
-      ;(ctx as any).emit('scheduler/authorize', patch ?? {}, (config: Record<string, any>) => { next = config })
+      try {
+        next = (await (ctx.plugins as any).dispatchWorkerEvent?.('scheduler', 'scheduler/authorize', [patch ?? {}])) as Record<string, any> | undefined
+      } catch {
+        next = undefined
+      }
       if (!next) throw new Error('请先在插件页启用「定时扫描」')
       await ctx.plugins.updateConfig('scheduler', next)
       return { hash: String(next.authorizedHash ?? '') }
     },
-    'scheduler/run': ({ planId } = {}) => {
-      ;(ctx as any).emit('scheduler/run', planId)
+    'scheduler/run': async ({ planId } = {}) => {
+      try {
+        await (ctx.plugins as any).dispatchWorkerEvent?.('scheduler', 'scheduler/run', [planId])
+      } catch {
+        ;(ctx as any).emit('scheduler/run', planId)
+      }
       return { ok: true as const }
     },
     'scheduler/revoke': async ({ planId } = {}) => {
       // 交给插件处理：必须同时清空 plans[] 里的授权，否则多计划配置下会“撤销不了”
       let next: Record<string, any> | undefined
-      ;(ctx as any).emit('scheduler/revoke', planId, (config: Record<string, any>) => { next = config })
+      try {
+        next = (await (ctx.plugins as any).dispatchWorkerEvent?.('scheduler', 'scheduler/revoke', [planId])) as Record<string, any> | undefined
+      } catch {
+        next = undefined
+      }
       if (!next) throw new Error('请先在插件页启用「定时扫描」')
       await ctx.plugins.updateConfig('scheduler', next)
       return { ok: true as const }
@@ -567,13 +580,13 @@ export function createHandlers(api: ApiContext): HandlerMap {
     'quarantine/purge': ({ ids }) => ctx.quarantine.purge(ids),
     'quarantine/stats': () => ctx.quarantine.stats(),
 
-    'ai/cancel': () => { ctx.ai?.cancelAnalyze?.() },
+    'ai/cancel': async () => { await ctx.ai?.cancelAnalyze?.() },
     'ai/analyze': async (params) => requireAi().analyze(params),
-    'ai/last': () => {
+    'ai/last': async () => {
       const ai = (ctx as any).ai
-      return ai?.last?.() ?? null
+      return (await ai?.last?.()) ?? null
     },
-    'ai/status': () => {
+    'ai/status': async () => {
       const ai = (ctx as any).ai
       if (!ai) {
         return {
@@ -587,7 +600,7 @@ export function createHandlers(api: ApiContext): HandlerMap {
           models: [],
         }
       }
-      return ai.status()
+      return await ai.status()
     },
     'ai/models': async ({ refresh }) => requireAi().models({ refresh }),
     'ai/probe': () => requireAi().probe(),
@@ -598,7 +611,7 @@ export function createHandlers(api: ApiContext): HandlerMap {
       if (!ctx.ai?.draftPlugin) throw new Error('AI 插件未启用或版本过旧')
       return ctx.ai.draftPlugin(String(requirement ?? ''))
     },
-    'ai/workshop/status': () => {
+    'ai/workshop/status': async () => {
       const workshop = (
         ctx as unknown as { aiWorkshop?: { status?(): import('@cordclean/shared').AiWorkshopStatus } }
       ).aiWorkshop
@@ -623,7 +636,7 @@ export function createHandlers(api: ApiContext): HandlerMap {
           jsonMode: 'auto',
         }
       }
-      return workshop.status()
+      return await workshop.status()
     },
     'ai/workshop/import-installed': async ({ pluginId }) => {
       const source = ctx.plugins.sourcePath(pluginId)
@@ -655,9 +668,14 @@ export function createHandlers(api: ApiContext): HandlerMap {
       if (!workshop?.repairFile) throw new Error('AI 插件工坊未启用或版本过旧')
       return { content: await workshop.repairFile({ requirement, filePath, content, errors, context }) }
     },
-    'ai/workshop/cancel': () => {
+    'ai/workshop/runtime-test': async ({ draft }) => {
+      const workshop = (ctx as unknown as { aiWorkshop?: { status?(): unknown } }).aiWorkshop
+      if (!workshop?.status) throw new Error('「AI 插件工坊」插件未启用或版本过旧，无法运行临时环境测试')
+      return runWorkshopRuntimeTest(draft as any, { appVersion: api.version })
+    },
+    'ai/workshop/cancel': async () => {
       const workshop = (ctx as unknown as { aiWorkshop?: { cancelDraft?(): boolean } }).aiWorkshop
-      return { cancelled: workshop?.cancelDraft ? workshop.cancelDraft() : false }
+      return { cancelled: workshop?.cancelDraft ? await workshop.cancelDraft() : false }
     },
     'ai/workshop/models': async ({ refresh }) => {
       const workshop = (

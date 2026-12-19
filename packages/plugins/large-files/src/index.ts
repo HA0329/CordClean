@@ -140,6 +140,216 @@ function containsSegments(haystack: string, fragment: unknown): boolean {
   return haystack.includes('\\' + segments.join('\\') + '\\')
 }
 
+/** 可复用的插件注册逻辑（进程内 setup 与 worker-entry 共用，v0.22.0）。 */
+export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig): Promise<void> {
+  const env = ctx.system.env
+
+  /**
+   * 当前生效的扫描根：优先使用全局设置里的自定义分析范围，
+   * 为空时退回用户主目录（绝不默认扫整个系统盘，否则耗时不可接受）。
+   */
+  const resolveRoots = (): string[] => {
+    const analysis = ctx.settings.get().analysis
+    const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
+      .filter((root: unknown) => typeof root === 'string' && root.trim().length > 0)
+      .map((root: unknown) => normalizePath(String(root)))
+    return configured.length ? configured : [normalizePath(env.userProfile)]
+  }
+
+  /**
+   * v0.8.0：只读分析根不授予清理权限。
+   * - 手动扫描根 roots：沿用既有行为，可为这些根声明清理辖区；
+   * - 仅有 readOnlyRoots 时：不声明任何清理辖区，扫出的项仍需用户另行显式授权根目录才能清理；
+   * - 都不配置时：保留旧的默认主目录行为。
+   */
+  const resolveCleanupRoots = (): string[] => {
+    const analysis = ctx.settings.get().analysis
+    const configured = analysis.roots
+      .filter((root: unknown) => typeof root === 'string' && root.trim().length > 0)
+      .map((root: unknown) => normalizePath(String(root)))
+    if (configured.length) return configured
+    return (analysis.readOnlyRoots ?? []).some((root: unknown) => typeof root === 'string' && root.trim().length > 0)
+      ? []
+      : [normalizePath(env.userProfile)]
+  }
+
+  /** 阈值（字节）：插件配置优先，0 表示跟随全局设置 */
+  const resolveThreshold = (): number => {
+    const overrideMb = Number(config.thresholdMb)
+    if (Number.isFinite(overrideMb) && overrideMb > 0) return Math.round(overrideMb * 1024 * 1024)
+    const preset = Number(ctx.settings.get().scan.largeFileThreshold)
+    return Number.isFinite(preset) && preset > 0 ? Math.round(preset) : FALLBACK_THRESHOLD
+  }
+
+  // ① 声明清理辖区（安全阀）：只有这些根目录下的路径才允许被本插件清理。
+  //    扫描范围可以在设置里随时调整，因此订阅设置变化后重新声明（幂等）。
+  ctx.effect(() => {
+    let disposers: Array<() => void> = []
+    const declare = () => {
+      for (const dispose of disposers) dispose()
+      disposers = []
+      for (const root of resolveCleanupRoots()) {
+        disposers.push(ctx.pathPolicy.addRoot(root, 'large-files'))
+      }
+    }
+    declare()
+    const off = ctx.settings.onChange(() => declare())
+    return () => {
+      off()
+      for (const dispose of disposers) dispose()
+      disposers = []
+    }
+  })
+
+  // ② 注册清理任务（ctx.effect 保证插件卸载/热重载时自动注销）
+  ctx.effect(() =>
+    ctx.cleaner.define({
+      id: 'large-files',
+      name: '大文件',
+      description: '扫描指定范围内最占空间的大文件，只报告不改动，由你确认后再删除',
+      category: 'disk',
+      risk: 'caution',
+      icon: '🗂️',
+      defaultSelected: false,
+      targets: resolveRoots(),
+      tips: [
+        '本任务只做分析，默认不会勾选任何文件',
+        '默认跳过 node_modules、.git、回收站、系统卷信息与临时目录',
+        '排除应用/系统目录与运行库（.dll/.exe/.sys 等），避免把程序文件当垃圾',
+        '位于受保护目录（文档、桌面、下载等）的文件只能手动删除',
+        '只读分析范围（例如 AI 建议新增的根）只参与扫描，不授权清理；需在设置中手动加入扫描根后才可清理',
+        '删除会经过内核隔离区，可在隔离区中恢复',
+      ],
+      estimatedMs: 8000,
+      async scan(scan: any) {
+        const settings = ctx.settings.get()
+        const roots = resolveRoots()
+        const threshold = resolveThreshold()
+        const limit = clampInt(config.limit, 1, 20_000, 80)
+        const maxEntries = clampInt(settings.scan.maxEntriesPerTask, 1000, 5_000_000, 400_000)
+        const maxDepth = clampInt(settings.scan.maxDepth, 1, 128, 32)
+        const excludes = Array.isArray(settings.analysis.excludes) ? settings.analysis.excludes : []
+
+        // 系统/依赖噪声目录（excludeSystem 关闭时全部扫描，用户可能是刻意想全量分析）
+        const skipNames = config.excludeSystem
+          ? new Set(['node_modules', '.git', '$recycle.bin', 'system volume information'])
+          : new Set<string>()
+        const skipTrees = config.excludeSystem ? [normalizePath(env.localAppData + '\\Temp')] : []
+
+        const shouldEnter = (dir: string): boolean => {
+          if (skipNames.size) {
+            if (skipNames.has(basename(dir).toLowerCase())) { scan.markExcluded(dir, '系统/依赖噪声目录'); return false }
+            if (skipTrees.some((tree) => isSubPath(tree, dir))) { scan.markExcluded(dir, '临时目录排除规则'); return false }
+          }
+          if (excludes.length) {
+            const haystack = '\\' + pathKey(dir) + '\\'
+            for (const fragment of excludes) {
+              if (containsSegments(haystack, fragment)) { scan.markExcluded(dir, `用户排除规则：${fragment}`); return false }
+            }
+          }
+          return true
+        }
+
+        const startedAt = Date.now()
+        const heap = new TopFiles(limit, (a, b) => a.size - b.size)
+        // 多个扫描根互相重叠时（如同时选了 D:\ 和 D:\data）避免同一文件被重复计入
+        const seen = new Set<string>()
+        const trackSeen = roots.length > 1
+        let traversed = 0
+        let remaining = maxEntries
+        let hits = 0
+        let excluded = 0
+        let truncated = false
+
+        for (const root of roots) {
+          scan.throwIfAborted()
+          if (remaining <= 0) {
+            truncated = true
+            break
+          }
+          if (!shouldEnter(root)) {
+            scan.reportRoot(root, 'excluded', '扫描根命中排除规则')
+            continue
+          }
+          if (!(await exists(root))) {
+            scan.reportRoot(root, 'inaccessible', '扫描根不存在或无法访问')
+            scan.addError({ path: root, message: '扫描根不存在或无法访问' })
+            continue
+          }
+          scan.reportRoot(root, 'scanned')
+          for await (const entry of walk(root, {
+            signal: scan.signal,
+            maxDepth,
+            maxEntries: remaining,
+            shouldEnter,
+            onError: (target, error) => {
+              const message = errorMessage(error)
+              scan.addError({ path: target, message })
+              scan.markIncomplete(`目录或文件无法读取：${message}`, target)
+            },
+            onSkip: (target, reason) => {
+              if (reason === 'link') scan.markExcluded(target, '符号链接/联接点不跟随扫描')
+              else scan.markIncomplete(reason === 'max-depth' ? `达到最大扫描深度 ${maxDepth}` : '达到目录条目扫描上限', target)
+            },
+          })) {
+            traversed++
+            remaining--
+            if (entry.isDirectory) {
+              scan.count('directory')
+              continue
+            }
+            if (traversed % PROGRESS_EVERY === 0) {
+              scan.logger.info(`已遍历 ${traversed} 个条目，当前候选大文件 ${hits} 个`)
+            }
+            if (entry.size < threshold) continue
+            // 运行库/程序/安装包不算可清理大文件（避免把应用运行时 DLL 推给用户删）
+            if (shouldExcludeLargeFile(entry.path, scan.env)) {
+              excluded++
+              continue
+            }
+            if (trackSeen) {
+              const key = pathKey(entry.path)
+              if (seen.has(key)) continue
+              seen.add(key)
+            }
+            hits++
+            heap.push({ path: entry.path, size: entry.size, mtimeMs: entry.mtimeMs })
+          }
+        }
+
+        scan.throwIfAborted()
+        const top = heap.drain()
+        for (const file of top) {
+          // 受保护目录里的文件同样值得报告（只报告任务），但界面会标记「受保护」且不可勾选删除
+          const locked = scan.pathPolicy.isProtected(file.path)
+          scan.emit({
+            path: file.path,
+            size: file.size,
+            risk: 'caution',
+            defaultSelected: false,
+            note: locked
+              ? `修改于 ${formatTime(file.mtimeMs)}，位于受保护目录，仅支持手动删除`
+              : `修改于 ${formatTime(file.mtimeMs)}`,
+            meta: { mtime: file.mtimeMs, dir: parentPath(file.path) },
+          })
+        }
+
+        const elapsed = Date.now() - startedAt
+        scan.logger.info(
+          `大文件扫描统计：根 ${roots.length} 个，遍历 ${traversed} 个条目，` +
+            `${formatBytes(threshold)} 以上 ${hits} 个文件，上报 ${top.length} 个，用时 ${elapsed} ms`,
+        )
+        if (truncated || remaining <= 0) {
+          scan.addError({
+            path: roots.join(', '),
+            message: `遍历条目数达到上限（${maxEntries}），大文件结果可能不完整`,
+          })
+        }
+      },
+    }),
+  )
+}
+
 export default defineCleanerPlugin<LargeFilesConfig>({
   name: 'large-files',
   version: '1.0.0',
@@ -147,212 +357,7 @@ export default defineCleanerPlugin<LargeFilesConfig>({
   tasks: ['large-files'],
   inject: ['cleaner', 'pathPolicy', 'system', 'settings'],
   Config,
-  setup(ctx, config) {
-    const env = ctx.system.env
-
-    /**
-     * 当前生效的扫描根：优先使用全局设置里的自定义分析范围，
-     * 为空时退回用户主目录（绝不默认扫整个系统盘，否则耗时不可接受）。
-     */
-    const resolveRoots = (): string[] => {
-      const analysis = ctx.settings.get().analysis
-      const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
-        .filter((root) => typeof root === 'string' && root.trim().length > 0)
-        .map((root) => normalizePath(root))
-      return configured.length ? configured : [normalizePath(env.userProfile)]
-    }
-
-    /**
-     * v0.8.0：只读分析根不授予清理权限。
-     * - 手动扫描根 roots：沿用既有行为，可为这些根声明清理辖区；
-     * - 仅有 readOnlyRoots 时：不声明任何清理辖区，扫出的项仍需用户另行显式授权根目录才能清理；
-     * - 都不配置时：保留旧的默认主目录行为。
-     */
-    const resolveCleanupRoots = (): string[] => {
-      const analysis = ctx.settings.get().analysis
-      const configured = analysis.roots
-        .filter((root) => typeof root === 'string' && root.trim().length > 0)
-        .map((root) => normalizePath(root))
-      if (configured.length) return configured
-      return (analysis.readOnlyRoots ?? []).some((root) => typeof root === 'string' && root.trim().length > 0)
-        ? []
-        : [normalizePath(env.userProfile)]
-    }
-
-    /** 阈值（字节）：插件配置优先，0 表示跟随全局设置 */
-    const resolveThreshold = (): number => {
-      const overrideMb = Number(config.thresholdMb)
-      if (Number.isFinite(overrideMb) && overrideMb > 0) return Math.round(overrideMb * 1024 * 1024)
-      const preset = Number(ctx.settings.get().scan.largeFileThreshold)
-      return Number.isFinite(preset) && preset > 0 ? Math.round(preset) : FALLBACK_THRESHOLD
-    }
-
-    // ① 声明清理辖区（安全阀）：只有这些根目录下的路径才允许被本插件清理。
-    //    扫描范围可以在设置里随时调整，因此订阅设置变化后重新声明（幂等）。
-    ctx.effect(() => {
-      let disposers: Array<() => void> = []
-      const declare = () => {
-        for (const dispose of disposers) dispose()
-        disposers = []
-        for (const root of resolveCleanupRoots()) {
-          disposers.push(ctx.pathPolicy.addRoot(root, 'large-files'))
-        }
-      }
-      declare()
-      const off = ctx.settings.onChange(() => declare())
-      return () => {
-        off()
-        for (const dispose of disposers) dispose()
-        disposers = []
-      }
-    })
-
-    // ② 注册清理任务（ctx.effect 保证插件卸载/热重载时自动注销）
-    ctx.effect(() =>
-      ctx.cleaner.define({
-        id: 'large-files',
-        name: '大文件',
-        description: '扫描指定范围内最占空间的大文件，只报告不改动，由你确认后再删除',
-        category: 'disk',
-        risk: 'caution',
-        icon: '🗂️',
-        defaultSelected: false,
-        targets: resolveRoots(),
-        tips: [
-          '本任务只做分析，默认不会勾选任何文件',
-          '默认跳过 node_modules、.git、回收站、系统卷信息与临时目录',
-          '排除应用/系统目录与运行库（.dll/.exe/.sys 等），避免把程序文件当垃圾',
-          '位于受保护目录（文档、桌面、下载等）的文件只能手动删除',
-          '只读分析范围（例如 AI 建议新增的根）只参与扫描，不授权清理；需在设置中手动加入扫描根后才可清理',
-          '删除会经过内核隔离区，可在隔离区中恢复',
-        ],
-        estimatedMs: 8000,
-        async scan(scan) {
-          const settings = ctx.settings.get()
-          const roots = resolveRoots()
-          const threshold = resolveThreshold()
-          const limit = clampInt(config.limit, 1, 20_000, 80)
-          const maxEntries = clampInt(settings.scan.maxEntriesPerTask, 1000, 5_000_000, 400_000)
-          const maxDepth = clampInt(settings.scan.maxDepth, 1, 128, 32)
-          const excludes = Array.isArray(settings.analysis.excludes) ? settings.analysis.excludes : []
-
-          // 系统/依赖噪声目录（excludeSystem 关闭时全部扫描，用户可能是刻意想全量分析）
-          const skipNames = config.excludeSystem
-            ? new Set(['node_modules', '.git', '$recycle.bin', 'system volume information'])
-            : new Set<string>()
-          const skipTrees = config.excludeSystem ? [normalizePath(env.localAppData + '\\Temp')] : []
-
-          const shouldEnter = (dir: string): boolean => {
-            if (skipNames.size) {
-              if (skipNames.has(basename(dir).toLowerCase())) { scan.markExcluded(dir, '系统/依赖噪声目录'); return false }
-              if (skipTrees.some((tree) => isSubPath(tree, dir))) { scan.markExcluded(dir, '临时目录排除规则'); return false }
-            }
-            if (excludes.length) {
-              const haystack = '\\' + pathKey(dir) + '\\'
-              for (const fragment of excludes) {
-                if (containsSegments(haystack, fragment)) { scan.markExcluded(dir, `用户排除规则：${fragment}`); return false }
-              }
-            }
-            return true
-          }
-
-          const startedAt = Date.now()
-          const heap = new TopFiles(limit, (a, b) => a.size - b.size)
-          // 多个扫描根互相重叠时（如同时选了 D:\ 和 D:\data）避免同一文件被重复计入
-          const seen = new Set<string>()
-          const trackSeen = roots.length > 1
-          let traversed = 0
-          let remaining = maxEntries
-          let hits = 0
-          let excluded = 0
-          let truncated = false
-
-          for (const root of roots) {
-            scan.throwIfAborted()
-            if (remaining <= 0) {
-              truncated = true
-              break
-            }
-            if (!shouldEnter(root)) {
-              scan.reportRoot(root, 'excluded', '扫描根命中排除规则')
-              continue
-            }
-            if (!(await exists(root))) {
-              scan.reportRoot(root, 'inaccessible', '扫描根不存在或无法访问')
-              scan.addError({ path: root, message: '扫描根不存在或无法访问' })
-              continue
-            }
-            scan.reportRoot(root, 'scanned')
-            for await (const entry of walk(root, {
-              signal: scan.signal,
-              maxDepth,
-              maxEntries: remaining,
-              shouldEnter,
-              onError: (target, error) => {
-                const message = errorMessage(error)
-                scan.addError({ path: target, message })
-                scan.markIncomplete(`目录或文件无法读取：${message}`, target)
-              },
-              onSkip: (target, reason) => {
-                if (reason === 'link') scan.markExcluded(target, '符号链接/联接点不跟随扫描')
-                else scan.markIncomplete(reason === 'max-depth' ? `达到最大扫描深度 ${maxDepth}` : '达到目录条目扫描上限', target)
-              },
-            })) {
-              traversed++
-              remaining--
-              if (entry.isDirectory) {
-                scan.count('directory')
-                continue
-              }
-              if (traversed % PROGRESS_EVERY === 0) {
-                scan.logger.info(`已遍历 ${traversed} 个条目，当前候选大文件 ${hits} 个`)
-              }
-              if (entry.size < threshold) continue
-              // 运行库/程序/安装包不算可清理大文件（避免把应用运行时 DLL 推给用户删）
-              if (shouldExcludeLargeFile(entry.path, scan.env)) {
-                excluded++
-                continue
-              }
-              if (trackSeen) {
-                const key = pathKey(entry.path)
-                if (seen.has(key)) continue
-                seen.add(key)
-              }
-              hits++
-              heap.push({ path: entry.path, size: entry.size, mtimeMs: entry.mtimeMs })
-            }
-          }
-
-          scan.throwIfAborted()
-          const top = heap.drain()
-          for (const file of top) {
-            // 受保护目录里的文件同样值得报告（只报告任务），但界面会标记「受保护」且不可勾选删除
-            const locked = scan.pathPolicy.isProtected(file.path)
-            scan.emit({
-              path: file.path,
-              size: file.size,
-              risk: 'caution',
-              defaultSelected: false,
-              note: locked
-                ? `修改于 ${formatTime(file.mtimeMs)}，位于受保护目录，仅支持手动删除`
-                : `修改于 ${formatTime(file.mtimeMs)}`,
-              meta: { mtime: file.mtimeMs, dir: parentPath(file.path) },
-            })
-          }
-
-          const elapsed = Date.now() - startedAt
-          scan.logger.info(
-            `大文件扫描统计：根 ${roots.length} 个，遍历 ${traversed} 个条目，` +
-              `${formatBytes(threshold)} 以上 ${hits} 个文件，上报 ${top.length} 个，用时 ${elapsed} ms`,
-          )
-          if (truncated || remaining <= 0) {
-            scan.addError({
-              path: roots.join(', '),
-              message: `遍历条目数达到上限（${maxEntries}），大文件结果可能不完整`,
-            })
-          }
-        },
-      }),
-    )
+  async setup(ctx, config) {
+    await setupLargeFilesPlugin(ctx, config)
   },
 })

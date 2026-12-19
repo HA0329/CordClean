@@ -19,6 +19,19 @@ const aiPluginFiles = z
 /** AI 插件包清单（深度校验由 shared 的 validatePluginManifest 完成） */
 const aiPluginManifest = z.record(z.string(), z.unknown()).optional()
 
+/** 工坊草稿（供定点修复 / modify / 运行时测试复用；深度校验由插件端/宿主校验器完成） */
+const aiWorkshopDraft = z.object({
+  name: z.string().max(80),
+  code: z.string().max(300000),
+  notes: z.string().max(2000).optional(),
+  dependencies: pluginDependencies,
+  mode: z.enum(['native', 'worker']),
+  kind: z.string().optional(),
+  format: z.enum(['single-file', 'package']).optional(),
+  manifest: aiPluginManifest,
+  files: aiPluginFiles,
+}).strict()
+
 /** 有界的工坊计划传输结构；语义白名单仍由插件端 validateWorkshopEngineeringPlan 再校验。 */
 const aiWorkshopPlan = z.object({
   schemaVersion: z.literal(1),
@@ -120,7 +133,8 @@ const schemas: Record<string, z.ZodTypeAny> = {
   'ai/workshop/plan': z.object({ requirement: z.string().min(1).max(2000), profile: z.enum(['auto', 'cleaner', 'widget', 'active', 'desktop', 'integration']).optional() }).strict(),
   'ai/workshop/draft': z.object({ requirement: z.string().min(1).max(2000), profile: z.enum(['auto', 'cleaner', 'widget', 'active', 'desktop', 'integration']).optional(), plan: aiWorkshopPlan.optional() }).strict(),
   'ai/workshop/repair-file': z.object({ requirement: z.string().max(4000), filePath: z.string().min(1).max(240), content: z.string().max(300000), errors: z.array(z.string().max(500)).max(30), context: z.string().max(12000).optional() }).strict(),
-  'ai/workshop/modify': z.object({ requirement: z.string().min(1).max(4000), profile: z.enum(['auto', 'cleaner', 'widget', 'active', 'desktop', 'integration']).optional(), draft: z.object({ name: z.string().max(80), code: z.string().max(300000), notes: z.string().max(2000).optional(), dependencies: pluginDependencies, mode: z.enum(['native', 'worker']), kind: z.string().optional(), format: z.enum(['single-file', 'package']).optional(), manifest: aiPluginManifest, files: aiPluginFiles }).strict() }).strict(),
+  'ai/workshop/modify': z.object({ requirement: z.string().min(1).max(4000), profile: z.enum(['auto', 'cleaner', 'widget', 'active', 'desktop', 'integration']).optional(), draft: aiWorkshopDraft }).strict(),
+  'ai/workshop/runtime-test': z.object({ draft: aiWorkshopDraft }).strict(),
 'ai/workshop/cancel': z.object({}).strict().optional(),
   'ai/workshop/models': z.object({ refresh: z.boolean().optional() }).strict().optional(),
   'ai/plugin/validate': z

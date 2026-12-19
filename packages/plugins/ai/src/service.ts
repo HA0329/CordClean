@@ -55,6 +55,8 @@ export class AiService extends Service implements AiLike {
   private cache?: AiAnalysis
   private modelCache?: { at: number; models: AiModelInfo[]; source: 'remote' | 'fallback' }
   private lastProbe?: AiProbeResult
+  /** v0.26.0：worker 中 aiContext.list 为异步宿主调用；同步 status() 返回最近一次已知列表。 */
+  private contextAvailable: any[] = []
   /** 规则评估结果缓存（同一批规则的重复评估直接复用） */
   private evalCache = new Map<string, { at: number; result: Map<string, RuleEvalResult> }>()
   private rootCache?: { at: number; items: Array<{ id: string; path: string; size: number }> }
@@ -104,6 +106,11 @@ export class AiService extends Service implements AiLike {
 
   constructor(ctx: Context, private readonly rawConfig: AiConfig) {
     super(ctx, 'ai')
+    try {
+      const value: any = this.ctx.aiContext.list()
+      if (value && typeof value.then === 'function') void Promise.resolve(value).then((list) => { this.contextAvailable = Array.isArray(list) ? list : [] }).catch(() => {})
+      else this.contextAvailable = Array.isArray(value) ? value : []
+    } catch { /* aiContext 不可用时保持 0 */ }
   }
 
   get config(): AiConfig {
@@ -151,7 +158,7 @@ export class AiService extends Service implements AiLike {
       this.modelCache = { at: Date.now(), models: FALLBACK_MODELS, source: 'fallback' }
       return { source: 'fallback', models: FALLBACK_MODELS, error: '未配置 API Key，展示内置模型目录' }
     }
-    this.gate('models', this.rawConfig.baseUrl.replace(/\/+$/, '') + '/models', undefined)
+    await this.gate('models', this.rawConfig.baseUrl.replace(/\/+$/, '') + '/models', undefined)
     const result = await fetchModelList(this.rawConfig, key)
     this.modelCache = { at: Date.now(), models: result.models, source: result.source }
     if (result.error) this.ctx.logger.info('拉取模型列表失败，使用内置目录：%s', result.error)
@@ -175,7 +182,7 @@ export class AiService extends Service implements AiLike {
       const limits = modelLimits(this.modelCache, this.rawConfig.model)
       const maxTokens = Math.min(AI_INTERFACE_LIMITS.maxTokens.max, limits.maxOutputTokens, Math.max(1_024, limits.contextWindow - 12_288), Math.max(AI_INTERFACE_LIMITS.maxTokens.min, base.maxTokens) * (attempt ? 2 : 1))
       const config = { ...base, maxTokens }
-      const systemPrompt = PLUGIN_SYSTEM_PROMPT + '\n\n' + buildPluginProjectBrief((() => { try { return this.ctx.cleaner.list().slice(0, 80) } catch { return [] } })()) +
+      const systemPrompt = PLUGIN_SYSTEM_PROMPT + '\n\n' + buildPluginProjectBrief((await Promise.resolve(this.ctx.cleaner.list()).catch(() => [])).slice(0, 80)) +
         (overrides.systemPromptExtra ? '\n\n' + overrides.systemPromptExtra : '')
       const userPrompt = PLUGIN_USER_PREFIX + requirement + feedback
       const inputBudget = Math.min(base.maxInputTokens, Math.max(2_048, limits.contextWindow - maxTokens - 4_096))
@@ -189,7 +196,7 @@ export class AiService extends Service implements AiLike {
         userPrompt,
         [PLUGIN_TOOL],
       )
-      this.gate('plugin-draft', request.url, request.body)
+      await this.gate('plugin-draft', request.url, request.body)
       const result = await requestJson(request.url, {
         headers: request.headers,
         body: request.body,
@@ -265,7 +272,7 @@ export class AiService extends Service implements AiLike {
       jsonMode: this.rawConfig.jsonMode,
       models: this.modelCache?.models ?? [],
       lastProbe: this.lastProbe,
-      contextAvailable: this.ctx.aiContext.list(),
+      contextAvailable: this.contextAvailable,
       contextUsed: this.lastContextUsed,
       contextWindow: modelLimits(this.modelCache, this.rawConfig.model).contextWindow,
       maxOutputTokens: modelLimits(this.modelCache, this.rawConfig.model).maxOutputTokens,
@@ -332,12 +339,11 @@ export class AiService extends Service implements AiLike {
     this.throwIfAborted(signal)
     const hotspots = (await this.ctx.system.hotspots(signal)).filter((item) => item.label !== '下载目录')
     this.throwIfAborted(signal)
-    let scan = this.ctx.cleaner.lastScan()
+    let scan = await this.ctx.cleaner.lastScan()
     if (!scan) {
       // 没有扫描结果时只跑「安全级」任务，避免动辄数分钟的深度扫描。
       // 该隐式扫描必须可取消且有时限：用户取消/CI 慢机时不能把 analyze 拖到不可中断的数十秒。
-      const safeTasks = this.ctx.cleaner
-        .list()
+      const safeTasks = (await this.ctx.cleaner.list())
         .filter((task: TaskDescriptor) => task.risk === 'safe')
         .map((task: TaskDescriptor) => task.id)
       if (safeTasks.length) {
@@ -380,7 +386,7 @@ export class AiService extends Service implements AiLike {
       })),
       // 只发送标签与体积，不发送绝对路径
       hotspots: hotspots.slice(0, 8).map((spot) => ({ label: spot.label, gb: toGb(spot.bytes) })),
-      tasks: this.ctx.cleaner.list().map((task: TaskDescriptor) => {
+      tasks: (await this.ctx.cleaner.list()).map((task: TaskDescriptor) => {
         const stat = byTask.get(task.id) ?? { items: 0, bytes: 0 }
         const result = scan?.tasks.find((entry) => entry.taskId === task.id)
         return {
@@ -437,7 +443,7 @@ export class AiService extends Service implements AiLike {
     ].join('\n')
 
     const request = buildRequest(config, key, system, user)
-    this.gate('evaluate', request.url, request.body)
+    await this.gate('evaluate', request.url, request.body)
     const result = await requestJson(request.url, {
       headers: request.headers,
       body: request.body,
@@ -464,8 +470,8 @@ export class AiService extends Service implements AiLike {
   }
 
   /** 外发出口（不变量 8）：在线 AI 被关闭时直接拒绝 */
-  private gate(purpose: string, url: string, body: unknown): void {
-    const gate = this.ctx.egress.check({ purpose, url, body })
+  private async gate(purpose: string, url: string, body: unknown): Promise<void> {
+    const gate = await this.ctx.egress.check({ purpose, url, body })
     if (!gate.allowed) throw new AiError(gate.reason ?? '在线 AI 已被关闭', 'NETWORK')
   }
 
@@ -558,7 +564,7 @@ export class AiService extends Service implements AiLike {
         undefined,
         options.image,
       )
-      this.gate('analyze-reply', request.url, request.body)
+      await this.gate('analyze-reply', request.url, request.body)
       const startedAt = Date.now()
       const result = await requestJson(request.url, {
         headers: request.headers,
@@ -590,7 +596,7 @@ export class AiService extends Service implements AiLike {
     }
     const profile = await this.buildProfile(options.extraContext, signal)
     this.throwIfAborted(signal)
-    const scan = this.ctx.cleaner.lastScan()
+    const scan = await this.ctx.cleaner.lastScan()
     const candidates = scan
       ? [...scan.items]
           .filter((item) => !item.protected && !isOwnArtifact(item.path, this.ctx.system.env.dataDir))
@@ -643,7 +649,7 @@ export class AiService extends Service implements AiLike {
       undefined,
       options.image,
     )
-    this.gate('analyze', request.url, request.body)
+    await this.gate('analyze', request.url, request.body)
     // 构建画像/上下文期间用户可能已取消：此时不要发任何请求
     if (signal.aborted) throw new AiError('请求已取消', 'CANCELLED')
 
@@ -773,7 +779,7 @@ export class AiService extends Service implements AiLike {
       const item = scan?.items.find((candidate) => candidate.id === entry.itemId)
       return sum + (item?.size ?? 0)
     }, 0)
-    const knownTaskIds = this.ctx.cleaner.list().map((task: TaskDescriptor) => task.id)
+    const knownTaskIds = (await this.ctx.cleaner.list()).map((task: TaskDescriptor) => task.id)
     const suggestions = sanitizeSuggestionTasks(normalizeSuggestions(data?.suggestions), knownTaskIds)
     const ruleSuggestions = normalizeRuleSuggestions(data?.rules)
     // 模型漏写 summary 时给一个中性说明，避免结果区出现空白摘要（不冒充模型生成的内容）

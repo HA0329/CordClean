@@ -282,231 +282,236 @@ async function hashAndGroup(
   return { groups: [...buckets.values()].filter((group) => group.files.length >= 2), hashed }
 }
 
+/** 可复用的插件注册逻辑（进程内 setup 与 worker-entry 共用，v0.22.0）。 */
+export async function setupDuplicatesPlugin(ctx: any, config: DuplicatesConfig): Promise<void> {
+  const env = ctx.system.env
+
+  /** 当前生效的扫描根：优先全局设置里的自定义范围，为空时退回用户主目录 */
+  const resolveRoots = (): string[] => {
+    const analysis = ctx.settings.get().analysis
+    const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
+      .filter((root: unknown) => typeof root === 'string' && root.trim().length > 0)
+      .map((root: unknown) => normalizePath(String(root)))
+    return configured.length ? configured : [normalizePath(env.userProfile)]
+  }
+
+  /** v0.8.0：只读分析根不授予清理权限（见 large-files 同名说明）。 */
+  const resolveCleanupRoots = (): string[] => {
+    const analysis = ctx.settings.get().analysis
+    const configured = analysis.roots
+      .filter((root: unknown) => typeof root === 'string' && root.trim().length > 0)
+      .map((root: unknown) => normalizePath(String(root)))
+    if (configured.length) return configured
+    return (analysis.readOnlyRoots ?? []).some((root: unknown) => typeof root === 'string' && root.trim().length > 0)
+      ? []
+      : [normalizePath(env.userProfile)]
+  }
+
+  /** 最小体积（字节）：插件配置优先，0 表示跟随全局设置 */
+  const resolveMinSize = (): number => {
+    const overrideMb = Number(config.minSizeMb)
+    if (Number.isFinite(overrideMb) && overrideMb > 0) return Math.round(overrideMb * 1024 * 1024)
+    const preset = Number(ctx.settings.get().scan.duplicateMinSize)
+    return Number.isFinite(preset) && preset > 0 ? Math.round(preset) : FALLBACK_MIN_SIZE
+  }
+
+  /** 候选哈希上限：插件配置优先，0 表示跟随全局设置（设置非法时视为不限制） */
+  const resolveCandidateBudget = (): number => {
+    const override = Number(config.maxCandidates)
+    if (Number.isFinite(override) && override > 0) return Math.max(1, Math.round(override))
+    const preset = Number(ctx.settings.get().scan.duplicateMaxCandidates)
+    return Number.isFinite(preset) && preset > 0 ? Math.round(preset) : Number.POSITIVE_INFINITY
+  }
+
+  // ① 声明清理辖区（安全阀）：扫描根下的路径才允许被本插件清理；设置变更后重新声明
+  ctx.effect(() => {
+    let disposers: Array<() => void> = []
+    const declare = () => {
+      for (const dispose of disposers) dispose()
+      disposers = []
+      for (const root of resolveCleanupRoots()) {
+        disposers.push(ctx.pathPolicy.addRoot(root, 'duplicates'))
+      }
+    }
+    declare()
+    const off = ctx.settings.onChange(() => declare())
+    return () => {
+      off()
+      for (const dispose of disposers) dispose()
+      disposers = []
+    }
+  })
+
+  // ② 注册清理任务
+  ctx.effect(() =>
+    ctx.cleaner.define({
+      id: 'duplicates',
+      name: '重复文件',
+      description: '用三级哈希策略找出内容完全相同的文件，每组保留修改时间最早的一个',
+      category: 'disk',
+      risk: 'caution',
+      icon: '🧬',
+      defaultSelected: false,
+      targets: resolveRoots(),
+      tips: [
+        '每组只上报副本，保留项（修改时间最早）不会被上报，也不会被删除',
+        '默认只分析不小于 1 MB 的文件，可在插件配置里调整',
+        '默认跳过 node_modules、.git、回收站与系统卷信息目录',
+        '排除应用/系统目录与运行库（.dll/.exe/.onnx 等），避免删除应用内部副本',
+        '删除会经过内核隔离区，可在隔离区中恢复',
+      ],
+      estimatedMs: 15000,
+        async scan(scan: any) {
+        const settings = ctx.settings.get()
+        const roots = resolveRoots()
+        const minSize = resolveMinSize()
+        const budget = resolveCandidateBudget()
+        const maxEntries = clampInt(settings.scan.maxEntriesPerTask, 1000, 5_000_000, 400_000)
+        const maxDepth = clampInt(settings.scan.maxDepth, 1, 128, 32)
+        const excludes = Array.isArray(settings.analysis.excludes) ? settings.analysis.excludes : []
+
+        // 依赖/版本库/回收站等目录永远是噪声，不参与重复文件比较
+        const skipNames = new Set(['node_modules', '.git', '$recycle.bin', 'system volume information'])
+        const shouldEnter = (dir: string): boolean => {
+          if (skipNames.has(basename(dir).toLowerCase())) { scan.markExcluded(dir, '系统/依赖噪声目录'); return false }
+          if (excludes.length) {
+            const haystack = '\\' + pathKey(dir) + '\\'
+            for (const fragment of excludes) {
+              if (containsSegments(haystack, fragment)) { scan.markExcluded(dir, `用户排除规则：${fragment}`); return false }
+            }
+          }
+          return true
+        }
+
+        const stats: ScanStats = {
+          scanned: 0,
+          candidates: 0,
+          dropped: 0,
+          shortHashed: 0,
+          fullHashed: 0,
+          hashErrors: 0,
+          groups: 0,
+        }
+        const startedAt = Date.now()
+        let excludedFiles = 0
+        const skipFile = (target: string): boolean => {
+          if (shouldExcludeDuplicateFile(target, env)) {
+            excludedFiles++
+            scan.markExcluded(target, '文件类型或应用保护排除规则')
+            return true
+          }
+          return false
+        }
+
+        // 第 1 级：按体积分组
+        const bySize = await collectBySize(scan, roots, { minSize, maxEntries, maxDepth, shouldEnter, skipFile }, stats)
+        const candidates = [...bySize.values()].filter((group) => group.length >= 2).flat()
+        // 体积大的文件重复时节省的空间更多，优先占用哈希预算
+        candidates.sort((a, b) => b.size - a.size || a.path.localeCompare(b.path))
+        const selected = Number.isFinite(budget) ? candidates.slice(0, budget) : candidates
+        stats.candidates = selected.length
+        stats.dropped = candidates.length - selected.length
+        if (stats.dropped > 0) {
+          scan.markIncomplete(`哈希候选预算不足：${stats.dropped} 个候选未参与哈希`)
+          // 超出上限的候选只计数、不做哈希（对应设置项「重复文件最多参与哈希的候选数量」）
+          for (let i = selected.length; i < candidates.length; i++) scan.count('file')
+          scan.logger.warn(
+            `候选文件超过上限（${budget}），${stats.dropped} 个文件未参与哈希（仅计数）`,
+          )
+          scan.addError({
+            path: roots.join(', '),
+            message: `重复文件候选超过上限（${budget}），${stats.dropped} 个文件未参与哈希`,
+          })
+        }
+        // 预算截断可能把某个尺寸组切成只剩一个文件，这里重新过滤一次
+        const sizeBuckets = new Map<number, Candidate[]>()
+        for (const file of selected) {
+          const list = sizeBuckets.get(file.size)
+          if (list) list.push(file)
+          else sizeBuckets.set(file.size, [file])
+        }
+        const phase2Input = [...sizeBuckets.values()].filter((group) => group.length >= 2).flat()
+        const enumeratedAt = Date.now()
+        scan.logger.info(
+          `重复文件枚举完成：遍历 ${stats.scanned} 个文件，${formatBytes(minSize)} 以上的同尺寸候选 ` +
+            `${candidates.length} 个，参与哈希 ${phase2Input.length} 个，用时 ${enumeratedAt - startedAt} ms`,
+        )
+
+        // 第 2 级：前 4096 字节 SHA-256
+        scan.throwIfAborted()
+        const phase2 = await hashAndGroup(scan, phase2Input, SAMPLE_BYTES, stats)
+        stats.shortHashed = phase2.hashed
+        const hashedAt = Date.now()
+        scan.logger.info(
+          `短哈希筛选完成：${stats.shortHashed} 个文件（前 ${SAMPLE_BYTES} 字节），` +
+            `剩余 ${phase2.groups.length} 组同尺寸同前缀文件，用时 ${hashedAt - enumeratedAt} ms`,
+        )
+
+        // 第 3 级：完整 SHA-256 确认
+        const phase3Input = phase2.groups.flatMap((group) => group.files)
+        let finalGroups: HashGroup[] = []
+        if (phase3Input.length) {
+          scan.throwIfAborted()
+          const phase3 = await hashAndGroup(scan, phase3Input, undefined, stats)
+          stats.fullHashed = phase3.hashed
+          finalGroups = phase3.groups
+        }
+        stats.groups = finalGroups.length
+        const confirmedAt = Date.now()
+        scan.logger.info(
+          `全量哈希确认完成：${stats.fullHashed} 个文件，确认 ${finalGroups.length} 组重复，` +
+            `用时 ${confirmedAt - hashedAt} ms`,
+        )
+
+        // 上报：每组保留修改时间最早的一个，其余作为重复项
+        let reported = 0
+        let bytes = 0
+        for (const group of finalGroups) {
+          const ordered = [...group.files].sort((a, b) => a.mtimeMs - b.mtimeMs || a.path.localeCompare(b.path))
+          const original = ordered[0]
+          const groupId = `${group.size}-${group.hash.slice(0, 8)}`
+          for (let i = 1; i < ordered.length; i++) {
+            if (reported % EMIT_CHUNK === 0) scan.throwIfAborted()
+            const file = ordered[i]
+            reported++
+            bytes += file.size
+            scan.emit({
+              path: file.path,
+              title: basename(file.path),
+              kind: 'file',
+              size: file.size,
+              risk: 'caution',
+              defaultSelected: false,
+              note: `与 ${original.path} 重复`,
+              meta: {
+                group: groupId,
+                original: original.path,
+                hashAlgorithm: 'sha256',
+                sizeGroup: group.size,
+              },
+            })
+          }
+        }
+
+        const elapsed = Date.now() - startedAt
+        scan.logger.info(
+          `重复文件扫描统计：根 ${roots.length} 个，遍历 ${stats.scanned} 个文件，候选 ${stats.candidates} 个，` +
+            `短哈希 ${stats.shortHashed} 个，全量哈希 ${stats.fullHashed} 个，重复组 ${stats.groups} 个，` +
+            `上报 ${reported} 个（${formatBytes(bytes)}），用时 ${elapsed} ms`,
+        )
+      },
+    }),
+  )
+}
+
 export default defineCleanerPlugin<DuplicatesConfig>({
   name: 'duplicates',
   version: '1.1.0',
   description: '按「体积 → 头部哈希 → 全量 SHA-256」三级策略找出重复文件（只报告），并校验哈希期间文件稳定性',
   tasks: ['duplicates'],
-  inject: ['cleaner', 'pathPolicy', 'system', 'settings'],
+  inject: ["cleaner","pathPolicy","system","settings"],
   Config,
-  setup(ctx, config) {
-    const env = ctx.system.env
-
-    /** 当前生效的扫描根：优先全局设置里的自定义范围，为空时退回用户主目录 */
-    const resolveRoots = (): string[] => {
-      const analysis = ctx.settings.get().analysis
-      const configured = [...analysis.roots, ...(analysis.readOnlyRoots ?? [])]
-        .filter((root) => typeof root === 'string' && root.trim().length > 0)
-        .map((root) => normalizePath(root))
-      return configured.length ? configured : [normalizePath(env.userProfile)]
-    }
-
-    /** v0.8.0：只读分析根不授予清理权限（见 large-files 同名说明）。 */
-    const resolveCleanupRoots = (): string[] => {
-      const analysis = ctx.settings.get().analysis
-      const configured = analysis.roots
-        .filter((root) => typeof root === 'string' && root.trim().length > 0)
-        .map((root) => normalizePath(root))
-      if (configured.length) return configured
-      return (analysis.readOnlyRoots ?? []).some((root) => typeof root === 'string' && root.trim().length > 0)
-        ? []
-        : [normalizePath(env.userProfile)]
-    }
-
-    /** 最小体积（字节）：插件配置优先，0 表示跟随全局设置 */
-    const resolveMinSize = (): number => {
-      const overrideMb = Number(config.minSizeMb)
-      if (Number.isFinite(overrideMb) && overrideMb > 0) return Math.round(overrideMb * 1024 * 1024)
-      const preset = Number(ctx.settings.get().scan.duplicateMinSize)
-      return Number.isFinite(preset) && preset > 0 ? Math.round(preset) : FALLBACK_MIN_SIZE
-    }
-
-    /** 候选哈希上限：插件配置优先，0 表示跟随全局设置（设置非法时视为不限制） */
-    const resolveCandidateBudget = (): number => {
-      const override = Number(config.maxCandidates)
-      if (Number.isFinite(override) && override > 0) return Math.max(1, Math.round(override))
-      const preset = Number(ctx.settings.get().scan.duplicateMaxCandidates)
-      return Number.isFinite(preset) && preset > 0 ? Math.round(preset) : Number.POSITIVE_INFINITY
-    }
-
-    // ① 声明清理辖区（安全阀）：扫描根下的路径才允许被本插件清理；设置变更后重新声明
-    ctx.effect(() => {
-      let disposers: Array<() => void> = []
-      const declare = () => {
-        for (const dispose of disposers) dispose()
-        disposers = []
-        for (const root of resolveCleanupRoots()) {
-          disposers.push(ctx.pathPolicy.addRoot(root, 'duplicates'))
-        }
-      }
-      declare()
-      const off = ctx.settings.onChange(() => declare())
-      return () => {
-        off()
-        for (const dispose of disposers) dispose()
-        disposers = []
-      }
-    })
-
-    // ② 注册清理任务
-    ctx.effect(() =>
-      ctx.cleaner.define({
-        id: 'duplicates',
-        name: '重复文件',
-        description: '用三级哈希策略找出内容完全相同的文件，每组保留修改时间最早的一个',
-        category: 'disk',
-        risk: 'caution',
-        icon: '🧬',
-        defaultSelected: false,
-        targets: resolveRoots(),
-        tips: [
-          '每组只上报副本，保留项（修改时间最早）不会被上报，也不会被删除',
-          '默认只分析不小于 1 MB 的文件，可在插件配置里调整',
-          '默认跳过 node_modules、.git、回收站与系统卷信息目录',
-          '排除应用/系统目录与运行库（.dll/.exe/.onnx 等），避免删除应用内部副本',
-          '删除会经过内核隔离区，可在隔离区中恢复',
-        ],
-        estimatedMs: 15000,
-        async scan(scan) {
-          const settings = ctx.settings.get()
-          const roots = resolveRoots()
-          const minSize = resolveMinSize()
-          const budget = resolveCandidateBudget()
-          const maxEntries = clampInt(settings.scan.maxEntriesPerTask, 1000, 5_000_000, 400_000)
-          const maxDepth = clampInt(settings.scan.maxDepth, 1, 128, 32)
-          const excludes = Array.isArray(settings.analysis.excludes) ? settings.analysis.excludes : []
-
-          // 依赖/版本库/回收站等目录永远是噪声，不参与重复文件比较
-          const skipNames = new Set(['node_modules', '.git', '$recycle.bin', 'system volume information'])
-          const shouldEnter = (dir: string): boolean => {
-            if (skipNames.has(basename(dir).toLowerCase())) { scan.markExcluded(dir, '系统/依赖噪声目录'); return false }
-            if (excludes.length) {
-              const haystack = '\\' + pathKey(dir) + '\\'
-              for (const fragment of excludes) {
-                if (containsSegments(haystack, fragment)) { scan.markExcluded(dir, `用户排除规则：${fragment}`); return false }
-              }
-            }
-            return true
-          }
-
-          const stats: ScanStats = {
-            scanned: 0,
-            candidates: 0,
-            dropped: 0,
-            shortHashed: 0,
-            fullHashed: 0,
-            hashErrors: 0,
-            groups: 0,
-          }
-          const startedAt = Date.now()
-          let excludedFiles = 0
-          const skipFile = (target: string): boolean => {
-            if (shouldExcludeDuplicateFile(target, env)) {
-              excludedFiles++
-              scan.markExcluded(target, '文件类型或应用保护排除规则')
-              return true
-            }
-            return false
-          }
-
-          // 第 1 级：按体积分组
-          const bySize = await collectBySize(scan, roots, { minSize, maxEntries, maxDepth, shouldEnter, skipFile }, stats)
-          const candidates = [...bySize.values()].filter((group) => group.length >= 2).flat()
-          // 体积大的文件重复时节省的空间更多，优先占用哈希预算
-          candidates.sort((a, b) => b.size - a.size || a.path.localeCompare(b.path))
-          const selected = Number.isFinite(budget) ? candidates.slice(0, budget) : candidates
-          stats.candidates = selected.length
-          stats.dropped = candidates.length - selected.length
-          if (stats.dropped > 0) {
-            scan.markIncomplete(`哈希候选预算不足：${stats.dropped} 个候选未参与哈希`)
-            // 超出上限的候选只计数、不做哈希（对应设置项「重复文件最多参与哈希的候选数量」）
-            for (let i = selected.length; i < candidates.length; i++) scan.count('file')
-            scan.logger.warn(
-              `候选文件超过上限（${budget}），${stats.dropped} 个文件未参与哈希（仅计数）`,
-            )
-            scan.addError({
-              path: roots.join(', '),
-              message: `重复文件候选超过上限（${budget}），${stats.dropped} 个文件未参与哈希`,
-            })
-          }
-          // 预算截断可能把某个尺寸组切成只剩一个文件，这里重新过滤一次
-          const sizeBuckets = new Map<number, Candidate[]>()
-          for (const file of selected) {
-            const list = sizeBuckets.get(file.size)
-            if (list) list.push(file)
-            else sizeBuckets.set(file.size, [file])
-          }
-          const phase2Input = [...sizeBuckets.values()].filter((group) => group.length >= 2).flat()
-          const enumeratedAt = Date.now()
-          scan.logger.info(
-            `重复文件枚举完成：遍历 ${stats.scanned} 个文件，${formatBytes(minSize)} 以上的同尺寸候选 ` +
-              `${candidates.length} 个，参与哈希 ${phase2Input.length} 个，用时 ${enumeratedAt - startedAt} ms`,
-          )
-
-          // 第 2 级：前 4096 字节 SHA-256
-          scan.throwIfAborted()
-          const phase2 = await hashAndGroup(scan, phase2Input, SAMPLE_BYTES, stats)
-          stats.shortHashed = phase2.hashed
-          const hashedAt = Date.now()
-          scan.logger.info(
-            `短哈希筛选完成：${stats.shortHashed} 个文件（前 ${SAMPLE_BYTES} 字节），` +
-              `剩余 ${phase2.groups.length} 组同尺寸同前缀文件，用时 ${hashedAt - enumeratedAt} ms`,
-          )
-
-          // 第 3 级：完整 SHA-256 确认
-          const phase3Input = phase2.groups.flatMap((group) => group.files)
-          let finalGroups: HashGroup[] = []
-          if (phase3Input.length) {
-            scan.throwIfAborted()
-            const phase3 = await hashAndGroup(scan, phase3Input, undefined, stats)
-            stats.fullHashed = phase3.hashed
-            finalGroups = phase3.groups
-          }
-          stats.groups = finalGroups.length
-          const confirmedAt = Date.now()
-          scan.logger.info(
-            `全量哈希确认完成：${stats.fullHashed} 个文件，确认 ${finalGroups.length} 组重复，` +
-              `用时 ${confirmedAt - hashedAt} ms`,
-          )
-
-          // 上报：每组保留修改时间最早的一个，其余作为重复项
-          let reported = 0
-          let bytes = 0
-          for (const group of finalGroups) {
-            const ordered = [...group.files].sort((a, b) => a.mtimeMs - b.mtimeMs || a.path.localeCompare(b.path))
-            const original = ordered[0]
-            const groupId = `${group.size}-${group.hash.slice(0, 8)}`
-            for (let i = 1; i < ordered.length; i++) {
-              if (reported % EMIT_CHUNK === 0) scan.throwIfAborted()
-              const file = ordered[i]
-              reported++
-              bytes += file.size
-              scan.emit({
-                path: file.path,
-                title: basename(file.path),
-                kind: 'file',
-                size: file.size,
-                risk: 'caution',
-                defaultSelected: false,
-                note: `与 ${original.path} 重复`,
-                meta: {
-                  group: groupId,
-                  original: original.path,
-                  hashAlgorithm: 'sha256',
-                  sizeGroup: group.size,
-                },
-              })
-            }
-          }
-
-          const elapsed = Date.now() - startedAt
-          scan.logger.info(
-            `重复文件扫描统计：根 ${roots.length} 个，遍历 ${stats.scanned} 个文件，候选 ${stats.candidates} 个，` +
-              `短哈希 ${stats.shortHashed} 个，全量哈希 ${stats.fullHashed} 个，重复组 ${stats.groups} 个，` +
-              `上报 ${reported} 个（${formatBytes(bytes)}），用时 ${elapsed} ms`,
-          )
-        },
-      }),
-    )
+  async setup(ctx, config) {
+    await setupDuplicatesPlugin(ctx, config)
   },
 })

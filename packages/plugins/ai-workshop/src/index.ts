@@ -149,9 +149,17 @@ export class AiWorkshopService extends Service {
     } as Partial<AiConfig>)
   }
 
+  private envKey(name: string): string {
+    try {
+      const fromEnv = (this.ctx.system as any)?.env?.get?.(name)
+      if (typeof fromEnv === 'string' && fromEnv.trim()) return fromEnv.trim()
+    } catch { /* 回退 process.env */ }
+    return String(process.env[name] ?? '').trim()
+  }
+
   private resolveKey(): string {
     return String(
-      this.config.apiKey?.trim() || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY || '',
+      this.config.apiKey?.trim() || this.envKey('DEEPSEEK_API_KEY') || this.envKey('OPENAI_API_KEY') || '',
     ).trim()
   }
 
@@ -180,7 +188,7 @@ export class AiWorkshopService extends Service {
       jsonMode: this.config.jsonMode,
       apiKeySource: this.config.apiKey?.trim()
         ? 'config'
-        : String(process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY || '').trim()
+        : String(this.envKey('DEEPSEEK_API_KEY') || this.envKey('OPENAI_API_KEY') || '').trim()
           ? 'env'
           : 'none',
     }
@@ -202,11 +210,11 @@ export class AiWorkshopService extends Service {
     }
   }
 
-  private projectBrief(requirement = ''): string {
+  private async projectBrief(requirement = ''): Promise<string> {
     let tasks: Array<{ id: string; name: string; category: string; risk: string }> = []
     let plugins: Array<{ id: string; name: string; category: string; source: 'builtin' | 'external'; version: string; status: 'active' | 'stopped' | 'error' | 'loading' | 'suspended'; enabled: boolean; taskCount: number }> = []
     try {
-      tasks = this.ctx.cleaner.list().slice(0, 80).map((task) => ({
+      tasks = (await Promise.resolve(this.ctx.cleaner.list())).slice(0, 80).map((task) => ({
         id: String(task.id), name: String(task.name), category: String(task.category), risk: String(task.risk),
       }))
     } catch {
@@ -214,7 +222,7 @@ export class AiWorkshopService extends Service {
     }
     try {
       // 仅采集非敏感插件元数据；绝不把 config、源码路径、权限配置或错误堆栈交给模型。
-      plugins = this.ctx.plugins.list().slice(0, 40).map((plugin) => ({
+      plugins = (await Promise.resolve(this.ctx.plugins.list())).slice(0, 40).map((plugin) => ({
         id: String(plugin.id), name: String(plugin.name), category: String(plugin.category),
         source: plugin.source, version: String(plugin.version), status: plugin.status,
         enabled: Boolean(plugin.enabled), taskCount: Number(plugin.taskCount) || 0,
@@ -541,7 +549,7 @@ export class AiWorkshopService extends Service {
     if (signal.aborted) throw new AiError('生成已取消', 'CANCELLED')
     const key = this.resolveKey()
     if (!key) throw new AiError('AI 插件工坊尚未配置 API Key', 'AUTH')
-    const brief = this.projectBrief(demand)
+    const brief = await this.projectBrief(demand)
     const rawExtra = String(this.config.systemPrompt ?? '').trim()
     const extra = rawExtra.slice(0, 20_000)
     const system = [
@@ -646,7 +654,7 @@ export class AiWorkshopService extends Service {
       )
     }
     const base = this.config
-    const brief = this.projectBrief(demand)
+    const brief = await this.projectBrief(demand)
     const rawExtra = String(base.systemPrompt ?? '').trim()
     const extra = rawExtra.slice(0, 20_000)
     const attempts = Math.max(1, Math.min(AI_INTERFACE_LIMITS.retries.max + 1, Math.trunc(base.retries ?? AI_INTERFACE_LIMITS.retries.default) + 1))

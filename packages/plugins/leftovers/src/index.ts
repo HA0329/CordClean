@@ -33,6 +33,7 @@ import { defineCleanerPlugin } from '@cordclean/shared'
 import type { CleanItem, CleanItemResult, TaskCleanContext, TaskEnv } from '@cordclean/shared'
 import {
   errorMessage,
+  ensureBackupDir,
   isAbsolutePath,
   mapLimit,
   normalizePath,
@@ -951,7 +952,7 @@ export default defineCleanerPlugin<LeftoversConfig>({
             index++
             const file = path.join(backupDir, `leftovers-${stamp}-${index}.reg`)
             try {
-              await fs.mkdir(path.dirname(file), { recursive: true })
+              await ensureBackupDir(path.dirname(file))
               if (!(await regExport(item.path, file))) {
                 results.push({
                   itemId: item.id,

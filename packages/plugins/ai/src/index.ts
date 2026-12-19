@@ -28,7 +28,7 @@ export default defineCleanerPlugin<Partial<AiConfig>>({
   description: '支持 chat / messages / responses 三种接口形态，模型与推理等级可配置、可扩展',
   inject: ['cleaner', 'system', 'settings', 'evaluator', 'egress', 'aiContext'],
   Config,
-  setup(ctx, config) {
+  async setup(ctx, config) {
     const normalized = normalizeConfig(config as Partial<AiConfig>)
     const legacyModel = String((config as any)?.model ?? '')
     if (legacyModel && legacyModel !== normalized.model) {
@@ -98,7 +98,7 @@ export default defineCleanerPlugin<Partial<AiConfig>>({
     )
     if (normalized.asEvaluator) {
       try {
-        ctx.evaluator.use('ai')
+        await ctx.evaluator.use('ai')
         ctx.logger.info('AI 已接管规则评估（可在界面关闭）')
       } catch (error) {
         ctx.logger.warn('切换到 AI 评估器失败：%s', error instanceof Error ? error.message : String(error))

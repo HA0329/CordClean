@@ -40,6 +40,7 @@ export const PLUGIN_ENV_ALLOWLIST = [
   'PROGRAMFILES(X86)',
   'HOMEDRIVE',
   'HOMEPATH',
+  'PUBLIC',
   'PATH',
   'COMSPEC',
   'PATHEXT',

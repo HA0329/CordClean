@@ -379,7 +379,7 @@ export function buildWorkshopContextSnapshot(input: {
         '清理插件通过 ctx.cleaner.define 注册任务；scan 只枚举并 emit 候选，不执行删除或移动。',
         'inject 与 manifest.permissions.services 必须一致，且只声明实际使用的服务。',
         '插件由宿主以原生 Cordis 插件方式加载；本契约不提供进程或操作系统级沙箱。',
-        '入口遵循 native Cordis 包契约；检查、暂存与启用前会复核包内全部服务端脚本的静态契约与相对导入；外部 v2 cleaner/widget/active 包由 worker_threads 运行（经 RPC façade 代理宿主服务，宿主是唯一删除入口，只支持 scan 候选），desktop/integration 与内置插件仍在宿主进程内；legacy worker 插件另有 JS 层运行时能力守卫（fs/network/subprocess）；worker 线程不是 OS 沙箱。',
+        '入口遵循 native Cordis 包契约；检查、暂存与启用前会复核包内全部服务端脚本的静态契约与相对导入；外部 v2 cleaner/widget/active 包由 worker_threads 运行（经 RPC façade 代理宿主服务，宿主是唯一删除入口，只支持 scan 候选），外部 cleaner/widget/active 与可信内置 12 个 worker（A 类纯扫描 shortcuts/large-files/duplicates/empty-dirs；B 类 privileged recycle/startup/registry/leftovers；C 类 rule-pack/scheduler/ai/ai-workshop 均为可信内置 C worker，经显式 C 服务桥/宿主服务与事件代理，宿主审计）在 worker_threads 中运行：B 类 custom clean 经宿主受控桥，deleteInternal 由宿主执行器代理，注册表读取/导出备份/删除与备份目录创建经宿主受控 broker（broker.reg/broker.powershell/broker.backup.ensureDir）；worker 仍非 OS 沙箱。C 类已完成迁出宿主进程（推翻“保持进程内”旧决策）：rule-pack/scheduler/ai/ai-workshop 均为可信内置 worker，经显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、宿主 async 事件桥与 Service 代理（ctx.ai/ctx.aiWorkshop）运行并由宿主审计；desktop/integration 保持宿主进程内；legacy worker 插件另有 JS 层运行时能力守卫（fs/network/subprocess）；worker 线程不是 OS 沙箱。',
       ],
       packageLimits: { maxFiles: 50, maxFileBytes: 256 * 1024, maxTotalBytes: 4 * 1024 * 1024, maxDependencies: 8 },
     },
@@ -401,19 +401,19 @@ export function buildWorkshopContextSnapshot(input: {
     projectBaseline: {
       asOf: PROJECT_BASELINE.asOf,
       facts: PROJECT_BASELINE.facts,
-      focus: `当前基线 ${PROJECT_BASELINE.asOf}（自动派生自 ${PROJECT_BASELINE.source}）：${PROJECT_BASELINE.facts.plugins} 个内置插件、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.rules} 条规则。插件包 v2（client.nav 入口元数据）、全包静态契约、testkit、legacy worker 运行时能力守卫、规则 schema v${PROJECT_BASELINE.capabilities.ruleSchemaVersion} 与 rule-pack 增量目录索引已落地；自 ${PROJECT_BASELINE.asOf} 起外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade、宿主唯一删除入口），desktop/integration 与内置插件保持进程内；Windows OS 级隔离已完成可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，未接入生产运行时），当前 worker 不是 OS 沙箱。`,
+      focus: `当前基线 ${PROJECT_BASELINE.asOf}（自动派生自 ${PROJECT_BASELINE.source}）：${PROJECT_BASELINE.facts.plugins} 个内置插件、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.rules} 条规则。插件包 v2（client.nav 入口元数据）、全包静态契约、testkit、legacy worker 运行时能力守卫、规则 schema v${PROJECT_BASELINE.capabilities.ruleSchemaVersion} 与 rule-pack 增量目录索引已落地；自 ${PROJECT_BASELINE.asOf} 起外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade、宿主唯一删除入口），12 个可信内置 worker（A 类 4 个纯扫描 + B 类 4 个 privileged + C 类 4 个 rule-pack/scheduler/ai/ai-workshop 经显式 C 服务桥/宿主服务与事件代理）在 worker_threads 中运行（B 类注册表/备份经宿主受控 broker；C 类服务代理与审计已启用）；desktop/integration 保持进程内；Windows OS 级隔离已完成可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，未接入生产运行时），当前 worker 不是 OS 沙箱。`,
       completed: [
         `事实基线（自动派生）：${PROJECT_BASELINE.facts.plugins} 个内置插件（默认启用 ${PROJECT_BASELINE.facts.defaultEnabledPlugins} 个）、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.ruleCategories} 类 / ${PROJECT_BASELINE.facts.rules} 条规则、${PROJECT_BASELINE.facts.testFiles} 个测试文件 / ${PROJECT_BASELINE.facts.testCases} 个自动化用例（以当前 docs/project-facts.md 为准）。`,
         '插件包 v2 清单/安装事务/客户端页面与侧边栏入口元数据 client.nav（label/icon/order）。',
         '包内全部服务端脚本的静态契约与相对导入在检查、暂存、启用前统一复核；plugin testkit 做静态自检与临时暂存演练（不执行代码、不安装依赖）。',
         'legacy worker 插件有 JS 层运行时能力守卫：默认拒绝 fs/network/subprocess，按 capabilities 在 setup 前更新；fsRoots 做 realpath/fd 校验。',
-        '外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；宿主是唯一删除入口，清理任务只支持 scan 候选）；desktop/integration 与内置插件保持宿主进程内。',
+        '外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；宿主是唯一删除入口，清理任务只支持 scan 候选）；12 个可信内置 worker（A 类纯扫描 shortcuts/large-files/duplicates/empty-dirs；B 类 privileged recycle/startup/registry/leftovers；C 类 rule-pack/scheduler/ai/ai-workshop 均经显式 C 服务桥/宿主服务与事件代理，宿主审计）在 worker_threads 中运行：B 类 custom clean 经宿主受控桥、deleteInternal 由宿主执行器代理、注册表读取/导出备份/删除与备份目录创建经宿主受控 broker（broker.reg/broker.powershell/broker.backup.ensureDir）；worker 仍非 OS 沙箱。C 类已完成迁出宿主进程（推翻“保持进程内”旧决策）：rule-pack/scheduler/ai/ai-workshop 均为可信内置 worker，经显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、宿主 async 事件桥与 Service 代理（ctx.ai/ctx.aiWorkshop）运行并由宿主审计；desktop/integration 保持宿主进程内。',
         '规则 schema v2 归一化与 v1 兼容迁移；rule-pack 增量目录枚举索引（目录 mtime+ctime 失效、逐文件 lstat、内存 LRU）。',
         '扫描任务完整性/覆盖证据与自动清理 fail-closed 契约保持有效；当前仓库的 Vitest、类型检查、构建与 Electron E2E 已执行验证，但不代表其它环境也通过。',
       ],
       knownLimits: [
         '覆盖报告仍依赖插件主动上报，不是宿主对文件系统穷尽范围的独立证明。',
-        '外部 cleaner/widget/active 包在 worker_threads 中运行，但 worker_threads 共享宿主进程资源，不是 OS 级隔离或安全沙箱；desktop/integration、内置插件与旧式单文件 native 插件仍在宿主进程内并拥有完整宿主 Node 权限。',
+        '外部 cleaner/widget/active 包在 worker_threads 中运行，但 worker_threads 共享宿主进程资源，不是 OS 级隔离或安全沙箱；C 类已完成迁出：rule-pack/scheduler/ai/ai-workshop 均在 worker_threads 运行（显式 C 服务桥、宿主 async 事件桥与 Service 代理 ctx.ai/ctx.aiWorkshop、宿主审计）；desktop/integration 与旧式单文件 native 插件仍在宿主进程内并拥有完整宿主 Node 权限；A 类 4 + B 类 4 + C 类 4 共 12 个可信内置 worker 在 worker_threads 中运行（B 类 custom clean 经宿主受控桥、deleteInternal 与注册表/备份经宿主受控 broker；非 OS 沙箱）。',
         'OS 级隔离目前只是可行性 spike（spike/os-isolation：独立子进程 + Job Object + WRITE_RESTRICTED/Low IL/能力 SID ACL 写边界原型），尚未接入 PluginManager/worker 运行时；读/网络/子进程/工具兼容性等残余边界见 docs/os-isolation-spike.md。',
         'legacy worker 的 JS 层能力守卫只是 worker 线程内 API 包装，不能防御原生扩展、Node 内部实现漏洞、资源耗尽或绕过 JS 层的攻击；不是绝对安全。',
         '增量目录索引仅在 rule-pack 插件生命周期内的内存中，依赖文件系统更新目录 mtime/ctime；不缓存清理结果、规则判断或安全授权。',
@@ -430,7 +430,7 @@ export function buildWorkshopContextSnapshot(input: {
       '任务事实用于避免重复注册，不构成删除授权，也不包含目标路径。插件事实只含 ID/名称/分类/来源/版本/状态/任务数，不包含配置、绝对路径、权限秘密或错误堆栈。',
       '扫描覆盖报告由插件主动上报；即使内核交叉核验结构，也不能独立证明插件未隐瞒范围或穷尽文件系统。',
       `项目基线标记 asOf=${PROJECT_BASELINE.asOf}（自动派生）；验证状态只描述当前仓库已执行验证，不得推断其它环境也通过。`,
-      '生成插件仍是不可信原生代码：外部 cleaner/widget/active 在 worker_threads 中运行并经 RPC façade 访问宿主服务，宿主保持唯一删除入口；worker 线程不是 OS 沙箱；desktop/integration 与内置插件不在 worker 中；legacy worker 另有 JS 层能力守卫。',
+      '生成插件仍是不可信原生代码：外部 cleaner/widget/active 在 worker_threads 中运行并经 RPC façade 访问宿主服务，宿主保持唯一删除入口；worker 线程不是 OS 沙箱；desktop/integration 仍不在 worker 中（A/B/C 类共 12 个可信内置 worker 均已迁出）；legacy worker 另有 JS 层能力守卫。',
     ],
   }
 }
@@ -463,7 +463,7 @@ export const WORKSHOP_PACKAGE_CONTRACT = [
   '8.5 除非用户明确要求最小示例，不要生成空壳：按需求提供 Config、多文件 helper、多种 UI 贡献（overviewCards/statusItems/commands 或独立页面）、空态/错误/取消/覆盖处理，并在 notes 说明测试建议与未验证事项。',
   '9. 需要独立页面时必须输出 client/index.html，并写 manifest.client = {"mode":"page","entry":"client/index.html"}；页面只能通过 {type:"cordclean/plugin-page",method:"resolve",id,resolverId,params} 取数、监听 cordclean/plugin-page-result 回包，禁止自定义字段；不需要页面时 client 写 {"mode":"declarative"}。宿主左侧边栏支持插件页面入口：启用含 client.mode=page 的 v2 包后，宿主自动把 manifest.name 加入「插件页面」分组并在主内容区以 sandbox iframe 打开 client/index.html；核心导航（概览/清理/插件/工坊/AI/历史/设置）不可被插件修改或替换。禁止 import SidebarNav 或访问宿主 DOM；如页面还需多 section 导航，可在 client/index.html 内自建页面级左侧导航（自包含、响应式）。插件禁用/卸载时入口由宿主自动移除。可选 manifest.client.nav = {"label":"入口名","icon":"sparkles","order":10} 控制入口展示（label ≤24 字符、icon 仅限 puzzle/home/broom/flask/sparkles/clock/gear/scan、order 为 -1000..1000 整数）；默认 manifest.name / puzzle / 0，仅影响「插件页面」分组，不能修改核心导航。',
   '10. 所有 .mjs/.js 文件都会分别执行语法检查；所有相对 import 都必须能解析到包内文件（必须写出完整扩展名并与文件路径精确一致），禁止悬空引用。入口、helper、client 资源按职责拆分，避免循环依赖与重复实现。',
-  '10.1 生成后可用 pnpm plugin:test <插件包目录> 做静态自检与暂存演练（不执行插件代码、不安装依赖）；安装检查/暂存/启用前宿主会复核包内全部服务端脚本静态契约。testkit 与静态契约不代替运行时沙箱、安全认证或安装授权；当前生成物的 cleaner/widget/active 会在 worker_threads 中运行（RPC façade，宿主是唯一删除入口，只支持 scan 候选），desktop/integration 与内置插件仍在宿主进程；legacy worker 另有 JS 层守卫；worker 线程不是 OS 沙箱，不得宣称已 OS 隔离。',
+  '10.1 生成后可用 pnpm plugin:test <插件包目录> 做静态自检与暂存演练（不执行插件代码、不安装依赖）；安装检查/暂存/启用前宿主会复核包内全部服务端脚本静态契约。testkit 与静态契约不代替运行时沙箱、安全认证或安装授权；当前生成物的 cleaner/widget/active 会在 worker_threads 中运行（RPC façade，宿主是唯一删除入口，只支持 scan 候选），C 类 4 个（rule-pack/scheduler/ai/ai-workshop）也已在 worker_threads 中运行；desktop/integration 仍暂留宿主进程；A/B/C 类共 12 个可信内置 worker 在 worker_threads 中运行；legacy worker 另有 JS 层守卫；worker 线程不是 OS 沙箱，不得宣称已 OS 隔离。',
   '11. 代码必须完整、括号配对、没有省略号占位；任何校验失败都会把具体错误原因回喂给你，请逐条修正后重新输出完整插件包。',
 ].join('\n')
 

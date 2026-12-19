@@ -15,8 +15,11 @@
  */
 import { Worker } from 'node:worker_threads'
 import type {
+  CleanItem,
+  CleanItemResult,
   PluginKind,
   PluginUiContributions,
+  TaskCleanContext,
   TaskDefinition,
   TaskScanContext,
   TaskEnv,
@@ -37,6 +40,8 @@ export interface NativeWorkerTaskMeta {
   targets?: string[]
   tips?: string[]
   estimatedMs?: number
+  /** v0.23.0：可信内置 privileged worker 任务是否带自定义 clean（外部 worker 恒为 false） */
+  hasClean?: boolean
 }
 
 export interface NativeWorkerMeta {
@@ -99,6 +104,14 @@ export interface NativeWorkerProxyOptions {
   callbacks: NativeWorkerHostCallbacks
   initTimeoutMs?: number
   scanTimeoutMs?: number
+  cleanTimeoutMs?: number
+  serviceTimeoutMs?: number
+  /** v0.23.0：仅可信内置 B 类 worker 显式开启；允许任务定义 custom clean 并由宿主代理 deleteInternal */
+  allowCustomClean?: boolean
+  /** v0.24.0：仅可信内置 B 类注册表/备份插件开启；worker 内 reg/powershell/ensureBackupDir 经宿主 broker 执行 */
+  allowRegistryBroker?: boolean
+  /** v0.25.0：可信内置 C 类 worker 的显式宿主服务桥（当前提供 rules/evaluator，按插件白名单授权） */
+  allowCBridge?: boolean
   rpcTimeoutMs?: number
   resourceLimitsMb?: number
 }
@@ -121,7 +134,7 @@ const SUPPORTED_SERVICES = Array.isArray(workerData.supportedServices) ? workerD
 const UNSUPPORTED_SERVICES = ['window', 'rules', 'evaluator', 'history', 'quarantine', 'compensate', 'executor', 'recycleBin', 'ai', 'aiContext', 'egress']
 const env = workerData.env || {}
 const envVars = env.vars || {}
-const settings = workerData.settings || {}
+let settings = workerData.settings || {}
 const state = {
   module: null,
   plugin: null,
@@ -135,6 +148,12 @@ const state = {
   disposed: false,
   seq: 0,
   pendingHost: new Map(),
+  settingsListeners: [],
+  cleans: new Map(),
+  hostEventHandlers: new Map(),
+  services: new Map(),
+  evaluatorStrategies: new Map(),
+  eventSeq: 0,
 }
 
 function safeString(value) {
@@ -143,7 +162,21 @@ function safeString(value) {
 }
 function log(level, args) {
   const list = Array.isArray(args) ? args : [args]
-  try { parentPort.postMessage({ type: 'log', level, args: list.map(safeString) }) } catch {}
+  try {
+    let index = 1
+    const template = list.length ? String(list[0]) : ''
+    let text = template.replace(/%(?:%|s|d|i|f|o|O|j)/g, function (token) {
+      if (token === '%%') return '%'
+      if (index >= list.length) return token
+      const value = list[index++]
+      if (token === '%d' || token === '%i') return String(Math.trunc(Number(value)))
+      if (token === '%f') return String(Number(value))
+      if (token === '%o' || token === '%O' || token === '%j') return safeString(value)
+      return safeString(value)
+    })
+    if (index < list.length) text += ' ' + list.slice(index).map(function (value) { return safeString(value) }).join(' ')
+    parentPort.postMessage({ type: 'log', level, args: [text] })
+  } catch {}
 }
 function post(message) {
   try { parentPort.postMessage(message) } catch (error) { /* worker 正在关闭 */ }
@@ -180,21 +213,30 @@ function makeLogger() {
   }
 }
 
-function hostCall(method, args) {
+function hostCall(method, args, timeoutMs) {
   return new Promise(function (resolve, reject) {
     const id = 'h' + (++state.seq)
+    const wait = Number(timeoutMs) > 0 ? Number(timeoutMs) : 20000
     const timer = setTimeout(function () {
       if (state.pendingHost.has(id)) {
         state.pendingHost.delete(id)
         reject(new Error('宿主调用超时：' + method))
       }
-    }, 20000)
+    }, wait)
     state.pendingHost.set(id, {
       resolve: function (value) { clearTimeout(timer); resolve(value) },
       reject: function (error) { clearTimeout(timer); reject(error) },
     })
     post({ type: 'host-request', id, method, args: Array.isArray(args) ? args : [] })
   })
+}
+
+if (workerData.allowRegistryBroker === true) {
+  globalThis.__cordcleanRegistryBroker = {
+    call: function (method, args) {
+      return hostCall('broker.' + String(method), Array.isArray(args) ? args : [])
+    },
+  }
 }
 
 function makeEventBus() {
@@ -258,6 +300,7 @@ function pickTaskMeta(definition) {
     targets: toList(definition.targets),
     tips: toList(definition.tips),
     estimatedMs: typeof definition.estimatedMs === 'number' && Number.isFinite(definition.estimatedMs) ? definition.estimatedMs : undefined,
+    hasClean: typeof definition.clean === 'function',
   }
 }
 
@@ -265,7 +308,7 @@ function makeCleaner() {
   return {
     define: function (definition) {
       if (!definition || typeof definition !== 'object') throw new Error('清理任务定义必须是对象')
-      if (typeof definition.clean === 'function') {
+      if (typeof definition.clean === 'function' && workerData.allowCustomClean !== true) {
         throw new Error('Worker 运行时的外部插件不支持自定义 clean；只允许 scan 候选，删除由宿主清理引擎执行')
       }
       if (typeof definition.scan !== 'function') throw new Error('清理任务必须提供 scan(scanCtx)')
@@ -344,7 +387,104 @@ function makeSettings() {
     get: function () { return settings },
     patch: function () { throw new Error('worker 外部插件不支持修改宿主设置（settings.patch）') },
     set: function () { throw new Error('worker 外部插件不支持修改宿主设置（settings.set）') },
-    onChange: function () { return function () {} },
+    onChange: function (listener) {
+      if (typeof listener !== 'function') return function () {}
+      state.settingsListeners.push(listener)
+      let removed = false
+      return function () {
+        if (removed) return
+        removed = true
+        const index = state.settingsListeners.indexOf(listener)
+        if (index >= 0) state.settingsListeners.splice(index, 1)
+      }
+    },
+  }
+}
+
+function makeCBridge() {
+  const call = function (method, args) { return hostCall('c.' + method, Array.isArray(args) ? args : []) }
+  return {
+    rules: {
+      importRules: function (scope, rules, resolveRoots) {
+        const roots = []
+        if (typeof resolveRoots === 'function' && Array.isArray(rules)) {
+          for (const rule of rules) {
+            try { roots.push([String(rule && rule.id), Array.isArray(resolveRoots(rule)) ? resolveRoots(rule) : []]) }
+            catch { roots.push([String(rule && rule.id), []]) }
+          }
+        }
+        return call('rules.importRules', [rules, roots])
+      },
+      list: function () { return call('rules.list', []) },
+    },
+    evaluator: {
+      evaluate: function (inputs) { return call('evaluator.evaluate', [inputs]) },
+      register: function (strategy) {
+        if (!strategy || typeof strategy !== 'object' || !strategy.id) throw new Error('评估策略必须提供 id')
+        const id = String(strategy.id)
+        state.evaluatorStrategies.set(id, strategy)
+        void hostCall('c.evaluator.register', [id, String(strategy.name || id)]).catch(function (error) {
+          log('warn', ['注册宿主评估策略失败：' + safeString(error)])
+        })
+        let removed = false
+        return function () {
+          if (removed) return
+          removed = true
+          state.evaluatorStrategies.delete(id)
+          void hostCall('c.evaluator.unregister', [id]).catch(function () {})
+        }
+      },
+      use: function (id) { return hostCall('c.evaluator.use', [String(id)]) },
+    },
+    settings: {
+      set: function (path, value) { return call('settings.set', [String(path == null ? '' : path), value]) },
+    },
+    events: {
+      on: function (event, listener) {
+        if (typeof listener !== 'function') return function () {}
+        const handlerId = 'e' + (++state.eventSeq)
+        state.hostEventHandlers.set(handlerId, listener)
+        void hostCall('c.event.on', [String(event == null ? '' : event), handlerId]).catch(function (error) {
+          log('warn', ['事件桥注册失败：' + safeString(error)])
+        })
+        let removed = false
+        return function () {
+          if (removed) return
+          removed = true
+          state.hostEventHandlers.delete(handlerId)
+          void hostCall('c.event.off', [handlerId]).catch(function () {})
+        }
+      },
+      emit: function (event) {
+        const args = Array.prototype.slice.call(arguments, 1)
+        void hostCall('c.event.emit', [String(event == null ? '' : event), args]).catch(function (error) {
+          log('warn', ['转发宿主事件失败：' + safeString(error)])
+        })
+      },
+    },
+    reflect: {
+      provide: function (name, value) {
+        const serviceName = String(name == null ? '' : name)
+        const methods = []
+        let proto = value
+        while (proto && proto !== Object.prototype) {
+          for (const key of Object.getOwnPropertyNames(proto)) {
+            if (key === 'constructor' || key === 'ctx' || key === 'name') continue
+            const descriptor = Object.getOwnPropertyDescriptor(proto, key)
+            if (descriptor && typeof descriptor.value === 'function') methods.push(key)
+          }
+          proto = Object.getPrototypeOf(proto)
+        }
+        state.services.set(serviceName, value)
+        void hostCall('c.service.provide', [serviceName, [...new Set(methods)]]).catch(function (error) {
+          log('warn', ['注册宿主服务代理失败：' + safeString(error)])
+        })
+        return function () {
+          state.services.delete(serviceName)
+          void hostCall('c.service.unprovide', [serviceName]).catch(function () {})
+        }
+      },
+    },
   }
 }
 
@@ -379,7 +519,38 @@ function makeCtx() {
     pathPolicy: makePathPolicy(),
     plugin: function () { throw new Error('worker 外部插件不支持 ctx.plugin(...) 嵌套插件') },
   }
+  if (workerData.allowCBridge === true) {
+    const bridge = makeCBridge()
+    ctx.rules = bridge.rules
+    ctx.evaluator = bridge.evaluator
+    ctx.plugins = { list: function () { return hostCall('c.plugins.list', []) } }
+    ctx.settings.set = bridge.settings.set
+    ctx.cleaner.list = function () { return hostCall('c.cleaner.list', []) }
+    ctx.cleaner.has = function (taskId) { return hostCall('c.cleaner.has', [String(taskId == null ? '' : taskId)]) }
+    ctx.cleaner.scan = function (options) {
+      const input = options && typeof options === 'object' ? options : {}
+      const plain = {}
+      if (Array.isArray(input.taskIds)) plain.taskIds = input.taskIds.map(String)
+      return hostCall('c.cleaner.scan', [plain], 300000)
+    }
+    ctx.cleaner.clean = function (options) {
+      const input = options && typeof options === 'object' ? options : {}
+      const plain = {}
+      if (Array.isArray(input.items)) plain.items = input.items
+      return hostCall('c.cleaner.clean', [plain], 300000)
+    }
+    ctx.cleaner.lastScan = function () { return hostCall('c.cleaner.lastScan', []) }
+    ctx.on = bridge.events.on
+    ctx.emit = bridge.events.emit
+    ctx.reflect = bridge.reflect
+    ctx.egress = { check: function (info) { return hostCall('c.egress.check', [info]) } }
+    ctx.aiContext = {
+      list: function () { return hostCall('c.aiContext.list', []) },
+      collect: function (providers) { return hostCall('c.aiContext.collect', [providers], 300000) },
+    }
+  }
   for (const service of UNSUPPORTED_SERVICES) {
+    if (workerData.allowCBridge === true && (service === 'rules' || service === 'evaluator' || service === 'egress' || service === 'aiContext')) continue
     Object.defineProperty(ctx, service, {
       configurable: true,
       enumerable: false,
@@ -485,6 +656,33 @@ function makeScanContext(scanId, controller) {
   }
 }
 
+function makeCleanContext(controller, context) {
+  const input = context && typeof context === 'object' ? context : {}
+  const ctx = {
+    signal: controller.signal,
+    config: state.config,
+    logger: makeLogger(),
+    pathPolicy: makePathPolicy(),
+    env: taskEnv,
+    dryRun: input.dryRun === true,
+    mode: input.mode === 'delete' ? 'delete' : 'quarantine',
+    throwIfAborted: function () {
+      if (controller.signal.aborted) {
+        const error = new Error('清理已取消')
+        error.name = 'AbortError'
+        throw error
+      }
+    },
+  }
+  if (typeof input.quarantineDir === 'string' && input.quarantineDir) ctx.quarantineDir = input.quarantineDir
+  if (workerData.allowCustomClean === true) {
+    ctx.deleteInternal = function (target, reason) {
+      return hostCall('executor.deleteInternal', [String(target == null ? '' : target), String(reason == null ? '' : reason)])
+    }
+  }
+  return ctx
+}
+
 async function handleRequest(message) {
   const id = message.id
   try {
@@ -512,6 +710,30 @@ async function handleRequest(message) {
       post({ id, ok: true, value })
       return
     }
+    if (message.type === 'run-event') {
+      const handler = state.hostEventHandlers.get(String(message.handlerId || ''))
+      if (!handler) throw new Error('没有找到 worker 事件处理器：' + String(message.handlerId || ''))
+      const value = await handler.apply(null, Array.isArray(message.args) ? message.args : [])
+      post({ id, ok: true, value: value === undefined ? null : value })
+      return
+    }
+    if (message.type === 'run-service') {
+      const service = state.services.get(String(message.serviceName || ''))
+      if (!service) throw new Error('没有找到 worker 服务：' + String(message.serviceName || ''))
+      const method = String(message.method || '')
+      const fn = service[method]
+      if (typeof fn !== 'function') throw new Error('服务不支持方法：' + String(message.serviceName || '') + '.' + method)
+      const value = await fn.apply(service, Array.isArray(message.args) ? message.args : [])
+      post({ id, ok: true, value: value === undefined ? null : value })
+      return
+    }
+    if (message.type === 'run-evaluator') {
+      const strategy = state.evaluatorStrategies.get(String(message.strategyId || ''))
+      if (!strategy || typeof strategy.evaluate !== 'function') throw new Error('没有找到 worker 评估策略：' + String(message.strategyId || ''))
+      const value = await strategy.evaluate(Array.isArray(message.inputs) ? message.inputs : [])
+      post({ id, ok: true, value })
+      return
+    }
     if (message.type === 'scan') {
       const task = state.tasks.get(String(message.taskId))
       if (!task) throw new Error('插件没有任务 ' + message.taskId)
@@ -529,6 +751,22 @@ async function handleRequest(message) {
       post({ id, ok: true, value: null })
       return
     }
+    if (message.type === 'clean') {
+      if (workerData.allowCustomClean !== true) throw new Error('该 worker 插件不允许自定义 clean')
+      const task = state.tasks.get(String(message.taskId))
+      if (!task) throw new Error('插件没有任务 ' + message.taskId)
+      if (typeof task.clean !== 'function') throw new Error('任务不支持自定义 clean：' + String(message.taskId))
+      const cleanId = String(message.cleanId || '')
+      const controller = new AbortController()
+      state.cleans.set(cleanId, controller)
+      try {
+        const returned = await task.clean(Array.isArray(message.items) ? message.items : [], makeCleanContext(controller, message.context))
+        post({ id, ok: true, value: returned == null ? [] : returned })
+      } finally {
+        state.cleans.delete(cleanId)
+      }
+      return
+    }
     if (message.type === 'dispose') {
       if (!state.disposed) {
         state.disposed = true
@@ -540,6 +778,7 @@ async function handleRequest(message) {
         state.tasks.clear()
         state.resolvers.clear()
         state.commands.clear()
+        state.settingsListeners.length = 0
       }
       post({ id, ok: true, value: null })
       return
@@ -547,7 +786,7 @@ async function handleRequest(message) {
     throw new Error('未知指令：' + message.type)
   } catch (error) {
     const text = error && error.stack ? error.stack : String(error)
-    try { post({ id, ok: false, error: text }) } catch {}
+    try { post({ id, ok: false, error: text, code: error && error.code ? String(error.code) : undefined, name: error && error.name ? String(error.name) : undefined }) } catch {}
   }
 }
 
@@ -564,6 +803,18 @@ parentPort.on('message', function (message) {
   if (message.type === 'scan-cancel') {
     const controller = state.scans.get(String(message.scanId))
     if (controller) controller.abort()
+    return
+  }
+  if (message.type === 'clean-cancel') {
+    const controller = state.cleans.get(String(message.cleanId || ''))
+    if (controller) controller.abort()
+    return
+  }
+  if (message.type === 'settings-changed') {
+    if (message.settings && typeof message.settings === 'object') settings = message.settings
+    for (const listener of state.settingsListeners.slice()) {
+      try { listener(settings) } catch (error) { log('warn', ['settings.onChange 监听器异常：' + safeString(error)]) }
+    }
     return
   }
   if (message.type === 'host-request') {
@@ -621,7 +872,12 @@ export class NativeWorkerProxy {
       modulePath: options.modulePath,
       env: options.env,
       settings: options.settings,
-      supportedServices: ['cleaner', 'ui', 'system', 'pathPolicy', 'settings'],
+      supportedServices: options.allowCBridge === true
+        ? ['cleaner', 'ui', 'system', 'pathPolicy', 'settings', 'rules', 'evaluator', 'egress', 'aiContext']
+        : ['cleaner', 'ui', 'system', 'pathPolicy', 'settings'],
+      allowCustomClean: options.allowCustomClean === true,
+      allowRegistryBroker: options.allowRegistryBroker === true,
+      allowCBridge: options.allowCBridge === true,
     }
     const worker = new Worker(WORKER_SCRIPT, {
       eval: true,
@@ -654,6 +910,38 @@ export class NativeWorkerProxy {
   }
 
   /**
+   * 推送宿主设置的只读快照更新（不重启 worker、不重新 apply）。
+   * v0.22.0：供可信内置 A 类插件的 ctx.settings.onChange（如 large-files 重新声明扫描辖区）使用；
+   * 外部 worker 插件同样可订阅，但只能看到 workerSettings() 过滤后的非敏感段 + 自身配置。
+   */
+  updateSettings(settings: Record<string, unknown>): void {
+    if (this.closed || this.disposing) return
+    try {
+      this.worker.postMessage({ type: 'settings-changed', settings })
+    } catch {
+      /* worker 正在退出/已退出：由 exit/fatal 流程处理 */
+    }
+  }
+
+  /** v0.26.0：可信内置 C 类 worker 的宿主→worker 事件调用（async；用于 scheduler 授权/运行等）。 */
+  async runEvent(handlerId: string, args: unknown[] = []): Promise<unknown> {
+    if (this.closed) throw new Error('插件 worker 已卸载')
+    return this.request({ type: 'run-event', handlerId, args }, this.options.rpcTimeoutMs ?? 30_000)
+  }
+
+  /** v0.26.0：可信内置 C 类 worker 的宿主服务代理调用（AI/工坊 Service 的方法转发）。 */
+  async callService(serviceName: string, method: string, args: unknown[] = []): Promise<unknown> {
+    if (this.closed) throw new Error('插件 worker 已卸载')
+    return this.request({ type: 'run-service', serviceName, method, args }, this.options.serviceTimeoutMs ?? 600_000)
+  }
+
+  /** v0.26.0：宿主 EvaluatorService 调用 worker 内注册的评估策略（AI evaluator）。 */
+  async callEvaluator(strategyId: string, inputs: unknown[] = []): Promise<unknown> {
+    if (this.closed) throw new Error('插件 worker 已卸载')
+    return this.request({ type: 'run-evaluator', strategyId, inputs }, this.options.serviceTimeoutMs ?? 600_000)
+  }
+
+  /**
    * 在 worker 中执行任务的 scan，把流式事件映射到宿主 TaskScanContext。
    * 宿主清理引擎仍负责路径策略、去重、截断、覆盖完整性与删除链。
    */
@@ -675,6 +963,44 @@ export class NativeWorkerProxy {
     } finally {
       scanCtx.signal.removeEventListener('abort', onAbort)
       this.activeScans.delete(scanId)
+    }
+  }
+
+  /**
+   * v0.23.0：可信内置 B 类 worker 的自定义 clean 桥。
+   * 仅当 options.allowCustomClean=true 时插件才能定义 clean；宿主执行器仍对 deleteInternal 做 reason/路径校验。
+   */
+  async clean(taskId: string, items: CleanItem[], cleanCtx: TaskCleanContext): Promise<CleanItemResult[]> {
+    if (this.closed) throw new Error('插件 worker 已卸载')
+    if (this.options.allowCustomClean !== true) throw new Error('该 worker 插件不允许自定义 clean')
+    const cleanId = `nc${++this.seq}${Date.now().toString(36)}`
+    const onAbort = () => {
+      try { this.worker.postMessage({ type: 'clean-cancel', cleanId }) } catch { /* worker 已关闭 */ }
+    }
+    if (cleanCtx.signal.aborted) onAbort()
+    else cleanCtx.signal.addEventListener('abort', onAbort, { once: true })
+    try {
+      const value = await this.request(
+        {
+          type: 'clean',
+          taskId,
+          cleanId,
+          items,
+          context: {
+            dryRun: cleanCtx.dryRun === true,
+            mode: cleanCtx.mode,
+            ...(cleanCtx.quarantineDir ? { quarantineDir: cleanCtx.quarantineDir } : {}),
+          },
+        },
+        this.options.cleanTimeoutMs ?? 120_000,
+      )
+      if (cleanCtx.signal.aborted) throw abortError()
+      return Array.isArray(value) ? (value as CleanItemResult[]) : []
+    } catch (error) {
+      if (cleanCtx.signal.aborted) throw abortError()
+      throw error
+    } finally {
+      cleanCtx.signal.removeEventListener('abort', onAbort)
     }
   }
 
@@ -725,7 +1051,12 @@ export class NativeWorkerProxy {
       clearTimeout(pending.timer)
       this.pending.delete(message.id)
       if (message.ok) pending.resolve(message.value)
-      else pending.reject(new Error(String(message.error ?? '插件 worker 调用失败')))
+      else {
+        const workerError = new Error(String(message.error ?? '插件 worker 调用失败'))
+        if (message.code) (workerError as any).code = String(message.code)
+        if (message.name) workerError.name = String(message.name)
+        pending.reject(workerError)
+      }
       return
     }
     switch (message.type) {
@@ -916,7 +1247,11 @@ function abortError(): Error {
 }
 
 /** 供管理器规范化任务定义（防止 worker 提供非法 category/risk）。 */
-export function normalizeWorkerTaskDefinition(meta: NativeWorkerTaskMeta, scan: (scanCtx: TaskScanContext) => Promise<void>): TaskDefinition {
+export function normalizeWorkerTaskDefinition(
+  meta: NativeWorkerTaskMeta,
+  scan: (scanCtx: TaskScanContext) => Promise<void>,
+  clean?: (items: CleanItem[], cleanCtx: TaskCleanContext) => Promise<CleanItemResult[]>,
+): TaskDefinition {
   const categories = new Set(['system', 'apps', 'startup', 'disk', 'ai'])
   const risks = new Set(['safe', 'caution', 'risky'])
   return {
@@ -932,6 +1267,7 @@ export function normalizeWorkerTaskDefinition(meta: NativeWorkerTaskMeta, scan: 
     tips: Array.isArray(meta.tips) ? meta.tips.map(String) : [],
     ...(typeof meta.estimatedMs === 'number' ? { estimatedMs: meta.estimatedMs } : {}),
     scan,
+    ...(clean ? { clean } : {}),
   }
 }
 
