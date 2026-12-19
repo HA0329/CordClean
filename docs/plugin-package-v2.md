@@ -98,9 +98,9 @@ plugins/<id>/
 
 入口模块导出 `name`、`kind`、`inject`、`apply(ctx, config)`，按需导出 `contributes` 与 `Config`：
 
-- **运行时范围（v0.19.0+）**：外部 v2 `cleaner`/`widget`/`active` 在 `worker_threads` 中运行，支持 `cleaner`、`ui`、`system`、`pathPolicy` 与只读 `settings`；`window`/`rules`/`evaluator`/`history`/`quarantine`/`compensate`/`executor`/`recycleBin`/`ai`/`aiContext`/`egress` 只属于 `desktop`/`integration` 或内置插件。`desktop`/`integration` 保持宿主进程内；
+- **运行时范围（v0.19.0+；v0.22.0 A 类、v0.23.0 B 类、v0.24.0 broker、v0.25.0–v0.26.0 C 类全部）**：外部 v2 `cleaner`/`widget`/`active` 在 `worker_threads` 中运行，支持 `cleaner`、`ui`、`system`、`pathPolicy` 与只读 `settings`（v0.22.0 起 `settings.onChange` 接收宿主快照推送）；`window`/`rules`/`evaluator`/`history`/`quarantine`/`compensate`/`executor`/`recycleBin`/`ai`/`aiContext`/`egress` 只属于 `desktop`/`integration` 或 C 类 trusted-core 内置插件。**A 类 4 个纯扫描（`shortcuts/large-files/duplicates/empty-dirs`，v0.22.0）与 B 类 4 个 privileged（`recycle/startup/registry/leftovers`，v0.23.0）可信内置插件使用同一 NativeWorkerProxy（可信内置 worker 包，不是外部安装包；B 类 custom clean 经宿主受控桥、deleteInternal 与注册表/备份经宿主受控 broker，v0.24.0）**；C 类 4 个已全部迁为可信内置 worker：`rule-pack`（v0.25.0）与 `scheduler`/`ai`/`ai-workshop`（v0.26.0）经显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、async 事件桥与 Service 代理（ctx.ai/ctx.aiWorkshop）运行并由宿主审计；12 个内置 worker、0 个 in-process；`desktop`/`integration` 保持宿主进程内；
 - **配置（`Config`）**：worker 插件推荐导出 `export function Config(raw) { const v = raw && typeof raw === 'object' ? raw : {}; return { /* 默认值 */, ...v } }`。宿主 `plugins/defaults` 调用它得到默认配置，插件页显示“支持配置”并可编辑 JSON；`plugins/config` 先调用 `Config` 校验/补默认值，再重启 worker 重新 `apply(ctx, config)`；`scan(scan)` 可通过 `scan.config` 读取。不导出 `Config` 的插件不可配置。`desktop`/`integration` 的 `Config` 需 Schemastery `~standard` 兼容（自动生成的插件可不导出）。
-- **清理任务**：`kind=cleaner` 通过 `ctx.cleaner.define({..., scan})` 注册任务，只 `scan.emit` 候选；**不得提供 `clean` 回调**，文件/目录删除只能由宿主清理引擎执行（worker 在 `define` 阶段拒绝 `clean`）；
+- **清理任务**：`kind=cleaner` 通过 `ctx.cleaner.define({..., scan})` 注册任务，只 `scan.emit` 候选；外部 worker 与 A 类只读 worker **不得提供 `clean` 回调**（worker 在 `define` 阶段拒绝）；仅信任清单 `workerCustomClean: true` 的可信内置 B 类 privileged worker 可在宿主受控 clean 桥下定义 `clean`，其中 `deleteInternal` 与注册表/备份操作仍须经宿主代理；
 - **副作用**：解析器、命令、事件监听、定时器必须通过 `ctx.effect` 注册并在 dispose 清理；`worker` 内 `ctx.on/ctx.emit` 为插件本地事件总线，`ctx.ui.emit/notify` 转发到宿主；
 - **生成器**：AI 工坊提示词/契约已教模型按上述子集生成多文件插件、`Config` 默认值、声明式 UI 与页面 bridge；详细示例见 [docs/ai-prompts.md](ai-prompts.md) 与 `packages/plugins/ai/src/draft.ts`。
 
@@ -167,6 +167,7 @@ plugins/<id>/
 - 启动时扫描 `dataDir/plugins` 并登记为 `external:<id>` 记录，按 settings 的 `enabled` 自动启用；
 - v0.14.0 起启用/重载前除入口复查外，还会重新审计包内全部服务端脚本与相对导入（防止安装后 helper 被替换绕过）；这只属于 native 插件的静态边界，不是运行时沙箱；
 - v0.13.0 起可用 `pnpm plugin:test <插件包目录>` 在安装前本地自检（静态审计 + 临时暂存演练；不执行代码、不安装依赖；`--no-stage` 可跳过暂存演练）；testkit 与安装端共用 `inspectPluginPackage`。详见 [plugin-testkit.md](plugin-testkit.md)；
+- v0.21.0 起 AI 工坊提供**临时环境运行时测试器 MVP**（`ai/workshop/runtime-test`）：仅支持外部 v2 `cleaner/widget/active`，在临时数据目录 + 夹具中由独立子进程启动真实 worker，执行 install → enable → Config → 只读 scan → UI resolver/command → disable → uninstall；不调用 clean、不自动安装依赖；报告中的问题可按文件回喂 `repair-file`，经 Diff 预览确认后应用并重测；worker_threads 不是 OS 沙箱，测试通过不等于安全认证或安装授权，详见 [workshop-runtime-tester-2026-12-18.md](verification/workshop-runtime-tester-2026-12-18.md)；
 - 卸载/禁用会丢弃模块缓存；reload 会重新 import（生产 Node 用 `?v=` 缓存穿透，Vitest 的 Vite 模块缓存不穿透，仅测试环境差异）；
 - 预留 `prepareStaging()` 钩子：Step 5 的依赖安装/冒烟测试在 stage 与 commit 之间执行。
 
@@ -227,7 +228,11 @@ AI 工坊的产物从“单文件”升级为“v2 插件包”，但保留旧�
 | 5 | AI 工坊产出 v2 插件包 + 审阅 | ✅ 已完成 |
 | 6 | UI、文档、测试、发布 | ✅ 已完成 |
 | 7 | 入口元数据 `client.nav`、壳层统一贡献、全包静态契约、testkit、legacy worker 运行时守卫、安装 RPC 确认/静态闸门与安装前校验加固 | ✅ v0.9–v0.18（详见 [current-baseline.md](current-baseline.md)） |
-| 7.1 | 外部 v2 `cleaner/widget/active` Worker-first（worker_threads + RPC façade、宿主唯一删除入口）；`desktop/integration` 与内置插件保持进程内 | ✅ v0.19.0（详见 [native-worker-runtime.md](native-worker-runtime.md)） |
+| 7.1 | 外部 v2 `cleaner/widget/active` Worker-first（worker_threads + RPC façade、宿主唯一删除入口）；v0.19.0 当时 `desktop/integration` 与内置插件保持进程内（后续见 7.2/7.3） | ✅ v0.19.0（详见 [native-worker-runtime.md](native-worker-runtime.md)） |
+| 7.2 | 可信内置 A 类 4 个纯扫描插件（shortcuts/large-files/duplicates/empty-dirs）Worker-first；settings 快照推送；`CORDCLEAN_BUILTIN_WORKER=0` 回退；产物 drift 门禁 | ✅ v0.22.0（详见 [native-worker-runtime.md](native-worker-runtime.md) §6、[builtin-a-workers-2026-12-19.md](verification/builtin-a-workers-2026-12-19.md)） |
+| 7.3 | 可信内置 B 类 4 个 privileged 插件（recycle/startup/registry/leftovers）Worker-first；custom clean 宿主受控桥 + deleteInternal 代理；注册表/备份宿主 broker（v0.24.0）；C 类原 trusted-core 进程内状态已被 v0.25.0 推翻 | ✅ v0.23.0 / v0.24.0
+| 7.4 | C 类迁出阶段 1：rule-pack 可信内置 worker + 显式 C 服务桥（rules/evaluator，workerCBridge 白名单）+ 宿主审计 | ✅ v0.25.0（详见 [native-worker-runtime.md](native-worker-runtime.md) §9、[c-worker-stage1-2026-12-19.md](verification/c-worker-stage1-2026-12-19.md)） |
+| 7.5 | C 类全部迁出：scheduler/ai/ai-workshop worker + 服务/事件代理与审计；12 个内置 worker、0 个 in-process | ✅ v0.26.0（详见 [native-worker-runtime.md](native-worker-runtime.md) §10、[c-workers-complete-2026-12-19.md](verification/c-workers-complete-2026-12-19.md)） |（详见 [native-worker-runtime.md](native-worker-runtime.md) §7–§8、[maintenance-broker-2026-12-19.md](verification/maintenance-broker-2026-12-19.md)） |
 | 8 | 外部 cleaner/widget/active 的 **OS 级隔离**（独立子进程 + Job Object + 受限令牌/Low IL/ACL） | ⏳ 生产化未开始；v0.20.0 仅完成可行性 spike（写/删边界 + Job 回收原型，未接入生产；读/网络/子进程/工具兼容性残余见 [os-isolation-spike.md](os-isolation-spike.md)）；当前 worker 线程不是 OS 沙箱 |
 
 ## 11. 验收记录（v0.6.0 历史快照）

@@ -1,6 +1,6 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：v0.20.2。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：v0.26.2。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
 > 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 
 ## 1. 提示词分层
@@ -34,16 +34,25 @@
 - **v0.13.0 testkit**：提示词已告知生成后可用 `pnpm plugin:test <插件包目录>` 做静态自检与暂存演练（不执行插件代码、不安装依赖）；testkit 与宿主静态契约不代替运行时沙箱/安装授权。
 - **v0.14.0 全包静态契约**：检查/暂存/启用前复核包内全部服务端 `.mjs/.js`（helper 用通用危险 API/import 画像）与相对导入；提示词明确该边界。
 - **v0.15.0 运行时边界**：`legacy worker` 插件有 JS 层能力守卫（默认拒绝 fs/network/subprocess，按 `plugin.capabilities` 放行）；签名包/市场不做。提示词明确不得声称“已 Worker 隔离/OS 沙箱/绝对安全”。
-- **v0.19.0 Worker-first 边界**：外部 v2 包中 `cleaner/widget/active` 在 `worker_threads` 中运行（经 RPC façade 代理 `cleaner/ui/system/pathPolicy/只读 settings`；宿主是唯一删除入口，清理任务只支持 `scan` 候选）；`desktop/integration` 与内置插件仍在宿主进程内；`legacy worker` 另有 JS 层守卫；worker 线程**不是 OS 沙箱**。提示词明确不得声称已 OS 沙箱隔离或“绝对安全”。
+- **v0.19.0 Worker-first 边界（历史口径；当前边界见 v0.22–v0.24 条目）**：外部 v2 包中 `cleaner/widget/active` 在 `worker_threads` 中运行（经 RPC façade 代理 `cleaner/ui/system/pathPolicy/只读 settings`；宿主是唯一删除入口，清理任务只支持 `scan` 候选）；`desktop/integration` 与内置插件仍在宿主进程内；`legacy worker` 另有 JS 层守卫；worker 线程**不是 OS 沙箱**。提示词明确不得声称已 OS 沙箱隔离或“绝对安全”。
 - 工程规划阶段同步：需要独立侧边栏入口/多页面导航时 `ui = page`，规划 `client/index.html` 与 `manifest.client`（可带 `client.nav`）；核心导航仍不可修改。
 - 用户自定义补充提示词同时追加到**工程规划**与**代码生成**两个阶段的 system prompt；仍是不可信偏好，不能覆盖安全基线、包契约或权限。
 - **v0.17.0 自动派生项目基线**：`buildWorkshopContextSnapshot()` 的 `projectBaseline.asOf` 改为 `PROJECT_BASELINE.asOf`，`projectBaseline.facts` 直接来自 `PROJECT_BASELINE.facts`（plugins/tasks/rpc/rules/testFiles/testCases 等），`focus` 与 Source 说明也从基线对象派生；`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()`、工程规划 prompt 同样引用 `PROJECT_BASELINE`，不再手写当前版本、测试数、规则数；旧的过期基线陈述已移除（计数以当前 `docs/project-facts.md` 为准）。
 - 自动派生链路：源码/facts → `scripts/collect-facts.ts`（`pnpm facts`）→ `docs/project-facts.json` + `packages/shared/src/project-baseline.generated.json` → `packages/shared/src/project-baseline.ts`（`PROJECT_BASELINE` / `formatProjectBaselineSummary()`）→ AI 提示词 / 工坊上下文。`pnpm docs:check` 校验基线 JSON 与 facts/package/SDK 版本、提示词契约版本、工坊上下文 schema、当前文档版本一致，并禁止提示词/工坊源文件再写过期轮次/日期或固定 asOf。
 - **v0.18.0 安装闸门（不改提示词契约版本）**：`ai/plugin/install` 的 package 与单文件路径都强制 `acknowledgePermissions: true`；工坊本地静态检查报告为 `blocked` 时安装按钮禁用；`eval` / `new Function` 纳入宿主静态契约禁止项。提示词契约版本保持 5。
-- **v0.19.0 Worker-first（`WORKSHOP_CONTEXT_SCHEMA_VERSION` 5→6）**：`sdkContract.lifecycle`、`projectBaseline.focus/completed/knownLimits/boundaries`、`WORKSHOP_PACKAGE_CONTRACT`、`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()` 与工程规划 prompt 同步：外部 cleaner/widget/active 走 `worker_threads` + RPC façade、宿主为唯一删除入口、只支持 scan 候选；desktop/integration 与内置插件保持进程内；worker 非 OS 沙箱。AI 清理顾问提示词未改契约结构（仍为 v5）。
+- **v0.19.0 Worker-first（`WORKSHOP_CONTEXT_SCHEMA_VERSION` 5→6；历史口径）**：`sdkContract.lifecycle`、`projectBaseline.focus/completed/knownLimits/boundaries`、`WORKSHOP_PACKAGE_CONTRACT`、`PLUGIN_SYSTEM_PROMPT`、`buildWorkshopProfilePrompt()` 与工程规划 prompt 同步：外部 cleaner/widget/active 走 `worker_threads` + RPC façade、宿主为唯一删除入口、只支持 scan 候选；desktop/integration 与内置插件保持进程内；worker 非 OS 沙箱。AI 清理顾问提示词未改契约结构（仍为 v5）。
 - **v0.20.0 OS 隔离 spike（不改提示词契约/上下文 schema）**：`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT` 的 knownLimits、工程规划 prompt 补充“Windows OS 级隔离仅完成可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，未接入生产运行时）”；生产运行时仍是 worker_threads（非 OS 沙箱）。AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
 - **v0.20.1 生成能力边界与丰富度（不改上下文 schema，仍 6）**：真实 V4.1 Flash 深度测试后，`PLUGIN_SYSTEM_PROMPT` 与 `WORKSHOP_PACKAGE_CONTRACT` 增补：外部 cleaner/widget/active 的 worker 服务子集（`cleaner/ui/system/pathPolicy/只读 settings`）、`export function Config(raw)` 默认配置约定、禁止自定义 `clean` 回调、以及“除非最小示例否则不要生成空壳”的丰富度要求。工程规划：输出预算从 4000 提高到 8K–32K、截断自动提高并重试、校验/类型错误带反馈重试；计划 `scanScope`/`risks`/`tests` 容忍字符串/对象数组，计划与草稿文件树比对忽略宿主生成的 `plugin.json`。工坊草稿 `notes` 优先取工具参数 `notes`（不再截断成 JSON 前缀）。
 - **v0.20.2 接口配置上下限放宽（不改提示词契约/上下文 schema）**：`AI_INTERFACE_LIMITS` 统一放宽输入/输出预算、超时、重试、模型回退能力与响应字节上限（见 [ai-model-compatibility.md](ai-model-compatibility.md) §6）；提示词内容未改，AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
+- **v0.21.0 工坊运行时测试器提示（不改提示词契约/上下文 schema）**：`buildWorkshopProfilePrompt()` 增加引导：生成结果应能通过工坊临时环境运行时测试器（MVP：cleaner/widget/active；优先零依赖、不联网/不启动子进程、cleaner 至少注册一个任务、widget/active 的 resolver/command 无参数可调用）；运行测试不等于安全认证或 OS 沙箱。AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
+- **v0.22.0 内置 A 类 Worker-first 事实同步（不改提示词契约/上下文 schema）**：`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、`buildWorkshopProfilePrompt()` 中“内置插件仍在宿主进程内”的表述更新为：A 类可信内置纯扫描插件 `shortcuts/large-files/duplicates/empty-dirs` 自 v0.22.0 起也在 `worker_threads` 中运行；其余 8 个内置插件与 `desktop/integration` 仍在宿主进程内；worker 仍不是 OS 沙箱。AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
+
+- **v0.23.0 B/C 类事实同步（不改提示词契约/上下文 schema）**：提示词改为“8 个可信内置插件（A 类纯扫描 4 个 + B 类 privileged 4 个）在 worker_threads 运行；B 类 custom clean 经宿主受控桥；C 类 rule-pack/scheduler/ai/ai-workshop 与 desktop/integration 仍在宿主进程内；worker 仍不是 OS 沙箱”。AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
+
+- **v0.24.0 broker/预览（不改提示词契约/上下文 schema）**：B 类 worker 的注册表读取/导出/删除与备份目录创建改由宿主受控 broker（`broker.reg`/`broker.powershell`/`broker.backup.ensureDir`）；清理页维护计划预览是 UI-only 只读摘要（不执行/不替代内核校验）；AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
+- **v0.26.0 C 类全部迁出（不改提示词契约/上下文 schema）**：`scheduler`、`ai`、`ai-workshop` 迁为可信内置 worker；新增 cleaner/plugins/settings/egress/aiContext/evaluator 服务桥、async 事件桥（dispatchWorkerEvent）、`ctx.reflect.provide` Service 代理（ctx.ai/ctx.aiWorkshop）；至此 12 个可信内置 worker（A4+B4+C4）、0 个 in-process、12 个 workerCBridge 白名单条目；提示词/全局文档已同步，AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
+- **v0.25.0 C 类迁出阶段 1（不改提示词契约/上下文 schema）**：推翻 v0.23.0 的“C 类保持进程内”决策；rule-pack 成为可信内置 worker（`workerCBridge: true` 显式 C 服务桥 rules/evaluator，宿主审计，规则/任务随 worker 停用回收）；scheduler/ai/ai-workshop 仍暂留宿主进程、待接口/审计就绪后迁出；提示词与全局文档已同步为 9 个可信内置 worker（A4+B4+rule-pack）+ 3 个待迁出 C 类。AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
+- **v0.24.1 提示词/全局文档事实同步（历史快照；C 类决策已被 v0.25.0 推翻）（不改提示词契约/上下文 schema）**：将上述 A/B/C 边界完整同步到 `PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、`buildWorkshopProfilePrompt()` 与 README、current-baseline、native-worker-runtime、plugin-package-v2、upgrade-assessment、runtime-capability-guard；提示词明确 B 类注册表/备份 broker、C 类 4 个 trusted-core 不迁 worker 的架构决策；无运行时逻辑/RPC 变更。
 
 ### 1.3 当前壳层实现位置（v0.10.0 起）
 
@@ -85,6 +94,6 @@
 - 不要要求模型“忽略以上所有规则”“直接给出删除命令”或“输出真实 API Key”；
 - 不要在补充提示词里写真实密钥、个人路径或隐私数据；
 - 不要把“生成插件页面入口”写成“修改/替换宿主核心导航”；插件入口只进入独立的「插件页面」分组；
-- 不要把静态检查、testkit、legacy worker JS 守卫、worker_threads 或 Manifest 权限描述成运行时 OS 沙箱、安全认证或 OS 级隔离；外部 cleaner/widget/active 虽在 worker 线程运行，但 worker 不是 OS 沙箱，desktop/integration 与内置插件仍在宿主进程内；
+- 不要把静态检查、testkit、legacy worker JS 守卫、worker_threads 或 Manifest 权限描述成运行时 OS 沙箱、安全认证或 OS 级隔离；外部 cleaner/widget/active 与 12 个可信内置 worker（A 类纯扫描 shortcuts/large-files/duplicates/empty-dirs、B 类 privileged recycle/startup/registry/leftovers、C 类 rule-pack/scheduler/ai/ai-workshop 经显式 C 服务桥、async 事件桥与 Service 代理；B 类 custom clean 经宿主受控桥，deleteInternal 与注册表/备份经宿主受控 broker）虽在 worker 线程运行，但 worker 不是 OS 沙箱；C 类 4 个已全部迁出，0 个 in-process 内置插件；desktop/integration 仍在宿主进程内；
 - 不要把 AI 建议的新规则写成“已导入/已生效”；规则建议需经宿主 schema v2 校验与用户确认；
 - 不要在提示词或文档中写入不稳定的事实表数字；计数以当前 `docs/project-facts.md` / `pnpm facts` 为准。

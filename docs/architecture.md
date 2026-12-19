@@ -447,6 +447,66 @@ service.ts      业务：取画像 → 发请求 → 解析建议（不含任何
    流式响应上限 16–256MB、非流式 4–64MB；配置、服务收敛、工坊、UI 与脚本同步。配置预算不是模型真实能力，
    实际仍按 `/models`/内置目录的上下文与输出上限收敛。
 
+### 10.6 2026-12-18 工坊运行时测试器 MVP（v0.21.0）
+
+1. **契约与 RPC**：`packages/shared/src/workshop-runtime.ts` 定义 `WorkshopRuntimeTestReport` 与步骤/问题/日志结构；
+   `ApiMap` 新增 `ai/workshop/runtime-test`（83 个 RPC），宿主 `createHandlers` 校验草稿后调用
+   `runWorkshopRuntimeTest()`。
+2. **子进程与临时环境**：宿主在 `os.tmpdir()` 创建临时候选目录（经 `realpath` 规范化），写入通过
+   `validateAiPluginPackage` 的草稿包与夹具（临时 `Temp`/`Roaming`/`Home`），启动独立子进程
+   `workshop-runtime-child.ts`（桌面构建另产 `workshop-runtime-child.mjs`）。子进程以临时 dataDir +
+   夹具启动最小内核（不加载内置插件），环境变量 `TEMP/TMP/TMPDIR/LOCALAPPDATA/APPDATA/USERPROFILE/HOME`
+   指向夹具并剔除密钥/凭据；宿主 60s 硬超时后终止子进程，父进程和主 dataDir 不受插件影响。
+3. **真实 worker 验证**：仅支持外部 v2 `cleaner/widget/active`（走真实 worker_threads）；依次执行安装、
+   启用（必须 `active` 且 `runtime=worker`）、Config 默认值/热更新、任务注册、只读扫描（只调用 `scan`，
+   **从不调用 `clean`**）、UI resolver、命令、禁用（状态停止且任务/UI 回收）、卸载（记录消失）。含第三方依赖、
+   `desktop/integration` 或静态校验失败时返回 skipped/failed 报告；报告把临时路径脱敏为
+   `<data>/<package>/<fixture>/<tmp>`，并按文件名/堆栈尽量把问题定位到草稿文件。
+4. **日志驱动修复**：`AiWorkshopRuntimeReport.vue` 展示步骤/问题/脱敏日志；带 `file` 的问题可点击
+   「用日志修复此文件」，`ai-workshop-runtime-repair.ts` 汇总静态校验错误 + 运行时错误 + 失败步骤/日志摘录，
+   交给既有 `ai/workshop/repair-file`；模型输出仍先进入 Diff 预览，人工确认后才应用，应用后草稿指纹使旧报告
+   自动失效并重新校验。提示词仅在 `buildWorkshopProfilePrompt` 增加运行时测试器提醒，契约/schema 不变。
+5. **边界**：测试器是临时环境 smoke test，不是 OS 沙箱/安全认证/安装授权；worker_threads 仍共享宿主进程与
+   Node；env 重定向引导扫描临时夹具，但不能禁止插件硬编码读取真实目录（只读）；MVP 不安装依赖、不删除。
+
+### 10.7 2026-12-19 可信内置 A 类插件 Worker-first（v0.22.0）
+
+1. **迁移范围**：仅 v0.20.2 评估的 A 类 4 个纯扫描插件 `shortcuts` / `large-files` / `duplicates` /
+   `empty-dirs`；B 类（`recycle/startup/registry/leftovers`）与 C 类（`rule-pack/scheduler/ai/ai-workshop`）
+   保持宿主进程内（共 8 个）。`source` 仍为 `builtin`、不可卸载；任务 id/风险/defaultSelected/生命周期不变。
+2. **可信内置 worker 包**：每个 A 类插件 `src/worker-entry.ts` 复用原 setup/扫描逻辑（`large-files`/
+   `duplicates`/`empty-dirs` 抽取 `setup*Plugin()` 与进程内入口共用）；`scripts/build-builtin-workers.mjs`
+   用 esbuild 生成自包含 ESM `builtin-workers/<id>.mjs`（不残留 `@cordclean/*` 导入），提交产物并由
+   `pnpm plugins:check` 检查 drift；`scripts/build-desktop.mjs` 复制到 `apps/desktop/dist/builtin-workers/`。
+   `scripts/plugins/builtin-plugins.json` 显式登记 `runtime=worker` / `workerEntry` / `workerKind` /
+   `workerServices`，生成到 `manifest.ts`（仍只有懒加载 import，不扫描目录、不执行代码）。
+3. **加载与边界**：`PluginManagerService` 为 `runtime=worker` 的内置记录保存 `record.builtinWorker`，启用时走
+   同一 `NativeWorkerProxy`（worker_threads + RPC façade）；任务以内置 id 注册、只支持 `scan` 候选，删除仍由
+   宿主唯一入口执行；`CORDCLEAN_BUILTIN_WORKER=0` 或产物缺失时回退进程内；`CORDCLEAN_NATIVE_WORKER=0` 仍为
+   外部 worker 的全局回退。**worker_threads 不是 OS 沙箱**；可信内置 worker 包不经过外部安装审批，但无删除权。
+4. **设置快照推送**：`NativeWorkerProxy.updateSettings()` 发送 `settings-changed`；worker 内
+   `ctx.settings.onChange` 真实可用，更新只读 `settings` 快照而不重启 worker；宿主 `PluginManagerService`
+   订阅 `ctx.settings.onChange` 向所有运行中的 worker 广播 `workerSettings(record)`。`large-files`/
+   `duplicates`/`empty-dirs` 继续在扫描开始时读取 `settings.analysis.*`/`scan.*`，设置变更后重新声明
+   `pathPolicy` 辖区；`PUBLIC` 加入插件环境白名单。
+5. **验证**：`tests/builtin-a-workers.test.ts` 7 用例（产物/manifest 元数据、4 插件夹具扫描、shortcuts 配置热更新、
+   large-files 实时 settings 新根、回退开关）；既有 4 插件契约与 native worker 测试保持通过；
+   [verification/builtin-a-workers-2026-12-19.md](verification/builtin-a-workers-2026-12-19.md)。
+
+### 10.8 2026-12-19 B 类 privileged worker 与 C 类 trusted-core（v0.23.0）
+
+- **B 类迁移**：`recycle/startup/registry/leftovers` 以薄 `worker-entry.ts` 复用原插件定义（含 Schemastery Config/自定义 clean），生成自包含 `builtin-workers/*.mjs`（8 个内置 worker 产物总量）；信任清单登记 `runtime=worker`、`workerCustomClean=true`。
+- **受控 custom clean 桥**：`NativeWorkerProxy` 仅对 `allowCustomClean` 的可信内置 worker 接受 `ctx.cleaner.define({clean})`；宿主把 `clean(items, cleanCtx)` 经 `runtime.clean()` 发给 worker，支持取消（`clean-cancel`）；`cleanCtx.deleteInternal` 经 `hostCall(executor.deleteInternal)` 调用宿主执行器并校验 reason；`systemCallForWorker` 对非可信 worker 拒绝该方法；外部 worker 仍不可定义 clean。
+- **B 类边界**：注册表/.reg 备份/计划任务/原生子进程等仍在可信内置插件代码中执行（worker_threads，非 OS 沙箱）；宿主仅代理 deleteInternal 与既有执行器安全链；不等同于把所有特权操作都 broker 化。
+- **C 类收口**：`rule-pack/scheduler/ai/ai-workshop` 显式 `runtime: in-process` + `trustTier: trusted-core`、无 worker 产物；迁移它们需要把 rules/evaluator/plugins/settings 写/AI/窗口等高权限服务暴露给 worker，本轮明确不做并记录为架构决策；提示词事实同步为“8 个可信内置 worker（A+B），C4 与 desktop/integration 进程内”。
+- **验证**：`tests/builtin-b-workers.test.ts` 4 用例（元数据/产物、B 生命周期、C 进程内、clean 桥 dry-run + deleteInternal 代理 + 未授权拒绝）；详见 [verification/builtin-bc-workers-2026-12-19.md](verification/builtin-bc-workers-2026-12-19.md)。
+
+### 10.9 2026-12-19 B 类注册表/备份宿主 broker 与清理页“维护计划预览”（v0.24.0）
+
+- **注册表/备份 broker**：`@cordclean/utils` 的 `reg`/`powershell`/`ensureBackupDir` 在 worker 内检测 `globalThis.__cordcleanRegistryBroker`（仅 `allowRegistryBroker` 的可信内置 B 类 worker 由 worker 脚本注入）→ `hostCall('broker.*')` → 宿主 `callRegistryBroker`。允许方法：`reg`（仅 query/export/delete/add，参数长度限制）、`powershell`（≤120k 字符）、`backup.ensureDir`（宿主 mkdir）；宿主 `systemCallForWorker` 对未授权 worker 拒绝；`deleteInternal` 仍由独立代理 + 宿主执行器校验。B 类注册表读取/导出/删除与备份目录创建由此离开 worker 本地子进程；`.reg` 导出文件在宿主写入；`runCommand`（如 schtasks）等非注册表命令仍由可信插件 worker 执行（非 OS 沙箱）。
+- **维护计划预览**：`buildMaintenancePlanPreview({preflight,currentItems,selectedIds,dryRun,taskCount})` 生成只读摘要：操作数/预计释放/任务数/处理方式/项目构成/恢复性（回收站或隔离区可恢复，永久删除不可恢复）/风险计数/额外确认（永久删除、高风险、谨慎、强制隔离、回退、失效选择、扫描告警、仅预演）；`CleanView.vue` 展示只读卡片，`data-testid="maintenance-plan-preview"`；不新增 RPC、不改清理执行/选择/导航；E2E 在扫描默认推荐选择后校验字段。
+- **测试**：`tests/clean-preflight.test.ts` 维护计划 2 用例；`tests/builtin-b-workers.test.ts` 注册表 broker/scan 用例；详见 [verification/maintenance-broker-2026-12-19.md](verification/maintenance-broker-2026-12-19.md)。
+
 ## 11. 规则库：让内容与代码分离
 
 清理工具的规则会持续增长（新软件、新版本、新缓存目录），如果每个清理域都要写一个插件，

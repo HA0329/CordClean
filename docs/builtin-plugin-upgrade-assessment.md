@@ -1,14 +1,16 @@
-# 内置插件在新架构下的升级改造可行性评估（v0.20.2）
+# 内置插件在新架构下的升级改造可行性评估（v0.20.2；v0.26.0 C 类全部迁出）
 
 > 背景：v0.19.0 已把**外部** v2 `cleaner/widget/active` 包迁移到 `worker_threads` + RPC façade；v0.20.0 完成了独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界的可行性 spike（未接入生产，OS 生产化暂缓）；v0.20.1 完成了 AI 双插件的真实 V4.1 Flash 适配与生成能力验证。
 >
 > 问题：**新架构/新设计下，原来的 12 个内置插件能否升级改造？**
 >
 > 结论：**能，但不能“全部一键迁移”。** 12 个内置插件按依赖与删除方式分为三类：4 个是可优先迁移到 Worker-first 的纯扫描型；4 个依赖注册表/回收站/自定义清理，需先补宿主清理代理协议；4 个属于规则/调度/AI 编排或可信核心服务，应保持宿主进程内。该分类对未来 OS 级隔离（独立子进程）同样成立。
+>
+> **落地进展（截至 v0.24.0）**：A 类 `shortcuts/large-files/duplicates/empty-dirs` 4 个已在 v0.22.0 迁到可信内置 Worker-first（`builtin-workers/*.mjs` 自包含入口 + NativeWorkerProxy + worker `settings.onChange` 快照推送 + `CORDCLEAN_BUILTIN_WORKER=0` 回退）；B 类 `recycle/startup/registry/leftovers` 4 个已在 v0.23.0 迁为可信内置 privileged worker（custom clean 经宿主受控桥 + deleteInternal 宿主执行器代理），并在 v0.24.0 将注册表读取/导出备份/删除与备份目录创建改经宿主受控 broker（`broker.reg`/`broker.powershell`/`broker.backup.ensureDir`）；C 类曾在 v0.23.0 按本文结论收口为 `in-process`；**用户已推翻该决策（v0.25.0 起）**：C 类改为迁出宿主进程；`rule-pack` 在 v0.25.0 迁出，`scheduler/ai/ai-workshop` 在 v0.26.0 迁出；至此 **12 个内置插件全部为 worker（12 个 workerCBridge）、0 个 in-process**。验证见 [builtin-bc-workers-2026-12-19.md](verification/builtin-bc-workers-2026-12-19.md)、[maintenance-broker-2026-12-19.md](verification/maintenance-broker-2026-12-19.md)。以下第 1–6 节保留 v0.20.2 评估时口径，供对照；阶段 2/3 的“保持进程内”等表述已被上述落地进展取代。
 
 ## 1. 现状与约束
 
-- 12 个内置插件当前由 `packages/core/src/manifest.ts` 通过 `import()` 在**宿主进程内**加载（可信代码）；`scripts/plugins/builtin-plugins.json` 是清单事实来源；
+- 评估时（v0.20.2）12 个内置插件由 `packages/core/src/manifest.ts` 通过 `import()` 在**宿主进程内**加载（可信代码）；`scripts/plugins/builtin-plugins.json` 是清单事实来源；v0.22.0 起 A 类 4 个、v0.23.0 起 B 类 4 个从 `builtin-workers/*.mjs` 在 worker_threads 中运行，C 类 4 个显式保持进程内（见文首进展）；
 - 外部 v2 worker 运行时（`native-worker-proxy.ts`）当前支持：`cleaner`（只支持 `scan` 候选，**拒绝自定义 `clean`**）、`ui`、`system`（env 快照 + info/live/disks/hotspots/exists）、`pathPolicy`（`addRoot`、不代理 `addClearRoot`）、只读 `settings` 快照、`effect/on/emit/logger`；`settings.onChange` 为空实现；
 - 外部 v2 包禁止 import `@cordclean/*`/`@cordisjs/*`，静态契约禁止直接删除、网络、子进程、`eval` 等；内置插件大量 import `@cordclean/shared`、`@cordclean/utils`，并使用 Cordis Schemastery `Config`；
 - 内置插件的“删除”有三类：
@@ -65,12 +67,12 @@
 4. 提供 `CORDCLEAN_BUILTIN_WORKER=0` 回滚到进程内（排障/兼容），并在文档/事实表/提示词标注 `runtime: builtin-worker` 与边界；
 5. 验收：现有 12 插件默认行为/扫描结果/测试/E2E 不回归；UI 设置（扫描根、阈值、排除）变更后 worker 插件即时生效；性能损耗在可接受范围（建议 <10–15%，需实测）；卸载/禁用/重启无残留。
 
-### 阶段 2：B 类宿主清理代理协议（需与 OS 隔离生产化一起定）
+### 阶段 2：B 类宿主清理代理协议（v0.23.0/v0.24.0 已按受控桥 + broker 落地；以下为评估时设计口径）
 - 定义受控的“宿主清理动作”协议：由宿主执行注册表删除 + `.reg` 备份、回收站清空、`deleteInternal`、补偿/审计；worker 只声明动作与目标，不直接执行；
 - 迁移 `recycle`（回收站）与 `startup/registry/leftovers`（注册表 + 备份）前，必须先完成威胁模型/授权/回滚设计；OS 隔离生产化未定前，B 类保持进程内；
 - 若未来 OS 隔离采用独立子进程，B 类可复用同一宿主 broker 协议（高权限动作始终留在宿主/受控代理）。
 
-### 阶段 3：C 类保持进程内 + 可选结构统一
+### 阶段 3：C 类迁出宿主进程（原“保持进程内”决策已被推翻；v0.25.0 rule-pack + v0.26.0 scheduler/ai/ai-workshop 全部完成）
 - `rule-pack/scheduler/ai/ai-workshop` 不迁移 worker；可作为“受信内置插件”统一 v2 元数据/配置/UI 贡献与生命周期（低收益、需评估对现有核心 UI/设置/AI 流程的回归风险）；
 - 未来 OS 隔离若要求“所有非核心插件出进程”，可将 `rule-pack/scheduler` 拆为“宿主核心服务 + 受控 worker 执行层”，但当前不做。
 

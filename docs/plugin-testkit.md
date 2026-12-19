@@ -54,6 +54,7 @@ pnpm plugin:test .\plugin-a --no-stage
 - 原生插件仍以宿主用户权限运行，Manifest 权限目前是审阅/声明层，不是 OS 沙箱；
 - v0.18.0 起宿主在 `plugins/install*` 与 `ai/plugin/install` RPC 上强制权限确认，UI 工坊在本地静态报告 `blocked` 时禁用安装；这些是安装闸门，不改变 testkit 的静态性质，也不替代运行时隔离；
 - CordClean **不提供**签名包、发布者信任或插件市场；testkit 不是这些能力的替代。
+- v0.21.0 起 AI 工坊页面另提供**临时环境运行时测试器（MVP）**：针对 cleaner/widget/active 草稿，在临时数据目录 + 临时夹具中通过独立子进程 + 真实 worker 运行 install/enable/Config/只读 scan/UI/commands/disable/uninstall 并返回结构化报告；**testkit 仍是静态 + 暂存、不执行代码**；运行时测试器不执行 clean、不安装依赖、**不是 OS 沙箱/安全认证/安装授权**，详见 [workshop-runtime-tester-2026-12-18.md](verification/workshop-runtime-tester-2026-12-18.md)。
 
 ## 四、从 AI 工坊到 testkit
 
