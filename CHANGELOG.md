@@ -1,3 +1,98 @@
+## v0.26.2 — 2026-12-19
+
+> 发布说明：[docs/release-notes-v0.26.2.md](docs/release-notes-v0.26.2.md) · 验证记录：[docs/verification/ui-full-audit-2026-12-19.md](docs/verification/ui-full-audit-2026-12-19.md)
+
+主题：**全量 UI 按键/交互审计与修复**——真实 Electron 临时数据目录下 46 项逐页交互检查全部通过（0 JS 异常）；发现并修复 2 个真实 UI 缺陷；既有 e2e + mock 清理页 25 项通过。
+
+- **修复**：AI 顾问页被 KeepAlive 缓存后，在插件页启用 AI 仍显示「AI 插件未启用」/按钮不可用；`setPluginEnabled('ai', …)` 在 enable/disable 完成后主动刷新 `aiStatus`（最多 3 次重试）。
+- **修复**：设置页「恢复默认」把嵌套 `buildPatch()` 传给按扁平表单快照解析的 `previewResetDefaults()`，changes 恒为 0，永远提示“已经是默认值”；改为 `previewResetDefaults(form)`，修改数字项后恢复默认确认框正常出现。
+- **新增**：`scripts/e2e-full-audit.mjs`（真实 Electron 46 项：壳层/概览/清理/隔离区/历史/插件/设置/AI 工坊/顾问，含夹具扫描→隔离区清理→恢复、热重载、启用/停用、对话框取消等）；`e2e-ui`/`verify-clean-ui` 25 项保持通过。
+- **文档/版本**：0.26.2；release-notes-v0.26.2、ui-full-audit 验证记录、current-baseline §20；facts 147 文件 / 1210 用例 / 83 RPC；无新 RPC；未推送远端。
+
+## v0.26.1 — 2026-12-19
+
+> 发布说明：[docs/release-notes-v0.26.1.md](docs/release-notes-v0.26.1.md) · 验证记录：[docs/verification/ai-deep-test-2026-12-19.md](docs/verification/ai-deep-test-2026-12-19.md)
+
+主题：**两个 AI 插件实机深度测试与修复**——真实 deepseek-flash 模型下 deep-test **28/28**、ai-live-verify **16/16**；修复 AI worker 环境凭据桥。
+
+- **修复**：AI worker env 快照不含 API Key（真实测试首轮 AUTH 未配置 Key）；新增 `workerSecretEnv` 信任白名单（仅 ai/ai-workshop 的 DEEPSEEK_API_KEY/OPENAI_API_KEY/DASHSCOPE_API_KEY），`enableNativeWorker` 仅对声明它的可信内置 AI worker 注入 env；`ai-workshop.envKey()` 优先 `ctx.system.env.get`；回归测试加入 `builtin-c-workers`（5 用例）。
+- **测试脚本**：`ai-deep-test.ts` 适配 async Service 代理（await status/contextCheck/cancelAnalyze）、生成草稿存 `.run/ai-deep-artifacts`、active 测试过滤 pause 命令并自适应等待通知节奏；真实模型 28/28；`ai-live-verify` 16/16。
+- **文档/版本**：新增 release-notes-v0.26.1 / ai-deep-test 验证记录；README/current-baseline §19 等版本同步 0.26.1；facts 147 文件 / 1210 用例 / 83 RPC；无新 RPC；未推送远端。
+
+## v0.26.0 — 2026-12-19
+
+> 发布说明：[docs/release-notes-v0.26.0.md](docs/release-notes-v0.26.0.md) · 验证记录：[docs/verification/c-workers-complete-2026-12-19.md](docs/verification/c-workers-complete-2026-12-19.md)
+
+主题：**C 类全部离开宿主进程**——`scheduler`、`ai`、`ai-workshop` 迁为可信内置 worker；12 个内置 worker（A4+B4+C4）、0 个 in-process。推翻 v0.23.0 的“C 类保持进程内”决策。
+
+- **scheduler worker**：cleaner.list/has/lastScan/scan/clean、plugins.list、rules.list、settings.set 宿主桥；async 事件桥（c.event.on/off/emit + 宿主 dispatchWorkerEvent）；rulesHash 同步/异步兼容；宿主调度 API 改 async。
+- **ai worker**：ctx.reflect.provide 登记 Service 方法表 → 宿主 async `ctx.ai` 代理；aiContext/egress/evaluator 服务桥；evaluator 注册→宿主 `run-evaluator` 回调；AiService async 化 cleaner/egress 调用。
+- **ai-workshop worker**：async `ctx.aiWorkshop` Service 代理；cleaner/plugins/settings/events；projectBrief async；进度事件转发；宿主 API await 代理。
+- **审计/日志**：`[worker-audit]` 覆盖 c.*/broker.*/deleteInternal（方法/计数/字符数）；worker logger 支持 printf 占位符。
+- **测试/文档**：`tests/builtin-c-workers.test.ts` 4 用例；AI 相关 8 文件 70 用例；scheduler 43 用例；A/B/C 测试计数更新为 12 worker；提示词源与 README/current-baseline §18/native-worker-runtime §10/plugin-package-v2 7.5/assessment/runtime-capability-guard/ai-prompts/proposal D27 全面同步；facts 147 文件 / 1209 用例 / 83 RPC；版本 0.26.0。
+
+## v0.25.0 — 2026-12-19
+
+> 发布说明：[docs/release-notes-v0.25.0.md](docs/release-notes-v0.25.0.md) · 验证记录：[docs/verification/c-worker-stage1-2026-12-19.md](docs/verification/c-worker-stage1-2026-12-19.md)
+
+主题：**C 类离开宿主进程阶段 1：rule-pack 可信内置 worker + 显式 C 服务桥（rules/evaluator）与宿主审计**。推翻 v0.23.0 的“C 类保持进程内是架构决策”。
+
+- **rule-pack worker**：信任清单 `runtime: worker`、`workerEntry`、`workerCBridge: true`；新增 `worker-entry.ts`；`setup` async 化；`builtin-workers/rule-pack.mjs`（约 246KB）；共 9 个内置 worker。
+- **C 服务桥/审计**：`allowCBridge` 白名单 → worker `ctx.rules`（importRules/list）与 `ctx.evaluator.evaluate` 代理；宿主代理函数、规则 scope 清理器入 `record.workerCleanups`（停用/失败回收）、`[worker-audit]` 轻量日志；`PluginManagerService` 注入 rules/evaluator。
+- **移出进行中**：scheduler/ai/ai-workshop 仍暂留宿主进程（待 cleaner/plugins/settings 写/事件/aiContext/egress/Service 代理与审计后迁出）；不再称“C 类保持进程内是架构决策”。
+- **文件同步**：AI 提示词源（ai-workshop.ts / draft.ts / contract.ts）、README、current-baseline §17、native-worker-runtime §9、plugin-package-v2 7.4、builtin-plugin-upgrade-assessment、runtime-capability-guard、ai-prompts、proposal-alignment D26、发布说明/验证记录/CHANGELOG。
+- **测试/版本**：新增 `tests/builtin-c-workers.test.ts`（2 用例）；facts 147 文件 / 1208 用例 / 83 RPC；版本 0.25.0；全量验证见验证记录。
+
+## v0.24.1 — 2026-12-19
+
+> 发布说明：[docs/release-notes-v0.24.1.md](docs/release-notes-v0.24.1.md) · 验证记录：[docs/verification/prompt-docs-sync-2026-12-19.md](docs/verification/prompt-docs-sync-2026-12-19.md)
+
+- **AI 提示词源同步**：`ai-workshop.ts` / `ai` 的 `draft.ts` / `ai-workshop/contract.ts` 更新为 8 个可信内置 worker（A4+B4）+ C 类 4 个 trusted-core 进程内；补充 B 类注册表/备份宿主受控 broker、clean 桥、deleteInternal 代理；修正 `focus` 中旧“内置插件保持进程内”表述。
+- **全局文档同步**：README、current-baseline、native-worker-runtime、plugin-package-v2、builtin-plugin-upgrade-assessment、runtime-capability-guard、ai-prompts、release-notes/verification/CHANGELOG；旧 v0.19 条目标注历史口径。
+- **生成物/版本**：facts/SDK 重新生成；版本 0.24.1；无运行时/UI 逻辑变更、无新 RPC（83）、契约仍 v5/schema 6。
+
+## v0.24.0 — 2026-12-19
+
+> 发布说明：[docs/release-notes-v0.24.0.md](docs/release-notes-v0.24.0.md) · 验证记录：[docs/verification/maintenance-broker-2026-12-19.md](docs/verification/maintenance-broker-2026-12-19.md)
+
+- **B 类注册表/备份宿主 broker**：worker 内 `reg`/`powershell`/`ensureBackupDir` 经注入桥 → `hostCall('broker.*')` → 宿主 `callRegistryBroker()`；仅 `workerRegistryBroker: true` 的 startup/registry/leftovers 开启；限定 reg 子命令/脚本长度/超时；备份目录与 `.reg` 导出在宿主写入；未授权 worker 拒绝 broker 方法；deleteInternal 仍独立代理。
+- **清理页“维护计划预览”**：`buildMaintenancePlanPreview()` 只读摘要（操作数/项目构成/预计释放/处理方式/任务数/恢复性/风险/额外确认）；`CleanView.vue` 卡片标注“只读 · 不执行”，不改选择/执行流程；E2E 校验。
+- **测试/版本**：`tests/clean-preflight.test.ts` +2；`tests/builtin-b-workers.test.ts` 5 用例；facts 146 文件 / 1206 用例 / 83 RPC；版本 0.24.0。
+
+## v0.23.0 — 2026-12-19
+
+> 发布说明：[docs/release-notes-v0.23.0.md](docs/release-notes-v0.23.0.md) · 验证记录：[docs/verification/builtin-bc-workers-2026-12-19.md](docs/verification/builtin-bc-workers-2026-12-19.md)
+
+主题：**B 类 privileged worker 迁移 + C 类 trusted-core 收口**；OS 隔离生产化仍暂缓，worker_threads 不是 OS 沙箱。
+
+- **B 类迁移**：`recycle`/`startup`/`registry`/`leftovers` 新增薄 worker-entry + 自包含 `builtin-workers/*.mjs`；信任清单登记 `runtime=worker`、`workerCustomClean=true`；共 8 个内置 worker 产物（A4+B4）。
+- **受控 custom clean 桥**：仅 `allowCustomClean` 的可信内置 worker 可定义 `clean`；`NativeWorkerProxy.clean()`/`clean-cancel`；worker `cleanCtx.deleteInternal` 经 `hostCall(executor.deleteInternal)` 由宿主执行器校验执行；外部/未授权 worker 拒绝自定义 clean。
+- **C 类收口**：`rule-pack`/`scheduler`/`ai`/`ai-workshop` 显式 `runtime: in-process` + `trustTier: trusted-core`，无 worker 产物；提示词事实同步；契约仍顾问 v5/工坊 schema 6，无新增 RPC（83）。
+- **测试/版本**：新增 `tests/builtin-b-workers.test.ts`（4 用例）；`pnpm facts` 146 文件/1203 用例/83 RPC；版本 0.23.0；全量验证见验证记录。
+
+## v0.22.0 — 2026-12-19
+
+> 发布说明：[docs/release-notes-v0.22.0.md](docs/release-notes-v0.22.0.md) · 验证记录：[docs/verification/builtin-a-workers-2026-12-19.md](docs/verification/builtin-a-workers-2026-12-19.md) · 架构：[docs/architecture.md](docs/architecture.md) §10.7
+
+主题：**可信内置 A 类插件 Worker-first 迁移**（`shortcuts`、`large-files`、`duplicates`、`empty-dirs`）；B/C 类 8 个插件保持进程内；OS 级隔离生产化仍暂缓，worker_threads 不是 OS 沙箱。
+
+- **可信内置 worker 包**：4 个 A 类插件新增 `src/worker-entry.ts`，复用原 setup/扫描逻辑（large-files/duplicates/empty-dirs 抽取可复用 setup，进程内默认导出保留）；`scripts/build-builtin-workers.mjs` esbuild 打包为自包含 ESM `builtin-workers/*.mjs`（4 个产物）；`scripts/plugins/builtin-plugins.json` 登记 `runtime: "worker"`/`workerEntry`/`workerKind`/`workerServices`，生成到 `manifest.ts`；`pnpm plugins:generate`/`plugins:check` 含产物 drift 校验；`scripts/build-desktop.mjs` 复制到 `apps/desktop/dist/builtin-workers/`。
+- **运行时**：`PluginManagerService` 对 `runtime=worker` 内置记录使用 `record.builtinWorker` + 同一 `NativeWorkerProxy`；`runtime` 报告为 worker、`source` 仍 builtin、不可卸载/不暴露外部包 manifest；`CORDCLEAN_BUILTIN_WORKER=0` 或产物缺失回退进程内；worker 仍只 scan 候选、宿主唯一删除入口。
+- **settings 协议**：`NativeWorkerProxy.updateSettings()` + worker `settings-changed` 推送，使 `ctx.settings.onChange` 在 worker 内真实可用（不重启 worker）；宿主 `PluginManagerService` 订阅 settings 变更广播只读快照；large-files/duplicates/empty-dirs 的设置变化（analysis.roots 等）实时生效并重建 pathPolicy 辖区；`PUBLIC` 加入插件环境白名单。
+- **提示词/文档**：同步 A 类 worker 事实到 `PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、`buildWorkshopProfilePrompt()`；契约仍 v5/工坊 schema 6；新增 `docs/release-notes-v0.22.0.md`、`docs/verification/builtin-a-workers-2026-12-19.md`；更新 README、current-baseline §13、architecture §10.7、native-worker-runtime §6、plugin-package-v2、ai-prompts、builtin-plugin-upgrade-assessment 进展、thesis-outline、proposal D23、导师简报、benchmark、CONTRIBUTING 等。
+- **测试/版本**：新增 `tests/builtin-a-workers.test.ts`（7 用例）；`pnpm facts` → **145 文件 / 1199 用例 / 83 RPC**；版本 0.22.0；全量 vitest/verify:checks/typecheck/build/E2E 见验证记录。
+
+## v0.21.0 — 2026-12-18
+
+> 发布说明：[docs/release-notes-v0.21.0.md](docs/release-notes-v0.21.0.md) · 验证记录：[docs/verification/workshop-runtime-tester-2026-12-18.md](docs/verification/workshop-runtime-tester-2026-12-18.md) · 架构：[docs/architecture.md](docs/architecture.md) §10.6
+
+主题：**AI 工坊运行时测试器 MVP + 日志驱动修复闭环**；OS 级隔离生产化按用户要求暂缓，生产运行时仍为 worker_threads + RPC façade（非 OS 沙箱），未迁移内置插件。
+
+- **运行时测试器 MVP**：新增 `ai/workshop/runtime-test` RPC（总数 83）与 `WorkshopRuntimeTestReport` 共享契约；`packages/host/src/workshop-runtime-test.ts` 在临时 dataDir + 夹具中启动独立子进程 `workshop-runtime-child.ts`，用真实 worker 对生成的 `cleaner/widget/active` 插件执行 install → enable(active+worker) → Config 默认值/热更新 → tasks → 只读 scan → UI resolver → commands → disable → uninstall；不调用 clean、不安装第三方依赖；desktop/integration、含依赖或静态校验失败的草稿返回 skipped/failed 并说明原因；60s 硬超时后终止子进程；报告脱敏临时路径并按文件名/堆栈定位问题文件；`pnpm build` 额外构建 `apps/desktop/dist/workshop-runtime-child.mjs`。
+- **UI + 日志驱动修复**：新增 `AiWorkshopRuntimeReport.vue`（步骤/问题/脱敏日志/重新运行）；带文件的问题可点「用日志修复此文件」，`ai-workshop-runtime-repair.ts` 把该文件静态错误 + 运行时错误 + 失败步骤/日志摘录送入既有 `ai/workshop/repair-file`；模型候选仍先经 Diff 预览，用户确认后才应用当前文件，应用后旧报告自动失效并可重测；新增纯函数单测。
+- **安全/边界**：子进程环境重定向临时/用户目录到夹具并删除密钥/凭据环境变量；worker 仍共享宿主进程/Node，运行时测试通过 ≠ 安全认证/安装授权/OS 沙箱；提示词仅在 `buildWorkshopProfilePrompt` 增加测试器提醒，AI 顾问契约仍 v5、工坊上下文 schema 仍 6。
+- **文档与测试**：新增 `tests/workshop-runtime-test.test.ts`（9 用例）与 3 个日志修复提示单测；`pnpm facts` → 144 文件 / 1192 用例 / 83 RPC；更新 README、当前基线、architecture §10.6、ai-prompts、plugin-testkit、plugin-package-v2、thesis-outline、proposal D22、导师简报、benchmark、设计评审相关链接与发布说明；版本 0.21.0。
+
 ## v0.20.2 — 2026-12-15
 
 > 发布说明：[docs/release-notes-v0.20.2.md](docs/release-notes-v0.20.2.md) · 内置插件评估：[docs/builtin-plugin-upgrade-assessment.md](docs/builtin-plugin-upgrade-assessment.md) · 接口策略：[docs/ai-model-compatibility.md](docs/ai-model-compatibility.md) §6

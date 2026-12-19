@@ -2,7 +2,7 @@
 
 感谢你愿意改进 CordClean。这个项目优先保证 **安全、可恢复、可测试**，其次才是功能数量。
 
-> 当前版本：`0.20.2` · 测试基线：143 个测试文件 / 1180 个用例（以 [项目事实表](docs/project-facts.md) 的 `pnpm facts` 生成结果为准）· 发布约定见 [docs/release-process.md](docs/release-process.md)。
+> 当前版本：`0.26.2` · 测试基线：147 个测试文件 / 1210 个用例（以 [项目事实表](docs/project-facts.md) 的 `pnpm facts` 生成结果为准）· 发布约定见 [docs/release-process.md](docs/release-process.md)。
 
 ## 1. 开发环境
 
@@ -25,7 +25,7 @@ pnpm dev:desktop    # Electron 桌面外壳
 ```powershell
 pnpm typecheck      # tsc
 pnpm typecheck:ui   # vue-tsc
-pnpm test           # 143 个文件 / 1180 个用例（会先构建 UI；口径以 pnpm facts 为准）
+pnpm test           # 147 个文件 / 1210 个用例（会先构建 UI；口径以 pnpm facts 为准）
 pnpm build          # UI + 桌面主进程
 ```
 
