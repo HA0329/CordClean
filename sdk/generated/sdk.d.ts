@@ -572,6 +572,13 @@ export interface ApiMap {
             content: string;
         };
     };
+    /** AI 工坊运行时测试器（MVP）：在临时数据目录 + 临时夹具中运行真实 worker 插件并生成结构化报告 */
+    'ai/workshop/runtime-test': {
+        params: {
+            draft: AiPluginDraft;
+        };
+        result: import('../../packages/shared/src/workshop-runtime.ts').WorkshopRuntimeTestReport;
+    };
     'ai/workshop/modify': {
         params: {
             requirement: string;

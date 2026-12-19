@@ -70,7 +70,7 @@ describe('工坊服务取消', () => {
       await app.ctx.plugins.enable('ai-workshop')
       const workshop = (app.ctx as unknown as { aiWorkshop?: { cancelDraft?(): boolean } }).aiWorkshop
       expect(workshop?.cancelDraft).toBeTypeOf('function')
-      expect(workshop!.cancelDraft!()).toBe(false)
+      expect(await workshop!.cancelDraft!()).toBe(false)
     } finally {
       await app.dispose()
       rmSync(dataDir, { recursive: true, force: true })
@@ -101,13 +101,14 @@ describe('工坊服务取消', () => {
       const pending = workshop!.draftPlugin('给我一个示例插件').catch((error: unknown) => error)
       // 等请求真正发出去，再取消
       await new Promise((resolve) => setTimeout(resolve, 250))
-      expect(workshop!.cancelDraft()).toBe(true)
+      expect(await workshop!.cancelDraft()).toBe(true)
       const error = await pending
-      expect(error).toBeInstanceOf(AiError)
-      expect((error as AiError).code).toBe('CANCELLED')
+      // worker Service 代理跨线程传递错误时保留 code（Error 类身份不跨线程）；in-process 仍是 AiError 实例
+      if (!(error instanceof AiError)) expect((error as any)?.code).toBe('CANCELLED')
+      else expect(error.code).toBe('CANCELLED')
       expect(Date.now() - started).toBeLessThan(10_000)
       // 取消后状态清空，再取消返回 false
-      expect(workshop!.cancelDraft()).toBe(false)
+      expect(await workshop!.cancelDraft()).toBe(false)
     } finally {
       await app.dispose()
       rmSync(dataDir, { recursive: true, force: true })

@@ -4482,6 +4482,381 @@
           ],
           "additionalProperties": false
         },
+        "ai/workshop/runtime-test": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "draft": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "dependencies": {
+                      "description": "Record<string, string>"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "content": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "content",
+                          "path"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "format": {
+                      "enum": [
+                        "single-file",
+                        "package"
+                      ]
+                    },
+                    "kind": {
+                      "enum": [
+                        "cleaner",
+                        "widget",
+                        "active",
+                        "desktop",
+                        "integration"
+                      ]
+                    },
+                    "manifest": {
+                      "type": "object",
+                      "properties": {
+                        "apiVersion": {
+                          "type": "number"
+                        },
+                        "author": {
+                          "type": "string"
+                        },
+                        "client": {
+                          "type": "object",
+                          "properties": {
+                            "entry": {
+                              "description": "string"
+                            },
+                            "mode": {
+                              "enum": [
+                                "none",
+                                "declarative",
+                                "page"
+                              ]
+                            },
+                            "nav": {
+                              "description": "PluginClientNav"
+                            }
+                          },
+                          "required": [
+                            "mode"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "configSchema": {
+                          "type": "string"
+                        },
+                        "contributes": {
+                          "type": "object",
+                          "properties": {
+                            "commands": {
+                              "description": "Array<string>"
+                            },
+                            "overviewCards": {
+                              "description": "Array<string>"
+                            },
+                            "pages": {
+                              "description": "Array<string>"
+                            },
+                            "statusItems": {
+                              "description": "Array<string>"
+                            },
+                            "tasks": {
+                              "description": "Array<string>"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "dependencies": {
+                          "description": "Record<string, string>"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "engines": {
+                          "type": "object",
+                          "properties": {
+                            "cordclean": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "cordclean"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "entry": {
+                          "type": "string"
+                        },
+                        "homepage": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "cleaner",
+                            "widget",
+                            "active",
+                            "desktop",
+                            "integration"
+                          ]
+                        },
+                        "license": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "permissions": {
+                          "type": "object",
+                          "properties": {
+                            "fsRoots": {
+                              "type": "array",
+                              "items": {
+                                "description": "string"
+                              }
+                            },
+                            "network": {
+                              "enum": [
+                                false,
+                                true
+                              ]
+                            },
+                            "services": {
+                              "type": "array",
+                              "items": {
+                                "enum": [
+                                  "quarantine",
+                                  "system",
+                                  "ai",
+                                  "cleaner",
+                                  "ui",
+                                  "window",
+                                  "settings",
+                                  "pathPolicy",
+                                  "rules",
+                                  "evaluator",
+                                  "history",
+                                  "compensate",
+                                  "executor",
+                                  "recycleBin",
+                                  "aiContext",
+                                  "egress"
+                                ]
+                              }
+                            },
+                            "subprocess": {
+                              "enum": [
+                                false,
+                                true
+                              ]
+                            }
+                          },
+                          "required": [
+                            "network",
+                            "services",
+                            "subprocess"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "apiVersion",
+                        "engines",
+                        "entry",
+                        "id",
+                        "kind",
+                        "name",
+                        "permissions",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "mode": {
+                      "enum": [
+                        "worker",
+                        "native"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "dependencies",
+                    "mode",
+                    "name",
+                    "notes"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "draft"
+              ],
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "durationMs": {
+                  "type": "number"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      },
+                      "severity": {
+                        "enum": [
+                          "error",
+                          "warning"
+                        ]
+                      },
+                      "step": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "message",
+                      "severity",
+                      "step"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "string"
+                },
+                "logs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ok": {
+                  "enum": [
+                    false,
+                    true
+                  ]
+                },
+                "pluginId": {
+                  "type": "string"
+                },
+                "runtime": {
+                  "type": "string"
+                },
+                "startedAt": {
+                  "type": "number"
+                },
+                "status": {
+                  "enum": [
+                    "skipped",
+                    "failed",
+                    "passed"
+                  ]
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "detail": {
+                        "type": "string"
+                      },
+                      "durationMs": {
+                        "type": "number"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "skipped",
+                          "failed",
+                          "warning",
+                          "passed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "durationMs",
+                      "id",
+                      "label",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "timeoutMs": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "durationMs",
+                "headline",
+                "issues",
+                "kind",
+                "limits",
+                "logs",
+                "ok",
+                "startedAt",
+                "status",
+                "steps",
+                "timeoutMs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
         "ai/workshop/status": {
           "type": "object",
           "properties": {
@@ -10316,6 +10691,7 @@
         "ai/workshop/modify",
         "ai/workshop/plan",
         "ai/workshop/repair-file",
+        "ai/workshop/runtime-test",
         "ai/workshop/status",
         "app/info",
         "app/logs/entries",
