@@ -22,9 +22,10 @@ import AiWorkshopContextCard from '../components/AiWorkshopContextCard.vue'
 import type { AiFlowStep } from './ai-flow.ts'
 import AiWorkshopPlanDialog from '../components/AiWorkshopPlanDialog.vue'
 import AiWorkshopRepairDialog from '../components/AiWorkshopRepairDialog.vue'
+import AiWorkshopRuntimeReport from '../components/AiWorkshopRuntimeReport.vue'
 import AiWorkshopReadinessGuide from '../components/AiWorkshopReadinessGuide.vue'
 import AiWorkshopSettingsDrawer from '../components/AiWorkshopSettingsDrawer.vue'
-import type { AiModelInfo, AiPluginDraft, AiWorkshopEngineeringPlan, AiWorkshopStatus, PluginManifest, SdkContextCheckReport } from '@cordclean/shared'
+import type { AiModelInfo, AiPluginDraft, AiWorkshopEngineeringPlan, AiWorkshopStatus, PluginManifest, SdkContextCheckReport, WorkshopRuntimeTestReport } from '@cordclean/shared'
 import {
   cancelAiWorkshopDraft,
   checkAiWorkshopContext,
@@ -37,6 +38,7 @@ import {
   modifyAiWorkshopPlugin,
   refreshPlugins,
   repairAiWorkshopFile,
+  runAiWorkshopRuntimeTest,
   savePluginConfig,
   setPluginEnabled,
   state,
@@ -62,6 +64,8 @@ import {
   serializeDraftHistory,
   buildLineDiff,
   buildSideBySideDiff,
+  buildRuntimeRepairContext,
+  collectRuntimeRepairErrors,
   filterWorkshopFiles,
   summarizeValidation,
   workshopReadiness,
@@ -221,6 +225,12 @@ const activeSize = computed(() => new Blob([activeContent.value]).size)
 const repairBusy = ref(false)
 const pendingRepair = ref('')
 const repairPreviewOpen = ref(false)
+/** 运行时测试器（MVP）最近一次报告；draft 改变后通过 fingerprint 判断是否仍对应当前草稿 */
+const runtimeTestReport = ref<WorkshopRuntimeTestReport | null>(null)
+const runtimeTestFingerprint = ref('')
+const runtimeTesting = ref(false)
+const runtimeTestError = ref('')
+const repairingRuntimeFile = ref('')
 const activeDiff = computed(() => buildLineDiff(generatedBaseline.value[activeFile.value] ?? '', activeContent.value))
 const activeSideBySideDiff = computed(() => buildSideBySideDiff(generatedBaseline.value[activeFile.value] ?? '', activeContent.value))
 const visibleFiles = computed(() => filterWorkshopFiles(files.value, fileSearch.value))
@@ -260,6 +270,12 @@ const dependencyChanges = computed(() => {
 function draftFingerprint(value: AiPluginDraft): string {
   return JSON.stringify({ code: value.code, files: value.files ?? [], manifest: value.manifest ?? null, dependencies: value.dependencies ?? {} })
 }
+
+/** 只有报告对应的草稿指纹仍与当前一致才展示，避免把旧测试结果当成当前草稿的结论。 */
+const runtimeReportCurrent = computed<WorkshopRuntimeTestReport | null>(() => {
+  if (!draft.value || !runtimeTestReport.value) return null
+  return runtimeTestFingerprint.value === draftFingerprint(draft.value) ? runtimeTestReport.value : null
+})
 
 function fileSizeText(content: string): string {
   return formatBytes(new Blob([content]).size)
@@ -1006,24 +1022,33 @@ function discard(): void {
   installError.value = ''
   manifestError.value = ''
   activeFile.value = ''
+  runtimeTestReport.value = null
+  runtimeTestFingerprint.value = ''
+  runtimeTestError.value = ''
 }
 
-async function repairActiveFile(): Promise<void> {
+async function repairActiveFile(options: { runtimeIssue?: { file?: string; step: string; message: string } } = {}): Promise<void> {
   if (!draft.value || !activeFile.value || repairBusy.value || installing.value) return
   const current = activeContent.value
   saveWorkspaceVersion('文件定点修复前自动快照')
-  const relevantErrors = (validation.value?.errors ?? []).filter((item) => item.includes(activeFile.value) || item.includes('语法错误') || item.includes('入口源码'))
-  const errors = relevantErrors.length ? relevantErrors : ['请检查该文件与 Cordis v2 插件契约的一致性，并修复当前文件中可确认的问题。']
+  const errors = collectRuntimeRepairErrors({
+    filePath: activeFile.value,
+    validationErrors: validation.value?.errors ?? [],
+    report: runtimeReportCurrent.value,
+    issue: options.runtimeIssue,
+  })
   repairBusy.value = true
   pendingRepair.value = ''
   try {
     const related = files.value.filter((item) => item.path !== activeFile.value).slice(0, 8).map((item) => `文件 ${item.path}（${item.content.length} 字符，未发送内容）`).join('\n')
+    const baseContext = `插件 kind=${String(effectiveManifest.value.kind ?? draft.value.kind)}；entry=${entryPath.value}；其它文件摘要：\n${related}`
+    const context = buildRuntimeRepairContext(baseContext, runtimeReportCurrent.value)
     const result = await repairAiWorkshopFile({
       requirement: requirement.value,
       filePath: activeFile.value,
       content: current,
       errors,
-      context: `插件 kind=${String(effectiveManifest.value.kind ?? draft.value.kind)}；entry=${entryPath.value}；其它文件摘要：\n${related}`,
+      context,
     })
     if (!result.content.trim() || result.content === current) throw new Error('模型未提出有效文件修改')
     pendingRepair.value = result.content
@@ -1033,6 +1058,50 @@ async function repairActiveFile(): Promise<void> {
     pendingRepair.value = ''
   } finally {
     repairBusy.value = false
+  }
+}
+
+async function repairFromRuntime(payload: { file: string; step: string; message: string }): Promise<void> {
+  if (!draft.value || repairBusy.value || runtimeTesting.value || installing.value) return
+  if (!files.value.some((item) => item.path === payload.file)) {
+    ElMessage.warning(`运行时问题定位的文件不在当前草稿中：${payload.file}`)
+    return
+  }
+  activeFile.value = payload.file
+  repairingRuntimeFile.value = payload.file
+  try {
+    await repairActiveFile({ runtimeIssue: payload })
+  } finally {
+    repairingRuntimeFile.value = ''
+  }
+}
+
+async function runRuntimeTest(): Promise<void> {
+  if (!draft.value || runtimeTesting.value || busy.value || installing.value || repairBusy.value) return
+  const snapshot = JSON.parse(JSON.stringify(draft.value)) as AiPluginDraft
+  const fingerprint = draftFingerprint(snapshot)
+  runtimeTesting.value = true
+  runtimeTestError.value = ''
+  try {
+    const report = await runAiWorkshopRuntimeTest(snapshot)
+    runtimeTestReport.value = report
+    runtimeTestFingerprint.value = fingerprint
+    if (report.status === 'failed') {
+      const firstFile = report.issues.find((item) => item.file && files.value.some((file) => file.path === item.file))?.file
+      if (firstFile) activeFile.value = firstFile
+      ElMessage.warning('运行时测试未通过：请查看失败步骤与日志，可用日志修复对应文件')
+    } else if (report.status === 'skipped') {
+      ElMessage.info('运行时测试未执行：' + report.headline)
+    } else {
+      ElMessage.success('运行时测试通过：插件已在临时环境中验证；通过不等于安全认证')
+    }
+  } catch (error) {
+    runtimeTestReport.value = null
+    runtimeTestFingerprint.value = ''
+    runtimeTestError.value = sanitizeErrorMessage(error) || '未知错误'
+    ElMessage.error('运行时测试请求失败：' + runtimeTestError.value)
+  } finally {
+    runtimeTesting.value = false
   }
 }
 
@@ -1598,6 +1667,16 @@ onUnmounted(() => {
             </ul>
             <p class="cc-hint">仅对当前草稿执行本地静态文本与结构检查，不加载、不执行插件代码；可能误报或漏报。通过不等于运行时测试通过，不构成沙箱、安全认证或安装授权。安装仍以宿主校验和人工审阅为准。</p>
           </section>
+
+          <AiWorkshopRuntimeReport
+            :report="runtimeReportCurrent"
+            :testing="runtimeTesting"
+            :error="runtimeTestError"
+            :repairing-file="repairingRuntimeFile"
+            :disabled="installing || busy || repairBusy"
+            @run="runRuntimeTest"
+            @repair="repairFromRuntime"
+          />
 
           <div class="review-body">
             <aside class="file-sidebar" aria-label="插件包文件列表">

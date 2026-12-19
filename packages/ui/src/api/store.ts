@@ -14,6 +14,7 @@ import type {
   AiWorkshopEngineeringPlan,
   AiWorkshopProfile,
   SdkContextCheckReport,
+  WorkshopRuntimeTestReport,
   AiProbeResult,
   AiRuntimeStatus,
   AppInfo,
@@ -389,6 +390,15 @@ export async function setPluginEnabled(id: string, enabled: boolean): Promise<vo
   await requireTransport().request(enabled ? 'plugins/enable' : 'plugins/disable', { id })
   await refreshPlugins()
   await refreshTasks()
+  // v0.26.2：AI 页面被 KeepAlive 缓存，若用户是在插件页启用（或禁用）AI 插件，
+  // 这里在 enable 完成后主动刷新 aiStatus，避免页面继续停留在“AI 插件未启用”的状态。
+  if (id === 'ai') {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await refreshAiStatus().catch(() => undefined)
+      if (state.aiStatus.available === enabled) break
+      await new Promise((resolve) => setTimeout(resolve, 120))
+    }
+  }
 }
 
 export async function installPlugin(filePath: string, allowCustomClean = false, acknowledgePermissions = false): Promise<void> {
@@ -624,6 +634,11 @@ export async function modifyAiWorkshopPlugin(requirement: string, draft: AiPlugi
 /** 只修复工坊草稿中的单个文件；返回内容由 UI 审阅后再应用。 */
 export async function repairAiWorkshopFile(input: { requirement: string; filePath: string; content: string; errors: string[]; context?: string }): Promise<{ content: string }> {
   return requireTransport().request('ai/workshop/repair-file', input)
+}
+
+/** 在临时数据目录 + 临时夹具 + 真实 worker 中运行工坊草稿（不执行 clean、不安装依赖） */
+export async function runAiWorkshopRuntimeTest(draft: AiPluginDraft): Promise<WorkshopRuntimeTestReport> {
+  return requireTransport().request('ai/workshop/runtime-test', { draft })
 }
 
 /** 取消正在进行的工坊生成：真正中断宿主 HTTP 请求 */

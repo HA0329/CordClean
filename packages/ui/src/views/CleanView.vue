@@ -4,7 +4,7 @@ import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import WorkflowSteps from '../components/WorkflowSteps.vue'
 import SectionIcon from '../components/SectionIcon.vue'
 import CleanTaskPicker from '../components/CleanTaskPicker.vue'
-import { buildCleanPreflight } from './clean-preflight.ts'
+import { buildCleanPreflight, buildMaintenancePlanPreview } from './clean-preflight.ts'
 import {
   MAX_PERSISTED_SELECTION,
   emptyResultKind,
@@ -350,6 +350,13 @@ const cleanPreflight = computed(() => buildCleanPreflight({
   recycleFallback: state.settings?.clean.quarantineFallback,
 }))
 const summary = computed(() => summarizeSelection(allItems.value, selected.value, state.tasks))
+const maintenancePlan = computed(() => buildMaintenancePlanPreview({
+  preflight: cleanPreflight.value,
+  currentItems: allItems.value,
+  selectedIds: [...selected.value],
+  dryRun: dryRun.value,
+  taskCount: summary.value.byTask.length,
+}))
 
 function toggleItem(item: CleanItem, value: boolean) {
   if (item.protected) return
@@ -1138,6 +1145,51 @@ async function handleBulkCommand(command: string) {
             </div>
           </el-collapse-item>
         </el-collapse>
+      </div>
+
+      <!-- 维护计划预览（只读）：不执行、不改变选择，最终以清理报告为准 -->
+      <div v-if="scan && selected.size" class="cc-card maintenance-plan" data-testid="maintenance-plan-preview" aria-label="维护计划预览">
+        <div class="cc-card-title">
+          <h3><SectionIcon name="check" /> 维护计划预览</h3>
+          <span class="cc-pill plan-readonly">只读 · 不执行</span>
+        </div>
+        <div class="cc-grid cc-grid-4 plan-stats">
+          <div class="cc-stat">
+            <div class="cc-stat-label">操作数</div>
+            <div class="cc-stat-value">{{ maintenancePlan.operations }}</div>
+          </div>
+          <div class="cc-stat">
+            <div class="cc-stat-label">预计释放（扫描时估算）</div>
+            <div class="cc-stat-value">{{ formatBytes(maintenancePlan.bytes) }}</div>
+          </div>
+          <div class="cc-stat">
+            <div class="cc-stat-label">涉及任务</div>
+            <div class="cc-stat-value">{{ maintenancePlan.taskCount }}</div>
+          </div>
+          <div class="cc-stat">
+            <div class="cc-stat-label">处理方式</div>
+            <div class="cc-stat-value plan-mode">{{ maintenancePlan.modeLabel }}</div>
+          </div>
+        </div>
+        <div class="plan-lines">
+          <div>
+            <span class="cc-faint">项目构成：</span>文件 {{ maintenancePlan.itemKinds.file }} · 目录 {{ maintenancePlan.itemKinds.directory }} · 注册表 {{ maintenancePlan.itemKinds.registry }}<template v-if="maintenancePlan.itemKinds.other"> · 其他 {{ maintenancePlan.itemKinds.other }}</template>
+          </div>
+          <div>
+            <span class="cc-faint">恢复性：</span><span :class="maintenancePlan.irreversible ? 'warn-text' : ''">{{ maintenancePlan.recoverabilityLabel }}</span>
+          </div>
+          <div>
+            <span class="cc-faint">风险：</span>安全 {{ maintenancePlan.risk.safe }} · 谨慎 {{ maintenancePlan.risk.caution }} · 高风险 {{ maintenancePlan.risk.risky }}
+          </div>
+        </div>
+        <div v-if="maintenancePlan.extraConfirmation.length" class="plan-attention">
+          <div class="plan-attention-title">额外确认</div>
+          <ul>
+            <li v-for="line in maintenancePlan.extraConfirmation" :key="line">{{ line }}</li>
+          </ul>
+        </div>
+        <div v-else class="cc-faint plan-none">当前选择无额外确认项；执行时仍会重新校验路径与安全策略。</div>
+        <div class="cc-faint plan-foot">此预览根据当前勾选与扫描结果生成，仅作只读参考，不执行任何操作；最终释放空间与结果以清理报告为准。</div>
       </div>
     </template>
 
@@ -2004,6 +2056,67 @@ async function handleBulkCommand(command: string) {
     grid-column: 1 / -1;
     justify-content: flex-start;
   }
+}
+</style>
+
+<style scoped>
+/* v0.24.0：维护计划预览（只读） */
+.maintenance-plan {
+  margin-top: 16px;
+}
+
+.plan-readonly {
+  border: 1px solid var(--el-border-color);
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+  font-size: 12px;
+}
+
+.plan-stats {
+  margin: 10px 0 8px;
+}
+
+.plan-mode {
+  font-size: 15px;
+}
+
+.plan-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.plan-attention {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--el-color-warning-light-5, #f3d19e);
+  border-radius: 8px;
+  background: var(--el-color-warning-light-9, #fdf6ec);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.plan-attention-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.plan-attention ul {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.plan-none {
+  margin-top: 8px;
+}
+
+.plan-foot {
+  margin-top: 8px;
+  font-size: 12px;
 }
 </style>
 
