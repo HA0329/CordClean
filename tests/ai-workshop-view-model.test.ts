@@ -27,6 +27,9 @@ import {
   buildLineDiff,
   buildSideBySideDiff,
   filterWorkshopFiles,
+  buildRuntimeRepairContext,
+  collectRuntimeRepairErrors,
+  RUNTIME_REPAIR_FALLBACK_ERROR,
 } from '../packages/ui/src/views/ai-workshop-view-model.ts'
 
 function draft(overrides: Partial<AiPluginDraft> = {}): AiPluginDraft {
@@ -416,5 +419,66 @@ describe('AI 工坊本地静态安全检查', () => {
     expect(report.status).toBe('passed')
     expect(report.findings).toEqual([])
     expect(report.checks.every((check) => check.status === 'passed')).toBe(true)
+  })
+})
+
+describe('运行时测试日志驱动修复提示', () => {
+  const report = {
+    ok: false,
+    status: 'failed',
+    kind: 'cleaner',
+    pluginId: 'runtime-demo',
+    startedAt: 1,
+    durationMs: 10,
+    timeoutMs: 60000,
+    headline: '运行时测试未通过',
+    steps: [
+      { id: 'scan', label: '只读扫描（插件任务）', status: 'failed', durationMs: 3, detail: '任务 x:error' },
+      { id: 'enable', label: '启用插件（active + worker）', status: 'passed', durationMs: 2 },
+    ],
+    issues: [
+      { step: 'scan', severity: 'error', message: '扫描任务失败：scan exploded', file: 'index.mjs' },
+      { step: 'ui', severity: 'error', message: '另一文件问题', file: 'lib/helper.mjs' },
+    ],
+    logs: ['[scan] error: scan exploded'],
+    limits: '不是 OS 沙箱',
+  } as any
+
+  it('只把当前文件的静态错误与运行时问题作为诊断反馈给 repair-file', () => {
+    const errors = collectRuntimeRepairErrors({
+      filePath: 'index.mjs',
+      validationErrors: ['index.mjs：语法错误', '另一个文件的错误 lib/other.mjs'],
+      report,
+    })
+    expect(errors.some((item) => item.includes('运行时测试（scan）：扫描任务失败：scan exploded'))).toBe(true)
+    expect(errors.some((item) => item.includes('index.mjs：语法错误'))).toBe(true)
+    expect(errors.some((item) => item.includes('lib/other.mjs'))).toBe(false)
+    expect(errors.some((item) => item.includes('另一文件问题'))).toBe(false)
+  })
+
+  it('显式点击某条运行时问题时，即使报告里没有该文件也会带上它，并去重/截断', () => {
+    const errors = collectRuntimeRepairErrors({
+      filePath: 'index.mjs',
+      report,
+      issue: { file: 'index.mjs', step: 'scan', message: '扫描任务失败：scan exploded' },
+    })
+    expect(errors.filter((item) => item.includes('scan exploded'))).toHaveLength(1)
+    const extra = collectRuntimeRepairErrors({
+      filePath: 'index.mjs',
+      issue: { step: 'ui', message: 'x'.repeat(900) },
+    })
+    expect(extra).toHaveLength(1)
+    expect(extra[0]!.length).toBeLessThanOrEqual(500)
+    expect(collectRuntimeRepairErrors({ filePath: 'index.mjs' })).toEqual([RUNTIME_REPAIR_FALLBACK_ERROR])
+  })
+
+  it('修复上下文包含失败步骤与脱敏日志摘录，且不超过 12000 字上限', () => {
+    const context = buildRuntimeRepairContext('插件 kind=cleaner', report)
+    expect(context).toContain('运行时测试器报告（临时环境 smoke test，不是安全认证）')
+    expect(context).toContain('只读扫描（插件任务）(failed): 任务 x:error')
+    expect(context).toContain('[scan] error: scan exploded')
+    expect(context).not.toContain('启用插件（active + worker）(passed)')
+    expect(buildRuntimeRepairContext('base', null)).toBe('base')
+    expect(buildRuntimeRepairContext('基线'.repeat(8000), report).length).toBeLessThanOrEqual(12000)
   })
 })
