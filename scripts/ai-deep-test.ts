@@ -1,5 +1,5 @@
 /**
- * AI 两插件真实模型深度测试（2026-12-15，v0.20.1）。
+ * AI 两插件真实模型深度测试（2026-12-15，v0.20.1；2026-12-19 v0.26.0 适配 worker Service 代理 async 调用）。
  *
  * 运行（真实 Key 只从环境变量读取，不写入仓库/配置/日志）：
  *   $env:DEEPSEEK_API_KEY='sk-...'
@@ -70,6 +70,23 @@ const codeOf = (error: unknown): string => {
 }
 const messageOf = (error: unknown): string => String((error as any)?.message ?? error ?? '').slice(0, 500)
 const now = () => Date.now()
+
+/** 把生成草稿保存到 .run/ai-deep-artifacts 供人工审计（gitignore；不记录 Key） */
+function saveDraftArtifacts(label: string, draft: any): void {
+  try {
+    const dir = path.join(process.cwd(), '.run', 'ai-deep-artifacts', label)
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true })
+    for (const file of Array.isArray(draft?.files) ? draft.files : []) {
+      const rel = String(file?.path ?? '')
+      if (!rel || rel.includes('..') || path.isAbsolute(rel)) continue
+      const dest = path.join(dir, rel)
+      mkdirSync(path.dirname(dest), { recursive: true })
+      writeFileSync(dest, String(file?.content ?? '').split(KEY).join('<redacted-key>'), 'utf8')
+    }
+    if (draft?.manifest) writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify(draft.manifest, null, 2), 'utf8')
+  } catch { /* 审计产物保存失败不阻塞测试 */ }
+}
 
 function countLines(text: string): number {
   return String(text ?? '').split(/\r?\n/).length
@@ -204,7 +221,7 @@ async function uninstallClean(id: string) {
   return { gone }
 }
 
-async function exerciseUi(pluginId: string) {
+async function exerciseUi(pluginId: string, shouldRunCommand: (commandId: string) => boolean = () => true) {
   const entry = app.ctx.ui.list().find((item: any) => item.pluginId === pluginId) as any
   const cards = entry?.contributions?.overviewCards ?? []
   const statuses = entry?.contributions?.statusItems ?? []
@@ -228,6 +245,7 @@ async function exerciseUi(pluginId: string) {
     }
   }
   for (const command of commands) {
+    if (!shouldRunCommand(String(command.id))) continue
     try {
       commandResults[command.id] = await app.ctx.ui.runCommand(pluginId, command.id, {})
     } catch (error) {
@@ -256,7 +274,8 @@ async function main() {
     const models = await ai.models({ refresh: true })
     const flash = models.models.find((m: any) => m.id === 'deepseek-flash')
     record('顾问：远端 /models + 元数据合并（V4.1 Flash 1M 上下文/393K 输出/视觉）', models.source === 'remote' && flash?.contextWindow === 1_048_576 && flash?.maxOutputTokens === 393_216 && (flash?.inputModalities ?? []).includes('image') && (flash?.effortLevels ?? []).length > 0, { source: models.source, count: models.models.length, flash })
-    const status = ai.status()
+    // v0.26.0：ai/ai-workshop 均为 worker，Service 代理方法跨线程 async
+    const status = await ai.status()
     record('顾问：status 暴露合并后的模型能力', status.configured === true && status.contextWindow === 1_048_576 && status.maxOutputTokens === 393_216 && status.model === 'deepseek-flash', { configured: status.configured, model: status.model, contextWindow: status.contextWindow, maxOutputTokens: status.maxOutputTokens, effort: status.effort })
     const probe = await ai.probe()
     record('顾问：probe 真实接口连通', probe.ok === true && probe.model === MODEL, { ok: probe.ok, status: probe.status, latencyMs: probe.latencyMs, model: probe.model })
@@ -297,7 +316,7 @@ async function main() {
       (error: unknown) => ({ rejected: true, code: codeOf(error), message: messageOf(error) }),
     )
     await new Promise((resolve) => setTimeout(resolve, 900))
-    ai.cancelAnalyze?.()
+    await ai.cancelAnalyze?.()
     const cancelled = await cancelPromise
     record('顾问：真实请求取消 → CANCELLED', cancelled.rejected && cancelled.code === 'CANCELLED', cancelled)
 
@@ -307,7 +326,7 @@ async function main() {
       maxTokens: 60_000, maxInputTokens: 60_000, timeoutMs: 120_000, retries: 1, contextProviders: [], includeObservations: true,
     })
     ai = (app.ctx as any).ai
-    const aliased = ai.status()
+    const aliased = await ai.status()
     const aliasProbe = await ai.probe()
     record('顾问：deepseek-v4.1-flash 别名归一化为 deepseek-flash 并可连通', aliased.model === 'deepseek-flash' && aliasProbe.ok === true, { model: aliased.model, probeOk: aliasProbe.ok, error: aliasProbe.error })
 
@@ -326,7 +345,7 @@ async function main() {
   }
 
   // ============================== B. AI 插件工坊 ==============================
-  const wsStatus = workshop.status()
+  const wsStatus = await workshop.status()
   const wsModels = await workshop.models(true)
   const wsFlash = wsModels.models.find((m: any) => m.id === 'deepseek-flash')
   record('工坊：status/models 合并后的 V4.1 Flash 能力（1M/393K）与 env Key', wsStatus.configured === true && wsStatus.apiKeySource === 'env' && wsStatus.contextWindow === 1_048_576 && wsStatus.maxOutputTokens === 393_216 && wsFlash?.contextWindow === 1_048_576, { configured: wsStatus.configured, apiKeySource: wsStatus.apiKeySource, model: wsStatus.model, contextWindow: wsStatus.contextWindow, maxOutputTokens: wsStatus.maxOutputTokens, retries: wsStatus.retries, timeoutMs: wsStatus.timeoutMs, effort: wsStatus.effort })
@@ -341,7 +360,7 @@ async function main() {
     '6) 处理空结果、无权限/IO 错误与取消；notes 说明能力、配置、测试建议与未验证事项。输出完整 manifest+files，不要省略。',
   ].join('\n')
 
-  const contextReport = workshop.contextCheck(cleanerRequirement, 'cleaner')
+  const contextReport = await workshop.contextCheck(cleanerRequirement, 'cleaner')
   record('工坊：工程上下文检查通过（可生成）', contextReport.canGenerate === true && contextReport.status === 'complete', { status: contextReport.status, canGenerate: contextReport.canGenerate, missing: contextReport.missing, conflicts: contextReport.conflicts, stale: contextReport.staleItems, requiredTopics: contextReport.requiredTopics })
 
   let draftA: any
@@ -353,6 +372,7 @@ async function main() {
     record('工坊：工程计划（cleaner）包含文件树/扫描范围/声明式 UI/零网络', plan.kind === 'cleaner' && plan.files.some((file: any) => file.path === 'index.mjs') && plan.files.some((file: any) => /^lib\//.test(file.path)) && plan.scanScope.length > 0 && plan.ui === 'declarative' && plan.permissions.network === false && plan.permissions.subprocess === false, { planMs, kind: plan.kind, files: plan.files.map((file: any) => file.path), services: plan.services, scanScope: plan.scanScope, ui: plan.ui, risks: plan.risks?.length ?? 0, tests: plan.tests?.length ?? 0 })
     const draftStart = now()
     draftA = await workshop.draftPlugin(cleanerRequirement, 'cleaner', plan)
+    saveDraftArtifacts('cleaner', draftA)
     const draftMs = now() - draftStart
     const m = draftMetrics(draftA)
     cleanerRecord = { ...m, planMs, draftMs, contributes: undefined, runtime: undefined, configurable: undefined, scan: undefined, ui: undefined, review: undefined }
@@ -395,7 +415,9 @@ async function main() {
       record('工坊：生成 cleaner 使用 Config.rootDir 真实扫描夹具并报告覆盖', false, { reason: '插件不可配置或未注册任务', configurable, taskIds })
     }
 
-    const uiInfo = await exerciseUi(installed.id)
+    // 模型可能额外提供「暂停/恢复」命令；自动执行所有命令会把它切到暂停态，干扰后续定时器/通知观察。
+    // 这里仅跳过 pause 类命令，仍验证 trigger-now/reset 等命令与定时器通知链路。
+    const uiInfo = await exerciseUi(installed.id, (commandId) => !/pause/i.test(commandId))
     record('工坊：生成 cleaner 的声明式 UI 解析器/命令可调用', uiInfo.cards.length >= 2 && uiInfo.statuses >= 1 && uiInfo.commands.length >= 2 && Object.values(uiInfo.commandResults).every((value: any) => !value?.error), { cards: uiInfo.cards, statuses: uiInfo.statuses, commands: uiInfo.commands, resolvedKeys: Object.keys(uiInfo.resolved), commandResults: uiInfo.commandResults })
 
     await app.ctx.plugins.disable(installed.id)
@@ -432,6 +454,7 @@ async function main() {
   try {
     const t0 = now()
     draftB = await workshop.draftPlugin(widgetRequirement, 'widget')
+    saveDraftArtifacts('widget', draftB)
     const ms = now() - t0
     const m = draftMetrics(draftB)
     widgetRecord = { ...m, elapsedMs: ms }
@@ -468,6 +491,7 @@ async function main() {
   try {
     const t0 = now()
     draftC = await workshop.draftPlugin(activeRequirement, 'active')
+    saveDraftArtifacts('active', draftC)
     const ms = now() - t0
     const m = draftMetrics(draftC)
     activeRecord = { ...m, elapsedMs: ms }
@@ -483,7 +507,15 @@ async function main() {
     const uiInfo = await exerciseUi(installed.id)
     const commandResults = uiInfo.commandResults
     const triggerResult = commandResults['trigger-now']
-    await new Promise((resolve) => setTimeout(resolve, 3500))
+    // 通知节奏由模型自行设计（可能是每 3/5 次心跳通知一次）；轮询等待并在必要时重复触发，
+    // 避免把“固定 3.5 秒内必有一条通知”这种测试假设误当插件错误。
+    for (let i = 0; i < 24; i++) {
+      if (notices.some((item) => String(item.title ?? '').includes('心跳'))) break
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      if (i > 0 && commandResults['trigger-now'] && !(commandResults['trigger-now'] as any)?.error) {
+        try { await app.ctx.ui.runCommand(installed.id, 'trigger-now', {}) } catch { /* 命令失败不影响已有事件判断 */ }
+      }
+    }
     const pulseEvents = uiEvents.filter((item) => item.event === 'pulse' || item.pluginId === installed.id)
     const pulseNotices = notices.filter((item) => item.title === '心跳' || String(item.title ?? '').includes('心跳'))
     activeRecord = { ...activeRecord, runtime: plugin?.runtime, configurable: plugin?.configurable, status: plugin?.status, commands: uiInfo.commands, commandResults, events: pulseEvents.slice(0, 6), notices: pulseNotices.slice(0, 6), review: installed.review }
@@ -539,7 +571,8 @@ async function main() {
   if (draftA) {
     try {
       const t0 = now()
-      const modified = await workshop.modifyPlugin('在现有插件上增加一个命令 show-summary（返回当前扫描配置与命中摘要），并把 Config 的 maxItems 默认值改为 50；保留其余文件、服务、UI 与任务；不要新增文件。', draftA, 'cleaner')
+    const modified = await workshop.modifyPlugin('在现有插件上增加一个命令 show-summary（返回当前扫描配置与命中摘要），并把 Config 的 maxItems 默认值改为 50；保留其余文件、服务、UI 与任务；不要新增文件。', draftA, 'cleaner')
+    saveDraftArtifacts('cleaner-modified', modified)
       const ms = now() - t0
       const m = draftMetrics(modified)
       const modifiedCode = (modified.files ?? []).map((file: any) => file.content ?? '').join('\n')

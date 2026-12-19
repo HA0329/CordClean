@@ -463,3 +463,4 @@ export type { RiskyApiHit, RiskyApiLevel, ValidationGate, ValidationGateId, Vali
 export * from './ai-workshop-common.ts'
 export * from './ai-workshop-history.ts'
 export * from './ai-workshop-analysis.ts'
+export * from './ai-workshop-runtime-repair.ts'

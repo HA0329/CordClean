@@ -6,7 +6,17 @@
  * 以及「执行失败但不致命」的降级语义。
  */
 import { execFile } from 'node:child_process'
+import { promises as fs } from 'node:fs'
 import { promisify } from 'node:util'
+
+/** v0.24.0：仅可信内置 B 类 worker 注入的宿主 broker 桥（宿主进程内不存在）。 */
+interface RegistryBrokerBridge {
+  call(method: string, args: unknown[]): Promise<unknown>
+}
+function registryBrokerBridge(): RegistryBrokerBridge | undefined {
+  const bridge = (globalThis as any).__cordcleanRegistryBroker
+  return bridge && typeof bridge.call === 'function' ? bridge : undefined
+}
 
 const execFileAsync = promisify(execFile)
 
@@ -49,6 +59,10 @@ export async function runCommand(file: string, args: string[], options: CommandO
 
 /** 执行 PowerShell 脚本，自动设置 UTF-8 输出 */
 export async function powershell(script: string, options: CommandOptions = {}): Promise<CommandResult> {
+  const bridge = registryBrokerBridge()
+  if (bridge) {
+    return (await bridge.call('powershell', [script, { timeout: options.timeout, maxBuffer: options.maxBuffer, cwd: options.cwd }])) as CommandResult
+  }
   const wrapped = `$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;${script}`
   return runCommand(
     'powershell.exe',
@@ -59,7 +73,21 @@ export async function powershell(script: string, options: CommandOptions = {}): 
 
 /** 执行 reg.exe */
 export async function reg(args: string[], options: CommandOptions = {}): Promise<CommandResult> {
+  const bridge = registryBrokerBridge()
+  if (bridge) {
+    return (await bridge.call('reg', [args, { timeout: options.timeout }])) as CommandResult
+  }
   return runCommand('reg.exe', args, { timeout: options.timeout ?? 15_000, ...options })
+}
+
+/** v0.24.0：备份目录创建；可信内置 B 类 worker 中经宿主 broker 执行（in-process 直接 mkdir）。 */
+export async function ensureBackupDir(dir: string): Promise<void> {
+  const bridge = registryBrokerBridge()
+  if (bridge) {
+    await bridge.call('backup.ensureDir', [dir])
+    return
+  }
+  await fs.mkdir(dir, { recursive: true })
 }
 
 /** 查询注册表键（返回 reg.exe 的原始文本） */

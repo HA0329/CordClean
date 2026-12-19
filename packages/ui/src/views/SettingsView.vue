@@ -651,7 +651,9 @@ async function save() {
 
 async function resetDefaults() {
   // 恢复默认前先预览：明确会改哪些项、哪些项不会被重置
-  const preview = previewResetDefaults(buildPatch())
+  // v0.26.2：previewResetDefaults 接收表单快照（扁平字段），不能传 buildPatch() 的嵌套内核设置形状；
+  // 之前始终按默认值预览 → changes 恒为 0 →「恢复默认」永远提示已是默认值、无法重置。
+  const preview = previewResetDefaults(form)
   if (!preview.changes.length) {
     ElMessage.info(`当前设置已经是默认值（${preview.alreadyDefault} 项），无需重置`)
     return
