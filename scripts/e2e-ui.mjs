@@ -336,6 +336,11 @@ try {
   console.log('扫描完成，统计卡片：', summary)
   console.log('推荐横幅：', recommendText)
   console.log('默认选择：', selectedText)
+  const maintenancePlanText = await evaluate('document.querySelector(\'[data-testid="maintenance-plan-preview"]\')?.textContent?.replace(/\\s+/g, " ").trim() ?? ""')
+  if (!maintenancePlanText.includes('维护计划预览') || !maintenancePlanText.includes('操作数') || !maintenancePlanText.includes('预计释放') || !maintenancePlanText.includes('恢复性')) {
+    throw new Error('清理页缺少维护计划预览或关键字段：' + maintenancePlanText.slice(0, 160))
+  }
+  console.log('✓ 维护计划预览：', maintenancePlanText.slice(0, 140))
   const groupRows = await evaluate('document.querySelectorAll(".group-row").length')
   await evaluate(`document.querySelector('.result-card')?.scrollIntoView({block:'start'}); 'ok'`)
   await new Promise((resolve) => setTimeout(resolve, 500))

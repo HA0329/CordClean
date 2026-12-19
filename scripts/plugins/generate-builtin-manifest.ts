@@ -11,6 +11,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { PLUGIN_SERVICES } from '@cordclean/shared'
 
 export const BUILTIN_CONFIG_FILE = 'scripts/plugins/builtin-plugins.json'
 export const BUILTIN_MANIFEST_FILE = 'packages/core/src/manifest.ts'
@@ -23,6 +24,24 @@ interface BuiltinPluginSource {
   description: string
   category: string
   defaultEnabled: boolean
+  /** v0.22.0：可信内置插件的运行方式；worker = 随应用发布的自包含 worker 入口（非 OS 沙箱） */
+  runtime?: 'worker' | 'in-process'
+  /** runtime=worker 时需要：相对仓库根的自包含 ESM 产物路径（builtin-workers/*.mjs） */
+  workerEntry?: string
+  /** runtime=worker 时需要：worker 插件 kind（MVP 仅 cleaner） */
+  workerKind?: 'cleaner' | 'widget' | 'active'
+  /** runtime=worker 时需要：worker 插件 inject 的宿主服务（用于 manifest 权限展示） */
+  workerServices?: string[]
+  /** v0.23.0：仅可信内置 B 类 privileged worker 允许 custom clean；必须显式为 true */
+  workerCustomClean?: boolean
+  /** v0.24.0：仅可信内置 B 类注册表/备份 worker 允许宿主 broker；必须显式为 true */
+  workerRegistryBroker?: boolean
+  /** v0.25.0：可信内置 C 类 worker 的显式宿主服务桥（rules/evaluator/...） */
+  workerCBridge?: boolean
+  /** v0.26.0：仅可信内置 AI worker 显式允许的环境凭据名（从宿主进程环境注入 worker env 快照） */
+  workerSecretEnv?: string[]
+  /** v0.23.0：C 类保持受信任宿主进程内（trusted-core）的显式标记 */
+  trustTier?: 'trusted-core' | 'privileged'
 }
 
 interface BuiltinPluginConfig {
@@ -92,6 +111,65 @@ export function buildBuiltinManifest(root = process.cwd()): BuiltinManifestBuild
     if (!item.description?.trim()) errors.push(`${item.id}: description 不能为空`)
     if (!ALLOWED_CATEGORIES.has(item.category)) errors.push(`${item.id}: 未知 category ${String(item.category)}`)
     if (typeof item.defaultEnabled !== 'boolean') errors.push(`${item.id}: defaultEnabled 必须是布尔值`)
+    if (item.runtime !== undefined) {
+      if (item.runtime !== 'worker' && item.runtime !== 'in-process') {
+        errors.push(`${item.id}: runtime 只能是 worker 或 in-process`)
+      }
+      if (item.runtime === 'worker') {
+        if (typeof item.workerEntry !== 'string' || !/^builtin-workers\/[A-Za-z0-9._-]+\.mjs$/.test(item.workerEntry)) {
+          errors.push(`${item.id}: runtime=worker 需要 workerEntry=builtin-workers/<name>.mjs`)
+        }
+        if (!item.workerKind || !['cleaner', 'widget', 'active'].includes(item.workerKind)) {
+          errors.push(`${item.id}: runtime=worker 需要 workerKind ∈ cleaner/widget/active`)
+        }
+        if (!Array.isArray(item.workerServices) || item.workerServices.length === 0) {
+          errors.push(`${item.id}: runtime=worker 需要非空 workerServices 数组`)
+        } else if (item.workerServices.some((service) => typeof service !== 'string' || !(PLUGIN_SERVICES as readonly string[]).includes(service))) {
+          errors.push(`${item.id}: workerServices 含未知服务`)
+        }
+        if (item.workerCustomClean !== undefined && typeof item.workerCustomClean !== 'boolean') {
+          errors.push(`${item.id}: workerCustomClean 必须是布尔值`)
+        }
+        if (item.workerRegistryBroker !== undefined && typeof item.workerRegistryBroker !== 'boolean') {
+          errors.push(`${item.id}: workerRegistryBroker 必须是布尔值`)
+        }
+        if (item.workerCBridge !== undefined && typeof item.workerCBridge !== 'boolean') {
+          errors.push(`${item.id}: workerCBridge 必须是布尔值`)
+        }
+        if (item.workerSecretEnv !== undefined) {
+          const allowedSecrets = ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'DASHSCOPE_API_KEY']
+          if (!Array.isArray(item.workerSecretEnv) || item.workerSecretEnv.some((name) => typeof name !== 'string' || !allowedSecrets.includes(name))) {
+            errors.push(`${item.id}: workerSecretEnv 只允许 ${allowedSecrets.join('/')}`)
+          }
+        }
+        if (item.trustTier) errors.push(`${item.id}: runtime=worker 不应声明 trustTier`)
+      } else if (item.workerEntry || item.workerKind || item.workerServices?.length) {
+        errors.push(`${item.id}: runtime=in-process 不应声明 workerEntry/workerKind/workerServices`)
+      } else if (item.workerCustomClean !== undefined) {
+        errors.push(`${item.id}: runtime=in-process 不应声明 workerCustomClean`)
+      } else if (item.workerRegistryBroker !== undefined) {
+        errors.push(`${item.id}: runtime=in-process 不应声明 workerRegistryBroker`)
+      } else if (item.workerCBridge !== undefined) {
+        errors.push(`${item.id}: runtime=in-process 不应声明 workerCBridge`)
+      } else if (item.workerSecretEnv !== undefined) {
+        errors.push(`${item.id}: runtime=in-process 不应声明 workerSecretEnv`)
+      }
+      if (item.runtime === 'in-process' && item.trustTier && item.trustTier !== 'trusted-core') {
+        errors.push(`${item.id}: in-process trustTier 只支持 trusted-core`)
+      }
+    } else if (item.workerEntry || item.workerKind || item.workerServices?.length) {
+      errors.push(`${item.id}: 声明 workerEntry/workerKind/workerServices 时必须设置 runtime=worker`)
+    } else if (item.workerCustomClean !== undefined) {
+      errors.push(`${item.id}: 声明 workerCustomClean 时必须设置 runtime=worker`)
+    } else if (item.workerRegistryBroker !== undefined) {
+      errors.push(`${item.id}: 声明 workerRegistryBroker 时必须设置 runtime=worker`)
+    } else if (item.workerCBridge !== undefined) {
+      errors.push(`${item.id}: 声明 workerCBridge 时必须设置 runtime=worker`)
+    } else if (item.workerSecretEnv !== undefined) {
+      errors.push(`${item.id}: 声明 workerSecretEnv 时必须设置 runtime=worker`)
+    } else if (item.trustTier) {
+      errors.push(`${item.id}: 声明 trustTier 时必须设置 runtime=in-process`)
+    }
 
     const packageDir = path.join(root, 'packages/plugins', item.id)
     const packageJsonFile = path.join(packageDir, 'package.json')
@@ -164,6 +242,15 @@ export function renderBuiltinManifest(plugins: BuiltinManifestPlugin[]): string 
     lines.push(`    category: ${tsString(plugin.category)},`)
     lines.push(`    version: ${tsString(plugin.version)},`)
     lines.push(`    defaultEnabled: ${plugin.defaultEnabled ? 'true' : 'false'},`)
+    if (plugin.runtime) lines.push(`    runtime: ${tsString(plugin.runtime)},`)
+    if (plugin.workerEntry) lines.push(`    workerEntry: ${tsString(plugin.workerEntry)},`)
+    if (plugin.workerKind) lines.push(`    workerKind: ${tsString(plugin.workerKind)},`)
+    if (plugin.workerServices?.length) lines.push(`    workerServices: [${plugin.workerServices.map(tsString).join(', ')}],`)
+    if (plugin.workerCustomClean === true) lines.push('    workerCustomClean: true,')
+    if (plugin.workerRegistryBroker === true) lines.push('    workerRegistryBroker: true,')
+    if (plugin.workerCBridge === true) lines.push('    workerCBridge: true,')
+    if (plugin.workerSecretEnv?.length) lines.push(`    workerSecretEnv: [${plugin.workerSecretEnv.map(tsString).join(', ')}],`)
+    if (plugin.trustTier) lines.push(`    trustTier: ${tsString(plugin.trustTier)},`)
     lines.push(`    load: () => import(${tsString(plugin.packageName)}),`)
     lines.push('  },')
   }

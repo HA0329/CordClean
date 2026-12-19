@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "projectVersion": "0.20.2",
-  "sdkVersion": "sdk-871b5ee8c8492bed",
+  "projectVersion": "0.26.2",
+  "sdkVersion": "sdk-a73f6bca5ca58490",
   "typescriptVersion": "5.9.3",
   "generatorVersion": "48.1.0",
-  "knowledgeHash": "88f37778d893e615c07d2b3d5d44998290a9aee22e89b18d279d24b7574d0380",
+  "knowledgeHash": "337988fa8336791105bba1b8c1d7a12e93b81a2a8de3bd206248367b7389ab39",
   "types": [
     {
       "symbol": "AiWorkshopEngineeringPlan",
       "sourcePath": "packages/shared/src/ai-workshop.ts",
-      "sourceHash": "c1ceb8fece9f1f732ae17777b67256ebfc0a65d900d885c8dafb4576464e6633",
+      "sourceHash": "8aa82da16864d7ae818d0f3d51b8e665d28319cd730398e43eb90b7ad3983cab",
       "signatureHash": "8abf11fa78bc60622e9fe186846570e08e587b63ef13b33e070218f8d6f15c63",
       "topic": "ai-workshop",
       "risk": "high"
@@ -17,7 +17,7 @@
     {
       "symbol": "ApiMap",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "signatureHash": "599db9fedb98bf384bd22fc98e23c4b9bcead9ad18f54213408ac968931e413d",
       "topic": "rpc",
       "risk": "high"
@@ -25,7 +25,7 @@
     {
       "symbol": "CleanAuditItem",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "8c572301d2b69e6eff3e41e235ebe477802c82a8393cffedb9b92184a3b1cfe1",
       "topic": "compensation",
       "risk": "high"
@@ -33,7 +33,7 @@
     {
       "symbol": "CleanItem",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "004becf90718c54ea644ed47f206221b24d5bfd3999b8c0da62cd33d153f1887",
       "topic": "clean-item",
       "risk": "high"
@@ -41,7 +41,7 @@
     {
       "symbol": "CleanItemChildResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "775f0a65fda98c9238de92ed30953d96ad2f8cede2568aa7e870f06d823cd440",
       "topic": "executor",
       "risk": "high"
@@ -49,7 +49,7 @@
     {
       "symbol": "CleanItemDraft",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "06c115e858d871a81a61fa069356d43258572cd5d05ad8d2de368a763510a2d5",
       "topic": "clean-item",
       "risk": "medium"
@@ -57,7 +57,7 @@
     {
       "symbol": "CleanItemResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "91181bd107ab63577018d8e434e517d3ced6ace50dd606fad368e131bddb60a4",
       "topic": "executor",
       "risk": "high"
@@ -65,7 +65,7 @@
     {
       "symbol": "CleanMode",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "dd09f1c6c85f2f9cdf96e3a9ab50e9165ce57b77210664fd18cdfefe6ebea834",
       "topic": "executor",
       "risk": "medium"
@@ -81,7 +81,7 @@
     {
       "symbol": "CleanReport",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "b6954fde87ff41c01f8b746a3d58da63013b08e95d5bc86358a474df470ed2c0",
       "topic": "executor",
       "risk": "high"
@@ -137,7 +137,7 @@
     {
       "symbol": "PluginInfo",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "d6e9ef069f5814e78f90de590a7d3b9651cbaa8ae57ed44fd81f16069f614ce5",
       "topic": "plugin-lifecycle",
       "risk": "medium"
@@ -233,7 +233,7 @@
     {
       "symbol": "QuarantineRecord",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "37624c7a4859627f297170cf4b1276caaf809b05e96688476af840b1b1390dce",
       "topic": "quarantine",
       "risk": "high"
@@ -249,7 +249,7 @@
     {
       "symbol": "RPC_ERRORS",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "signatureHash": "e5be7208e63b0e9048d06fc5ca6e74b59b38689466412e6a094baca99d65d59d",
       "topic": "errors",
       "risk": "medium"
@@ -257,7 +257,7 @@
     {
       "symbol": "RpcError",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "signatureHash": "bb238f89763286db57c55c178df26734cda8f4a97ce57db8857c01e3b0e518e9",
       "topic": "errors",
       "risk": "medium"
@@ -265,7 +265,7 @@
     {
       "symbol": "RpcFailure",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "signatureHash": "e6f6461aae255d7452e1553ea9027e110e2b237be102b6163cec98af2675f4ae",
       "topic": "errors",
       "risk": "medium"
@@ -273,7 +273,7 @@
     {
       "symbol": "ScanCompleteness",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "af2938979c03bd2b84075f4afd9e1363de916569e9566ac73f94606ba45deeec",
       "topic": "scan",
       "risk": "high"
@@ -281,7 +281,7 @@
     {
       "symbol": "ScanCoverage",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "6ebbf769eba527f4edac7618a4cefd601ab01d96c639817678e52bdbaa209f1f",
       "topic": "scan",
       "risk": "high"
@@ -289,7 +289,7 @@
     {
       "symbol": "ScanError",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "08b97e88741948a341b024114bb8bfa23b6784ea93c6468e20ebdc57d04c4a20",
       "topic": "scan",
       "risk": "medium"
@@ -297,7 +297,7 @@
     {
       "symbol": "ScanReport",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "7b77abb1273618694b15cfa9fb521d33d497dc102fcf8a80bcd1e43674e4ae4d",
       "topic": "scan",
       "risk": "high"
@@ -305,7 +305,7 @@
     {
       "symbol": "ScanRootCoverage",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "dc61552a77dabd56c06f21d6eecb308e1b9730394e3b044f8c972b82ec7bd724",
       "topic": "scan",
       "risk": "medium"
@@ -313,7 +313,7 @@
     {
       "symbol": "ScanRootStatus",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "5468aa96fcccec7b90f1d2fd6b0c5a0b31ca21ea92371b0f0bc5ee361c72a84f",
       "topic": "scan",
       "risk": "medium"
@@ -345,7 +345,7 @@
     {
       "symbol": "TaskScanResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "7ed2226c2015c0e53163f3b9dc141cfded9b648e0c9e8502ea10c33551c21fba",
+      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
       "signatureHash": "0aa672539c5c62647b3c36fe754e548e46a35062b76199b31cf666d55b0f29f2",
       "topic": "scan",
       "risk": "medium"
@@ -371,7 +371,7 @@
     {
       "name": "ai/analyze",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ taskIds?: Array<string> | undefined; extraContext?: string | undefined; contextProviders?: Array<string> | undefined; image?: { mime: string; data: string; } | undefined; }",
       "resultSignature": "AiAnalysis",
       "risk": "medium"
@@ -379,7 +379,7 @@
     {
       "name": "ai/apply-rule",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ suggestion: AiRuleSuggestion; }",
       "resultSignature": "{ applied: boolean; ruleId?: string | undefined; reason?: string | undefined; warnings?: Array<string> | undefined; }",
       "risk": "medium"
@@ -387,7 +387,7 @@
     {
       "name": "ai/cancel",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "void",
       "risk": "medium"
@@ -395,7 +395,7 @@
     {
       "name": "ai/egress",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ limit?: number | undefined; }",
       "resultSignature": "{ stats: { requests: number; bytes: number; tokens: number; }; records: Array<EgressRecord>; }",
       "risk": "medium"
@@ -403,7 +403,7 @@
     {
       "name": "ai/egress/clear",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ ok: true; }",
       "risk": "medium"
@@ -411,7 +411,7 @@
     {
       "name": "ai/last",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "AiAnalysis | null",
       "risk": "medium"
@@ -419,7 +419,7 @@
     {
       "name": "ai/models",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ refresh?: boolean | undefined; }",
       "resultSignature": "{ source: \"remote\" | \"fallback\"; models: Array<AiModelInfo>; }",
       "risk": "medium"
@@ -427,7 +427,7 @@
     {
       "name": "ai/plugin/draft",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ requirement: string; }",
       "resultSignature": "AiPluginDraft",
       "risk": "medium"
@@ -435,7 +435,7 @@
     {
       "name": "ai/plugin/install",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ name: string; code: string; dependencies?: Record<string, string> | undefined; acknowledgeDependencies?: boolean | undefined; acknowledgePermissions?: boolean | undefined; native?: boolean | undefined; format?: \"single-file\" | \"package\" | undefined; manifest?: PluginManifest | undefined; files?: Array<AiPluginFile> | undefined; }",
       "resultSignature": "{ path: string; id: string; manifest?: PluginManifest | undefined; }",
       "risk": "high"
@@ -443,7 +443,7 @@
     {
       "name": "ai/plugin/validate",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ code: string; dependencies?: Record<string, string> | undefined; native?: boolean | undefined; format?: \"single-file\" | \"package\" | undefined; manifest?: PluginManifest | undefined; files?: Array<AiPluginFile> | undefined; }",
       "resultSignature": "{ ok: boolean; errors: Array<string>; warnings: Array<string>; manifest?: PluginManifest | undefined; }",
       "risk": "medium"
@@ -451,7 +451,7 @@
     {
       "name": "ai/probe",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "AiProbeResult",
       "risk": "medium"
@@ -459,7 +459,7 @@
     {
       "name": "ai/rules/dry-run",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ suggestion: AiRuleSuggestion; }",
       "resultSignature": "{ ok: boolean; reason?: string | undefined; count: number; bytes: number; samples: Array<{ path: string; bytes: number; kind: string; }>; missing: Array<string>; }",
       "risk": "medium"
@@ -467,7 +467,7 @@
     {
       "name": "ai/status",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "AiRuntimeStatus",
       "risk": "medium"
@@ -475,7 +475,7 @@
     {
       "name": "ai/workshop/cancel",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ cancelled: boolean; }",
       "risk": "medium"
@@ -483,7 +483,7 @@
     {
       "name": "ai/workshop/context-check",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ requirement: string; profile?: string | undefined; }",
       "resultSignature": "SdkContextCheckReport",
       "risk": "medium"
@@ -491,7 +491,7 @@
     {
       "name": "ai/workshop/draft",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ requirement: string; profile?: string | undefined; plan?: AiWorkshopEngineeringPlan | undefined; }",
       "resultSignature": "AiPluginDraft",
       "risk": "high"
@@ -499,7 +499,7 @@
     {
       "name": "ai/workshop/import-installed",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ pluginId: string; }",
       "resultSignature": "AiPluginDraft",
       "risk": "medium"
@@ -507,7 +507,7 @@
     {
       "name": "ai/workshop/models",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ refresh?: boolean | undefined; }",
       "resultSignature": "{ source: \"remote\" | \"fallback\"; models: Array<AiModelInfo>; }",
       "risk": "medium"
@@ -515,7 +515,7 @@
     {
       "name": "ai/workshop/modify",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ requirement: string; profile?: string | undefined; draft: AiPluginDraft; }",
       "resultSignature": "AiPluginDraft",
       "risk": "medium"
@@ -523,7 +523,7 @@
     {
       "name": "ai/workshop/plan",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ requirement: string; profile?: string | undefined; }",
       "resultSignature": "AiWorkshopEngineeringPlan",
       "risk": "medium"
@@ -531,15 +531,23 @@
     {
       "name": "ai/workshop/repair-file",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ requirement: string; filePath: string; content: string; errors: Array<string>; context?: string | undefined; }",
       "resultSignature": "{ content: string; }",
       "risk": "medium"
     },
     {
+      "name": "ai/workshop/runtime-test",
+      "sourcePath": "packages/shared/src/rpc.ts",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+      "paramsSignature": "{ draft: AiPluginDraft; }",
+      "resultSignature": "WorkshopRuntimeTestReport",
+      "risk": "medium"
+    },
+    {
       "name": "ai/workshop/status",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "AiWorkshopStatus",
       "risk": "medium"
@@ -547,7 +555,7 @@
     {
       "name": "app/info",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "AppInfo",
       "risk": "low"
@@ -555,7 +563,7 @@
     {
       "name": "app/logs/entries",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ limit?: number | undefined; }",
       "resultSignature": "Array<LogEntry>",
       "risk": "low"
@@ -563,7 +571,7 @@
     {
       "name": "app/logs/export",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ path: string; }",
       "risk": "low"
@@ -571,7 +579,7 @@
     {
       "name": "app/logs/export-json",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ path: string; }",
       "risk": "low"
@@ -579,7 +587,7 @@
     {
       "name": "app/logs/info",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ file: string; bytes: number; }",
       "risk": "low"
@@ -587,7 +595,7 @@
     {
       "name": "app/logs/open",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "void",
       "risk": "low"
@@ -595,7 +603,7 @@
     {
       "name": "app/logs/recent",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ limit?: number | undefined; }",
       "resultSignature": "{ lines: Array<string>; }",
       "risk": "low"
@@ -603,7 +611,7 @@
     {
       "name": "app/open-data-dir",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "string",
       "risk": "low"
@@ -611,7 +619,7 @@
     {
       "name": "app/open-editor",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ path: string; }",
       "resultSignature": "void",
       "risk": "low"
@@ -619,7 +627,7 @@
     {
       "name": "app/open-path",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ path: string; }",
       "resultSignature": "void",
       "risk": "low"
@@ -627,7 +635,7 @@
     {
       "name": "app/quit",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ ok: true; }",
       "risk": "low"
@@ -635,7 +643,7 @@
     {
       "name": "clean/audit-get",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ sessionId: string; }",
       "resultSignature": "CleanReport | null",
       "risk": "high"
@@ -643,7 +651,7 @@
     {
       "name": "clean/audit-list",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<{ sessionId: string; startedAt: number; elapsedMs: number; cleaned: number; failed: number; skipped: number; vanished: number; freedBytes: number; mode: CleanMode; cancelled: boolean; itemCount: number; truncated: boolean; }>",
       "risk": "high"
@@ -651,7 +659,7 @@
     {
       "name": "clean/cancel",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ sessionId?: string | undefined; }",
       "resultSignature": "void",
       "risk": "high"
@@ -659,7 +667,7 @@
     {
       "name": "clean/recovery-inspect",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ sessionId: string; }",
       "resultSignature": "{ sessionId: string; startedAt: number; items: Array<{ itemId: string; taskId: string; state: string; recovery: string; journalState: string; auditStatus?: string | undefined; path?: string | undefined; }>; }",
       "risk": "high"
@@ -667,7 +675,7 @@
     {
       "name": "clean/recovery-list",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<{ sessionId: string; startedAt: number; status: \"interrupted\"; taskIds: Array<string>; pending: number; running: number; completed: number; failed: number; uncertainItemIds: Array<string>; }>",
       "risk": "high"
@@ -675,7 +683,7 @@
     {
       "name": "clean/start",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ itemIds?: Array<string> | undefined; dryRun?: boolean | undefined; forceQuarantine?: boolean | undefined; }",
       "resultSignature": "CleanReport",
       "risk": "high"
@@ -683,7 +691,7 @@
     {
       "name": "clean/undo",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ restored: number; recyclePending: number; permanent: number; failed: number; failures?: Array<{ id?: string | undefined; path?: string | undefined; reason: string; }> | undefined; }",
       "risk": "high"
@@ -691,7 +699,7 @@
     {
       "name": "clean/undo-state",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ available: boolean; at?: number | undefined; quarantine: number; recycle: number; permanent: number; }",
       "risk": "high"
@@ -699,7 +707,7 @@
     {
       "name": "files/move",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ paths: Array<string>; targetDir: string; link?: boolean | undefined; }",
       "resultSignature": "{ moved: Array<{ from: string; to: string; bytes: number; }>; failed: Array<{ path: string; error: string; }>; freedBytes: number; }",
       "risk": "low"
@@ -707,7 +715,7 @@
     {
       "name": "history/clear",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "void",
       "risk": "medium"
@@ -715,7 +723,7 @@
     {
       "name": "history/list",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ limit?: number | undefined; }",
       "resultSignature": "Array<HistoryEntry>",
       "risk": "medium"
@@ -723,7 +731,7 @@
     {
       "name": "history/sessions",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<{ sessionId: string; startedAt: number; status: string; taskIds: Array<string>; }>",
       "risk": "medium"
@@ -731,7 +739,7 @@
     {
       "name": "history/totals",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ sessions: number; freedBytes: number; cleaned: number; }",
       "risk": "medium"
@@ -739,7 +747,7 @@
     {
       "name": "plugins/client-url",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "{ url: string; entry: string; }",
       "risk": "medium"
@@ -747,7 +755,7 @@
     {
       "name": "plugins/config",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; config: Record<string, unknown>; }",
       "resultSignature": "void",
       "risk": "medium"
@@ -755,7 +763,7 @@
     {
       "name": "plugins/defaults",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "Record<string, unknown>",
       "risk": "medium"
@@ -763,7 +771,7 @@
     {
       "name": "plugins/disable",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "void",
       "risk": "medium"
@@ -771,7 +779,7 @@
     {
       "name": "plugins/enable",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "void",
       "risk": "medium"
@@ -779,7 +787,7 @@
     {
       "name": "plugins/inspect-package",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ path: string; }",
       "resultSignature": "PluginPackageReview",
       "risk": "medium"
@@ -787,7 +795,7 @@
     {
       "name": "plugins/install",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ path: string; allowCustomClean?: boolean | undefined; acknowledgePermissions: boolean; }",
       "resultSignature": "void",
       "risk": "high"
@@ -795,7 +803,7 @@
     {
       "name": "plugins/install-native",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ path: string; acknowledgePermissions: boolean; }",
       "resultSignature": "{ id: string; }",
       "risk": "high"
@@ -803,7 +811,7 @@
     {
       "name": "plugins/install-package",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ path: string; enable?: boolean | undefined; upgrade?: boolean | undefined; acknowledgePermissions: boolean; }",
       "resultSignature": "{ id: string; manifest: PluginManifest; warnings: Array<PluginManifestIssue>; }",
       "risk": "high"
@@ -811,7 +819,7 @@
     {
       "name": "plugins/list",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<PluginRuntime>",
       "risk": "medium"
@@ -819,7 +827,7 @@
     {
       "name": "plugins/package-problems",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<PluginPackageIssue>",
       "risk": "medium"
@@ -827,7 +835,7 @@
     {
       "name": "plugins/reload",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "void",
       "risk": "medium"
@@ -835,7 +843,7 @@
     {
       "name": "plugins/source",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "{ path: string; }",
       "risk": "medium"
@@ -843,7 +851,7 @@
     {
       "name": "plugins/source-content",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "{ path: string; content: string; bytes: number; truncated: boolean; }",
       "risk": "medium"
@@ -851,7 +859,7 @@
     {
       "name": "plugins/uninstall",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "void",
       "risk": "high"
@@ -859,7 +867,7 @@
     {
       "name": "plugins/uninstall-package",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ id: string; }",
       "resultSignature": "void",
       "risk": "high"
@@ -867,7 +875,7 @@
     {
       "name": "quarantine/list",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<QuarantineRecord>",
       "risk": "medium"
@@ -875,7 +883,7 @@
     {
       "name": "quarantine/purge",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ ids?: Array<string> | undefined; }",
       "resultSignature": "number",
       "risk": "medium"
@@ -883,7 +891,7 @@
     {
       "name": "quarantine/restore",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ ids: Array<string>; }",
       "resultSignature": "{ restored: number; failed: Array<{ id: string; message: string; }>; }",
       "risk": "medium"
@@ -891,7 +899,7 @@
     {
       "name": "quarantine/stats",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "{ count: number; bytes: number; }",
       "risk": "medium"
@@ -899,7 +907,7 @@
     {
       "name": "scan/cancel",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ scanId?: string | undefined; }",
       "resultSignature": "void",
       "risk": "high"
@@ -907,7 +915,7 @@
     {
       "name": "scan/last",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "ScanReport | null",
       "risk": "high"
@@ -915,7 +923,7 @@
     {
       "name": "scan/start",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ taskIds?: Array<string> | undefined; }",
       "resultSignature": "ScanReport",
       "risk": "high"
@@ -923,7 +931,7 @@
     {
       "name": "scheduler/authorize",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ planId?: string | undefined; everyMinutes?: number | undefined; taskIds?: Array<string> | undefined; }",
       "resultSignature": "{ hash: string; }",
       "risk": "high"
@@ -931,7 +939,7 @@
     {
       "name": "scheduler/revoke",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ planId?: string | undefined; }",
       "resultSignature": "{ ok: true; }",
       "risk": "medium"
@@ -939,7 +947,7 @@
     {
       "name": "scheduler/run",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ planId?: string | undefined; }",
       "resultSignature": "{ ok: true; }",
       "risk": "medium"
@@ -947,7 +955,7 @@
     {
       "name": "settings/get",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Settings",
       "risk": "low"
@@ -955,7 +963,7 @@
     {
       "name": "settings/patch",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ patch: Record<string, unknown>; }",
       "resultSignature": "Settings",
       "risk": "low"
@@ -963,7 +971,7 @@
     {
       "name": "settings/set",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ path: string; value: unknown; }",
       "resultSignature": "Settings",
       "risk": "high"
@@ -971,7 +979,7 @@
     {
       "name": "system/hotspots",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<{ label: string; path: string; bytes: number; }>",
       "risk": "low"
@@ -979,7 +987,7 @@
     {
       "name": "system/info",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "SystemInfo",
       "risk": "low"
@@ -987,7 +995,7 @@
     {
       "name": "system/live",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "SystemLiveInfo",
       "risk": "low"
@@ -995,7 +1003,7 @@
     {
       "name": "tasks/list",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<TaskDescriptor>",
       "risk": "low"
@@ -1003,7 +1011,7 @@
     {
       "name": "ui/command",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ pluginId: string; id: string; params?: Record<string, unknown> | undefined; }",
       "resultSignature": "unknown",
       "risk": "low"
@@ -1011,7 +1019,7 @@
     {
       "name": "ui/contributions",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "void",
       "resultSignature": "Array<UiContributionEntry>",
       "risk": "low"
@@ -1019,7 +1027,7 @@
     {
       "name": "ui/resolve",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ee7367810d2ec7244c42a963d4d02b2a22c40dfdb9e23d94ce027c45d7ef36fc",
+      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
       "paramsSignature": "{ pluginId: string; id: string; params?: Record<string, unknown> | undefined; }",
       "resultSignature": "unknown",
       "risk": "low"
