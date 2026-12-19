@@ -3,7 +3,7 @@
 > 适用：legacy worker 插件（`ExternalPluginProxy` / `PluginManager.installExternal`）。  
 > **不是完整 Worker-first 迁移**：v2 `plugin.json` 的 native Cordis 包插件仍在宿主进程内加载，继续使用 v0.14.0 的全包静态契约与启用前复核；它们没有经过本页的运行时 JS 守卫，也不是 OS 沙箱。
 >
-> v0.19.0 更新：外部 v2 `cleaner/widget/active` 已迁到独立的 `worker_threads` + RPC façade 运行时（见 [native-worker-runtime.md](native-worker-runtime.md)）；该运行时**不使用本页的 `worker-capability-guard` JS 守卫**，也不是 OS 沙箱。`desktop/integration`、内置插件与旧式单文件 native 插件仍在宿主进程内。本页的守卫范围仍仅限 legacy worker 插件。
+> v0.19.0 更新（后续 v0.22.0–v0.24.0 扩展）：外部 v2 `cleaner/widget/active` 已迁到独立的 `worker_threads` + RPC façade 运行时（见 [native-worker-runtime.md](native-worker-runtime.md)）；该运行时**不使用本页的 `worker-capability-guard` JS 守卫**，也不是 OS 沙箱。`desktop/integration` 与旧式单文件 native 插件仍在宿主进程内；A/B/C 类共 12 个可信内置 worker 在 `worker_threads` 中运行（B 类 custom clean 经宿主受控桥，`deleteInternal` 与注册表/备份经宿主受控 broker；C 类经显式 C 服务桥、async 事件桥与 Service 代理并由宿主审计）；0 个内置插件 in-process。本页的守卫范围仍仅限 legacy worker 插件。
 
 ## 一、策略来源
 
