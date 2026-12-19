@@ -121,11 +121,18 @@ function stableFingerprintValue(value: unknown): unknown {
  * 这样即使规则数量不变，只要规则内容、扫描目标或插件配置变化，也必须重新授权。
  * 插件配置可能含 API Key；这里只在内存中哈希，绝不把明文配置放入事件或日志。
  */
-export function rulesHash(ctx: any, scope: RulesHashScope = {}): string {
+function isThenable(value: any): value is PromiseLike<any> {
+  return Boolean(value) && typeof value.then === 'function'
+}
+
+export function rulesHash(ctx: any, scope: RulesHashScope = {}): string | Promise<string> {
   const settings = ctx.settings.get()
   const requestedIds = [...(scope.taskIds ?? [])].sort()
-  const allTasks = ctx.cleaner?.list?.() ?? []
-  const tasks = (requestedIds.length ? allTasks.filter((task: any) => requestedIds.includes(task.id)) : allTasks)
+  const allTasksRaw = ctx.cleaner?.list?.() ?? []
+  const pluginsRaw = ctx.plugins?.list?.() ?? []
+  const rulesRaw = ctx.rules?.list?.() ?? []
+  const compute = (allTasks: any[], pluginsAll: any[], rulesAll: any[]): string => {
+    const tasks = (requestedIds.length ? allTasks.filter((task: any) => requestedIds.includes(task.id)) : allTasks)
     .map((task: any) => ({
       id: task.id,
       pluginId: task.pluginId ?? 'builtin',
@@ -139,13 +146,13 @@ export function rulesHash(ctx: any, scope: RulesHashScope = {}): string {
       tips: [...(task.tips ?? [])].sort(),
     }))
     .sort((a: any, b: any) => a.id.localeCompare(b.id))
-  const pluginIds = new Set(tasks.map((task: any) => task.pluginId))
-  const plugins = (ctx.plugins?.list?.() ?? [])
+    const pluginIds = new Set(tasks.map((task: any) => task.pluginId))
+    const plugins = pluginsAll
     .filter((plugin: any) => pluginIds.has(plugin.id))
     .map((plugin: any) => ({ id: plugin.id, version: plugin.version, config: plugin.config }))
     .sort((a: any, b: any) => a.id.localeCompare(b.id))
-  const rules = (ctx.rules?.list?.() ?? []).map((rule: any) => stableFingerprintValue(rule))
-  return createHash('sha256')
+    const rules = rulesAll.map((rule: any) => stableFingerprintValue(rule))
+    return createHash('sha256')
     .update(JSON.stringify(stableFingerprintValue({
       includeRisky: settings.rules.includeRisky,
       includeDeep: settings.rules.includeDeep,
@@ -162,7 +169,12 @@ export function rulesHash(ctx: any, scope: RulesHashScope = {}): string {
       },
     })))
     .digest('hex')
-    .slice(0, 16)
+      .slice(0, 16)
+  }
+  if (isThenable(allTasksRaw) || isThenable(pluginsRaw) || isThenable(rulesRaw)) {
+    return Promise.all([allTasksRaw, pluginsRaw, rulesRaw]).then(([allTasks, pluginsAll, rulesAll]) => compute(allTasks, pluginsAll, rulesAll))
+  }
+  return compute(allTasksRaw, pluginsRaw, rulesRaw)
 }
 
 /** 任务 id 列表归一：去空、去空格、去重（授权指纹与运行时都必须用同一份归一结果） */
@@ -309,7 +321,7 @@ export default defineCleanerPlugin<SchedulerConfig>({
         }, runAt)
 
         if (plan.mode === 'clean') {
-          const hash = rulesHash(ctx, plan)
+          const hash = await rulesHash(ctx, plan)
           // 不能直接信任报告携带的 completeness.status；统一交叉核验任务、错误、截断和覆盖证据。
           const completeness = getScanCompleteness(report as any)
           const incomplete = completeness.status !== 'complete'
@@ -384,7 +396,7 @@ export default defineCleanerPlugin<SchedulerConfig>({
       enqueuePlans(targets.map((plan) => ({ plan, catchup: false })))
     })
 
-    ;(ctx.on as any)('scheduler/authorize', (patch: { planId?: string; taskIds?: string[]; everyMinutes?: number }, done: (next: SchedulerConfig) => void) => {
+    ;(ctx.on as any)('scheduler/authorize', (patch: { planId?: string; taskIds?: string[]; everyMinutes?: number }, done?: (next: SchedulerConfig) => void) => {
       const target = patch.planId ?? plans()[0]?.id
       if (!target) return
       const current = plans().find((plan) => plan.id === target)
@@ -398,24 +410,31 @@ export default defineCleanerPlugin<SchedulerConfig>({
         // taskIds 先归一（trim/去重），保证指纹与运行时读到的计划范围一致
         taskIds: Array.isArray(patch.taskIds) ? normalizeTaskIds(patch.taskIds) : current.taskIds,
       }
-      const hash = rulesHash(ctx, effective)
-      effective.authorizedHash = hash
-      done({
-        ...config,
-        plans: plans().map((plan) => (plan.id === target ? effective : plan)),
-        enabled: false,
-        mode: 'scan',
-        authorizedHash: '',
-      })
+      const finish = (hash: string): SchedulerConfig => {
+        effective.authorizedHash = hash
+        const next: SchedulerConfig = {
+          ...config,
+          plans: plans().map((plan) => (plan.id === target ? effective : plan)),
+          enabled: false,
+          mode: 'scan',
+          authorizedHash: '',
+        }
+        if (typeof done === 'function') done(next)
+        return next
+      }
+      const hashOrPromise = rulesHash(ctx, effective)
+      return isThenable(hashOrPromise) ? hashOrPromise.then(finish) : finish(hashOrPromise as string)
     })
 
-    ;(ctx.on as any)('scheduler/revoke', (planId: string | undefined, done: (next: SchedulerConfig) => void) => {
-      done({
+    ;(ctx.on as any)('scheduler/revoke', (planId: string | undefined, done?: (next: SchedulerConfig) => void) => {
+      const next: SchedulerConfig = {
         ...config,
         plans: plans().map((plan) => ((planId ? plan.id === planId : true) ? { ...plan, mode: 'scan', authorizedHash: '' } : plan)),
         mode: 'scan',
         authorizedHash: '',
-      })
+      }
+      if (typeof done === 'function') done(next)
+      return next
     })
 
     ctx.effect(() => {

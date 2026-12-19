@@ -510,7 +510,7 @@ export default defineCleanerPlugin<RulePackConfig>({
   description: '规则库：把 JSON 规则自动转换为清理能力（新增清理域只需加数据）',
   inject: ['cleaner', 'rules', 'pathPolicy', 'system', 'settings', 'evaluator'],
   Config,
-  setup(ctx, config) {
+  async setup(ctx, config) {
     const settings = ctx.settings.get()
     if (!CATALOG?.categories?.length) return
     // v0.15.0：规则包 schema 版本校验；v1 旧包仍兼容，但内置包已升级为 v2。
@@ -571,7 +571,7 @@ export default defineCleanerPlugin<RulePackConfig>({
       const expandedTargets = [...new Set(rules.flatMap((rule) => ruleRoots(rule, env)))].slice(0, 8)
 
       // 0) 登记规则：归属本插件 fiber，卸载即注销（论文 6.2.1）
-      const imported = ctx.rules.importRules(ctx, rules, (rule) => ruleRoots(rule, env))
+    const imported = await ctx.rules.importRules(ctx, rules, (rule) => ruleRoots(rule, env))
       for (const item of imported.rejected) ctx.logger.debug('规则被拒绝（%s）：%s', item.ruleId, item.reason)
       if (imported.rejected.length) {
         ctx.logger.info('规则包 %s：%d 条规则因安全策略跳过（详见 debug 日志）', category.key, imported.rejected.length)

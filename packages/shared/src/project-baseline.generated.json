@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "asOf": "v0.20.2",
-  "version": "0.20.2",
+  "asOf": "v0.26.2",
+  "version": "0.26.2",
   "generatedBy": "pnpm facts",
   "source": "docs/project-facts.json",
   "facts": {
@@ -9,11 +9,11 @@
     "defaultEnabledPlugins": 8,
     "activePlugins": 8,
     "tasks": 38,
-    "rpcMethods": 82,
+    "rpcMethods": 83,
     "ruleCategories": 37,
     "rules": 395,
-    "testFiles": 143,
-    "testCases": 1180
+    "testFiles": 147,
+    "testCases": 1210
   },
   "promptContracts": {
     "aiAdvisor": 5,

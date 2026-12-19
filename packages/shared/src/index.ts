@@ -689,6 +689,7 @@ export * from './rpc.ts'
 export * from './selection.ts'
 export * from './logging.ts'
 export * from './ai-workshop.ts'
+export * from './workshop-runtime.ts'
 export * from './ai-limits.ts'
 /* 第48轮：SDK 事实 / 人工安全语义 / 工程上下文检查 */
 export * from './sdk-context.ts'

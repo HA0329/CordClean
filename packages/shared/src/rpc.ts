@@ -225,6 +225,8 @@ export interface ApiMap {
   'ai/workshop/plan': { params: { requirement: string; profile?: string }; result: import('./ai-workshop.ts').AiWorkshopEngineeringPlan }
   'ai/workshop/draft': { params: { requirement: string; profile?: string; plan?: import('./ai-workshop.ts').AiWorkshopEngineeringPlan }; result: AiPluginDraft }
   'ai/workshop/repair-file': { params: { requirement: string; filePath: string; content: string; errors: string[]; context?: string }; result: { content: string } }
+  /** AI 工坊运行时测试器（MVP）：在临时数据目录 + 临时夹具中运行真实 worker 插件并生成结构化报告 */
+  'ai/workshop/runtime-test': { params: { draft: AiPluginDraft }; result: import('./workshop-runtime.ts').WorkshopRuntimeTestReport }
   'ai/workshop/modify': { params: { requirement: string; profile?: string; draft: AiPluginDraft }; result: AiPluginDraft }
   /** 取消正在进行的工坊生成：真正中断宿主 HTTP 请求（返回是否有进行中的生成） */
   'ai/workshop/cancel': { params: void; result: { cancelled: boolean } }

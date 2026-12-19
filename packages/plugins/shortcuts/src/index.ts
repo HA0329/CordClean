@@ -79,7 +79,7 @@ const Config = Schema.object({
 })
 
 /** 候选扫描目录（是否存在由 setup 阶段过滤） */
-function candidateDirs(env: TaskEnv, config: ShortcutsConfig): string[] {
+export function candidateDirs(env: TaskEnv, config: ShortcutsConfig): string[] {
   const list: string[] = [
     path.join(env.appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
     path.join(env.programData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),

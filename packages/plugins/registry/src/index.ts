@@ -31,6 +31,7 @@ import type { CleanItem, CleanItemResult, TaskCleanContext, TaskEnv } from '@cor
 import {
   errorMessage,
   exists,
+  ensureBackupDir,
   isAbsolutePath,
   mapLimit,
   normalizePath,
@@ -771,7 +772,7 @@ export default defineCleanerPlugin<RegistryConfig>({
             index++
             const file = path.join(backupDir, `registry-${stamp}-${index}.reg`)
             try {
-              await fs.mkdir(path.dirname(file), { recursive: true })
+              await ensureBackupDir(path.dirname(file))
               // 必须先备份成功，才允许删除
               if (!(await regExport(item.path, file))) {
                 results.push({

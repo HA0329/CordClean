@@ -27,6 +27,7 @@ import { defineCleanerPlugin } from '@cordclean/shared'
 import type { CleanItem, CleanItemDraft, CleanItemResult, TaskCleanContext, TaskEnv, TaskScanContext } from '@cordclean/shared'
 import {
   ellipsis,
+  ensureBackupDir,
   errorMessage,
   exists,
   mapLimit,
@@ -810,7 +811,7 @@ async function backupRegistryKey(
   cleanCtx: TaskCleanContext,
 ): Promise<string | null> {
   try {
-    await fs.mkdir(backupDir, { recursive: true })
+      await ensureBackupDir(backupDir)
   } catch (error) {
     cleanCtx.logger.warn(`创建备份目录失败：${errorMessage(error)}`)
     return null
