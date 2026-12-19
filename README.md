@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.20.2`（v0.20.2：**AI 接口配置上下限放宽 + 内置插件升级改造可行性评估**——`AI_INTERFACE_LIMITS` 统一把输入预算提到 131,072–4,194,304（默认 262,144）、输出预算 131,072–1,048,576（默认 131,072）、超时 10s–30min（顾问 300s / 工坊 600s）、重试 0–10（默认 2）、未知模型回退 1M/393K、流式响应 16–256MB；内置 12 插件按可迁移性分级：4 个纯扫描型可优先 Worker-first 试点、4 个需宿主注册表/回收站清理代理、4 个规则/调度/AI 核心保持进程内（见 [内置插件升级评估](docs/builtin-plugin-upgrade-assessment.md)）。v0.20.1：AI 双插件 V4.1 Flash 接口适配与真实深度验证（`/models` 元数据合并、V4.1 别名、流式 usage/字节上限、工坊规划重试/容错、`Config`/worker 边界/丰富度提示词、真实生成与边界测试）。v0.20.0：Windows OS 级隔离可行性 spike（未接入生产，**worker 不是 OS 沙箱**）。v0.19.0 外部 native Worker-first、v0.18.0 安装入口闸门与自动化校验、自动派生 `PROJECT_BASELINE` 等基础保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
+当前版本 `0.26.2`（v0.26.2：**全量 UI 交互审计修复**——修复 AI 页面被 KeepAlive 缓存后在插件页启用 AI 仍显示「AI 插件未启用」；修复设置页「恢复默认」因预览入参形状错误始终提示已是默认值；新增 Electron 全量按键/交互审计脚本（46 项）。v0.26.1：**真实模型深度测试修复**——AI worker 环境凭据桥（`workerSecretEnv` 白名单，仅 ai/ai-workshop 的 DEEPSEEK_API_KEY/OPENAI_API_KEY/DASHSCOPE_API_KEY 注入 worker env 快照，`apiKeySource=env`）；ai-workshop envKey 走 `ctx.system.env.get`；deep-test/实时验证脚本适配 worker async Service 代理；真实模型深度测试 28/28、AI live verify 16/16。v0.26.0：**C 类全部离开宿主进程**——`scheduler`、`ai`、`ai-workshop` 迁为可信内置 worker：宿主 async 事件桥、cleaner/plugins/settings/egress/aiContext/evaluator 服务桥与 `ctx.ai`/`ctx.aiWorkshop` Service 代理；A4+B4+C4 共 **12 个内置 worker**，0 个 in-process。v0.25.0：**C 类开始离开宿主进程：rule-pack 可信内置 worker + 显式 C 服务桥（rules/evaluator）与宿主审计**——`rule-pack` 从 trusted-core 进程内改为 worker_threads；C 服务桥按 `workerCBridge: true` 白名单仅对 rule-pack 授权；`ctx.rules.importRules`/`ctx.evaluator.evaluate` 经宿主代理并记录 `[worker-audit]`，规则注册清理随 worker 停用回收；scheduler/ai/ai-workshop 仍待接口/审计就绪后迁出（不再以“保持进程内”为架构决策）；v0.24.1：**AI 提示词与全局文档同步**——把 v0.23/v0.24 的 B 类 privileged worker、注册表/备份宿主 broker、C 类 trusted-core 进程内收口、8 个可信内置 worker / 4 个 in-process 口径同步到 AI 顾问/工坊提示词、README、当前基线、native-worker-runtime、plugin-package-v2、升级评估、runtime-capability-guard、ai-prompts 等；无运行时逻辑变更、无新 RPC（仍 83）。v0.24.0：**B 类注册表/备份宿主 broker 化 + 清理页“维护计划预览”**——B 类 worker 的注册表查询/导出备份/删除与备份目录创建改由宿主受控 broker（`broker.reg`/`broker.powershell`/`broker.backup.ensureDir`）执行；清理页新增只读“维护计划预览”（操作数/项目构成/预计释放/可恢复性/风险/额外确认），不执行、不改选择。v0.23.0：**B 类 privileged worker 迁移 + C 类 trusted-core 收口**——`recycle`/`startup`/`registry`/`leftovers` 4 个 B 类内置插件迁入可信内置 worker，经宿主受控 clean 桥与 deleteInternal 代理执行删除/清理（仍非 OS 沙箱）；`rule-pack`/`scheduler`/`ai`/`ai-workshop` 4 个 C 类显式 `runtime: in-process` + `trustTier: trusted-core` 保持受信宿主进程内，不出 worker 产物。v0.22.0：**可信内置插件 Worker-first：A 类 4 个纯扫描插件迁移**——`shortcuts`、`large-files`、`duplicates`、`empty-dirs` 由随应用发布的自包含 worker 入口在 `worker_threads` 中运行（NativeWorkerProxy + RPC façade）；`source` 仍是 builtin、不可卸载、任务/配置/UI 行为不变；新增 `settings.onChange` 快照推送、`CORDCLEAN_BUILTIN_WORKER=0` 回滚与 `pnpm plugins:check` 产物漂移门禁；B/C 类 8 个插件仍进程内；**worker 不是 OS 沙箱**。v0.21.0：AI 工坊运行时测试器 MVP + 日志驱动修复闭环——在临时数据目录/夹具中用独立子进程 + 真实 worker 运行生成的 cleaner/widget/active 插件：安装 → 启用 → Config → 只读扫描 / UI resolver / command → 禁用 → 卸载，返回逐步报告、问题定位（尽量到文件）与脱敏日志；运行错误可按文件回喂 `repair-file`，经 Diff 预览确认后应用并重新测试；不执行 clean、不自动安装依赖、**worker 不是 OS 沙箱**。v0.20.2：AI 接口配置上下限放宽（输入 131,072–4,194,304、输出 131,072–1,048,576、超时 10s–30min、重试 0–10、未知模型回退 1M/393K）+ 内置 12 插件升级改造分级评估。v0.20.1：AI 双插件 V4.1 Flash 接口适配与真实深度验证。v0.20.0：Windows OS 级隔离可行性 spike（未接入生产）；v0.19.0 外部 native Worker-first、v0.18.0 安装入口闸门与自动化校验、自动派生 `PROJECT_BASELINE` 等基础保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -45,7 +45,7 @@ pnpm start:desktop    # Electron 桌面应用
 | 扫描结果选择 v2 | 千条级结果按「分类 → 任务」聚合；安全项智能推荐，谨慎/高风险项显式确认；支持风险/大小/任务筛选、三态整组勾选、逐项明细 + 详情说明 + 打开位置、受保护只读视图、清理确认摘要 |
 | 双外壳 | 同一内核与界面，可运行在浏览器（HTTP + WebSocket）或 Electron（IPC）中 |
 | AI 顾问插件 | 把脱敏的本机画像交给 DeepSeek 等 OpenAI 兼容接口，产出结构化清理建议 |
-| AI 插件工坊（独立插件） | 独立页面 + 独立插件：生成原生 Cordis 通用插件（cleaner/widget/active/desktop），**默认产出多文件 v2 插件包**（清单 + `index.mjs` + 可选 `client/` 页面 + 权限清单）；拥有独立 API 设置（Key / baseUrl / 接口形态 / 模型 / 思考等级 / JSON / extraBody），与 AI 建议互不影响；审阅页可增删改文件与清单后再安装；安装走 staging、原子落盘与回滚；模型输出不完整时自动修复清单/inject/commands 并给出 warning |
+| AI 插件工坊（独立插件） | 独立页面 + 独立插件：生成原生 Cordis 通用插件（cleaner/widget/active/desktop），**默认产出多文件 v2 插件包**（清单 + `index.mjs` + 可选 `client/` 页面 + 权限清单）；拥有独立 API 设置（Key / baseUrl / 接口形态 / 模型 / 思考等级 / JSON / extraBody），与 AI 建议互不影响；审阅页可增删改文件与清单后再安装；安装走 staging、原子落盘与回滚；模型输出不完整时自动修复清单/inject/commands 并给出 warning；v0.21.0 起提供**临时环境运行时测试器 MVP**（清理/组件/后台插件在临时数据与夹具中真实 worker 运行，按问题文件用日志驱动 AI 定点修复并经 Diff 预览确认） |
 | 可观测 | 扫描/清理进度事件、结构化日志、清理历史、失败归因 |
 | 日志与诊断 | 统一 JSONL `cordclean.log`：内核/插件/RPC 同一文件、requestId 关联、失败/慢请求优先、参数摘要 + 脱敏、可配置轮转/保留、**重复日志合并**、**插件级日志级别**；界面支持筛选/搜索/暂停/自动刷新/**实时 tail**；支持 txt 与结构化 JSON 诊断导出 |
 
@@ -70,7 +70,7 @@ pnpm start:desktop    # Electron 桌面应用
                             │ JSON-RPC │
 ┌───────────────────────────▼──────────▼───────────────────────────────┐
 │                     传输层 packages/host                             │
-│   api.ts：82 个 RPC 方法（与传输无关）   server.ts：静态资源 + WS      │
+│   api.ts：83 个 RPC 方法（与传输无关）   server.ts：静态资源 + WS      │
 │   Host/Origin/token 校验、CSP 注入、WS 1MB 上限、畸形 URL → 400       │
 └───────────────────────────┬──────────────────────────────────────────┘
                             │ 直接调用
@@ -174,6 +174,13 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 > 默认启用 8 个插件（rule-pack + recycle/large-files/duplicates/empty-dirs/leftovers/startup/registry），
 > 默认任务 38 个（`rule-pack` 按分类注册任务，其余来自各插件；精确构成以 [项目事实表](docs/project-facts.md) 为准）；
 > 在设置里启用 `shortcuts` 后会多一个任务。
+>
+> **当前新架构（v0.26.0：C 类全部迁出宿主进程）**：
+> **A 类纯扫描 4 个**（`shortcuts` / `large-files` / `duplicates` / `empty-dirs`，v0.22.0 起）在 worker_threads 中运行，只上报 `scan` 候选；
+> **B 类 privileged 4 个**（`recycle` / `startup` / `registry` / `leftovers`，v0.23.0 起）也在 worker_threads 中运行，custom clean 经宿主受控桥，`deleteInternal` 与注册表/备份经宿主受控 broker（v0.24.0）；
+> **C 类 4 个已全部迁出**：`rule-pack`（v0.25.0）、`scheduler`、`ai`、`ai-workshop`（v0.26.0）均为可信内置 worker，经显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、宿主 async 事件桥与 Service 代理（`ctx.ai` / `ctx.aiWorkshop`）运行，宿主审计 `[worker-audit]`；0 个 in-process 内置插件；
+> `source` 仍为 `builtin`、不可卸载；设置 `CORDCLEAN_BUILTIN_WORKER=0` 可回退 12 个 worker 到进程内。**worker_threads 不是 OS 沙箱**，详见
+> [native-worker-runtime.md](docs/native-worker-runtime.md) §6–§10 与 [v0.26.0 验证记录](docs/verification/c-workers-complete-2026-12-19.md)。
 
 ### 6.1 AI 顾问：接口可配置、可演进
 
@@ -323,7 +330,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `sdk-generator` / `sdk-baseline` / `sdk-context` | 第48轮：白名单 TypeChecker 提取、确定性生成、六类基线差异、五态完整性检查 |
 | `ai-workshop-context-check` | 工坊生成前强制上下文检查；RPC、批准计划/定点修复入口不可绕过 |
 
-实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 v0.20.2 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
+实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 v0.26.2 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
 
 | 指标 | 数值 |
 | --- | --- |
@@ -395,7 +402,25 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
-- [当前基线（v0.20.2）](docs/current-baseline.md) —— AI 接口上限放宽与内置插件评估之后、OS 隔离生产接入之前的统一现状、信任边界、提示词口径与文件地图
+- [当前基线（v0.26.2）](docs/current-baseline.md) —— B 类注册表/备份宿主 broker 化与清理页维护计划预览之后、OS 隔离生产接入之前的统一现状、信任边界、提示词口径与文件地图
+- [v0.26.2 发布说明](docs/release-notes-v0.26.2.md) —— 全量 UI 按键/交互审计修复（AI 状态刷新、恢复默认）
+- [v0.26.2 验证记录（2026-12-19）](docs/verification/ui-full-audit-2026-12-19.md) —— 真实 Electron 46/46 + 清理页 mock 25/25 + 基础 E2E
+- [v0.26.1 发布说明](docs/release-notes-v0.26.1.md) —— 真实模型深度测试修复（AI worker env 凭据桥）
+- [v0.26.1 验证记录（2026-12-19）](docs/verification/ai-deep-test-2026-12-19.md) —— 两个 AI 插件实机深度测试 28/28 + live verify 16/16
+- [v0.26.0 发布说明](docs/release-notes-v0.26.0.md) —— C 类全部迁出宿主进程（scheduler/ai/ai-workshop worker、服务/事件代理与审计）
+- [v0.26.0 验证记录（2026-12-19）](docs/verification/c-workers-complete-2026-12-19.md) —— C 类 4 个 worker、AI Service 代理、事件桥、全量验证
+- [v0.25.0 发布说明](docs/release-notes-v0.25.0.md) —— C 类迁出进程阶段 1：rule-pack worker + 显式 C 服务桥/审计
+- [v0.25.0 验证记录（2026-12-19）](docs/verification/c-worker-stage1-2026-12-19.md) —— rule-pack worker、C 服务桥、审计与清理回收验证
+- [v0.24.1 发布说明](docs/release-notes-v0.24.1.md) —— AI 提示词与全局文档同步（B broker / C trusted-core / 8 worker 口径）
+- [v0.24.1 验证记录（2026-12-19）](docs/verification/prompt-docs-sync-2026-12-19.md) —— 提示词事实同步、文档口径检查与相关测试
+- [v0.24.0 发布说明](docs/release-notes-v0.24.0.md) —— B 类注册表/备份宿主 broker 化 + 清理页只读“维护计划预览”
+- [v0.24.0 验证记录（2026-12-19）](docs/verification/maintenance-broker-2026-12-19.md) —— broker 边界、维护计划预览测试、构建与 E2E
+- [v0.23.0 发布说明](docs/release-notes-v0.23.0.md) —— B 类 privileged worker（受控 custom clean 桥/deleteInternal 代理）与 C 类 trusted-core 进程内收口
+- [内置 B/C 类验证记录（2026-12-19）](docs/verification/builtin-bc-workers-2026-12-19.md) —— B 类迁移/clean 桥、C 类进程内元数据、测试与构建验证
+- [v0.22.0 发布说明](docs/release-notes-v0.22.0.md) —— 可信内置插件 Worker-first（shortcuts/large-files/duplicates/empty-dirs）、settings.onChange 快照推送、回滚开关与产物漂移门禁
+- [内置 A 类插件 Worker-first 验证记录（2026-12-19）](docs/verification/builtin-a-workers-2026-12-19.md) —— 迁移范围、夹具扫描、回退开关、构建产物与全量验证
+- [v0.21.0 发布说明](docs/release-notes-v0.21.0.md) —— AI 工坊运行时测试器 MVP（临时夹具/独立子进程/真实 worker/逐步报告）与日志驱动修复闭环
+- [工坊运行时测试器验证记录（2026-12-18）](docs/verification/workshop-runtime-tester-2026-12-18.md) —— 运行时测试器 MVP 的用例矩阵、边界、脱敏与桌面子进程打包验证
 - [v0.20.2 发布说明](docs/release-notes-v0.20.2.md) —— AI 接口配置上下限放宽（token/超时/重试/模型回退/响应上限）与内置插件升级改造评估
 - [内置插件升级改造可行性评估](docs/builtin-plugin-upgrade-assessment.md) —— 12 个内置插件逐项分级（A 类可 Worker-first / B 类需宿主清理代理 / C 类保持进程内）与分阶段路线
 - [项目设计建议评审（2026-12-18）](docs/design-review-2026-12-18.md) —— 对《项目设计建议.pdf》的逐项评审：公开仓库与本地基线差异、可吸收建议、需打问号的部分与落地优先级
