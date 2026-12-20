@@ -1260,6 +1260,10 @@ function checkPluginSource(code, options = {}) {
   return { ok: errors.length === 0, errors, warnings };
 }
 
+// packages/shared/src/plugin-display.ts
+var PLUGIN_LOCALE_FILE_MAX_BYTES = 64 * 1024;
+var PLUGIN_DETAIL_FILE_MAX_BYTES = 256 * 1024;
+
 // packages/shared/src/plugin-manifest.ts
 var CONTROL_CHAR_RE = /[\u0000-\u001f]/;
 var INVALID_PATH_CHAR_RE = /[<>:"|?*]/;
@@ -1273,6 +1277,9 @@ function isSafeRelativePath(value) {
   if (segments.some((segment) => !segment || segment === "." || segment === "..")) return false;
   return segments.every((segment) => !INVALID_PATH_CHAR_RE.test(segment));
 }
+
+// packages/shared/src/bundle-patch.ts
+var MAX_CONFIG_BYTES = 64 * 1024;
 
 // packages/shared/src/services.ts
 function defineCleanerPlugin(options) {
@@ -1306,20 +1313,20 @@ var AI_INTERFACE_LIMITS = {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.27.0",
-  version: "0.27.0",
+  asOf: "v0.34.0",
+  version: "0.34.0",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
-    plugins: 12,
-    defaultEnabledPlugins: 8,
-    activePlugins: 8,
+    plugins: 13,
+    defaultEnabledPlugins: 9,
+    activePlugins: 9,
     tasks: 38,
-    rpcMethods: 83,
+    rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 148,
-    testCases: 1213
+    testFiles: 156,
+    testCases: 1274
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -1328,7 +1335,7 @@ var project_baseline_generated_default = {
   capabilities: {
     pluginApiVersion: 2,
     ruleSchemaVersion: 2,
-    nativeRuntime: "worker-first-external",
+    nativeRuntime: "os-sandbox-external",
     runtimeGuard: {
       scope: "legacy-worker",
       enforced: [
@@ -1339,7 +1346,8 @@ var project_baseline_generated_default = {
       osSandbox: false
     },
     nativeWorker: {
-      transport: "worker_threads",
+      transport: "os-sandbox",
+      fallbackTransport: "worker_threads",
       externalKinds: [
         "cleaner",
         "widget",
@@ -1349,10 +1357,30 @@ var project_baseline_generated_default = {
         "desktop",
         "integration"
       ],
-      builtinInProcess: true,
+      builtinInProcess: false,
       rpcFacade: true,
       hostSoleDeleter: true,
-      osSandbox: false
+      osSandbox: {
+        production: true,
+        scope: "external-v2",
+        enforced: [
+          "write-delete-acl",
+          "low-integrity",
+          "file-delete-child-deny",
+          "job-object",
+          "kill-on-close",
+          "process-memory-limit",
+          "suspended-create-before-job-assign"
+        ],
+        notEnforced: [
+          "read",
+          "network",
+          "node-child-process"
+        ],
+        defaultMode: "auto",
+        requiredMode: "required",
+        disableMode: "off"
+      }
     },
     staticContract: {
       coversAllServerScripts: true,
@@ -1379,6 +1407,17 @@ var project_baseline_generated_default = {
 var parsed = project_baseline_generated_default;
 var PROJECT_BASELINE = Object.freeze(parsed);
 var PROJECT_BASELINE_AS_OF = PROJECT_BASELINE.asOf;
+function formatRuntimeBoundarySummary() {
+  const c = PROJECT_BASELINE.capabilities;
+  return [
+    "\u5916\u90E8 v2 cleaner/widget/active \u5728 Windows \u9ED8\u8BA4\u4F7F\u7528 os-sandbox\uFF08\u72EC\u7ACB\u53D7\u9650\u5B50\u8FDB\u7A0B\uFF1AWRITE_RESTRICTED \u53D7\u9650\u4EE4\u724C + Low IL + \u6BCF\u63D2\u4EF6\u80FD\u529B SID ACL \u53EA\u5141\u8BB8\u5199/\u5220\u81EA\u5DF1\u7684\u6C99\u7BB1\u5DE5\u4F5C\u76EE\u5F55\uFF1B\u53C2\u7167 DSH \u589E\u52A0 world FILE_DELETE_CHILD \u73AF\u5883\u6027\u5220\u9664\u62D2\u7EDD\u3001\u5148\u6302\u8D77\u521B\u5EFA\u540E\u5165 Job\uFF1BJob Object kill-on-close/\u5185\u5B58\u4E0A\u9650\uFF09",
+    "\u8BFB\u3001\u7F51\u7EDC\u3001Node \u5B50\u8FDB\u7A0B\u672A\u9694\u79BB\uFF1A\u4E0D\u662F\u5B8C\u6574 OS \u6C99\u7BB1\uFF0C\u4E5F\u4E0D\u662F\u7B7E\u540D/\u6765\u6E90\u4FE1\u4EFB\u7684\u66FF\u4EE3",
+    "helper \u4E0D\u53EF\u7528\u6216 CORDCLEAN_OS_SANDBOX=off \u65F6\u56DE\u9000 worker_threads\uFF08\u975E OS \u6C99\u7BB1\uFF09\uFF1BCORDCLEAN_OS_SANDBOX=required \u65F6 fail-closed",
+    "12 \u4E2A\u53EF\u4FE1\u5185\u7F6E worker\uFF08A4+B4+C4\uFF09\u4ECD\u5728 worker_threads \u4E2D\u8FD0\u884C\uFF08\u975E OS \u6C99\u7BB1\uFF09",
+    "desktop/integration \u4E0E\u65E7\u5F0F\u5355\u6587\u4EF6 native \u63D2\u4EF6\u4ECD\u5728\u5BBF\u4E3B\u8FDB\u7A0B\u5185",
+    "\u5BBF\u4E3B\u59CB\u7EC8\u662F\u552F\u4E00\u5220\u9664\u5165\u53E3\uFF1B\u9759\u6001\u5951\u7EA6\u3001testkit \u4E0E\u8FD0\u884C\u65F6\u6D4B\u8BD5\u4E0D\u7B49\u4E8E\u5B89\u5168\u8BA4\u8BC1"
+  ].join("\uFF1B") + "\u3002";
+}
 
 // packages/plugins/ai/src/config.ts
 var import_schemastery = __toESM(require_lib2(), 1);
@@ -4808,13 +4847,15 @@ var PLUGIN_SYSTEM_PROMPT = [
   "\u3010\u4EE3\u7801\u5FC5\u987B\u5B8C\u6574\u3011files \u91CC\u6BCF\u4E2A content \u90FD\u662F\u53EF\u76F4\u63A5\u8FD0\u884C/\u5B89\u88C5\u7684\u5B8C\u6574\u6587\u4EF6\uFF0C\u7981\u6B62 TODO\u3001\u7701\u7565\u53F7\uFF08...\uFF09\u3001\u300C\u6B64\u5904\u7701\u7565\u300D\u300C\u540C\u4E0A\u300D\u7B49\u5360\u4F4D\u5185\u5BB9\uFF1B\u5165\u53E3\u6587\u4EF6\u5FC5\u987B\u5305\u542B\u5B8C\u6574\u7684 apply(ctx)\uFF0C\u62EC\u53F7\u5FC5\u987B\u95ED\u5408\u3002",
   `\u3010\u793A\u4F8B\u9AA8\u67B6\uFF0C\u53EA\u9700\u7ED3\u6784\u6B63\u786E\uFF0C\u5185\u5BB9\u6309\u9700\u6C42\u586B\u5199\u3011{"name":"demo-plugin","description":"\u6E05\u7406\u6F14\u793A\u7F13\u5B58","kind":"cleaner","manifest":{"apiVersion":2,"engines":{"cordclean":">=0.6.0 <1.0.0"},"kind":"cleaner","entry":"index.mjs","permissions":{"services":["cleaner","system"],"fsRoots":[],"network":false,"subprocess":false}},"files":[{"path":"index.mjs","content":"export const name = 'demo-plugin'\\nexport const description = '\u6E05\u7406\u6F14\u793A\u7F13\u5B58'\\nexport const kind = 'cleaner'\\nexport const inject = ['cleaner', 'system']\\nexport function apply(ctx) { ctx.cleaner.define({ id: 'demo-cache', name: '\u6F14\u793A\u7F13\u5B58', category: 'apps', risk: 'safe', defaultSelected: false, targets: [], scan(scan) { /* \u53EA emit \u5019\u9009\uFF0C\u4E0D\u8981\u5220\u9664\u6587\u4EF6 */ } }) }"}],"dependencies":{},"notes":"\u6F14\u793A"}`,
   '\u5165\u53E3 code \u662F\u539F\u751F Cordis ESM \u6A21\u5757\uFF08\u63D2\u4EF6\u5305\u53EF\u5305\u542B\u591A\u4E2A\u8F85\u52A9\u6A21\u5757\uFF09\uFF1Aexport const name = "kebab-case"; export const description = "\u4E00\u53E5\u8BDD"; export const kind = "cleaner|widget|active|desktop|integration"; \u6309\u9700 export const inject = ["ui"] / ["cleaner"] / ["window"]; export function apply(ctx, config) { ... }\u3002\u4E0D\u8981\u4F7F\u7528 export default \u666E\u901A\u5BF9\u8C61\uFF0C\u4E5F\u4E0D\u8981\u4F7F\u7528 setup()\u3002',
-  "\u3010\u5916\u90E8\u5305\u8FD0\u884C\u65F6\u8303\u56F4\u3011\u5916\u90E8 v2 \u5305\u4E2D cleaner/widget/active \u5728 worker_threads \u4E2D\u8FD0\u884C\uFF0C\u53EA\u652F\u6301 cleaner\u3001ui\u3001system\u3001pathPolicy \u4E0E\u53EA\u8BFB settings\uFF08\u4EE5\u53CA apply \u7684 config \u53C2\u6570\uFF09\uFF1B\u4E0D\u8981\u6CE8\u5165\u6216\u8C03\u7528 window/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress\uFF0C\u5426\u5219\u542F\u7528\u4F1A\u5931\u8D25\u3002\u9700\u8981\u8FD9\u4E9B\u80FD\u529B\u7684\u63D2\u4EF6\u8BF7\u9009\u62E9 desktop/integration\uFF08\u5BBF\u4E3B\u8FDB\u7A0B\u5185\u53D7\u4FE1\u8DEF\u5F84\uFF09\u3002",
+  `\u3010\u5916\u90E8\u5305\u8FD0\u884C\u65F6\u8303\u56F4\u3011${formatRuntimeBoundarySummary()} \u5916\u90E8 v2 \u5305\u4E2D cleaner/widget/active \u53EA\u652F\u6301 cleaner\u3001ui\u3001system\u3001pathPolicy \u4E0E\u53EA\u8BFB settings\uFF08\u4EE5\u53CA apply \u7684 config \u53C2\u6570\uFF09\uFF1B\u4E0D\u8981\u6CE8\u5165\u6216\u8C03\u7528 window/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress\uFF0C\u5426\u5219\u542F\u7528\u4F1A\u5931\u8D25\u3002\u9700\u8981\u8FD9\u4E9B\u80FD\u529B\u7684\u63D2\u4EF6\u8BF7\u9009\u62E9 desktop/integration\uFF08\u5BBF\u4E3B\u8FDB\u7A0B\u5185\u53D7\u4FE1\u8DEF\u5F84\uFF09\u3002`,
   '\u3010\u914D\u7F6E\u9879\u3011cleaner/widget/active \u63A8\u8350\u5BFC\u51FA\u914D\u7F6E\u51FD\u6570\uFF1Aexport function Config(raw) { const v = (raw && typeof raw === "object") ? raw : {}; return { thresholdMb: 1, includeSubdirs: true, excludeNames: ["node_modules"], ...v } }\uFF0C\u5E76\u5728 apply(ctx, config) \u4E0E scan(scan) \u7684 scan.config \u4E2D\u8BFB\u53D6\u5E26\u9ED8\u8BA4\u503C\u7684\u914D\u7F6E\uFF1B\u5BBF\u4E3B\u63D2\u4EF6\u9875\u4F1A\u663E\u793A\u201C\u652F\u6301\u914D\u7F6E\u201D\u5E76\u5141\u8BB8\u7F16\u8F91 JSON\u3002desktop/integration \u53EF\u4E0D\u5BFC\u51FA Config\uFF08\u8FDB\u7A0B\u5185\u914D\u7F6E\u6821\u9A8C\u9700 Schemastery \u517C\u5BB9\uFF09\u3002',
   "\u3010\u5B8C\u6574\u5EA6\u3011\u9664\u975E\u7528\u6237\u660E\u786E\u8981\u6C42\u6700\u5C0F\u793A\u4F8B\uFF0C\u5426\u5219\u4E0D\u8981\u628A\u590D\u6742\u9700\u6C42\u505A\u6210\u7A7A\u58F3\uFF1A\u6309\u9700\u62C6\u5206 lib/ \u8F85\u52A9\u6A21\u5757\u3001\u5BFC\u51FA Config\u3001\u63D0\u4F9B\u6709\u610F\u4E49\u7684\u591A\u4E2A\u547D\u4EE4/\u5361\u7247/\u72B6\u6001\u9879\u3001\u5904\u7406\u7A7A\u7ED3\u679C/\u6743\u9650\u9519\u8BEF/\u53D6\u6D88/\u8986\u76D6\u8BC1\u636E\uFF0C\u5E76\u5728 notes \u8BF4\u660E\u80FD\u529B\u4E0E\u672A\u9A8C\u8BC1\u4E8B\u9879\u3002",
   "widget/active/desktop \u5FC5\u987B\u63D0\u4F9B\u81F3\u5C11\u4E00\u4E2A commands \u9879\uFF08\u4F8B\u5982\u201C\u5237\u65B0\u6570\u636E\u201D\u201C\u8FD0\u884C\u81EA\u68C0\u201D\uFF09\uFF0C\u5E76\u5728 apply \u4E2D\u7528 ctx.ui.command(name, rpcID, handler) \u6CE8\u518C\uFF1B\u63D2\u4EF6\u9875\u6CA1\u6709\u624B\u52A8\u547D\u4EE4\u65F6\u7528\u6237\u65E0\u6CD5\u89E6\u53D1\u63D2\u4EF6\u529F\u80FD\u3002cleaner \u53EF\u4E0D\u63D0\u4F9B\u547D\u4EE4\u3002",
   '\u63D2\u4EF6\u6309\u9700\u58F0\u660E inject\uFF1A\u7528 ctx.ui \u5FC5\u987B inject \u5305\u542B "ui"\uFF1B\u6CE8\u518C\u6E05\u7406\u4EFB\u52A1\u5FC5\u987B inject \u5305\u542B "cleaner"\uFF1B\u684C\u9762\u7A97\u53E3/\u6258\u76D8\u5FC5\u987B inject \u5305\u542B "window"\uFF1B\u4F7F\u7528 ctx.settings/system/pathPolicy \u4E5F\u5FC5\u987B\u5206\u522B inject\u3002Cordis \u5728\u672A\u58F0\u660E inject \u65F6\u8BFB\u53D6 ctx \u5C5E\u6027\u4F1A\u76F4\u63A5\u629B\u9519\uFF0C\u7981\u6B62\u7528 if (ctx.cleaner) / if (ctx.system) \u8FD9\u79CD\u65B9\u5F0F\u63A2\u6D4B\u80FD\u529B\uFF1B\u53EA\u4F7F\u7528 inject \u4E2D\u58F0\u660E\u7684\u670D\u52A1\u3002',
   'cleaner \u7C7B\u578B\uFF1A\u5728 apply \u4E2D ctx.cleaner.define({ id, name, category, risk, defaultSelected:false, targets:[...], scan(scan){ ... } })\u3002scan \u53EA\u8BFB\u53D6\u76EE\u5F55\u5E76 scan.emit({ path, kind:"file"|"folder", size })\uFF0C\u4E0D\u8981\u5220\u9664/\u4FEE\u6539\u6587\u4EF6\uFF1B\u4E0D\u8981\u63D0\u4F9B clean \u56DE\u8C03\uFF08\u5916\u90E8 cleaner \u53EA\u652F\u6301 scan \u5019\u9009\uFF0C\u5220\u9664\u7531\u5BBF\u4E3B\u6E05\u7406\u5F15\u64CE\u6267\u884C\uFF09\u3002',
-  'widget \u7C7B\u578B\uFF1Aexport const contributes = { overviewCards: [{ id, title, type:"metric|text|list|progress", resolve:"\u6570\u636EID", refreshMs }] }\uFF1B\u5728 apply \u4E2D\u7528 ctx.effect(() => ctx.ui.resolve(name, "\u6570\u636EID", async () => ({ value: ... }))) \u63D0\u4F9B\u6570\u636E\u3002\u5BBF\u4E3B\u53EA\u6E32\u67D3\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u7981\u6B62\u64CD\u4F5C DOM\u3002',
+  'widget \u7C7B\u578B\uFF1Aexport const contributes = { overviewCards: [{ id, title, type:"metric|text|list|progress|info", resolve:"\u6570\u636EID", refreshMs }] }\uFF1B\u5728 apply \u4E2D\u7528 ctx.effect(() => ctx.ui.resolve(name, "\u6570\u636EID", async () => ({ value: ... }))) \u63D0\u4F9B\u6570\u636E\u3002\u5BBF\u4E3B\u53EA\u6E32\u67D3\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u7981\u6B62\u64CD\u4F5C DOM\u3002type="info" \u7684 data \u5F62\u72B6\u4E3A { rows: [{ label, value, hint?, tone?: "default|good|warn|danger" }] }\uFF08\u952E\u503C\u7F51\u683C\uFF0C\u9002\u5408\u7535\u8111\u4FE1\u606F\u7B49\u53EA\u8BFB\u5FEB\u7167\uFF1B\u5BBF\u4E3B\u6700\u591A\u5C55\u793A 24 \u884C\uFF09\u3002',
+  '\u3010\u5177\u540D slots\uFF08v0.32.0\uFF1B\u6269\u5C55 overview.system \u4E0E info\uFF09\u3011\u9664 overviewCards/statusItems/commands \u5916\uFF0C\u8FD8\u53EF export const contributes = { slots: [{ slot:"overview.cards"|"overview.banners"|"overview.system"|"plugins.header", id, type:"metric|text|list|progress|info", title, description?, resolve?, fallback?, refreshMs?, unit?, max?, order? }] }\uFF1Bslot \u5FC5\u987B\u662F\u5BBF\u4E3B\u5DF2\u58F0\u660E\u7684\u8FD9\u56DB\u4E2A\u4E4B\u4E00\uFF0C\u540C\u63D2\u4EF6\u540C slot \u7684 id \u4E0D\u5F97\u91CD\u590D\uFF0Corder \u4E3A -1000..1000 \u6574\u6570\uFF08\u8D8A\u5C0F\u8D8A\u9760\u524D\uFF09\u3002\u5E26 resolve \u7684\u9879\u5728 apply \u4E2D\u7528 ctx.ui.resolve(name, "\u540C\u4E00\u4E2A resolve \u6216 id", fn) \u53D6\u6570\uFF1B\u7701\u7565 resolve \u65F6\u76F4\u63A5\u4F7F\u7528 fallback\uFF0C\u4E0D\u8BF7\u6C42\u89E3\u6790\u5668\u3002\u672A\u77E5 slot\u3001\u91CD\u590D id\u3001\u975E\u6CD5 type/order \u6216\u7A7A title \u4F1A\u4F7F\u63D2\u4EF6\u542F\u7528\u5931\u8D25\uFF1Boverview.cards \u517C\u5BB9\u65E7 overviewCards\u3002slots \u53EA\u627F\u8F7D\u53D7\u63A7\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u4E0D\u80FD\u6CE8\u5165\u4EFB\u610F Vue/React \u7EC4\u4EF6\u6216 HTML\u3002',
+  '\u3010\u5C55\u793A\u5143\u6570\u636E\uFF08v0.31.0\uFF0C\u53EF\u9009\uFF09\u3011manifest \u53EF\u58F0\u660E icon\uFF08\u5305\u5185 .svg/.png/.jpg/.jpeg/.webp\uFF0C\u226464 KiB\uFF0C\u5EFA\u8BAE 36\xD736 \u81EA\u5305\u542B icon.svg\uFF09\u3001locale\uFF08\u5982 zh-CN\uFF09\u3001detail\uFF08\u5305\u5185 .md/.markdown \u5907\u7528\u8BE6\u60C5\uFF09\uFF1B\u53EF\u63D0\u4F9B locale/<lang>.json\uFF08{ "meta": { "title": "\u2026", "description": "\u2026", "detail": "docs/DETAIL.<lang>.md" } }\uFF0C\u6700\u591A 16 \u4E2A\u3001\u6BCF\u4E2A \u226464 KiB\uFF09\u4E0E\u8BE6\u60C5 Markdown\uFF08\u2264256 KiB\uFF09\u3002\u7F3A\u7701\u56DE\u9000 manifest.name/description\uFF1B\u65E0\u6548\u5B57\u6BB5\u4EC5\u4EA7\u751F\u8BCA\u65AD\u3001\u4E0D\u963B\u6B62\u52A0\u8F7D\u3002\u8FD9\u4E9B\u5B57\u6BB5\u53EA\u7528\u4E8E\u5C55\u793A\uFF0C\u4E0D\u662F\u7B7E\u540D\u6216\u53EF\u4FE1\u8BC1\u660E\uFF0C\u4E0D\u6539\u53D8\u6743\u9650\u4E0E\u8FD0\u884C\u65F6\u8FB9\u754C\u3002',
   "overviewCards \u7684\u6570\u636E\u8FD4\u56DE\u683C\u5F0F\u5FC5\u987B\u5339\u914D\u7C7B\u578B\uFF1Ametric \u2192 { value: string|number, unit? }\uFF1Btext \u2192 { text } \u6216\u5B57\u7B26\u4E32\uFF1Blist \u2192 string[] \u6216 { items: string[] }\uFF1Bprogress \u2192 { value: number, max: number }\u3002\u4E0D\u8981\u7528 { value: string[] } \u8868\u793A\u5217\u8868\uFF0C\u5426\u5219\u5361\u7247\u4F1A\u7A7A\u767D\u3002",
   "\u4E5F\u53EF\u4EE5\u8D21\u732E statusItems\uFF08\u72B6\u6001\u680F\uFF09\u4E0E commands\uFF08\u63D2\u4EF6\u9875\u6309\u94AE\uFF09\uFF1AstatusItems \u9879\u4F7F\u7528 { id, label, resolve, tone }\uFF08label \u662F\u663E\u793A\u6587\u5B57\uFF0C\u4E0D\u8981\u7528 title\uFF09\uFF1Bcommands \u9879\u5FC5\u987B\u4F7F\u7528 { id, title, rpc }\uFF0Ctitle \u662F\u6309\u94AE\u6587\u5B57\uFF0C\u4E0D\u8981\u7528 label\u3002",
   '\u5982\u786E\u5B9E\u9700\u8981\u81EA\u5B9A\u4E49\u9875\u9762\uFF0C\u53EF\u5728 contributes.pages \u4E2D\u63D0\u4F9B mode:"iframe" \u7684\u81EA\u5305\u542B HTML\uFF1B\u9875\u9762\u5185\u4E0D\u80FD\u8BBF\u95EE\u5BBF\u4E3B DOM\uFF0C\u53EA\u80FD\u901A\u8FC7 postMessage \u7684 cordclean/plugin-page \u534F\u8BAE\u8BF7\u6C42 resolve \u6570\u636E\u3002',
@@ -4823,7 +4864,7 @@ var PLUGIN_SYSTEM_PROMPT = [
   '\u3010\u9ED8\u8BA4\u591A\u6587\u4EF6 v2 \u63D2\u4EF6\u5305\u3011\u4F18\u5148\u8F93\u51FA manifest\uFF08v2 \u6E05\u5355\uFF1AapiVersion:2\u3001engines.cordclean\u3001kind\u3001entry\u3001permissions{services,fsRoots,network,subprocess}\u3001client\u3001dependencies\uFF09\u4E0E files \u6570\u7EC4\uFF08[{path,content}]\uFF09\uFF0C\u800C\u4E0D\u662F\u53EA\u7ED9\u5355\u6587\u4EF6 code\uFF1B\u5373\u4F7F\u53EA\u6709\u5165\u53E3\u6587\u4EF6\u4E5F\u5EFA\u8BAE\u8F93\u51FA files:[{path:"index.mjs",content:code}]\u3002path \u7528 / \u5206\u9694\u4E14\u5FC5\u987B\u5728\u5305\u5185\uFF1Bmanifest.entry \u5FC5\u987B\u51FA\u73B0\u5728 files \u4E2D\uFF1Bcode \u5B57\u6BB5\u4E0E\u5165\u53E3\u6587\u4EF6\u5185\u5BB9\u4FDD\u6301\u4E00\u81F4\u3002',
   '\u3010\u9700\u8981\u81EA\u5B9A\u4E49 UI \u65F6\u5FC5\u987B\u591A\u6587\u4EF6\u3011\u53EA\u8981\u63D2\u4EF6\u9700\u8981\u72EC\u7ACB\u5BA2\u6237\u7AEF\u9875\u9762\uFF08\u56FE\u8868\u3001\u8868\u5355\u3001iframe \u9875\u9762\uFF09\uFF0C\u5FC5\u987B\u8F93\u51FA client/index.html\uFF08\u81EA\u5305\u542B HTML\uFF0C\u4E0D\u5F15\u7528\u5916\u90E8\u8D44\u6E90\uFF09\u5E76\u5728 manifest.client \u5199 { "mode":"page","entry":"client/index.html" }\uFF1B\u9875\u9762\u901A\u8FC7\u4E0A\u9762\u7684 cordclean/plugin-page bridge \u53D6\u6570\u636E\uFF08type/method/resolverId \u4E00\u5B57\u4E0D\u5DEE\uFF09\uFF0C\u4E0D\u80FD\u8BBF\u95EE\u5BBF\u4E3B DOM\u3002\u4E0D\u8981\u7528\u5355\u6587\u4EF6 code \u91CC\u62FC\u63A5 HTML \u4EE3\u66FF client/index.html\u3002\u7EAF\u9759\u6001\u9875\u9762\u53EF\u4EE5\u5B8C\u5168\u4E0D\u4F7F\u7528 bridge\u3002',
   `\u3010\u9879\u76EE\u57FA\u7EBF\uFF08\u81EA\u52A8\u6D3E\u751F\uFF09\u3011${PROJECT_BASELINE.asOf}\uFF1A${PROJECT_BASELINE.facts.plugins} \u4E2A\u5185\u7F6E\u63D2\u4EF6\uFF08\u9ED8\u8BA4\u542F\u7528 ${PROJECT_BASELINE.facts.defaultEnabledPlugins} \u4E2A\uFF09\u3001${PROJECT_BASELINE.facts.tasks} \u4E2A\u9ED8\u8BA4\u6E05\u7406\u4EFB\u52A1\u3001${PROJECT_BASELINE.facts.rpcMethods} \u4E2A RPC\u3001${PROJECT_BASELINE.facts.ruleCategories} \u7C7B / ${PROJECT_BASELINE.facts.rules} \u6761\u89C4\u5219\u3001${PROJECT_BASELINE.facts.testFiles} \u4E2A\u6D4B\u8BD5\u6587\u4EF6 / ${PROJECT_BASELINE.facts.testCases} \u4E2A\u81EA\u52A8\u5316\u7528\u4F8B\uFF08\u4EE5\u5F53\u524D docs/project-facts.md \u4E3A\u51C6\uFF1B\u89C4\u5219 schema v${PROJECT_BASELINE.capabilities.ruleSchemaVersion}\uFF09\u3002\u8FD9\u4E9B\u4E8B\u5B9E\u7531 pnpm facts \u751F\u6210\uFF0C\u4E0D\u8981\u81C6\u9020\u6216\u5F15\u7528\u65E7\u7248\u672C\u6570\u5B57\u3002`,
-  "\u3010\u672C\u5730\u81EA\u68C0\u4E0E\u5B89\u5168\u8FB9\u754C\u3011\u5BBF\u4E3B\u63D0\u4F9B pnpm plugin:test <\u63D2\u4EF6\u5305\u76EE\u5F55> \u505A\u9759\u6001\u81EA\u68C0\u4E0E\u6682\u5B58\u6F14\u7EC3\uFF08\u4E0D\u6267\u884C\u63D2\u4EF6\u4EE3\u7801\u3001\u4E0D\u5B89\u88C5\u4F9D\u8D56\uFF09\uFF1B\u5B89\u88C5\u68C0\u67E5\u3001\u6682\u5B58\u4E0E\u542F\u7528\u524D\u4F1A\u590D\u6838\u5305\u5185\u5168\u90E8\u670D\u52A1\u7AEF\u811A\u672C\u7684\u9759\u6001\u5951\u7EA6\u3002testkit \u4E0E\u9759\u6001\u5951\u7EA6\u90FD\u4E0D\u7B49\u4E8E\u8FD0\u884C\u65F6\u6C99\u7BB1\u3001\u5B89\u5168\u8BA4\u8BC1\u6216\u5B89\u88C5\u6388\u6743\uFF1A\u672C\u5DE5\u574A\u751F\u6210\u7684\u662F\u539F\u751F Cordis \u5305\u63D2\u4EF6\uFF08native Cordis \u5305\u63D2\u4EF6\uFF09\uFF1B\u5916\u90E8 v2 \u5305\u4E2D cleaner/widget/active \u5728 worker_threads \u4E2D\u8FD0\u884C\uFF08\u7ECF RPC fa\xE7ade \u4EE3\u7406 cleaner/ui/system/pathPolicy/\u53EA\u8BFB settings\uFF0C\u5BBF\u4E3B\u662F\u552F\u4E00\u5220\u9664\u5165\u53E3\uFF0C\u6E05\u7406\u4EFB\u52A1\u53EA\u652F\u6301 scan \u5019\u9009\uFF09\uFF1B\u5916\u90E8 cleaner/widget/active \u4E0E\u53EF\u4FE1\u5185\u7F6E 12 \u4E2A worker\uFF08A \u7C7B\u7EAF\u626B\u63CF shortcuts/large-files/duplicates/empty-dirs\uFF1BB \u7C7B privileged recycle/startup/registry/leftovers\uFF1BC \u7C7B rule-pack/scheduler/ai/ai-workshop \u5747\u4E3A\u53EF\u4FE1\u5185\u7F6E C worker\uFF0C\u7ECF\u663E\u5F0F C \u670D\u52A1\u6865/\u5BBF\u4E3B\u670D\u52A1\u4E0E\u4E8B\u4EF6\u4EE3\u7406\uFF0C\u5BBF\u4E3B\u5BA1\u8BA1\uFF09\u5728 worker_threads \u4E2D\u8FD0\u884C\uFF1AB \u7C7B custom clean \u7ECF\u5BBF\u4E3B\u53D7\u63A7\u6865\uFF0CdeleteInternal \u7531\u5BBF\u4E3B\u6267\u884C\u5668\u4EE3\u7406\uFF0C\u6CE8\u518C\u8868\u8BFB\u53D6/\u5BFC\u51FA\u5907\u4EFD/\u5220\u9664\u4E0E\u5907\u4EFD\u76EE\u5F55\u521B\u5EFA\u7ECF\u5BBF\u4E3B\u53D7\u63A7 broker\uFF08broker.reg/broker.powershell/broker.backup.ensureDir\uFF09\uFF1Bworker \u4ECD\u975E OS \u6C99\u7BB1\u3002C \u7C7B\u5DF2\u5B8C\u6210\u8FC1\u51FA\u5BBF\u4E3B\u8FDB\u7A0B\uFF08\u63A8\u7FFB\u201C\u4FDD\u6301\u8FDB\u7A0B\u5185\u201D\u65E7\u51B3\u7B56\uFF09\uFF1Arule-pack/scheduler/ai/ai-workshop \u5747\u4E3A\u53EF\u4FE1\u5185\u7F6E worker\uFF0C\u7ECF\u663E\u5F0F C \u670D\u52A1\u6865\uFF08rules/evaluator/cleaner/plugins/settings/egress/aiContext\uFF09\u3001\u5BBF\u4E3B async \u4E8B\u4EF6\u6865\u4E0E Service \u4EE3\u7406\uFF08ctx.ai/ctx.aiWorkshop\uFF09\u8FD0\u884C\u5E76\u7531\u5BBF\u4E3B\u5BA1\u8BA1\uFF1Bdesktop/integration \u4FDD\u6301\u5BBF\u4E3B\u8FDB\u7A0B\u5185\uFF1Blegacy worker \u63D2\u4EF6\u53E6\u6709 v0.15 JS \u5C42\u8FD0\u884C\u65F6\u80FD\u529B\u5B88\u536B\uFF1BWindows OS \u7EA7\u9694\u79BB\u4EC5\u5B8C\u6210\u53EF\u884C\u6027 spike\uFF08\u5199/\u5220\u8FB9\u754C\u539F\u578B\uFF0C\u672A\u63A5\u5165\u751F\u4EA7\u8FD0\u884C\u65F6\uFF09\u3002worker \u7EBF\u7A0B\u4E0D\u662F OS \u6C99\u7BB1\u6216 OS \u7EA7\u9694\u79BB\uFF1B\u4E0D\u5F97\u58F0\u79F0\u751F\u6210\u7269\u5DF2\u88AB OS \u6C99\u7BB1\u9694\u79BB\u6216\u201C\u7EDD\u5BF9\u5B89\u5168\u201D\uFF1Bnotes \u53EA\u53EF\u5217\u51FA\u6D4B\u8BD5\u5EFA\u8BAE\u4E0E\u672A\u9A8C\u8BC1\u4E8B\u9879\u3002",
+  `\u3010\u672C\u5730\u81EA\u68C0\u4E0E\u5B89\u5168\u8FB9\u754C\u3011\u5BBF\u4E3B\u63D0\u4F9B pnpm plugin:test <\u63D2\u4EF6\u5305\u76EE\u5F55> \u505A\u9759\u6001\u81EA\u68C0\u4E0E\u6682\u5B58\u6F14\u7EC3\uFF08\u4E0D\u6267\u884C\u63D2\u4EF6\u4EE3\u7801\u3001\u4E0D\u5B89\u88C5\u4F9D\u8D56\uFF09\uFF1B\u5B89\u88C5\u68C0\u67E5\u3001\u6682\u5B58\u4E0E\u542F\u7528\u524D\u4F1A\u590D\u6838\u5305\u5185\u5168\u90E8\u670D\u52A1\u7AEF\u811A\u672C\u7684\u9759\u6001\u5951\u7EA6\u3002testkit \u4E0E\u9759\u6001\u5951\u7EA6\u90FD\u4E0D\u7B49\u4E8E\u8FD0\u884C\u65F6\u6C99\u7BB1\u3001\u5B89\u5168\u8BA4\u8BC1\u6216\u5B89\u88C5\u6388\u6743\uFF1A\u672C\u5DE5\u574A\u751F\u6210\u7684\u662F native Cordis \u5305\u63D2\u4EF6\u3002${formatRuntimeBoundarySummary()} \u5916\u90E8 v2 \u5305\u4E2D cleaner/widget/active \u4ECD\u53EA\u652F\u6301 cleaner\u3001ui\u3001system\u3001pathPolicy \u4E0E\u53EA\u8BFB settings \u670D\u52A1\uFF0C\u6E05\u7406\u4EFB\u52A1\u53EA\u652F\u6301 scan \u5019\u9009\uFF08\u5BBF\u4E3B\u662F\u552F\u4E00\u5220\u9664\u5165\u53E3\uFF09\uFF1Bdesktop/integration \u4FDD\u6301\u5BBF\u4E3B\u8FDB\u7A0B\u5185\uFF0Clegacy worker \u53E6\u6709 JS \u5C42\u80FD\u529B\u5B88\u536B\u3002\u4E0D\u5F97\u58F0\u79F0\u751F\u6210\u7269\u5DF2\u88AB\u5B8C\u6574 OS \u6C99\u7BB1\u9694\u79BB\u6216\u201C\u7EDD\u5BF9\u5B89\u5168\u201D\uFF1Bnotes \u53EA\u53EF\u5217\u51FA\u6D4B\u8BD5\u5EFA\u8BAE\u4E0E\u672A\u9A8C\u8BC1\u4E8B\u9879\u3002`,
   '\u3010\u5F3A\u5236\u3011files \u6570\u7EC4\u5FC5\u586B\uFF1A\u81F3\u5C11\u5305\u542B\u5165\u53E3\u6587\u4EF6 index.mjs\uFF08\u5982 manifest.entry \u6307\u5B9A\u5176\u4ED6\u6587\u4EF6\u540D\u5219\u5FC5\u987B\u5305\u542B\u8BE5\u6587\u4EF6\uFF09\uFF1B\u5373\u4F7F\u53EA\u6709\u4E00\u4E2A\u6587\u4EF6\u4E5F\u5FC5\u987B\u7528 files \u8F93\u51FA\u3002manifest \u5FC5\u987B\u63D0\u4F9B apiVersion:2\u3001engines.cordclean\u3001kind\u3001entry\u3001permissions\uFF1B\u9700\u8981\u9875\u9762\u65F6\u5FC5\u987B\u518D\u653E client/index.html \u5E76\u5199 manifest.client {"mode":"page","entry":"client/index.html"}\u3002\u7981\u6B62\u53EA\u8F93\u51FA\u5355\u6587\u4EF6 code \u800C\u4E0D\u7ED9 files\u3002',
   '\u3010\u547D\u4EE4\u6CE8\u518C\u5FC5\u987B\u5B8C\u5168\u5339\u914D\u3011contributes.commands \u91CC\u6BCF\u4E00\u9879\u7684 id\uFF08\u4E0D\u662F title\u3001\u4E0D\u662F rpc \u5B57\u6BB5\uFF09\u5C31\u662F\u547D\u4EE4 ID\uFF1B\u5728 apply \u4E2D\u5FC5\u987B\u7528 ctx.ui.command(name, "\u540C\u4E00\u4E2A id", handler) \u6CE8\u518C\uFF0C\u7B2C\u4E00\u4E2A\u53C2\u6570\u662F\u63D2\u4EF6 name\uFF0C\u7B2C\u4E8C\u4E2A\u53C2\u6570\u5FC5\u987B\u4E0E contributes.commands[].id \u4E00\u5B57\u4E0D\u5DEE\u3002\u4E0D\u8981\u7528\u547D\u4EE4\u7684\u4E2D\u6587\u6807\u9898\u6216 rpc \u5B57\u6BB5\u4F5C\u4E3A ctx.ui.command \u7684\u7B2C\u4E8C\u4E2A\u53C2\u6570\u3002\u793A\u4F8B\uFF1Acontributes.commands=[{id:"run-selfcheck",title:"\u8FD0\u884C\u81EA\u68C0"}]; apply \u4E2D ctx.ui.command(name,"run-selfcheck",handler)\u3002',
   "active \u7C7B\u578B\uFF1A\u5728 apply \u4E2D\u7528 ctx.effect(() => { const timer = setInterval(...); return () => clearInterval(timer) }) \u6CE8\u518C\u540E\u53F0\u903B\u8F91\uFF0C\u5E76\u7528 ctx.ui.emit(name, \u4E8B\u4EF6\u540D, \u6570\u636E) \u4E3B\u52A8\u5237\u65B0\u754C\u9762\u3001ctx.ui.notify(name, { title, message, level }) \u5F39\u901A\u77E5\uFF1B\u901A\u8FC7 ctx.on/ctx.emit \u8BA2\u9605\u4E8B\u4EF6\u3002",
@@ -4908,7 +4949,8 @@ function buildPluginProjectBrief(tasks) {
     "  ctx.system.env.get(name)\u3001ctx.pathPolicy.check(path)\u3001ctx.settings.get()",
     "  ctx.window.open/createTray \u4EC5 Electron \u684C\u9762\u58F3",
     "UI \u6570\u636E\uFF1Ametric={value,unit?}\uFF1Btext={text}\uFF1Blist=string[] \u6216 {items:string[]}\uFF1Bprogress={value,max}",
-    "\u63D2\u4EF6\u9875\u53EA\u6E32\u67D3 contributes.overviewCards/statusItems/commands/pages\uFF1Bwidget/active/desktop \u81F3\u5C11\u63D0\u4F9B\u4E00\u4E2A commands \u624B\u52A8\u5165\u53E3\u3002",
+    "\u63D2\u4EF6\u9875/\u9875\u9762\u53EA\u6E32\u67D3 contributes.overviewCards/slots/statusItems/commands/pages\uFF1B\u5177\u540D list slots \u4EC5\u9650 overview.cards\u3001overview.banners\u3001overview.system\u3001plugins.header\uFF0C\u6309 order \u6392\u5E8F\uFF0C\u7701\u7565 resolve \u65F6\u7528 fallback\uFF1Bwidget/active/desktop \u81F3\u5C11\u63D0\u4F9B\u4E00\u4E2A commands \u624B\u52A8\u5165\u53E3\u3002",
+    "\u53EF\u9009\u5C55\u793A\u5143\u6570\u636E\uFF1Amanifest.icon/locale/detail\u3001locale/<lang>.json \u4E0E docs \u8BE6\u60C5 Markdown\uFF1B\u4EC5\u7528\u4E8E\u5C55\u793A\uFF0C\u8BFB\u53D6\u5931\u8D25\u53EA\u4EA7\u751F\u8BCA\u65AD\uFF0C\u4E0D\u6539\u53D8\u6743\u9650\u6216\u8FD0\u884C\u65F6\u3002",
     "\u5185\u7F6E\u6E05\u7406\u4EFB\u52A1\uFF08\u4E0D\u8981\u91CD\u590D\u5B9A\u4E49\uFF1B\u53EF\u4EE5\u6309\u9700\u7EC4\u5408/\u8865\u5145\uFF09\uFF1A" + (tasks.length ? tasks.map((task) => `${task.id}\uFF08${task.name}\uFF0C${task.category}/${task.risk}\uFF09`).join("\u3001") : "\u6682\u65E0")
   ].join("\n");
 }
