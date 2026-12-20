@@ -106,10 +106,11 @@
   }
 
   /* ---------- 数字滚动 ---------- */
-  var statEls = $$('.stat-num[data-count]');
+  // v0.27.0：数字来自 docs:sync 写入的文本（不再维护 data-count 副本，避免两处手改）
+  var statEls = $$('.stat-num');
   function animateCount(el) {
-    var target = parseInt(el.getAttribute('data-count'), 10) || 0;
-    if (reduceMotion) { el.textContent = String(target); return; }
+    var target = parseInt(String(el.textContent || '').replace(/[^0-9]/g, ''), 10) || 0;
+    if (reduceMotion) return;
     var start = null;
     var duration = 760;
     function tick(ts) {
@@ -134,7 +135,7 @@
     }, { threshold: 0.4 });
     statEls.forEach(function (el) { statObserver.observe(el); });
   } else {
-    statEls.forEach(function (el) { el.textContent = el.getAttribute('data-count'); });
+    /* 没有 IntersectionObserver 时保留 docs:sync 生成的初始文本 */
   }
 
   /* ---------- 架构分层浏览器 ---------- */
@@ -502,4 +503,3 @@
 </script>
 </body>
 </html>
-

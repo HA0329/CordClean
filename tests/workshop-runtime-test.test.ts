@@ -7,7 +7,7 @@ import { createHandlers, runWorkshopRuntimeTest } from '@cordclean/host'
 import { validateParams } from '../packages/host/src/validation.ts'
 import { createSandbox, manifestOf } from './helpers.ts'
 
-const VERSION = '0.26.2'
+const VERSION = '0.27.0'
 const sandbox = createSandbox()
 afterAll(() => rmSync(sandbox.root, { recursive: true, force: true }))
 

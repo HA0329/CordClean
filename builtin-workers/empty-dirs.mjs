@@ -1086,8 +1086,8 @@ var AI_INTERFACE_LIMITS = {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.26.2",
-  version: "0.26.2",
+  asOf: "v0.27.0",
+  version: "0.27.0",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
@@ -1098,8 +1098,8 @@ var project_baseline_generated_default = {
     rpcMethods: 83,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 147,
-    testCases: 1210
+    testFiles: 148,
+    testCases: 1213
   },
   promptContracts: {
     aiAdvisor: 5,

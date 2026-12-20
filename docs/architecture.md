@@ -74,7 +74,7 @@ record.taskIds = [...after].filter(id => !before.has(id))
 
 代价是**插件必须顺序加载**（并发加载会互相污染差分结果），换取插件零感知。
 `packages/core/src/domains/kernel/plugins.ts` 中的 `loadAll()` 因此是串行的；12 个插件顺序加载的开销
-相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 v0.20.2 重测**）很小，可接受。
+相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 <!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag--> 重测**）很小，可接受。
 
 ## 4. 清理引擎设计（CleanerService）
 
@@ -316,7 +316,7 @@ ctx.effect(() => {
 | 服务引用按会话缓存 | `core/domains/engine/cleaner.ts` | 避免每项都经 Cordis 代理取服务（省 ≈10 µs/项） |
 | 链接祖先检查按目录缓存 | `core/domains/engine/cleaner.ts` | 同目录文件只检查一次，避免重复 lstat（删除吞吐见性能基准） |
 | 8.3 短名懒解析 + 模块级缓存 | `core/short-names.ts` | 每次启动不再付 35 ms；多实例复用结果 |
-| 任务级并发（默认 3） | `core/domains/engine/cleaner.ts` | 38 个任务并行调度，完整扫描耗时见性能基准 |
+| 任务级并发（默认 3） | `core/domains/engine/cleaner.ts` | <!--cc:tasks-->38<!--/cc:tasks--> 个任务并行调度，完整扫描耗时见性能基准 |
 | 增量目录枚举索引（v0.15.0，rule-pack 内存 LRU 4096） | `utils/walk-index.ts` + `plugins/rule-pack` | 复用未变目录的直接子项列表（目录 mtime+ctime 失效）；逐文件仍 lstat；减少重复 readdir，不缓存清理结果/规则判断 |
 | 进度事件 120 ms 节流 | `core/domains/engine/cleaner.ts` | 避免 IPC/WS 洪泛 |
 | 插件懒加载（`import()`） | `core/manifest.ts` | 启动只加载启用的插件 |
@@ -333,7 +333,7 @@ ctx.effect(() => {
 | --- | --- | --- |
 | 单元 / 集成 | Vitest（规模以 [项目事实表](project-facts.md) 为准） | 路径策略与攻击面、文件系统安全、长路径/UNC、引擎、插件管理、外部插件边界、隔离区、设置/历史、Host/Origin 鉴权、RPC、AI、规则纯逻辑 |
 | 设计属性 | `tests/e7-unload.test.ts` / `tests/e8-dependency.test.ts` | E7 卸载无残留；E8 provider/consumer 依赖挂起与自动恢复（见 [E7](experiments/e7-unload-residue.md) / [E8](experiments/e8-dependency-response.md)） |
-| 插件审计 | `scripts/audit-plugins.ts` | 12 个内置插件真实扫描 + 清理项契约不变量（只读） |
+| 插件审计 | `scripts/audit-plugins.ts` | <!--cc:plugins-->12<!--/cc:plugins--> 个内置插件真实扫描 + 清理项契约不变量（只读） |
 | 插件自测 | `scripts/check-*.ts` | 现有插件的定向验证（只扫描，清理只用 dryRun） |
 | 冒烟 | `scripts/smoke.ts` | 内核启动 + 全插件加载 + 扫描 |
 | 端到端 | `scripts/e2e-ui.mjs` | 启动真实 Electron，CDP 点击 6 个页面、触发真实扫描、收集 JS 异常 |
@@ -450,7 +450,7 @@ service.ts      业务：取画像 → 发请求 → 解析建议（不含任何
 ### 10.6 2026-12-18 工坊运行时测试器 MVP（v0.21.0）
 
 1. **契约与 RPC**：`packages/shared/src/workshop-runtime.ts` 定义 `WorkshopRuntimeTestReport` 与步骤/问题/日志结构；
-   `ApiMap` 新增 `ai/workshop/runtime-test`（83 个 RPC），宿主 `createHandlers` 校验草稿后调用
+   `ApiMap` 新增 `ai/workshop/runtime-test`（<!--cc:rpc-->83<!--/cc:rpc--> 个 RPC），宿主 `createHandlers` 校验草稿后调用
    `runWorkshopRuntimeTest()`。
 2. **子进程与临时环境**：宿主在 `os.tmpdir()` 创建临时候选目录（经 `realpath` 规范化），写入通过
    `validateAiPluginPackage` 的草稿包与夹具（临时 `Temp`/`Roaming`/`Home`），启动独立子进程
@@ -566,10 +566,10 @@ catalog.json / 用户规则（数据）
 
 ### 11.4 已导入规模
 
-从 PC-Cleaner **v0.9.11**（规则数据 0.9.9）初始导入；2026-11-24 参考 **v0.9.19** 扩充 10 条安全规则并校正风险等级（见 [扩展记录](verification/rule-pack-pc-v0919.md)）。`catalog.json` 为 **28 个分类 / 265 条规则**，
-`extra.json` 为 9 个分类 / 130 条规则，两套合计 37 类 / 395 条（默认装载 35 类 / 344 条）（同一目标可能被多个分类引用）。
+从 PC-Cleaner **v0.9.11**（规则数据 0.9.9）初始导入；2026-11-24 参考 **v0.9.19** 扩充 10 条安全规则并校正风险等级（见 [扩展记录](verification/rule-pack-pc-v0919.md)）。`catalog.json` 为 **<!--cc:catalogCategories-->28<!--/cc:catalogCategories--> 个分类 / <!--cc:catalogRules-->265<!--/cc:catalogRules--> 条规则**，
+`extra.json` 为 <!--cc:extraCategories-->9<!--/cc:extraCategories--> 个分类 / <!--cc:extraRules-->130<!--/cc:extraRules--> 条规则，两套合计 <!--cc:ruleCategories-->37<!--/cc:ruleCategories--> 类 / <!--cc:rules-->395<!--/cc:rules--> 条（默认装载 35 类 / 344 条）（同一目标可能被多个分类引用）。
 7 种目标类型全部已实现，**不存在“未实现类型”**；`scripts/audit-rules.ts` 目前只审计 `catalog.json`
-（报告见 [规则库审计报告](rules-report.md)）。默认装载以 `rules.includeDeep=false` 为准：标记 `target.deepOnly` 的 51 条不装载，其余 35 类 / 344 条生效（`office_caches`、`media_caches` 两类全为 `deepOnly`，整类不装载）；打开 `includeDeep` 后为 37 类 / 395 条。风险等级只有 `safe`/`caution`/`risky`，无 `high`/`critical`，因此 `risky` 类（浏览器隐私、Windows.old、Downloads）**仍会装载**，只是不默认勾选。
+（报告见 [规则库审计报告](rules-report.md)）。默认装载以 `rules.includeDeep=false` 为准：标记 `target.deepOnly` 的 51 条不装载，其余 35 类 / 344 条生效（`office_caches`、`media_caches` 两类全为 `deepOnly`，整类不装载）；打开 `includeDeep` 后为 <!--cc:ruleCategories-->37<!--/cc:ruleCategories--> 类 / <!--cc:rules-->395<!--/cc:rules--> 条。风险等级只有 `safe`/`caution`/`risky`，无 `high`/`critical`，因此 `risky` 类（浏览器隐私、Windows.old、Downloads）**仍会装载**，只是不默认勾选。
 
 ## 12. 补偿链与唯一删除入口
 

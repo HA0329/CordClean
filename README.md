@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-当前版本 `0.26.2`（v0.26.2：**全量 UI 交互审计修复**——修复 AI 页面被 KeepAlive 缓存后在插件页启用 AI 仍显示「AI 插件未启用」；修复设置页「恢复默认」因预览入参形状错误始终提示已是默认值；新增 Electron 全量按键/交互审计脚本（46 项）。v0.26.1：**真实模型深度测试修复**——AI worker 环境凭据桥（`workerSecretEnv` 白名单，仅 ai/ai-workshop 的 DEEPSEEK_API_KEY/OPENAI_API_KEY/DASHSCOPE_API_KEY 注入 worker env 快照，`apiKeySource=env`）；ai-workshop envKey 走 `ctx.system.env.get`；deep-test/实时验证脚本适配 worker async Service 代理；真实模型深度测试 28/28、AI live verify 16/16。v0.26.0：**C 类全部离开宿主进程**——`scheduler`、`ai`、`ai-workshop` 迁为可信内置 worker：宿主 async 事件桥、cleaner/plugins/settings/egress/aiContext/evaluator 服务桥与 `ctx.ai`/`ctx.aiWorkshop` Service 代理；A4+B4+C4 共 **12 个内置 worker**，0 个 in-process。v0.25.0：**C 类开始离开宿主进程：rule-pack 可信内置 worker + 显式 C 服务桥（rules/evaluator）与宿主审计**——`rule-pack` 从 trusted-core 进程内改为 worker_threads；C 服务桥按 `workerCBridge: true` 白名单仅对 rule-pack 授权；`ctx.rules.importRules`/`ctx.evaluator.evaluate` 经宿主代理并记录 `[worker-audit]`，规则注册清理随 worker 停用回收；scheduler/ai/ai-workshop 仍待接口/审计就绪后迁出（不再以“保持进程内”为架构决策）；v0.24.1：**AI 提示词与全局文档同步**——把 v0.23/v0.24 的 B 类 privileged worker、注册表/备份宿主 broker、C 类 trusted-core 进程内收口、8 个可信内置 worker / 4 个 in-process 口径同步到 AI 顾问/工坊提示词、README、当前基线、native-worker-runtime、plugin-package-v2、升级评估、runtime-capability-guard、ai-prompts 等；无运行时逻辑变更、无新 RPC（仍 83）。v0.24.0：**B 类注册表/备份宿主 broker 化 + 清理页“维护计划预览”**——B 类 worker 的注册表查询/导出备份/删除与备份目录创建改由宿主受控 broker（`broker.reg`/`broker.powershell`/`broker.backup.ensureDir`）执行；清理页新增只读“维护计划预览”（操作数/项目构成/预计释放/可恢复性/风险/额外确认），不执行、不改选择。v0.23.0：**B 类 privileged worker 迁移 + C 类 trusted-core 收口**——`recycle`/`startup`/`registry`/`leftovers` 4 个 B 类内置插件迁入可信内置 worker，经宿主受控 clean 桥与 deleteInternal 代理执行删除/清理（仍非 OS 沙箱）；`rule-pack`/`scheduler`/`ai`/`ai-workshop` 4 个 C 类显式 `runtime: in-process` + `trustTier: trusted-core` 保持受信宿主进程内，不出 worker 产物。v0.22.0：**可信内置插件 Worker-first：A 类 4 个纯扫描插件迁移**——`shortcuts`、`large-files`、`duplicates`、`empty-dirs` 由随应用发布的自包含 worker 入口在 `worker_threads` 中运行（NativeWorkerProxy + RPC façade）；`source` 仍是 builtin、不可卸载、任务/配置/UI 行为不变；新增 `settings.onChange` 快照推送、`CORDCLEAN_BUILTIN_WORKER=0` 回滚与 `pnpm plugins:check` 产物漂移门禁；B/C 类 8 个插件仍进程内；**worker 不是 OS 沙箱**。v0.21.0：AI 工坊运行时测试器 MVP + 日志驱动修复闭环——在临时数据目录/夹具中用独立子进程 + 真实 worker 运行生成的 cleaner/widget/active 插件：安装 → 启用 → Config → 只读扫描 / UI resolver / command → 禁用 → 卸载，返回逐步报告、问题定位（尽量到文件）与脱敏日志；运行错误可按文件回喂 `repair-file`，经 Diff 预览确认后应用并重新测试；不执行 clean、不自动安装依赖、**worker 不是 OS 沙箱**。v0.20.2：AI 接口配置上下限放宽（输入 131,072–4,194,304、输出 131,072–1,048,576、超时 10s–30min、重试 0–10、未知模型回退 1M/393K）+ 内置 12 插件升级改造分级评估。v0.20.1：AI 双插件 V4.1 Flash 接口适配与真实深度验证。v0.20.0：Windows OS 级隔离可行性 spike（未接入生产）；v0.19.0 外部 native Worker-first、v0.18.0 安装入口闸门与自动化校验、自动派生 `PROJECT_BASELINE` 等基础保持）。已完成基础包括：legacy worker 插件 JS 层运行时能力守卫、规则 schema v2 与 v1 兼容、规则包增量目录枚举索引、全包静态契约、testkit、`client.nav` 入口元数据与两个 AI 插件全流程体验升级；内置插件、清理任务、RPC 与测试规模以 [项目事实表](docs/project-facts.md) 的最新生成结果为准，现状与未完成边界见 [当前基线](docs/current-baseline.md)。
+<!--cc:latestReleaseBlock-->当前版本 `0.27.0`；最新发布：[v0.27.0 发布说明](docs/release-notes-v0.27.0.md)；完整历史摘要见 [CHANGELOG.md](CHANGELOG.md)。<!--/cc:latestReleaseBlock-->
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -31,7 +31,7 @@ pnpm start:desktop    # Electron 桌面应用
 
 | 能力 | 说明 |
 | --- | --- |
-| 插件化清理 | 12 个内置插件（8 个默认启用）、默认 38 个清理任务，每个插件独立启停、独立配置、热重载 |
+| 插件化清理 | <!--cc:plugins-->12<!--/cc:plugins--> 个内置插件（<!--cc:defaultEnabledPlugins-->8<!--/cc:defaultEnabledPlugins--> 个默认启用）、默认 <!--cc:tasks-->38<!--/cc:tasks--> 个清理任务，每个插件独立启停、独立配置、热重载 |
 | 运行时插件管理 | 「插件」页面可启用/停用/热重载插件，配置写入 `config.json`，无需重启应用 |
 | 通用插件框架 P1 | 外部插件可按原生 Cordis 插件加载，拥有完整 `ctx`；可贡献概览卡片、状态栏、命令、iframe 沙箱页面；主动事件/通知可实时刷新 UI；Electron 壳提供悬浮窗口/托盘；旧 worker cleaner 插件继续兼容 |
 | 外部 native Worker-first（v0.19.0） | v2 外部包 `cleaner/widget/active` 在 `worker_threads` 中运行（RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；任务只支持 `scan` 候选，自定义 `clean` 被拒绝；宿主是唯一删除入口；192 MB + 超时/取消/崩溃隔离）；`desktop/integration` 与内置插件保持进程内；worker 线程不是 OS 沙箱 |
@@ -70,7 +70,7 @@ pnpm start:desktop    # Electron 桌面应用
                             │ JSON-RPC │
 ┌───────────────────────────▼──────────▼───────────────────────────────┐
 │                     传输层 packages/host                             │
-│   api.ts：83 个 RPC 方法（与传输无关）   server.ts：静态资源 + WS      │
+│   api.ts：<!--cc:rpc-->83<!--/cc:rpc--> 个 RPC 方法（与传输无关）   server.ts：静态资源 + WS      │
 │   Host/Origin/token 校验、CSP 注入、WS 1MB 上限、畸形 URL → 400       │
 └───────────────────────────┬──────────────────────────────────────────┘
                             │ 直接调用
@@ -234,9 +234,9 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 `rule-pack` 插件把 `packages/plugins/rule-pack/rules/` 下的规则自动变成清理任务：
 
 - **来源**：从 [PC-Cleaner](https://github.com/HA0329/PC-Cleaner) **v0.9.11**（规则数据 0.9.9）导入，2026-11-24 参考 **v0.9.19** 扩充 10 条安全规则；两套数据文件：
-  - `catalog.json`：**28 个分类 / 265 条规则**（原始导入 + v0.9.19 安全扩充；上游 `broken_shortcuts` 由 `shortcuts` 插件实现、`dev_purge` 依赖 `<CWD>` 语义未导入）；
-  - `extra.json`：**9 个分类 / 130 条规则**（后续扩充）；
-  - 合计 37 类 / 395 条（默认装载 35 类 / 344 条，见下一条；同一目标可能被多个分类引用）。
+  - `catalog.json`：**<!--cc:catalogCategories-->28<!--/cc:catalogCategories--> 个分类 / <!--cc:catalogRules-->265<!--/cc:catalogRules--> 条规则**（原始导入 + v0.9.19 安全扩充；上游 `broken_shortcuts` 由 `shortcuts` 插件实现、`dev_purge` 依赖 `<CWD>` 语义未导入）；
+  - `extra.json`：**<!--cc:extraCategories-->9<!--/cc:extraCategories--> 个分类 / <!--cc:extraRules-->130<!--/cc:extraRules--> 条规则**（后续扩充）；
+  - 合计 <!--cc:ruleCategories-->37<!--/cc:ruleCategories--> 类 / <!--cc:rules-->395<!--/cc:rules--> 条（默认装载 35 类 / 344 条，见下一条；同一目标可能被多个分类引用）。
 - **默认装载**：`rules.includeDeep` 默认为 `false`，标记 `target.deepOnly` 的 51 条规则不装载，其余 **35 类 / 344 条**生效
   （`office_caches`、`media_caches` 两类规则全为 `deepOnly`，整类不装载）；在设置里打开 `includeDeep` 后为 37 类 / 395 条；
 - **默认勾选**：任务是否在界面里预选由 `risk === 'safe'` 且无需管理员决定（当前 16 类 / 178 条）；`risky` 类（浏览器密码/Cookie、Windows.old、Downloads 大文件等）
@@ -330,7 +330,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `sdk-generator` / `sdk-baseline` / `sdk-context` | 第48轮：白名单 TypeChecker 提取、确定性生成、六类基线差异、五态完整性检查 |
 | `ai-workshop-context-check` | 工坊生成前强制上下文检查；RPC、批准计划/定点修复入口不可绕过 |
 
-实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 v0.26.2 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
+实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 <!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag--> 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
 
 | 指标 | 数值 |
 | --- | --- |
@@ -402,7 +402,8 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [真实用户走查（2026-10-31）](docs/verification/usability-walkthrough-2026-10-31.md) —— 全新配置下的扫描/选择/预演/清理/撤销/日志真实体验与问题清单
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
-- [当前基线（v0.26.2）](docs/current-baseline.md) —— B 类注册表/备份宿主 broker 化与清理页维护计划预览之后、OS 隔离生产接入之前的统一现状、信任边界、提示词口径与文件地图
+- [文档单一来源与工程效率](docs/doc-single-source.md) —— `<!--cc:token-->` 自动标记、`docs:sync`、`pnpm version:bump`：一次改源，多处文档自动同步
+- [当前基线（<!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag-->）](docs/current-baseline.md) —— B 类注册表/备份宿主 broker 化与清理页维护计划预览之后、OS 隔离生产接入之前的统一现状、信任边界、提示词口径与文件地图
 - [v0.26.2 发布说明](docs/release-notes-v0.26.2.md) —— 全量 UI 按键/交互审计修复（AI 状态刷新、恢复默认）
 - [v0.26.2 验证记录（2026-12-19）](docs/verification/ui-full-audit-2026-12-19.md) —— 真实 Electron 46/46 + 清理页 mock 25/25 + 基础 E2E
 - [v0.26.1 发布说明](docs/release-notes-v0.26.1.md) —— 真实模型深度测试修复（AI worker env 凭据桥）

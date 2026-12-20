@@ -11,7 +11,11 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 const root = process.cwd()
-const read = (relative) => readFileSync(path.join(root, relative), 'utf8')
+// v0.27.0：当前口径文档中的易变数字/版本由 docs:sync 写在 <!--cc:token-->… 标记内。
+// 旧口径检查只看渲染文本，因此先剥掉标记注释（标记是否过期由 docs:sync:check 单独负责）。
+const stripDocMarkers = (text) =>
+  text.replace(/<!--\s*cc:([A-Za-z][A-Za-z0-9-]*)\s*-->([\s\S]*?)<!--\s*\/cc:\1\s*-->/g, '$2')
+const read = (relative) => stripDocMarkers(readFileSync(path.join(root, relative), 'utf8'))
 const facts = JSON.parse(read('docs/project-facts.json'))
 const n = {
   plugins: facts.plugins.total,
