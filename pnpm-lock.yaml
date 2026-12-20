@@ -297,6 +297,9 @@ importers:
       '@cordclean/plugin-startup':
         specifier: workspace:*
         version: link:../plugins/startup
+      '@cordclean/plugin-system-info':
+        specifier: workspace:*
+        version: link:../plugins/system-info
       '@cordclean/shared':
         specifier: workspace:*
         version: link:../shared
@@ -474,6 +477,15 @@ importers:
       '@cordclean/utils':
         specifier: workspace:*
         version: link:../../utils
+      schemastery:
+        specifier: ^3.18.0
+        version: 3.18.0
+
+  packages/plugins/system-info:
+    dependencies:
+      '@cordclean/shared':
+        specifier: workspace:*
+        version: link:../../shared
       schemastery:
         specifier: ^3.18.0
         version: 3.18.0
