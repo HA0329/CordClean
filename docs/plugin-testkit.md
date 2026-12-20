@@ -51,10 +51,10 @@ pnpm plugin:test .\plugin-a --no-stage
   - 宿主安装事务（暂存 → 安装依赖（如声明）→ 提交）；
   - 运行时 Cordis 加载与服务能力检查；
 - 不执行插件代码意味着运行期错误（如 `apply` 抛错、缺少服务、页面脚本错误）不会被 testkit 发现；
-- 原生插件仍以宿主用户权限运行，Manifest 权限目前是审阅/声明层，不是 OS 沙箱；
+- 原生插件仍以宿主用户权限运行；Windows 外部 v2 cleaner/widget/active 自 v0.28.0 默认 os-sandbox 独立受限子进程（写/删 + Job 边界；v0.29.0 参照 DSH 加 world `FILE_DELETE_CHILD` 环境性删除拒绝与先挂起后入 Job；读/网络/子进程未隔离），不是完整 OS 沙箱；helper 不可用/off 回退 worker_threads；desktop/integration 与旧式 native 仍在宿主进程内。
 - v0.18.0 起宿主在 `plugins/install*` 与 `ai/plugin/install` RPC 上强制权限确认，UI 工坊在本地静态报告 `blocked` 时禁用安装；这些是安装闸门，不改变 testkit 的静态性质，也不替代运行时隔离；
 - CordClean **不提供**签名包、发布者信任或插件市场；testkit 不是这些能力的替代。
-- v0.21.0 起 AI 工坊页面另提供**临时环境运行时测试器（MVP）**：针对 cleaner/widget/active 草稿，在临时数据目录 + 临时夹具中通过独立子进程 + 真实 worker 运行 install/enable/Config/只读 scan/UI/commands/disable/uninstall 并返回结构化报告；**testkit 仍是静态 + 暂存、不执行代码**；运行时测试器不执行 clean、不安装依赖、**不是 OS 沙箱/安全认证/安装授权**，详见 [workshop-runtime-tester-2026-12-18.md](verification/workshop-runtime-tester-2026-12-18.md)。
+- v0.21.0 起 AI 工坊页面另提供**临时环境运行时测试器（MVP）**（v0.28.0 支持 os-sandbox）：针对 cleaner/widget/active 草稿，在临时数据目录 + 临时夹具中通过独立子进程 + 真实运行时（Windows 默认 os-sandbox，helper 不可用/off 回退 worker_threads）运行 install/enable/Config/只读 scan/UI/commands/disable/uninstall 并返回结构化报告；**testkit 仍是静态 + 暂存、不执行代码**；运行时测试器不执行 clean、不安装依赖、os-sandbox 仅写/删+Job 边界（不是完整 OS 沙箱/安全认证/安装授权），详见 [workshop-runtime-tester-2026-12-18.md](verification/workshop-runtime-tester-2026-12-18.md)。
 
 ## 四、从 AI 工坊到 testkit
 

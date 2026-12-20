@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import CcButton from './ui/CcButton.vue'
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { startScan, state } from '../api/store.ts'
 import { buildHealthWorkflowModel } from './health-workflow.ts'
+import AppIcon from './icons/AppIcon.vue'
 
 const busy = ref(false)
 
@@ -43,13 +45,13 @@ function openRecovery(): void {
         <h3 id="workflow-center-title">系统体检与维护</h3>
         <p class="cc-faint">按维护目标组织现有插件任务；扫描结果仍由统一清理流程处理。</p>
       </div>
-      <el-button text @click="openRecovery">恢复与历史 <span aria-hidden="true">→</span></el-button>
+      <CcButton text @click="openRecovery">恢复与历史 <span aria-hidden="true">→</span></CcButton>
     </div>
 
     <div class="workflow-grid">
       <article v-for="workflow in cards" :key="workflow.id" class="workflow-card" :class="{ 'is-unavailable': !workflow.available }">
         <div class="workflow-card-top">
-          <span class="workflow-icon" aria-hidden="true">{{ workflow.icon }}</span>
+          <span class="workflow-icon" aria-hidden="true"><AppIcon :name="workflow.icon" :size="22" :weight="'medium'" /></span>
           <el-tag size="small" :type="workflow.risk === 'risky' ? 'danger' : workflow.risk === 'caution' ? 'warning' : 'success'">
             {{ workflow.risk === 'risky' ? '含高风险任务' : workflow.risk === 'caution' ? '需要谨慎确认' : '低风险任务' }}
           </el-tag>
@@ -60,9 +62,9 @@ function openRecovery(): void {
           <span>{{ workflow.tasks.length }} 个可用任务</span>
           <span v-if="!workflow.available">相关插件未启用或未注册任务</span>
         </div>
-        <el-button class="workflow-action" :disabled="!workflow.available || busy || state.scanning || state.cleaning" @click="scanWorkflow(workflow.tasks.map((task) => task.id))">
+        <CcButton class="workflow-action" :disabled="!workflow.available || busy || state.scanning || state.cleaning" @click="scanWorkflow(workflow.tasks.map((task) => task.id))">
           扫描此类别
-        </el-button>
+        </CcButton>
       </article>
     </div>
 
@@ -71,9 +73,9 @@ function openRecovery(): void {
         <strong>完整系统扫描</strong>
         <span class="cc-faint">覆盖当前已启用插件注册的 {{ availableTaskIds.length }} 个任务，不改变各任务的默认勾选和风险规则。</span>
       </div>
-      <el-button type="primary" :disabled="!availableTaskIds.length || busy || state.scanning || state.cleaning" :loading="busy" @click="scanWorkflow(availableTaskIds)">
+      <CcButton type="primary" :disabled="!availableTaskIds.length || busy || state.scanning || state.cleaning" :loading="busy" @click="scanWorkflow(availableTaskIds)">
         开始完整体检
-      </el-button>
+      </CcButton>
     </div>
   </section>
 </template>
@@ -84,15 +86,15 @@ function openRecovery(): void {
 .workflow-heading h3 { margin: 0 0 5px; }
 .workflow-heading p { margin: 0; }
 .workflow-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
-.workflow-card { min-width: 0; display: flex; flex-direction: column; gap: 9px; padding: 14px; border: 1px solid var(--cc-border); border-radius: 12px; background: var(--cc-panel, transparent); }
+.workflow-card { min-width: 0; display: flex; flex-direction: column; gap: 9px; padding: 14px; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-md); background: var(--cc-panel); }
 .workflow-card.is-unavailable { opacity: .62; }
 .workflow-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.workflow-icon { font-size: 22px; }
+.workflow-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--cc-radius-md); background: var(--cc-soft); color: var(--cc-primary); }
 .workflow-card h4 { margin: 0; font-size: 14px; }
 .workflow-card p { flex: 1; min-height: 42px; margin: 0; color: var(--cc-muted); font-size: 12px; line-height: 1.6; }
 .workflow-meta { display: flex; flex-direction: column; gap: 3px; color: var(--cc-muted); font-size: 11px; }
 .workflow-action { width: 100%; margin-top: 3px; }
-.workflow-footer { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 14px; padding: 14px; border-radius: 10px; background: var(--cc-soft, rgba(127,127,127,.08)); }
+.workflow-footer { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 14px; padding: 14px; border-radius: var(--cc-radius-sm); background: var(--cc-soft); }
 .workflow-footer > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .workflow-footer strong { font-size: 13px; }
 .workflow-footer span { font-size: 11px; }

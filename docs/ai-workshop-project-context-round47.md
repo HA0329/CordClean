@@ -1,4 +1,6 @@
-# 第四十七轮前：AI 插件工坊项目上下文更新
+# 第四十七轮前（历史快照）：AI 插件工坊项目上下文更新
+
+> **v0.33.0 提示**：本文是第 47 轮当时的迭代记录，文中的 asOf=round46、旧测试/规则计数与“旧 SDK 摘要”仅供历史对照。当前工程上下文已升级为自动派生 `PROJECT_BASELINE`，并补充了 v0.30–v0.32 的界面/展示元数据/slots/bundle patch 契约；最新状态请读 [ai-plugins-overview.md](ai-plugins-overview.md)、[ai-prompts.md](ai-prompts.md)、[current-baseline.md](current-baseline.md) 与 `packages/plugins/ai-workshop/src/contract.ts`。
 
 ## 审查结论
 

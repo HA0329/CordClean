@@ -51,7 +51,8 @@ export function checkProductBaseline(root = process.cwd()) {
     .sort()
   for (const id of pluginDirs) {
     const packageJson = JSON.parse(read(`packages/plugins/${id}/package.json`))
-    const runtime = read(`packages/plugins/${id}/src/index.ts`).match(/\bversion:\s*'([^']+)'/)?.[1]
+  const runtimeMatch = read(`packages/plugins/${id}/src/index.ts`).match(/\bversion:\s*'([^']+)'|export\s+const\s+version\s*=\s*'([^']+)'/)
+  const runtime = runtimeMatch?.[1] ?? runtimeMatch?.[2]
     const manifestVersion = declared.get(id)
     if (!manifestVersion) errors.push(`${id}: missing from core manifest`)
     if (manifestVersion && manifestVersion !== packageJson.version) errors.push(`${id}: manifest ${manifestVersion} != package.json ${packageJson.version}`)

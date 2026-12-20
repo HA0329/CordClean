@@ -5,6 +5,7 @@
  * 宿主通过 `ctx.ui.list()` 读取并用固定组件渲染，避免插件直接注入渲染进程 DOM。
  */
 import { Service, type Context } from 'cordis'
+import { normalizeUiSlotContributions } from '@cordclean/shared'
 import type {
   PluginKind,
   PluginUiContributions,
@@ -28,12 +29,15 @@ export class UiContributionService extends Service implements UiContributionApi 
 
   register(pluginId: string, contributions: PluginUiContributions, kind: PluginKind = 'cleaner'): () => void {
     const owner = Symbol(pluginId)
+    const normalized: PluginUiContributions = contributions.slots === undefined
+      ? contributions
+      : { ...contributions, slots: normalizeUiSlotContributions(contributions.slots, pluginId) }
     const entry: RegisteredContribution = {
       owner,
       pluginId,
       pluginName: pluginId.replace(/^external:/, ''),
       kind,
-      contributions,
+      contributions: normalized,
     }
     this.contributions.set(pluginId, entry)
     return () => {
