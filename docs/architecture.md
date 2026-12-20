@@ -73,8 +73,8 @@ record.taskIds = [...after].filter(id => !before.has(id))
 ```
 
 代价是**插件必须顺序加载**（并发加载会互相污染差分结果），换取插件零感知。
-`packages/core/src/domains/kernel/plugins.ts` 中的 `loadAll()` 因此是串行的；12 个插件顺序加载的开销
-相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 <!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag--> 重测**）很小，可接受。
+`packages/core/src/domains/kernel/plugins.ts` 中的 `loadAll()` 因此是串行的；13 个内置插件（12 worker + system-info）顺序加载的开销
+相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 <!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag--> 重测**）很小，可接受。
 
 ## 4. 清理引擎设计（CleanerService）
 
@@ -333,7 +333,7 @@ ctx.effect(() => {
 | --- | --- | --- |
 | 单元 / 集成 | Vitest（规模以 [项目事实表](project-facts.md) 为准） | 路径策略与攻击面、文件系统安全、长路径/UNC、引擎、插件管理、外部插件边界、隔离区、设置/历史、Host/Origin 鉴权、RPC、AI、规则纯逻辑 |
 | 设计属性 | `tests/e7-unload.test.ts` / `tests/e8-dependency.test.ts` | E7 卸载无残留；E8 provider/consumer 依赖挂起与自动恢复（见 [E7](experiments/e7-unload-residue.md) / [E8](experiments/e8-dependency-response.md)） |
-| 插件审计 | `scripts/audit-plugins.ts` | <!--cc:plugins-->12<!--/cc:plugins--> 个内置插件真实扫描 + 清理项契约不变量（只读） |
+| 插件审计 | `scripts/audit-plugins.ts` | <!--cc:plugins-->13<!--/cc:plugins--> 个内置插件真实扫描 + 清理项契约不变量（只读） |
 | 插件自测 | `scripts/check-*.ts` | 现有插件的定向验证（只扫描，清理只用 dryRun） |
 | 冒烟 | `scripts/smoke.ts` | 内核启动 + 全插件加载 + 扫描 |
 | 端到端 | `scripts/e2e-ui.mjs` | 启动真实 Electron，CDP 点击 6 个页面、触发真实扫描、收集 JS 异常 |
@@ -450,7 +450,7 @@ service.ts      业务：取画像 → 发请求 → 解析建议（不含任何
 ### 10.6 2026-12-18 工坊运行时测试器 MVP（v0.21.0）
 
 1. **契约与 RPC**：`packages/shared/src/workshop-runtime.ts` 定义 `WorkshopRuntimeTestReport` 与步骤/问题/日志结构；
-   `ApiMap` 新增 `ai/workshop/runtime-test`（<!--cc:rpc-->83<!--/cc:rpc--> 个 RPC），宿主 `createHandlers` 校验草稿后调用
+   `ApiMap` 新增 `ai/workshop/runtime-test`（<!--cc:rpc-->84<!--/cc:rpc--> 个 RPC），宿主 `createHandlers` 校验草稿后调用
    `runWorkshopRuntimeTest()`。
 2. **子进程与临时环境**：宿主在 `os.tmpdir()` 创建临时候选目录（经 `realpath` 规范化），写入通过
    `validateAiPluginPackage` 的草稿包与夹具（临时 `Temp`/`Roaming`/`Home`），启动独立子进程
@@ -506,6 +506,14 @@ service.ts      业务：取画像 → 发请求 → 解析建议（不含任何
 - **注册表/备份 broker**：`@cordclean/utils` 的 `reg`/`powershell`/`ensureBackupDir` 在 worker 内检测 `globalThis.__cordcleanRegistryBroker`（仅 `allowRegistryBroker` 的可信内置 B 类 worker 由 worker 脚本注入）→ `hostCall('broker.*')` → 宿主 `callRegistryBroker`。允许方法：`reg`（仅 query/export/delete/add，参数长度限制）、`powershell`（≤120k 字符）、`backup.ensureDir`（宿主 mkdir）；宿主 `systemCallForWorker` 对未授权 worker 拒绝；`deleteInternal` 仍由独立代理 + 宿主执行器校验。B 类注册表读取/导出/删除与备份目录创建由此离开 worker 本地子进程；`.reg` 导出文件在宿主写入；`runCommand`（如 schtasks）等非注册表命令仍由可信插件 worker 执行（非 OS 沙箱）。
 - **维护计划预览**：`buildMaintenancePlanPreview({preflight,currentItems,selectedIds,dryRun,taskCount})` 生成只读摘要：操作数/预计释放/任务数/处理方式/项目构成/恢复性（回收站或隔离区可恢复，永久删除不可恢复）/风险计数/额外确认（永久删除、高风险、谨慎、强制隔离、回退、失效选择、扫描告警、仅预演）；`CleanView.vue` 展示只读卡片，`data-testid="maintenance-plan-preview"`；不新增 RPC、不改清理执行/选择/导航；E2E 在扫描默认推荐选择后校验字段。
 - **测试**：`tests/clean-preflight.test.ts` 维护计划 2 用例；`tests/builtin-b-workers.test.ts` 注册表 broker/scan 用例；详见 [verification/maintenance-broker-2026-12-19.md](verification/maintenance-broker-2026-12-19.md)。
+
+### 10.12 2026-12-20 外部 v2 的 OS 级隔离生产运行时（v0.28.0 起；v0.29.0 参照 DSH 加固）
+
+- **范围**：仅 Windows 外部 v2 cleaner/widget/active；12 个可信内置 worker 仍 worker_threads，desktop/integration 与旧式 native 仍在宿主进程内。
+- **传输**：新增 `packages/core/src/domains/kernel/os-sandbox.ts` 与 `scripts/os-sandbox/OsSandboxLauncher.cs`（编译为 `os-sandbox-launcher.exe`）；`NativeWorkerProxy.createOnTransport(transport, options)` 让同一份 NativeWorker 运行时既可跑 worker_threads，也可跑受限子进程（stdio 换行 v8 行协议适配 parentPort；插件 stdout 重定向 to stderr）。
+- **边界**：受限令牌/Low IL/每插件能力 SID ACL 仅允许写/删 `dataDir/os-sandbox/<safe-id>-<hash>/work`；**v0.29.0 参照 DSH：world `FILE_DELETE_CHILD` 仅 `ContainerInherit` 拒绝（封死借父目录权限删除；无文件级 DELETE 授权时测到拒绝）、先 `CREATE_SUSPENDED` 创建后 `AssignProcessToJobObject` 再 `ResumeThread`**；Job kill-on-close + 256MB 进程内存上限；父进程死亡 helper 终止 Job（实现，未单独验收）；ACL 授权/撤销幂等（含 deny 规则）；子进程 env 白名单（不含 API Key/Token/NODE_OPTIONS）；`CORDCLEAN_OS_SANDBOX=auto|required|off`（Windows 默认 auto；required fail-closed；off/helper 缺失回退 worker_threads）。
+- **残余**：读、网络、Node 子进程未隔离（子进程可创建，后代继承 Job；受限孙进程 NAMED pipe stdio 可能 EPERM）；cmd.exe 工具兼容性残差；无 CPU/IO/句柄配额；Job breakaway/ACL 篡改/Everyone/硬链接/ACL 可写路径等未穷尽安全验收；helper 未签名；**不是完整 OS 沙箱**。详见 [os-isolation-runtime.md](os-isolation-runtime.md)。
+- **测试**：`tests/os-isolation-runtime.test.ts` 7 用例（v0.29.0 新增 DSH deny 与分离后代回收）；Electron E2E 临时外部 widget 实测 `runtime=os-sandbox`。
 
 ## 11. 规则库：让内容与代码分离
 
@@ -667,3 +675,33 @@ catalog.json / 用户规则（数据）
 ### 14.3 AI 全流程步骤条的状态来源
 
 `AiFlowSteps` 只负责呈现，状态全部来自真实流程：AI 顾问为「选择目标 → 采集上下文 → 调用模型 → 审阅建议 → 执行/回滚」，工坊为「描述需求 → 生成草稿 → 静态检查 → 安装/试运行」；`aria-current` 标记当前步，`is-done` / `is-error` 由 RPC 结果与静态检查报告驱动，不做假进度。
+
+## 15. 2026-12-20 界面与插件组织收口（v0.30–v0.33）
+
+### 15.1 界面：组件包装器与布局几何
+
+- `packages/ui/src/components/ui/`：`CcButton/CcInput/CcSelect/CcMenu/CcModal/CcTooltip` 只包装 Element Plus 原语，透传 attrs/事件/v-model/插槽；业务模板不直接调用六个 Element 原语。`DetailMarkdown.vue` 用模板文本节点渲染标题/段落/列表/引用/代码等，不使用 `v-html`。
+- 视觉 token 位于 `packages/ui/src/styles.css`：设置卡片 `.cc-card` 全断点 R20；模式弹窗 R28、`border:0` + `--cc-elevation-prominent`（0.5px 发丝线）；≤1200px 设置网格 2→1 列。`UiSlotOutlet.vue` 取代 `PluginOverviewCards.vue`。
+- `scripts/e2e-layout-audit.mjs` 在真实 Electron 中跑 7 页 × 5 状态 = 35 个页面状态 + 宽/窄弹窗，断言无横向溢出、卡片 R20、弹窗 R28、设置列数/侧栏宽度。**960/600px 是 CDP viewport 模拟**；Electron 原生窗口 `minWidth:1080`。v0.31.1 起审计以 `CORDCLEAN_E2E_HIDDEN=1` 在屏幕外 `opacity:0` 渲染，不向桌面显示测试窗口，并清理 device metrics override。
+
+### 15.2 Bundle 展示元数据与只读 RPC
+
+- `bundles/official/bundle.json` 声明官方 bundle 展示与成员；`locale/<lang>.json`（最多 16×64KiB）和详情 Markdown（≤256KiB）由 `pnpm plugins:generate` 读取/校验并编译进 `BUILTIN_BUNDLE`。
+- 外部 v2 `plugin.json` 可选 `icon`、`locale`、`detail`；`readPluginDisplayMeta()` 按 realpath 约束读取包内 locale/详情，回退链：请求语言前缀 → manifest 默认语言 → en-US/en → 任意可用 locale；缺字段回退 manifest；损坏/越界/缺失只产生 `display.diagnostics`、不阻止加载。
+- `PluginInfo.display` 暴露 locale/availableLocales/title/description/iconDataUrl/detail/diagnostics；UI 插件卡本地化并展示详情 R28 弹窗；只读 `plugins/bundle` RPC（RPC 84）返回 `PluginBundleInfo`。展示元数据不是签名/信任证明。
+
+### 15.3 声明式 list slots 与 JSON bundle patch
+
+- **slots**：共享 `UI_SLOT_NAMES`（`overview.cards`、`overview.banners`、`overview.system`、`plugins.header`，v0.34.0 新增 `overview.system`）、`UI_SLOT_DEFINITIONS`、`UiSlotContribution`、`normalizeUiSlotContributions()`；`UiContributionService.register()` 校验并保存 `contributions.slots`；`UiSlotOutlet.vue` 通过既有 `ui/contributions` RPC 拉取，合并旧 `overviewCards` 与新 slots，按 `order` 升序、按需 `ctx.ui.resolve`、fallback、定时刷新；类型支持 `metric/text/list/progress/info`（info 通过 `asInfoRows()` 渲染两列键值网格，≤24 行、异常行安全跳过）；禁用/重载/卸载随插件贡献自动注销。只承载受控声明式卡片，不注入任意 Vue/React 组件或 HTML。
+- **bundle patch**：`bundles/official/cordis.patch.json`（顶层条目数组，`insert` 行 + 按 id 更新 `disabled/config`）由 `bundle.json.patch` 引用；`scripts/plugins/generate-builtin-manifest.ts` 用共享 `parseBundlePatchDocument`/`resolveBundlePatchLayers` 校验受信 id/成员/纯 JSON config 并输出 `BUILTIN_BUNDLE_PATCH`；`core/domains/kernel/bundle-patch.ts` 的 `resolveBuiltinBundleManifest(dataDir)` 依次应用官方层 + 可选 `dataDir/bundle.patch.json` 用户层，映射为 `PluginManifestEntry.defaultEnabled`/`bundleConfig`，用户已保存 settings 优先；无效/含 `!!js` 用户层整层忽略并告警，不阻止启动。无 YAML/表达式/动态模块/HMR/delete/多 profile；外部 v2 包不是 patch 行。
+
+### 15.4 AI 双插件提示词/知识同步（v0.33.0）
+
+- `PLUGIN_SYSTEM_PROMPT`（`plugins/ai/src/draft.ts`，顾问插件生成与工坊共用）与 `buildPluginProjectBrief()`（`ai/src/service-context.ts`）新增 slots 与展示元数据契约；`WORKSHOP_PACKAGE_CONTRACT` 新增 2.1（icon/locale/detail、locale 文件/详情上限/回退）与 8.6（slots 字段、当时三锚点／v0.34 起四锚点含 `overview.system`、order/resolve/fallback、校验失败/兼容）；`buildWorkshopProfilePrompt()` 与工坊规划 prompt 同步；`WORKSHOP_KNOWLEDGE` 新增 `plugin-ui-slots`、`plugin-display-metadata`、`bundle-patch` 知识片段并更新 `manifest-v2`/`plugin-ui-api`；`prepareWorkshopDraft()` 保留合法 `icon/locale/detail` 与 `contributes.slots` 预览 id，非法/缺失文件以 repair 移除。顾问分析契约 v5、工坊上下文 schema 常量 6 不变。详见 [ai-plugins-overview.md](ai-plugins-overview.md) 与 [ai-prompts.md](ai-prompts.md)。
+
+### 15.5 电脑信息独立插件与 slots 扩展（v0.34.0）
+
+- 新增 `packages/plugins/system-info/`：可信 in-process widget，`inject:['ui','system']`，在 `apply` 中通过 `ctx.effect` 注册 `ctx.ui.register('system-info', contributes, 'widget')` 和 `ctx.ui.resolve('system-info','system-overview', ...)`；`contributes.slots` 使用 `overview.system` + `type:'info'` + `refreshMs:15000`，概览统计卡下方、与磁盘卡并列展示。
+- 信息内容：操作系统（`os.version()`）、版本/架构、处理器型号、逻辑处理器与基准频率、间隔 CPU 使用率（`os.cpus()` 时间差分）、物理内存/占用/可用、启动时间+已运行、计算机名、当前用户+管理员标志、时区/区域、Node/Electron 运行时、数据目录、每个固定磁盘的可用/总量/已用百分比与 tone。卡片只读 `ctx.system.info()/live()` 与 Node `os`，不清理/不联网/不写文件，禁用/重载/卸载自动撤回贡献。
+- 概览模板把「磁盘使用情况 + `overview.system`」移到统计卡正下方（此前位于 HealthWorkflowCenter 与插件卡片之后），移除旧内嵌「系统信息」卡；`system-info` 禁用时磁盘卡通过 CSS `:only-child` 占满整行。`UiSlotOutlet` 对 info 不渲染插件名/嵌套边框，标题图标 `monitor`，右侧显示“本机只读快照”不计贡献数；≤980px 键值网格单列，≤560px 调整文本宽度。
+- 插件/清单：内置插件 13（12 worker + 1 in-process）、默认启用 9；`bundles/official` 13 成员且 `system-info` 默认启用；`generate-builtin-manifest.ts` 与 `check-product-baseline.mjs` 支持 `export const version = '...'` 的入口元数据；AI 提示词/知识/工坊上下文同步 4 个 slot 与 5 种类型/info 形状（`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT` 8.6、`plugin-ui-slots`、lifecycle/completed/knownLimits）。详见 [v0.34.0 发布说明](release-notes-v0.34.0.md)。

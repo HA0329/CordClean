@@ -1,12 +1,23 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import CcInput from '../components/ui/CcInput.vue'
+import CcSelect from '../components/ui/CcSelect.vue'
+import CcModal from '../components/ui/CcModal.vue'
+import CcMenu from '../components/ui/CcMenu.vue'
+import DetailMarkdown from '../components/ui/DetailMarkdown.vue'
+import UiSlotOutlet from '../components/UiSlotOutlet.vue'
+import type { CcMenuItem } from '../components/ui/types.ts'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CATEGORIES, RISK_META, formatBytes } from '@cordclean/shared'
+import AppIcon from '../components/icons/AppIcon.vue'
+import type { IconName } from '../components/icons/artwork.ts'
 import { buildPluginPageResponse, parsePluginPageRequest } from '../api/plugin-page-bridge.ts'
 import type {
   PluginPackageIssue,
   PluginPackageReview,
   PluginRuntime,
+  PluginBundleInfo,
   UiCommandContribution,
   UiContributionEntry,
   UiPageContribution,
@@ -27,6 +38,7 @@ import {
   installPluginPackage,
   uninstallPluginPackage,
   fetchPackageProblems,
+  fetchPluginBundle,
   savePluginConfig,
   setPluginEnabled,
   resolvePluginUi,
@@ -47,7 +59,85 @@ import {
   type PluginFilterStatus,
 } from './plugins-view-model.ts'
 
+/** v0.28.0：外部插件运行时透明标签（OS 沙箱仅写/删 + Job 边界，不是完整沙箱）。 */
+function runtimeLabel(plugin: PluginRuntime): string | undefined {
+  if (plugin.source !== 'external' || !plugin.runtime) return undefined
+  if (plugin.runtime === 'os-sandbox') return '运行时：OS 沙箱（写/删边界）'
+  if (plugin.runtime === 'worker') return '运行时：worker_threads'
+  if (plugin.runtime === 'legacy-worker') return '运行时：legacy worker'
+  return '运行时：宿主进程内'
+}
+function runtimeTitle(plugin: PluginRuntime): string {
+  if (plugin.runtime === 'os-sandbox') return 'Windows 独立受限子进程：受限令牌/Low IL/能力 SID ACL 写删边界 + Job 回收；读、网络、Node 子进程未隔离，不是完整 OS 沙箱；不替代签名/来源信任'
+  if (plugin.runtime === 'worker') return 'worker_threads：崩溃/资源/消息边界，非 OS 沙箱；helper 不可用或 CORDCLEAN_OS_SANDBOX=off 时回退'
+  return ''
+}
+
+/** 外部 v2 包优先使用清单 icon.svg；内置插件按类别给出统一的线性图标。 */
+const PLUGIN_FALLBACK_ICONS: Readonly<Record<string, IconName>> = {
+  system: 'broom',
+  browser: 'globe',
+  privacy: 'shield',
+  disk: 'disk',
+  apps: 'package',
+  startup: 'rocket',
+  dev: 'code',
+  ai: 'robot',
+}
+function pluginFallbackIcon(plugin: PluginRuntime): IconName {
+  return PLUGIN_FALLBACK_ICONS[plugin.category] ?? 'puzzle'
+}
+
+function pluginTitle(plugin: PluginRuntime): string {
+  return plugin.display?.title?.trim() || plugin.name
+}
+function pluginDescription(plugin: PluginRuntime): string {
+  return plugin.display?.description?.trim() || plugin.description
+}
+function pluginArtwork(plugin: PluginRuntime): string | undefined {
+  return plugin.display?.iconDataUrl ?? plugin.iconDataUrl
+}
+
+const bundleInfo = ref<PluginBundleInfo | null>(null)
+const detailOpen = ref(false)
+const detailTitle = ref('')
+const detailContent = ref('')
+const detailLocale = ref('')
+const detailSource = ref('')
+
+function openDetail(title: string, content: string, locale: string, source = ''): void {
+  detailTitle.value = title
+  detailContent.value = content
+  detailLocale.value = locale
+  detailSource.value = source
+  detailOpen.value = true
+}
+
+function openPluginDetail(plugin: PluginRuntime): void {
+  const detail = plugin.display?.detail
+  if (!detail) return
+  openDetail(pluginTitle(plugin), detail.content, plugin.display?.locale ?? detail.language, detail.source)
+}
+
+function openBundleDetail(): void {
+  const detail = bundleInfo.value?.detail
+  if (!detail) return
+  openDetail(bundleInfo.value?.title || bundleInfo.value?.id || 'Bundle', detail.content, bundleInfo.value?.locale ?? detail.language, detail.source)
+}
+
+async function loadBundle(): Promise<void> {
+  try {
+    bundleInfo.value = await fetchPluginBundle('zh-CN')
+  } catch {
+    bundleInfo.value = null
+  }
+}
+
 const editing = ref<PluginRuntime | null>(null)
+const editingOpen = computed({
+  get: () => editing.value !== null,
+  set: (open: boolean) => { if (!open) editing.value = null },
+})
 const editorValue = ref('')
 const configError = ref<string>()
 const formMode = ref(true)
@@ -257,6 +347,7 @@ watch(
 onMounted(() => {
   void loadUiContributions()
   void refreshPackageProblems()
+  void loadBundle()
   window.addEventListener('message', onPageMessage)
 })
 onUnmounted(() => window.removeEventListener('message', onPageMessage))
@@ -370,6 +461,16 @@ async function runBatch(action: 'enable' | 'disable' | 'reload'): Promise<void> 
   } else {
     ElMessage.success(plan.summary.replace('将', '已'))
   }
+}
+
+const BATCH_MENU_ITEMS: readonly CcMenuItem[] = [
+  { command: 'enable', label: '启用全部未启用插件', icon: 'check' },
+  { command: 'disable', label: '停用全部已启用插件', icon: 'stop' },
+  { command: 'reload', label: '热重载全部已启用插件', icon: 'bolt', divided: true },
+]
+
+function onBatchCommand(command: string | number): void {
+  if (command === 'enable' || command === 'disable' || command === 'reload') void runBatch(command)
 }
 
 /** 异常插件一键恢复：先热重载，仍失败则尝试停用→启用一次 */
@@ -611,21 +712,16 @@ function categoryName(id: string) {
           @click="pluginStatusFilter = 'error'"
           @keydown.enter="pluginStatusFilter = 'error'"
         >{{ pluginStatsSummary.errors }} 个异常</span>
-        <el-dropdown trigger="click" :disabled="batchBusy" @command="(command: any) => runBatch(command)">
-          <el-button :loading="batchBusy">批量操作 ▾</el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="enable">启用全部未启用插件</el-dropdown-item>
-              <el-dropdown-item command="disable">停用全部已启用插件</el-dropdown-item>
-              <el-dropdown-item command="reload" divided>热重载全部已启用插件</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <el-button @click="installOpen = true">添加插件</el-button>
-        <el-button @click="packageOpen = true">安装插件包</el-button>
-        <el-button @click="refreshPlugins">刷新</el-button>
+        <CcMenu :items="BATCH_MENU_ITEMS" :disabled="batchBusy" @command="onBatchCommand">
+          <CcButton :loading="batchBusy">批量操作 <AppIcon name="chevron-down" :size="12" /></CcButton>
+        </CcMenu>
+        <CcButton @click="installOpen = true">添加插件</CcButton>
+        <CcButton @click="packageOpen = true">安装插件包</CcButton>
+        <CcButton @click="refreshPlugins">刷新</CcButton>
       </div>
     </div>
+
+    <UiSlotOutlet slot="plugins.header" />
 
     <el-alert
       v-if="packageProblems.length"
@@ -642,7 +738,7 @@ function categoryName(id: string) {
 
     <!-- 查找与状态筛选：插件多了以后，先定位有问题的/外部插件 -->
     <div class="plugin-toolbar">
-      <el-input
+      <CcInput
         v-model="pluginQuery"
         size="small"
         placeholder="搜索插件 / 任务 / id"
@@ -650,13 +746,13 @@ function categoryName(id: string) {
         style="width: 240px"
         aria-label="搜索插件"
       />
-      <el-select v-model="pluginStatusFilter" size="small" style="width: 150px" aria-label="按状态筛选插件">
+      <CcSelect v-model="pluginStatusFilter" size="small" style="width: 150px" aria-label="按状态筛选插件">
         <el-option label="全部状态" value="all" />
         <el-option label="运行中" value="active" />
         <el-option label="已停止" value="stopped" />
         <el-option label="异常" value="error" />
         <el-option label="外部 / 工坊" value="external" />
-      </el-select>
+      </CcSelect>
       <span class="cc-faint">显示 {{ filteredPlugins.length }} / {{ plugins.length }} 个插件</span>
       <span v-if="pluginStatsSummary.running" class="cc-pill status-active">{{ pluginStatsSummary.running }} 个运行中</span>
       <span v-if="pluginStatsSummary.external" class="cc-pill">{{ pluginStatsSummary.external }} 个外部 / 工坊</span>
@@ -665,18 +761,44 @@ function categoryName(id: string) {
       </button>
     </div>
 
+    <section v-if="bundleInfo" class="cc-card official-bundle" aria-label="官方插件 bundle">
+      <div class="official-bundle-main">
+        <span class="plugin-brand bundle-brand" :class="{ 'has-artwork': bundleInfo.iconDataUrl }" aria-hidden="true">
+          <img v-if="bundleInfo.iconDataUrl" :src="bundleInfo.iconDataUrl" alt="" />
+          <AppIcon v-else name="package" :size="20" :weight="'medium'" />
+        </span>
+        <div class="official-bundle-copy">
+          <div class="official-bundle-title">
+            <strong>{{ bundleInfo.title || bundleInfo.id }}</strong>
+            <span class="cc-pill">{{ bundleInfo.locale }}</span>
+            <span class="cc-pill">{{ bundleInfo.pluginIds.length }} 个声明插件</span>
+          </div>
+          <p>{{ bundleInfo.description }}</p>
+        </div>
+      </div>
+      <div class="official-bundle-actions">
+        <CcButton v-if="bundleInfo.detail" size="small" @click="openBundleDetail">查看详情</CcButton>
+      </div>
+    </section>
+
     <div class="plugin-grid">
-      <div v-for="plugin in filteredPlugins" :key="plugin.id" class="plugin-card" :class="{ disabled: !plugin.enabled }">
+      <div v-for="plugin in filteredPlugins" :key="plugin.id" class="plugin-card" :class="{ disabled: !plugin.enabled }" :data-plugin-id="plugin.id">
         <div class="plugin-head">
-          <div class="plugin-title">
-            <strong>{{ plugin.name }}</strong>
-            <span class="cc-faint">{{ plugin.id }} · v{{ plugin.version }}</span>
+          <div class="plugin-identity">
+            <span class="plugin-brand" :class="{ 'has-artwork': pluginArtwork(plugin) }" aria-hidden="true">
+              <img v-if="pluginArtwork(plugin)" :src="pluginArtwork(plugin)" alt="" />
+              <AppIcon v-else :name="pluginFallbackIcon(plugin)" :size="20" :weight="'medium'" />
+            </span>
+            <div class="plugin-title">
+              <strong>{{ pluginTitle(plugin) }}</strong>
+              <span class="cc-faint">{{ plugin.id }} · v{{ plugin.version }}<template v-if="plugin.display?.locale"> · {{ plugin.display.locale }}</template></span>
+            </div>
           </div>
           <el-switch :model-value="plugin.enabled" @change="(v: any) => toggle(plugin, !!v)" />
         </div>
 
-        <p :id="`plugin-desc-${plugin.id}`" class="plugin-desc" :class="{ clamped: !expanded[plugin.id] }">{{ plugin.description }}</p>
-        <button type="button" v-if="descriptionNeedsToggle(plugin.description)" class="desc-toggle" :aria-expanded="!!expanded[plugin.id]" :aria-controls="`plugin-desc-${plugin.id}`" @click="toggleExpanded(plugin.id)">
+        <p :id="`plugin-desc-${plugin.id}`" class="plugin-desc" :class="{ clamped: !expanded[plugin.id] }">{{ pluginDescription(plugin) }}</p>
+        <button type="button" v-if="descriptionNeedsToggle(pluginDescription(plugin))" class="desc-toggle" :aria-expanded="!!expanded[plugin.id]" :aria-controls="`plugin-desc-${plugin.id}`" @click="toggleExpanded(plugin.id)">
           {{ expanded[plugin.id] ? '收起' : '展开' }}
         </button>
 
@@ -700,10 +822,16 @@ function categoryName(id: string) {
         <div class="plugin-meta">
           <span class="cc-pill">{{ categoryName(plugin.category) }}</span>
           <span v-if="plugin.source === 'external'" class="cc-pill">工坊 / 外部</span>
+          <span v-if="runtimeLabel(plugin)" class="cc-pill" :title="runtimeTitle(plugin)">{{ runtimeLabel(plugin) }}</span>
           <span class="cc-pill" :class="`status-${plugin.status}`">{{ pluginStatusLabel(plugin.status) }}</span>
           <span class="cc-pill">{{ plugin.taskCount }} 个任务</span>
-          <el-button v-if="plugin.id === 'rule-pack'" size="small" @click="ruleOpen = true">规则命中</el-button>
+          <CcButton v-if="plugin.id === 'rule-pack'" size="small" @click="ruleOpen = true">规则命中</CcButton>
           <span v-if="pluginStats(plugin).items" class="cc-pill">上次扫描 {{ pluginStats(plugin).items }} 项 · {{ formatBytes(pluginStats(plugin).bytes) }}</span>
+          <span
+            v-if="plugin.display?.diagnostics.length"
+            class="cc-pill risk-caution"
+            :title="plugin.display.diagnostics.map((item) => item.message).join('\n')"
+          >展示元数据 {{ plugin.display.diagnostics.length }} 项提示</span>
         </div>
 
         <div v-if="plugin.tasks.length" class="task-chips">
@@ -720,7 +848,7 @@ function categoryName(id: string) {
             :key="warning"
             class="cap-warn-pill"
             title="外部插件在宿主进程内以当前用户权限运行，能力声明只是静态检查，不是运行时沙箱"
-          >⚠ {{ warning }}</span>
+          ><AppIcon name="alert" :size="12" /> {{ warning }}</span>
         </div>
 
         <!-- 异常诊断：消息 + 堆栈 + 可执行的下一步 -->
@@ -728,7 +856,7 @@ function categoryName(id: string) {
           <div class="plugin-error-head">
             <b>加载失败：</b>
             <span>{{ pluginDiagnostics(plugin)?.message }}</span>
-            <el-button size="small" :loading="batchBusy" @click="retryPlugin(plugin)">重试</el-button>
+            <CcButton size="small" :loading="batchBusy" @click="retryPlugin(plugin)">重试</CcButton>
           </div>
           <p class="plugin-error-hint">{{ pluginDiagnostics(plugin)?.hint }}</p>
           <el-collapse v-if="pluginDiagnostics(plugin)?.stack" class="error-stack">
@@ -741,33 +869,34 @@ function categoryName(id: string) {
         <div class="plugin-spacer"></div>
         <div class="plugin-actions">
           <div class="plugin-action-group">
-            <el-button size="small" :disabled="!plugin.enabled" @click="openConfig(plugin)">配置</el-button>
-            <el-button v-if="plugin.source === 'external' && plugin.enabled && plugin.tasks.length" size="small" type="primary" plain @click="runPluginTasks(plugin)">扫描此插件</el-button>
-            <el-button v-if="plugin.source === 'external' && plugin.enabled && plugin.tasks.length" size="small" @click="addPluginToScheduler(plugin)">加入定时任务</el-button>
-            <el-button v-if="pagesFor(plugin).length" size="small" type="primary" plain @click="openPluginPage(plugin)">插件页面</el-button>
-            <el-button
+            <CcButton size="small" :disabled="!plugin.enabled" @click="openConfig(plugin)">配置</CcButton>
+            <CcButton v-if="plugin.source === 'external' && plugin.enabled && plugin.tasks.length" size="small" type="primary" plain @click="runPluginTasks(plugin)">扫描此插件</CcButton>
+            <CcButton v-if="plugin.source === 'external' && plugin.enabled && plugin.tasks.length" size="small" @click="addPluginToScheduler(plugin)">加入定时任务</CcButton>
+            <CcButton v-if="pagesFor(plugin).length" size="small" type="primary" plain @click="openPluginPage(plugin)">插件页面</CcButton>
+            <CcButton
               v-if="plugin.manifest?.client?.mode === 'page' && plugin.enabled"
               size="small"
               type="primary"
               plain
               @click="openPackageClientPage(plugin)"
-            >插件页面</el-button>
-            <el-button v-if="cardsFor(plugin) > 0" size="small" type="primary" plain @click="state.page = 'overview'">查看概览卡片（{{ cardsFor(plugin) }}）</el-button>
-            <el-button
+            >插件页面</CcButton>
+            <CcButton v-if="cardsFor(plugin) > 0" size="small" type="primary" plain @click="state.page = 'overview'">查看概览卡片（{{ cardsFor(plugin) }}）</CcButton>
+            <CcButton
               v-for="command in commandsFor(plugin)"
               :key="command.id"
               size="small"
               type="primary"
               plain
               @click="executePluginCommand(plugin, command)"
-            >{{ commandLabel(command) }}</el-button>
-            <el-button v-if="!plugin.enabled" size="small" type="primary" plain @click="install(plugin)">启用</el-button>
-            <el-button v-if="plugin.source === 'external'" size="small" type="danger" plain @click="uninstall(plugin)">卸载并删除</el-button>
-            <el-button v-else-if="plugin.enabled" size="small" type="danger" plain @click="uninstall(plugin)">停用</el-button>
+            >{{ commandLabel(command) }}</CcButton>
+            <CcButton v-if="!plugin.enabled" size="small" type="primary" plain @click="install(plugin)">启用</CcButton>
+            <CcButton v-if="plugin.source === 'external'" size="small" type="danger" plain @click="uninstall(plugin)">卸载并删除</CcButton>
+            <CcButton v-else-if="plugin.enabled" size="small" type="danger" plain @click="uninstall(plugin)">停用</CcButton>
           </div>
           <div class="plugin-action-group secondary">
-            <el-button size="small" @click="reload(plugin)">热重载</el-button>
-            <el-button size="small" @click="openSource(plugin)">源码</el-button>
+            <CcButton v-if="plugin.display?.detail" size="small" @click="openPluginDetail(plugin)">详情</CcButton>
+            <CcButton size="small" @click="reload(plugin)">热重载</CcButton>
+            <CcButton size="small" @click="openSource(plugin)">源码</CcButton>
             <span class="cc-faint">{{ plugin.configurable ? '支持配置' : '无配置项' }}</span>
           </div>
         </div>
@@ -776,28 +905,28 @@ function categoryName(id: string) {
 
     <!-- 筛选后为空：说明原因 + 一键重置，不让用户以为是加载失败 -->
     <div v-if="!filteredPlugins.length" class="cc-card plugin-empty">
-      <div class="plugin-empty-icon" aria-hidden="true">🔍</div>
+      <div class="plugin-empty-icon" aria-hidden="true"><AppIcon name="search" :size="26" :weight="'medium'" /></div>
       <div>
         <h4>{{ pluginFilterHint }}</h4>
         <p class="cc-muted">可以重置筛选，或点右上角「刷新」重新加载插件状态。</p>
       </div>
       <div class="cc-actions">
-        <el-button size="small" type="primary" @click="resetPluginFilters">重置筛选</el-button>
-        <el-button size="small" @click="refreshPlugins">刷新</el-button>
+        <CcButton size="small" type="primary" @click="resetPluginFilters">重置筛选</CcButton>
+        <CcButton size="small" @click="refreshPlugins">刷新</CcButton>
       </div>
     </div>
 
-        <el-dialog v-model="ruleOpen" title="规则命中统计（最近一次扫描）" width="720px">
+        <CcModal v-model="ruleOpen" title="规则命中统计（最近一次扫描）" width="720px">
       <el-table :data="ruleHits.slice(0, 50)" size="small" max-height="420">
         <el-table-column prop="name" label="规则" min-width="220" show-overflow-tooltip />
         <el-table-column prop="items" label="命中项" width="90" />
         <el-table-column label="体积" width="110"><template #default="{ row }">{{ formatBytes(row.bytes) }}</template></el-table-column>
       </el-table>
       <p v-if="!ruleHits.length" class="cc-faint">还没有扫描结果，先到清理页扫描一次。</p>
-      <template #footer><el-button @click="ruleOpen = false">关闭</el-button></template>
-    </el-dialog>
+      <template #footer><CcButton @click="ruleOpen = false">关闭</CcButton></template>
+    </CcModal>
 
-    <el-dialog v-model="packageOpen" title="安装插件包（v2）" width="700px">
+    <CcModal v-model="packageOpen" title="安装插件包（v2）" width="700px">
       <el-alert type="warning" :closable="false" show-icon class="install-warning">
         <template #title>插件包以当前用户权限执行代码</template>
         <p>
@@ -806,8 +935,8 @@ function categoryName(id: string) {
         </p>
       </el-alert>
       <div style="display: flex; gap: 8px; margin: 12px 0">
-        <el-input v-model="packagePath" placeholder="插件包目录，例如 D:\plugins\dev-cache" @keyup.enter="checkPackage" />
-        <el-button :loading="packageChecking" @click="checkPackage">检查</el-button>
+        <CcInput v-model="packagePath" placeholder="插件包目录，例如 D:\plugins\dev-cache" @keyup.enter="checkPackage" />
+        <CcButton :loading="packageChecking" @click="checkPackage">检查</CcButton>
       </div>
       <template v-if="packageReview">
         <el-descriptions v-if="packageReview.manifest" :column="2" border size="small">
@@ -846,17 +975,17 @@ function categoryName(id: string) {
         </el-checkbox>
       </template>
       <template #footer>
-        <el-button @click="packageOpen = false">取消</el-button>
-        <el-button
+        <CcButton @click="packageOpen = false">取消</CcButton>
+        <CcButton
           type="primary"
           :loading="packageInstalling"
           :disabled="!packageReview?.manifest || (packageReview?.errors.length ?? 0) > 0 || !packageAcknowledged"
           @click="doInstallPackage"
-        >安装</el-button>
+        >安装</CcButton>
       </template>
-    </el-dialog>
+    </CcModal>
 
-    <el-dialog v-model="installOpen" title="添加本地插件" width="600px">
+    <CcModal v-model="installOpen" title="添加本地插件" width="600px">
       <el-alert type="warning" :closable="false" show-icon class="install-warning">
         <template #title>第三方插件以当前用户权限执行代码</template>
         <p>
@@ -868,17 +997,17 @@ function categoryName(id: string) {
         填写一个本地插件模块的绝对路径（<code>.mjs</code> / <code>.js</code>，旧式 worker 插件需默认导出带 <code>setup()</code> 的插件对象）。
         插件只加载到本次运行，CordClean 不会复制插件文件；重启后需重新添加。注意插件代码自身在运行时仍可访问你的文件与环境变量。
       </p>
-      <el-input v-model="installPath" placeholder="例如 D:\my-plugins\my-cleaner.mjs" />
+      <CcInput v-model="installPath" placeholder="例如 D:\my-plugins\my-cleaner.mjs" />
       <el-checkbox v-model="installAcknowledged" class="install-ack">
         我已阅读上述风险，确认加载该本地插件（以当前用户权限运行）
       </el-checkbox>
       <template #footer>
-        <el-button @click="installOpen = false">取消</el-button>
-        <el-button type="primary" :loading="installing" :disabled="!installAcknowledged" @click="doInstall">加载插件</el-button>
+        <CcButton @click="installOpen = false">取消</CcButton>
+        <CcButton type="primary" :loading="installing" :disabled="!installAcknowledged" @click="doInstall">加载插件</CcButton>
       </template>
-    </el-dialog>
+    </CcModal>
 
-    <el-dialog v-model="editing" :title="`配置 · ${editing?.name ?? ''}`" width="620px">
+    <CcModal v-model="editingOpen" :title="`配置 · ${editing ? pluginTitle(editing) : ''}`" width="620px">
       <p class="cc-hint">
         插件配置以 JSON 表示，保存后会调用 Cordis 的 <code>fiber.update()</code> 重新校验配置并热重载插件。
       </p>
@@ -895,30 +1024,30 @@ function categoryName(id: string) {
           <el-form-item v-for="key in primitiveKeys" :key="key" :label="key">
             <el-switch v-if="typeof editValues[key] === 'boolean'" v-model="editValues[key]" />
             <el-input-number v-else-if="typeof editValues[key] === 'number'" v-model="editValues[key]" :step="1" />
-            <el-input v-else v-model="editValues[key]" />
+            <CcInput v-else v-model="editValues[key]" />
           </el-form-item>
         </el-form>
         <p v-if="!primitiveKeys.length" class="cc-faint">该插件没有可表单化的简单字段，请用 JSON 模式。</p>
       </div>
-      <el-input v-else v-model="editorValue" type="textarea" :rows="16" class="cc-mono" spellcheck="false" />
+      <CcInput v-else v-model="editorValue" type="textarea" :rows="16" class="cc-mono" spellcheck="false" />
       <p v-if="configError" class="error-text">{{ configError }}</p>
       <template #footer>
-        <el-button @click="editing = null">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveConfig">保存并重载</el-button>
+        <CcButton @click="editing = null">取消</CcButton>
+        <CcButton type="primary" :loading="saving" @click="saveConfig">保存并重载</CcButton>
       </template>
-    </el-dialog>
+    </CcModal>
 
-    <el-dialog v-model="sourceOpen" :title="'源码：' + sourceName" width="920px">
+    <CcModal v-model="sourceOpen" :title="'源码：' + sourceName" width="920px">
       <p class="cc-hint cc-mono" style="word-break: break-all">{{ sourcePath || '（未找到源码路径）' }}</p>
       <p v-if="sourceTruncated" class="cc-faint">文件较大，仅显示前 512 KB（共 {{ sourceBytes }} 字节）。</p>
       <pre class="source-view cc-mono">{{ sourceLoading ? '正在读取源码…' : (sourceContent || '(读取失败或文件为空)') }}</pre>
       <template #footer>
-        <el-button @click="sourceOpen = false">关闭</el-button>
-        <el-button type="primary" plain :disabled="!sourcePath" @click="openSourceExternal">用系统程序打开</el-button>
+        <CcButton @click="sourceOpen = false">关闭</CcButton>
+        <CcButton type="primary" plain :disabled="!sourcePath" @click="openSourceExternal">用系统程序打开</CcButton>
       </template>
-    </el-dialog>
+    </CcModal>
 
-    <el-dialog v-model="pageOpen" :title="pageTitle" width="860px" destroy-on-close @closed="pageExternalUrl = ''; pageHtml = ''">
+    <CcModal v-model="pageOpen" :title="pageTitle" width="860px" destroy-on-close @closed="pageExternalUrl = ''; pageHtml = ''">
       <iframe
         v-if="pageSrc"
         ref="pageFrame"
@@ -928,21 +1057,109 @@ function categoryName(id: string) {
       />
       <p v-else class="cc-faint">该插件页面没有提供自包含 HTML。</p>
       <template #footer>
-        <el-button @click="pageOpen = false">关闭</el-button>
+        <CcButton @click="pageOpen = false">关闭</CcButton>
       </template>
-    </el-dialog>
+    </CcModal>
+
+    <CcModal v-model="detailOpen" :title="detailTitle" width="min(760px, calc(100vw - 32px))" destroy-on-close>
+      <div class="detail-meta">
+        <span v-if="detailLocale" class="cc-pill">{{ detailLocale }}</span>
+        <span v-if="detailSource" class="cc-faint cc-mono">{{ detailSource }}</span>
+      </div>
+      <DetailMarkdown :content="detailContent" />
+      <template #footer>
+        <CcButton @click="detailOpen = false">关闭</CcButton>
+      </template>
+    </CcModal>
   </div>
 </template>
 
 <style scoped>
+.official-bundle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border-radius: var(--cc-radius-xl);
+}
+
+.official-bundle-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.official-bundle .bundle-brand {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: var(--cc-radius-md);
+}
+
+.official-bundle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.official-bundle-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.official-bundle-title strong {
+  color: var(--cc-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.official-bundle-copy p {
+  margin: 0;
+  color: var(--cc-text-dim);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.official-bundle-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 560px) {
+  .official-bundle {
+    align-items: flex-start;
+    padding: 14px;
+  }
+  .official-bundle-actions {
+    width: 100%;
+  }
+}
+
 .source-view {
   max-height: 58vh;
   overflow: auto;
   margin: 10px 0 0;
   padding: 12px;
-  border: 1px solid var(--cc-border);
-  border-radius: 8px;
-  background: var(--cc-panel-2, rgba(0, 0, 0, 0.02));
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
+  background: var(--cc-panel-2);
   font-size: 12px;
   line-height: 1.55;
   white-space: pre;
@@ -954,8 +1171,8 @@ function categoryName(id: string) {
 }
 
 .plugin-card {
-  border: 1px solid var(--cc-border);
-  border-radius: var(--cc-radius);
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-xl);
   padding: 16px 18px;
   background: var(--cc-panel);
   display: flex;
@@ -970,9 +1187,40 @@ function categoryName(id: string) {
 
 .plugin-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.plugin-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.plugin-brand {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--cc-radius-sm);
+  border: 0.5px solid var(--cc-border);
+  background: var(--cc-soft);
+  color: var(--cc-text-dim);
+}
+
+.plugin-brand.has-artwork {
+  background: var(--cc-bg-soft);
+}
+
+.plugin-brand img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .plugin-title {
@@ -1024,9 +1272,9 @@ function categoryName(id: string) {
 .chip {
   font-size: 11.5px;
   padding: 3px 8px;
-  border-radius: 7px;
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-primary-soft);
-  border: 1px solid var(--cc-border);
+  border: 0.5px solid var(--cc-border);
 }
 
 .chip em {
@@ -1038,9 +1286,9 @@ function categoryName(id: string) {
 .plugin-error {
   font-size: 12px;
   color: var(--cc-danger);
-  background: rgba(240, 80, 110, 0.08);
-  border: 1px solid rgba(240, 80, 110, 0.3);
-  border-radius: 8px;
+  background: var(--cc-danger-soft);
+  border: 0.5px solid color-mix(in srgb, var(--cc-danger) 28%, transparent);
+  border-radius: var(--cc-radius-sm);
   padding: 8px 10px;
   word-break: break-all;
 }
@@ -1110,9 +1358,9 @@ function categoryName(id: string) {
   font-size: 11px;
   line-height: 1.6;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: 999px; corner-shape: round;
   color: var(--cc-warning);
-  background: color-mix(in srgb, var(--cc-warning) 12%, transparent);
+  background: var(--cc-warning-soft);
   border: 1px solid color-mix(in srgb, var(--cc-warning) 35%, transparent);
 }
 
@@ -1141,11 +1389,11 @@ function categoryName(id: string) {
   width: 46px;
   height: 46px;
   flex: 0 0 46px;
-  border-radius: 14px;
+  border-radius: var(--cc-radius-lg);
   display: grid;
   place-items: center;
-  font-size: 22px;
   background: var(--cc-primary-soft);
+  color: var(--cc-primary);
 }
 
 .plugin-actions {
@@ -1155,7 +1403,7 @@ function categoryName(id: string) {
   justify-content: space-between;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--cc-border);
+  border-top: 0.5px solid var(--cc-border);
 }
 
 .plugin-action-group {
@@ -1181,9 +1429,9 @@ function categoryName(id: string) {
 .plugin-page-frame {
   width: 100%;
   height: min(68vh, 600px);
-  border: 1px solid var(--cc-border);
-  border-radius: 8px;
-  background: #fff;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
+  background: var(--cc-on-primary);
 }
 
 .plugin-spacer {
@@ -1197,9 +1445,9 @@ function categoryName(id: string) {
 }
 
 code {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--cc-soft);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--cc-radius-xs);
   font-size: 11.5px;
 }
 </style>

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import CcInput from '../components/ui/CcInput.vue'
+import CcSelect from '../components/ui/CcSelect.vue'
+import CcTooltip from '../components/ui/CcTooltip.vue'
 /**
  * 历史与隔离区（已按「独立完成」标准升级）。
  *
@@ -71,7 +75,8 @@ import {
   type QuarantineRow,
   type UndoStateLike,
 } from './history-view-model.ts'
-import SectionIcon from '../components/SectionIcon.vue'
+import AppIcon from '../components/icons/AppIcon.vue'
+import type { IconName } from '../components/icons/artwork.ts'
 import ScanReportHistory from '../components/ScanReportHistory.vue'
 import CleanAuditHistory from '../components/CleanAuditHistory.vue'
 import RecoveryOverview from '../components/history/RecoveryOverview.vue'
@@ -97,7 +102,7 @@ interface QuarantineDisplayRow extends QuarantineRow {
 }
 
 interface EmptyView {
-  icon: string
+  icon: IconName
   title: string
   description: string
   showRetry?: boolean
@@ -379,22 +384,22 @@ const quarantineEmpty = computed(() =>
 const quarantineEmptyView = computed<EmptyView>(() => {
   switch (quarantineEmpty.value) {
     case 'loading':
-      return { icon: '⏳', title: '正在读取隔离区…', description: '正在确认隔离区里有没有可恢复的文件。' }
+      return { icon: 'hourglass', title: '正在读取隔离区…', description: '正在确认隔离区里有没有可恢复的文件。' }
     case 'error':
-      return { icon: '⚠️', title: '读取隔离区失败', description: loadError.value ?? '内核没有返回隔离区数据', showRetry: true }
+      return { icon: 'alert', title: '读取隔离区失败', description: loadError.value ?? '内核没有返回隔离区数据', showRetry: true }
     case 'no-match':
-      return { icon: '🔍', title: '没有符合筛选条件的隔离项', description: '当前筛选条件较窄，重置后可看到全部隔离项。', showReset: true }
+      return { icon: 'search', title: '没有符合筛选条件的隔离项', description: '当前筛选条件较窄，重置后可看到全部隔离项。', showReset: true }
     default: {
       const recorded = historyRows.value.some((row) => row.quarantined > 0)
       return recorded
         ? {
-            icon: '🛡️',
+            icon: 'shield',
             title: '隔离区是空的',
             description: '历史记录显示最近清理曾写入隔离项，可能已被恢复、彻底删除或超过保留期自动清理。',
             showHistory: true,
           }
         : {
-            icon: '🛡️',
+            icon: 'shield',
             title: '隔离区是空的',
             description: '清理高风险项时，文件会先移到这里而不是直接删除；当前没有待恢复的文件。',
             showClean: true,
@@ -611,19 +616,19 @@ const historyEmpty = computed(() =>
 const historyEmptyView = computed<EmptyView>(() => {
   switch (historyEmpty.value) {
     case 'loading':
-      return { icon: '⏳', title: '正在读取清理历史…', description: '正在从内核读取最近的清理记录。' }
+      return { icon: 'hourglass', title: '正在读取清理历史…', description: '正在从内核读取最近的清理记录。' }
     case 'error':
-      return { icon: '⚠️', title: '读取清理历史失败', description: loadError.value ?? '内核没有返回历史数据', showRetry: true }
+      return { icon: 'alert', title: '读取清理历史失败', description: loadError.value ?? '内核没有返回历史数据', showRetry: true }
     case 'no-history':
       return {
-        icon: '🧹',
+        icon: 'broom',
         title: '还没有清理记录',
         description: '先扫描一次，看看本机能清出多少空间。清理结果会记录在这里；高风险项会先进入隔离区，可随时恢复。',
         showScan: true,
       }
     default:
       return {
-        icon: '🔍',
+        icon: 'search',
         title: '没有符合筛选条件的记录',
         description: '当前筛选条件较窄，重置后可看到全部历史。',
         showReset: true,
@@ -714,14 +719,14 @@ onMounted(() => {
         <p>修复误删的最后一道防线：高风险的清理项会先进入隔离区，可随时恢复；历史记录可用于核对每次清理。</p>
       </div>
       <div class="cc-actions">
-        <el-button :loading="refreshing" :disabled="busyAction !== null && !refreshing" @click="runRefresh">刷新</el-button>
-        <el-tooltip :disabled="undoAvailability.ok" :content="undoAvailability.reason ?? '恢复最近一次实际清理写入隔离区的文件'" placement="bottom">
+        <CcButton :loading="refreshing" :disabled="busyAction !== null && !refreshing" @click="runRefresh">刷新</CcButton>
+        <CcTooltip :disabled="undoAvailability.ok" :content="undoAvailability.reason ?? '恢复最近一次实际清理写入隔离区的文件'" placement="bottom">
           <span>
-            <el-button type="warning" plain :disabled="!undoAvailability.ok" :loading="busyAction === 'undo'" @click="undoLast">
+            <CcButton type="warning" plain :disabled="!undoAvailability.ok" :loading="busyAction === 'undo'" @click="undoLast">
               撤销上次清理
-            </el-button>
+            </CcButton>
           </span>
-        </el-tooltip>
+        </CcTooltip>
       </div>
     </div>
 
@@ -764,7 +769,7 @@ onMounted(() => {
       :description="interruptedError"
     >
       <div class="alert-actions">
-        <el-button size="small" @click="loadInterrupted">重试读取</el-button>
+        <CcButton size="small" @click="loadInterrupted">重试读取</CcButton>
       </div>
     </el-alert>
     <el-alert
@@ -777,17 +782,17 @@ onMounted(() => {
       :description="interruptedDescription"
     >
       <div class="alert-actions">
-        <el-button size="small" @click="viewInterruptedQuarantine">查看隔离区</el-button>
+        <CcButton size="small" @click="viewInterruptedQuarantine">查看隔离区</CcButton>
       </div>
     </el-alert>
 
     <!-- 整页错误态：没有任何缓存数据且刷新失败 -->
     <div v-if="pageLoadError" class="cc-card history-error" role="alert">
-      <div class="history-error-icon" aria-hidden="true">⚠️</div>
+      <div class="history-error-icon" aria-hidden="true"><AppIcon name="alert" :size="34" :weight="'medium'" /></div>
       <h3>暂时拿不到历史与隔离区数据</h3>
       <p class="cc-muted">{{ pageLoadError }}</p>
       <div class="cc-actions">
-        <el-button type="primary" :loading="refreshing" @click="runRefresh">重试</el-button>
+        <CcButton type="primary" :loading="refreshing" @click="runRefresh">重试</CcButton>
       </div>
     </div>
 
@@ -834,42 +839,42 @@ onMounted(() => {
               清理历史<span class="tab-count">{{ historyRows.length }}</span>
             </template>
             <div class="cc-card-title">
-              <h3><SectionIcon name="clock" /> 清理记录</h3>
+              <h3><AppIcon name="clock" /> 清理记录</h3>
               <div class="cc-actions">
                 <span class="cc-faint">列表最多显示最近 50 条，累计统计来自全部记录</span>
-                <el-tooltip :disabled="clearHistoryAvailability.ok" :content="clearHistoryAvailability.reason ?? ''" placement="bottom">
+                <CcTooltip :disabled="clearHistoryAvailability.ok" :content="clearHistoryAvailability.reason ?? ''" placement="bottom">
                   <span>
-                    <el-button size="small" text type="danger" :disabled="!clearHistoryAvailability.ok" :loading="busyAction === 'clear'" @click="clearAll">
+                    <CcButton size="small" text type="danger" :disabled="!clearHistoryAvailability.ok" :loading="busyAction === 'clear'" @click="clearAll">
                       清空历史
-                    </el-button>
+                    </CcButton>
                   </span>
-                </el-tooltip>
+                </CcTooltip>
               </div>
             </div>
 
             <div class="history-toolbar" role="search" aria-label="筛选清理历史">
-              <el-input v-model="historyQuery" size="small" clearable placeholder="搜索任务 / 会话 ID" style="width: 190px" aria-label="搜索清理历史" />
-              <el-select v-model="historyTaskId" size="small" style="width: 150px" aria-label="按任务筛选清理历史">
+              <CcInput v-model="historyQuery" size="small" clearable placeholder="搜索任务 / 会话 ID" style="width: 190px" aria-label="搜索清理历史" />
+              <CcSelect v-model="historyTaskId" size="small" style="width: 150px" aria-label="按任务筛选清理历史">
                 <el-option label="全部任务" value="all" />
                 <el-option v-for="option in historyTaskOptions" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-              <el-select v-model="historyRange" size="small" style="width: 120px" aria-label="按时间范围筛选清理历史">
+              </CcSelect>
+              <CcSelect v-model="historyRange" size="small" style="width: 120px" aria-label="按时间范围筛选清理历史">
                 <el-option v-for="option in HISTORY_RANGE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-              <el-select v-model="historyOutcome" size="small" style="width: 120px" aria-label="按结果类型筛选清理历史">
+              </CcSelect>
+              <CcSelect v-model="historyOutcome" size="small" style="width: 120px" aria-label="按结果类型筛选清理历史">
                 <el-option v-for="option in HISTORY_OUTCOME_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-              <el-select v-model="historySortKey" size="small" style="width: 112px" aria-label="选择历史排序字段">
+              </CcSelect>
+              <CcSelect v-model="historySortKey" size="small" style="width: 112px" aria-label="选择历史排序字段">
                 <el-option v-for="option in HISTORY_SORT_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-              <el-button
+              </CcSelect>
+              <CcButton
                 size="small"
                 :aria-label="historySortDir === 'desc' ? '当前降序，点击切换为升序' : '当前升序，点击切换为降序'"
                 @click="toggleHistorySortDir"
               >
                 {{ historySortDir === 'desc' ? '↓ 降序' : '↑ 升序' }}
-              </el-button>
-              <el-button size="small" text :disabled="!historyFiltersActive" @click="resetHistoryFilters">重置筛选</el-button>
+              </CcButton>
+              <CcButton size="small" text :disabled="!historyFiltersActive" @click="resetHistoryFilters">重置筛选</CcButton>
             </div>
 
             <p class="cc-faint history-filter-summary" aria-live="polite">
@@ -881,13 +886,13 @@ onMounted(() => {
             <el-table :data="historyDisplayRows" size="small" :aria-busy="historyEmpty === 'loading'">
               <template #empty>
                 <div class="empty-state" :aria-busy="historyEmpty === 'loading'">
-                  <div class="empty-icon" aria-hidden="true">{{ historyEmptyView.icon }}</div>
+                  <div class="empty-icon" aria-hidden="true"><AppIcon :name="historyEmptyView.icon" :size="28" :weight="'medium'" /></div>
                   <h4>{{ historyEmptyView.title }}</h4>
                   <p class="cc-muted">{{ historyEmptyView.description }}</p>
                   <div class="cc-actions empty-actions">
-                    <el-button v-if="historyEmptyView.showScan" type="primary" size="small" @click="goClean">去扫描与清理</el-button>
-                    <el-button v-if="historyEmptyView.showReset" size="small" @click="resetHistoryFilters">重置筛选</el-button>
-                    <el-button v-if="historyEmptyView.showRetry" size="small" :loading="refreshing" @click="runRefresh">重试</el-button>
+                    <CcButton v-if="historyEmptyView.showScan" type="primary" size="small" @click="goClean">去扫描与清理</CcButton>
+                    <CcButton v-if="historyEmptyView.showReset" size="small" @click="resetHistoryFilters">重置筛选</CcButton>
+                    <CcButton v-if="historyEmptyView.showRetry" size="small" :loading="refreshing" @click="runRefresh">重试</CcButton>
                   </div>
                 </div>
               </template>
@@ -919,7 +924,7 @@ onMounted(() => {
                   </div>
                   <div v-if="row.quarantine" class="history-quarantine-link">
                     <span :class="{ 'text-warning': row.quarantine.available > 0 }">{{ row.quarantine.text }}</span>
-                    <el-button
+                    <CcButton
                       v-if="row.quarantine.available > 0"
                       size="small"
                       text
@@ -927,7 +932,7 @@ onMounted(() => {
                       @click="openQuarantineForSession(row.sessionId)"
                     >
                       去隔离区查看（{{ row.quarantine.available }}）
-                    </el-button>
+                    </CcButton>
                   </div>
                 </template>
               </el-table-column>
@@ -966,47 +971,47 @@ onMounted(() => {
               隔离区<span class="tab-count">{{ quarantineRows.length }}</span>
             </template>
             <div class="cc-card-title">
-              <h3><SectionIcon name="shield" /> 隔离区（可恢复）</h3>
+              <h3><AppIcon name="shield" /> 隔离区（可恢复）</h3>
               <div class="cc-actions">
                 <span v-if="selectedQuarantineRows.length" class="cc-faint selected-hint">
                   已选 {{ selectedQuarantineRows.length }} 项（{{ formatBytes(selectedQuarantineSummary.bytes) }}）
                 </span>
-                <el-tooltip :disabled="restoreAvailability.ok" :content="restoreAvailability.reason ?? ''" placement="bottom">
+                <CcTooltip :disabled="restoreAvailability.ok" :content="restoreAvailability.reason ?? ''" placement="bottom">
                   <span>
-                    <el-button size="small" :disabled="!restoreAvailability.ok" :loading="busyAction === 'restore'" @click="runRestore(selectedQuarantine)">
+                    <CcButton size="small" :disabled="!restoreAvailability.ok" :loading="busyAction === 'restore'" @click="runRestore(selectedQuarantine)">
                       恢复选中
-                    </el-button>
+                    </CcButton>
                   </span>
-                </el-tooltip>
-                <el-tooltip :disabled="purgeSelectedAvailability.ok" :content="purgeSelectedAvailability.reason ?? ''" placement="bottom">
+                </CcTooltip>
+                <CcTooltip :disabled="purgeSelectedAvailability.ok" :content="purgeSelectedAvailability.reason ?? ''" placement="bottom">
                   <span>
-                    <el-button size="small" type="danger" plain :disabled="!purgeSelectedAvailability.ok" :loading="busyAction === 'purge'" @click="runPurgeSelected">
+                    <CcButton size="small" type="danger" plain :disabled="!purgeSelectedAvailability.ok" :loading="busyAction === 'purge'" @click="runPurgeSelected">
                       彻底删除选中
-                    </el-button>
+                    </CcButton>
                   </span>
-                </el-tooltip>
-                <el-tooltip :disabled="purgeAllAvailability.ok" :content="purgeAllAvailability.reason ?? ''" placement="bottom">
+                </CcTooltip>
+                <CcTooltip :disabled="purgeAllAvailability.ok" :content="purgeAllAvailability.reason ?? ''" placement="bottom">
                   <span>
-                    <el-button size="small" type="danger" text :disabled="!purgeAllAvailability.ok" :loading="busyAction === 'purge'" @click="runPurgeAll">
+                    <CcButton size="small" type="danger" text :disabled="!purgeAllAvailability.ok" :loading="busyAction === 'purge'" @click="runPurgeAll">
                       清空隔离区
-                    </el-button>
+                    </CcButton>
                   </span>
-                </el-tooltip>
+                </CcTooltip>
               </div>
             </div>
 
             <p v-if="quarantineBoundaryText" class="cc-hint quarantine-boundary">{{ quarantineBoundaryText }}</p>
 
             <div class="history-toolbar" role="search" aria-label="筛选隔离区">
-              <el-input v-model="quarantineQuery" size="small" clearable placeholder="搜索原始路径 / 任务" style="width: 200px" aria-label="搜索隔离项" />
-              <el-select v-model="quarantineTaskId" size="small" style="width: 150px" aria-label="按任务筛选隔离项">
+              <CcInput v-model="quarantineQuery" size="small" clearable placeholder="搜索原始路径 / 任务" style="width: 200px" aria-label="搜索隔离项" />
+              <CcSelect v-model="quarantineTaskId" size="small" style="width: 150px" aria-label="按任务筛选隔离项">
                 <el-option label="全部任务" value="all" />
                 <el-option v-for="option in quarantineTaskOptions" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
+              </CcSelect>
               <el-tag v-if="quarantineSessionId" type="info" closable class="session-filter" @close="dismissQuarantineSessionFilter">
                 仅看会话 {{ quarantineSessionId }}
               </el-tag>
-              <el-button size="small" text :disabled="!quarantineFiltersActive" @click="resetQuarantineFilters">重置筛选</el-button>
+              <CcButton size="small" text :disabled="!quarantineFiltersActive" @click="resetQuarantineFilters">重置筛选</CcButton>
               <span class="cc-faint">显示 {{ filteredQuarantineRows.length }} / {{ quarantineRows.length }} 项</span>
             </div>
 
@@ -1027,14 +1032,14 @@ onMounted(() => {
             >
               <template #empty>
                 <div class="empty-state" :aria-busy="quarantineEmpty === 'loading'">
-                  <div class="empty-icon" aria-hidden="true">{{ quarantineEmptyView.icon }}</div>
+                  <div class="empty-icon" aria-hidden="true"><AppIcon :name="quarantineEmptyView.icon" :size="28" :weight="'medium'" /></div>
                   <h4>{{ quarantineEmptyView.title }}</h4>
                   <p class="cc-muted">{{ quarantineEmptyView.description }}</p>
                   <div class="cc-actions empty-actions">
-                    <el-button v-if="quarantineEmptyView.showClean" type="primary" size="small" @click="goClean">去扫描与清理</el-button>
-                    <el-button v-if="quarantineEmptyView.showHistory" size="small" @click="goHistoryTab">查看清理历史</el-button>
-                    <el-button v-if="quarantineEmptyView.showReset" size="small" @click="resetQuarantineFilters">重置筛选</el-button>
-                    <el-button v-if="quarantineEmptyView.showRetry" size="small" :loading="refreshing" @click="runRefresh">重试</el-button>
+                    <CcButton v-if="quarantineEmptyView.showClean" type="primary" size="small" @click="goClean">去扫描与清理</CcButton>
+                    <CcButton v-if="quarantineEmptyView.showHistory" size="small" @click="goHistoryTab">查看清理历史</CcButton>
+                    <CcButton v-if="quarantineEmptyView.showReset" size="small" @click="resetQuarantineFilters">重置筛选</CcButton>
+                    <CcButton v-if="quarantineEmptyView.showRetry" size="small" :loading="refreshing" @click="runRefresh">重试</CcButton>
                   </div>
                 </div>
               </template>
@@ -1058,7 +1063,7 @@ onMounted(() => {
               </el-table-column>
               <el-table-column label="操作" width="150">
                 <template #default="{ row }">
-                  <el-button
+                  <CcButton
                     size="small"
                     text
                     :disabled="busyAction !== null"
@@ -1066,8 +1071,8 @@ onMounted(() => {
                     @click="runRestore([row.id])"
                   >
                     恢复
-                  </el-button>
-                  <el-button
+                  </CcButton>
+                  <CcButton
                     size="small"
                     text
                     :disabled="!row.originalPath"
@@ -1075,7 +1080,7 @@ onMounted(() => {
                     @click="openQuarantinePath(row)"
                   >
                     位置
-                  </el-button>
+                  </CcButton>
                 </template>
               </el-table-column>
             </el-table>
@@ -1161,8 +1166,8 @@ onMounted(() => {
 .history-child-audit {
   margin-top: 12px;
   padding: 10px;
-  border: 1px solid var(--cc-border);
-  border-radius: 8px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
 }
 
 .history-child-audit > b {
@@ -1246,7 +1251,7 @@ onMounted(() => {
   width: 52px;
   height: 52px;
   font-size: 24px;
-  border-radius: 16px;
+  border-radius: var(--cc-radius-lg);
   background: var(--cc-primary-soft);
 }
 
@@ -1314,13 +1319,13 @@ onMounted(() => {
 }
 
 .recovery-center-summary { margin-bottom: 16px; }
-.recovery-source { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--cc-border); border-radius: 10px; }
+.recovery-source { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); }
 .recovery-source strong { font-size: 20px; color: var(--cc-text); }
 .recovery-source span { color: var(--cc-text-dim); font-size: 12px; line-height: 1.5; }
 .journal-recovery-card { margin-bottom: 16px; }
-.journal-recovery-row { display: grid; grid-template-columns: minmax(140px, auto) 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--cc-border); min-width: 0; }
+.journal-recovery-row { display: grid; grid-template-columns: minmax(140px, auto) 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 0.5px solid var(--cc-border); min-width: 0; }
 .journal-recovery-row code { overflow-wrap: anywhere; color: var(--cc-text-dim); }
-.recovery-inspection { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px; background: var(--cc-surface); border-radius: 8px; min-width: 0; }
+.recovery-inspection { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px; background: var(--cc-surface); border-radius: var(--cc-radius-sm); min-width: 0; }
 .recovery-inspection-item { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 12px; min-width: 0; }
 .recovery-inspection-item span { color: var(--cc-text-dim); }
 .recovery-inspection-item code { grid-column: 1 / -1; overflow-wrap: anywhere; }
