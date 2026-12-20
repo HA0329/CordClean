@@ -853,7 +853,7 @@ export function createStartupPlugin(options: StartupPluginOptions = {}) {
           description: '注册表 Run/RunOnce 与启动文件夹中的自启动项；计划任务的清理动作是禁用（可恢复）；Windows 系统维护任务自动跳过',
           category: 'startup',
           risk: 'caution',
-          icon: '🚀',
+          icon: 'rocket',
           defaultSelected: false,
           requiresAdmin: true,
           estimatedMs: 8000,

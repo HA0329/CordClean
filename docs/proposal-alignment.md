@@ -11,10 +11,10 @@
 | 开题报告声明 | 仓库证据 | 核对方式 |
 | --- | --- | --- |
 | 题目：基于 Cordis 插件架构的 Windows 安全清理工具 | README 标题、`package.json` description、`docs/thesis-outline.md` 题目 | `pnpm docs:check` |
-| 当前版本 <!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag-->（C 类全部离开宿主进程：rule-pack（v0.25.0）、scheduler、ai、ai-workshop（v0.26.0）均为可信内置 worker；显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、async 事件桥、Service 代理（ctx.ai/ctx.aiWorkshop）、宿主 [worker-audit]；12 个可信内置 worker、0 个 in-process、12 个 workerCBridge 白名单；推翻 v0.23.0 C 类进程内决策；v0.24.0 broker/预览、v0.23.0 B 类、v0.22.0 A 类、v0.21.0 工坊运行时测试器、v0.20.2 AI 上下限/内置评估、v0.20.1 V4.1 Flash、v0.20.0 OS 隔离 spike、v0.19.0 Worker-first、v0.18.0 闸门+自动化保持），自 2026-10 起持续迭代 | `package.json` 0.26.0；`git log` 2026-10-18 起 | `git log --reverse` |
-| <!--cc:plugins-->12<!--/cc:plugins--> 个内置插件（<!--cc:defaultEnabledPlugins-->8<!--/cc:defaultEnabledPlugins--> 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
+| 当前版本 <!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag-->（C 类全部离开宿主进程：rule-pack（v0.25.0）、scheduler、ai、ai-workshop（v0.26.0）均为可信内置 worker；显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、async 事件桥、Service 代理（ctx.ai/ctx.aiWorkshop）、宿主 [worker-audit]；12 个可信内置 worker、0 个 in-process、12 个 workerCBridge 白名单；推翻 v0.23.0 C 类进程内决策；v0.24.0 broker/预览、v0.23.0 B 类、v0.22.0 A 类、v0.21.0 工坊运行时测试器、v0.20.2 AI 上下限/内置评估、v0.20.1 V4.1 Flash、v0.20.0 OS 隔离 spike、v0.19.0 Worker-first、v0.18.0 闸门+自动化保持），自 2026-10 起持续迭代 | `package.json` 0.26.0；`git log` 2026-10-18 起 | `git log --reverse` |
+| <!--cc:plugins-->13<!--/cc:plugins--> 个内置插件（<!--cc:defaultEnabledPlugins-->9<!--/cc:defaultEnabledPlugins--> 个默认启用） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` | [project-facts.md](project-facts.md) |
 | 默认 38 个清理任务 | 运行时 `ctx.cleaner.list().length`（加载全部插件后） | [project-facts.md](project-facts.md) |
-| <!--cc:rpc-->83<!--/cc:rpc--> 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
+| <!--cc:rpc-->84<!--/cc:rpc--> 个 RPC 方法 | `packages/shared/src/rpc.ts` 的 `ApiMap` | `pnpm facts` |
 | 插件可注册任务、卡片、状态项、命令、页面 | `packages/shared/src/plugin-api.ts`、`packages/core/src/domains/kernel/ui.ts` | `pnpm test:platform` |
 | inject 声明依赖、effect 登记副作用、卸载回退 | `packages/core/src/domains/kernel/plugins.ts`；E7/E8 | `tests/e7-unload.test.ts`、`tests/e8-dependency.test.ts` |
 | 六层删除安全链（路径策略—链接祖先—补偿链—执行器—隔离恢复—审计） | `packages/core/src/domains/safety/{path-policy,compensate,executor,quarantine,recycle-bin}.ts`、`domains/engine/history.ts` | `pnpm test:security`、`pnpm test:engine` |

@@ -334,6 +334,13 @@ export interface ApiMap {
         params: void;
         result: PluginRuntime[];
     };
+    /** v0.31.0：声明式内置 bundle 的只读展示元信息（icon/locale/detail + 成员清单） */
+    'plugins/bundle': {
+        params: {
+            language?: string;
+        };
+        result: PluginBundleInfo;
+    };
     'plugins/enable': {
         params: {
             id: string;
@@ -880,6 +887,8 @@ export interface PluginCompatibilityContext {
 export interface PluginContributions {
     tasks?: string[];
     overviewCards?: string[];
+    /** v0.32.0 起：声明式 list slots 的贡献 id（运行时在 export const contributes.slots 里给完整对象） */
+    slots?: string[];
     pages?: string[];
     statusItems?: string[];
     commands?: string[];
@@ -961,6 +970,8 @@ export interface PluginNotifyEvent {
 
 /** 插件运行时信息（提供给界面） */
 export interface PluginRuntime extends PluginInfo {
+    /** v0.28.0：运行时（in-process / worker / os-sandbox / legacy-worker） */
+    runtime?: 'in-process' | 'worker' | 'os-sandbox' | 'legacy-worker';
     errorStack?: string;
     config: Record<string, unknown>;
     configurable: boolean;
@@ -975,10 +986,11 @@ export interface PluginRuntimeInfo extends PluginInfo {
     /**
      * 运行时执行位置（v0.19.0）：
      * - in-process：内置插件、desktop/integration 外部包、旧式单文件 native 插件（宿主进程内）；
-     * - worker：外部 v2 cleaner/widget/active 包（worker_threads + RPC façade，非 OS 沙箱）；
+     * - os-sandbox：外部 v2 cleaner/widget/active 包在 Windows OS 隔离子进程运行（v0.28.0：受限令牌+Low IL+能力 SID ACL 写边界+Job Object；读/网络不隔离）；
+     * - worker：外部 v2 cleaner/widget/active 包（worker_threads + RPC façade，非 OS 沙箱；helper 不可用或 CORDCLEAN_OS_SANDBOX=off 时）；
      * - legacy-worker：旧式 worker cleaner 插件（worker_threads + JS 层能力守卫）。
      */
-    runtime?: 'in-process' | 'worker' | 'legacy-worker';
+    runtime?: 'in-process' | 'worker' | 'os-sandbox' | 'legacy-worker';
     /** 外部插件声明的能力（内置插件为空） */
     capabilities?: {
         fsRoots: string[];
@@ -1003,6 +1015,8 @@ export type PluginService = (typeof PLUGIN_SERVICES)[number];
 /** 一个插件贡献的 UI 集合 */
 export interface PluginUiContributions {
     overviewCards?: UiCardContribution[];
+    /** v0.32.0：向宿主具名 list slot 贡献声明式卡片（见 UI_SLOT_DEFINITIONS） */
+    slots?: UiSlotContribution[];
     pages?: UiPageContribution[];
     statusItems?: UiStatusItemContribution[];
     commands?: UiCommandContribution[];
@@ -1260,8 +1274,8 @@ export interface UiCardContribution {
     id: string;
     title: string;
     description?: string;
-    /** metric/text/list/progress 由宿主渲染；未知类型会被忽略 */
-    type: 'metric' | 'text' | 'list' | 'progress';
+    /** metric/text/list/progress/info 由宿主渲染；未知类型会被忽略。info 用于键值网格（如电脑信息）。 */
+    type: 'metric' | 'text' | 'list' | 'progress' | 'info';
     /** 数据来源：插件通过 ctx.ui.resolve 注册的取值函数 ID */
     resolve?: string;
     /** 建议刷新间隔（毫秒），宿主会限制最小值 */
@@ -1335,6 +1349,14 @@ export interface UiPageContribution {
 
 /** 插件数据解析函数：返回声明式 UI 需要的数据 */
 export type UiResolveHandler = (params?: Record<string, unknown>) => unknown | Promise<unknown>;
+
+/** 向具名 list slot 贡献一项声明式内容；order 越小越靠前。 */
+export interface UiSlotContribution extends UiCardContribution {
+    slot: UiSlotName;
+    order?: number;
+}
+
+export type UiSlotName = (typeof UI_SLOT_NAMES)[number];
 
 export interface UiStatusItemContribution {
     id: string;
