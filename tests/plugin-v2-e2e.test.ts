@@ -239,13 +239,13 @@ describe('插件系统 v2 端到端', () => {
     }
   })
 
-  it('内置 12 个插件正常加载（升级不破坏内置插件）', async () => {
+  it('内置 13 个插件正常加载（升级不破坏内置插件）', async () => {
     const dataDir = path.join(root, 'builtin', 'data')
     mkdirSync(dataDir, { recursive: true })
     const app = await createApp({ dataDir, logger: false })
     try {
       const plugins = app.ctx.plugins.list()
-      expect(plugins.length).toBe(12)
+      expect(plugins.length).toBe(13)
       const builtinSource = app.ctx.plugins.sourcePath('rule-pack')
       expect(builtinSource?.endsWith('rule-pack')).toBe(true)
       expect(plugins.filter((item) => item.status === 'error')).toEqual([])

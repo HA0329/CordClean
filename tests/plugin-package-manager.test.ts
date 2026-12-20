@@ -93,6 +93,41 @@ describe('PluginManager 接入 v2 插件包', () => {
     }
   })
 
+  it('插件包 icon.svg + locale/detail 在启动扫描后进入 display；缺失图标不阻止加载', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#4176e6"/></svg>'
+    const { app } = await boot('brand-icon', (dataDir) => {
+      writePackage(dataDir, 'pkg-brand', { icon: './icon.svg', locale: 'zh-CN', detail: 'docs/FALLBACK.md' }, CODE_V1.replaceAll('pkg-demo', 'pkg-brand'), {
+        'icon.svg': svg,
+        'locale/zh-CN.json': JSON.stringify({ meta: { title: '本地化品牌名', description: '本地化描述', detail: 'docs/DETAIL.md' } }),
+        'locale/en-US.json': JSON.stringify({ meta: { title: 'Localized brand', description: 'Localized description' } }),
+        'docs/DETAIL.md': '# 品牌详情\n\n这是呈现给用户的详情正文。',
+        'docs/FALLBACK.md': '# fallback',
+      })
+      writePackage(dataDir, 'pkg-no-icon', { icon: './missing.svg' }, CODE_V1.replaceAll('pkg-demo', 'pkg-no-icon'))
+    })
+    try {
+      const plugins = app.ctx.plugins.list()
+      const branded = plugins.find((item) => item.id === 'external:pkg-brand')
+      expect(branded?.iconDataUrl).toMatch(/^data:image\/svg\+xml;base64,/)
+      expect(Buffer.from(branded!.iconDataUrl!.split(',')[1]!, 'base64').toString('utf8')).toBe(svg)
+      expect(branded?.display?.locale).toBe('zh-CN')
+      expect(branded?.display?.availableLocales).toEqual(['en-US', 'zh-CN'])
+      expect(branded?.display?.title).toBe('本地化品牌名')
+      expect(branded?.display?.description).toBe('本地化描述')
+      expect(branded?.display?.detail).toEqual({
+        language: 'zh-CN',
+        source: 'docs/DETAIL.md',
+        content: '# 品牌详情\n\n这是呈现给用户的详情正文。',
+      })
+      expect(branded?.display?.iconDataUrl).toBe(branded?.iconDataUrl)
+      const fallback = plugins.find((item) => item.id === 'external:pkg-no-icon')
+      expect(fallback).toBeDefined()
+      expect(fallback!.iconDataUrl).toBeUndefined()
+    } finally {
+      await app.dispose()
+    }
+  })
+
   it('禁用后任务注销；重载会重新 import（代码修改生效）', async () => {
     const { app, dataDir } = await boot('reload', (dir) => writePackage(dir, 'pkg-demo'))
     try {

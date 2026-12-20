@@ -12,11 +12,12 @@ const root = mkdtempSync(path.join(os.tmpdir(), 'cc-builtin-c-workers-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 describe('C 类离开宿主进程：rule-pack / scheduler / ai / ai-workshop worker + 显式 C 服务桥', () => {
-  it('清单/产物：12 个内置 worker、4 个 workerCBridge；rule-pack/scheduler/ai/ai-workshop 均有 worker 产物，0 个 in-process', () => {
+  it('清单/产物：12 个可信内置 worker、4 个 workerCBridge、1 个 in-process 电脑信息；rule-pack/scheduler/ai/ai-workshop 均有 worker 产物', () => {
     const manifest = readFileSync(path.join(process.cwd(), 'packages/core/src/manifest.ts'), 'utf8')
     expect((manifest.match(/runtime: 'worker'/g) ?? []).length).toBe(12)
     expect((manifest.match(/workerCBridge: true/g) ?? []).length).toBe(4)
-    expect((manifest.match(/runtime: 'in-process'/g) ?? []).length).toBe(0)
+    expect((manifest.match(/runtime: 'in-process'/g) ?? []).length).toBe(1)
+    expect(manifest).toContain("id: 'system-info'")
     expect((manifest.match(/trustTier: 'trusted-core'/g) ?? []).length).toBe(0)
     expect(manifest).toContain("workerEntry: 'builtin-workers/rule-pack.mjs',")
     expect(manifest).toContain("workerEntry: 'builtin-workers/scheduler.mjs',")

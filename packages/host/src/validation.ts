@@ -73,6 +73,7 @@ const schemas: Record<string, z.ZodTypeAny> = {
     })
     .strict(),
   'plugins/enable': z.object({ id: z.string().min(1) }).strict(),
+  'plugins/bundle': z.object({ language: z.string().min(2).max(35).optional() }).strict(),
   'plugins/disable': z.object({ id: z.string().min(1) }).strict(),
   'plugins/reload': z.object({ id: z.string().min(1) }).strict(),
   'plugins/config': z.object({ id: z.string().min(1), config: z.record(z.string(), z.unknown()) }).strict(),

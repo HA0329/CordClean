@@ -223,4 +223,26 @@ describe('v2 插件包 RPC', () => {
       await app.dispose()
     }
   })
+
+  it('plugins/bundle 返回声明式官方 bundle 的 locale/icon/detail 元信息', async () => {
+    const { app, handlers } = await boot('official-bundle')
+    try {
+      const zh = await handlers['plugins/bundle']({ language: 'zh-CN' })
+      expect(zh.id).toBe('official')
+      expect(zh.locale).toBe('zh-CN')
+      expect(zh.title).toBe('CordClean 官方清理套件')
+      expect(zh.pluginIds).toContain('rule-pack')
+      expect(zh.pluginIds).toHaveLength(13)
+      expect(zh.iconDataUrl).toMatch(/^data:image\/svg\+xml;base64,/)
+      expect(zh.detail?.source).toBe('docs/DETAIL.zh-CN.md')
+      expect(zh.detail?.content).toContain('声明式')
+      const en = await handlers['plugins/bundle']({ language: 'en-US' })
+      expect(en.locale).toBe('en-US')
+      expect(en.title).toBe('CordClean official cleanup bundle')
+      expect(en.detail?.content).toContain('Membership is declared')
+      expect(en.availableLocales).toEqual(['en-US', 'zh-CN'])
+    } finally {
+      await app.dispose()
+    }
+  })
 })

@@ -208,6 +208,10 @@ async function createKernel() {
 }
 
 async function createWindow() {
+  // E2E 布局审计使用 CDP 的 viewport 模拟在小视口下测 Web 响应式；
+  // 这类模拟不会改变原生窗口表面，若窗口可见会在右侧/底部露出未绘制的
+  // BrowserWindow backgroundColor 黑区。测试可用此环境变量在后台渲染，不显示窗口。
+  const hiddenForAudit = process.env.CORDCLEAN_E2E_HIDDEN === '1'
   window = new BrowserWindow({
     width: 1320,
     height: Number(process.env.CORDCLEAN_SHOT_HEIGHT ?? 880),
@@ -215,6 +219,9 @@ async function createWindow() {
     minHeight: 720,
     show: false,
     backgroundColor: '#0b0f16',
+    // 隐藏审计窗口仍需真实绘制表面供 CDP 截图；移到屏幕外并设为全透明，
+    // 用户桌面不会看到测试窗口或未绘制黑块。
+    ...(hiddenForAudit ? { x: -32_000, y: -32_000, opacity: 0, skipTaskbar: true } : {}),
     title: 'CordClean · 模块化电脑清理工具',
     autoHideMenuBar: true,
     webPreferences: {
@@ -237,7 +244,14 @@ async function createWindow() {
     }
   })
 
-  window.once('ready-to-show', () => window?.show())
+  if (hiddenForAudit) {
+    window.once('ready-to-show', () => {
+      window?.setOpacity(0)
+      window?.showInactive()
+    })
+  } else {
+    window.once('ready-to-show', () => window?.show())
+  }
   window.on('closed', () => {
     window = null
   })
