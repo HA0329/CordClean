@@ -12,6 +12,7 @@
  */
 import { validatePluginDependencies } from './plugin-code.ts'
 import type { PluginKind } from './plugin-api.ts'
+import { normalizeLanguageTag } from './plugin-display.ts'
 
 /** 插件目录里的清单文件名 */
 export const PLUGIN_MANIFEST_FILE = 'plugin.json'
@@ -97,6 +98,8 @@ export interface PluginClientDeclaration {
 export interface PluginContributions {
   tasks?: string[]
   overviewCards?: string[]
+  /** v0.32.0 起：声明式 list slots 的贡献 id（运行时在 export const contributes.slots 里给完整对象） */
+  slots?: string[]
   pages?: string[]
   statusItems?: string[]
   commands?: string[]
@@ -107,6 +110,21 @@ export interface PluginManifest {
   name: string
   version: string
   description?: string
+  /**
+   * 插件品牌图标（可选，包内相对路径，推荐 36×36 的 icon.svg）。
+   * 仅作展示元数据；读取失败只产生诊断，不影响插件加载。
+   */
+  icon?: string
+  /**
+   * v0.31.0：默认展示语言（BCP 47 风格，如 zh-CN / en-US）。
+   * 实际翻译来自包内 `locale/<lang>.json` 的 meta.title/description/detail。
+   */
+  locale?: string
+  /**
+   * v0.31.0：语言无关的详细介绍 Markdown 备用路径（.md/.markdown，包内相对路径）。
+   * locale 文件的 meta.detail 优先于本字段。
+   */
+  detail?: string
   author?: string
   license?: string
   homepage?: string
@@ -341,6 +359,9 @@ const TOP_LEVEL_KEYS = new Set([
   'name',
   'version',
   'description',
+  'icon',
+  'locale',
+  'detail',
   'author',
   'license',
   'homepage',
@@ -355,7 +376,7 @@ const TOP_LEVEL_KEYS = new Set([
   'dependencies',
 ])
 
-const CONTRIBUTION_KEYS = ['tasks', 'overviewCards', 'pages', 'statusItems', 'commands'] as const
+const CONTRIBUTION_KEYS = ['tasks', 'overviewCards', 'slots', 'pages', 'statusItems', 'commands'] as const
 const PERMISSION_KEYS = new Set(['services', 'fsRoots', 'network', 'subprocess'])
 const PLUGIN_ID_RE = /^(?=.{2,40}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
 const CONTRIBUTION_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/
@@ -521,6 +542,38 @@ export function validatePluginManifest(input: unknown): PluginManifestValidation
   const description = input.description === undefined ? undefined : asTrimmedString(input.description)
   if (description !== undefined && description.length > 512) {
     errors.push(issue('invalid-description', 'description 最长为 512 个字符'))
+  }
+
+  let icon: string | undefined
+  if (input.icon !== undefined) {
+    const iconRaw = typeof input.icon === 'string' ? input.icon.trim() : ''
+    // 允许 DSH 清单常用的 `./icon.svg` 写法；实际路径解析仍会做包内 realpath 校验。
+    const iconSafe = iconRaw.replace(/^\.\/(?=[^/])/, '')
+    if (!iconRaw || !isSafeRelativePath(iconSafe)) {
+      errors.push(issue('invalid-icon', 'icon 必须是包内相对路径（使用 / 分隔，不能越出包目录）'))
+    } else {
+      icon = iconRaw
+      if (!/\.(svg|png|jpe?g|webp)$/i.test(icon)) {
+        errors.push(issue('invalid-icon-ext', 'icon 必须是 .svg/.png/.jpg/.jpeg/.webp 文件'))
+      }
+    }
+  }
+
+  let locale: string | undefined
+  if (input.locale !== undefined) {
+    const normalized = normalizeLanguageTag(input.locale)
+    if (!normalized) errors.push(issue('invalid-locale', 'locale 必须是合法的 BCP 47 风格语言标签，例如 zh-CN / en-US'))
+    else locale = normalized
+  }
+
+  let detail: string | undefined
+  if (input.detail !== undefined) {
+    if (typeof input.detail !== 'string' || !isSafeRelativePath(input.detail)) {
+      errors.push(issue('invalid-detail', 'detail 必须是包内相对路径（使用 / 分隔，不能越出包目录）'))
+    } else {
+      detail = input.detail.trim()
+      if (!/\.(md|markdown)$/i.test(detail)) errors.push(issue('invalid-detail-ext', 'detail 必须是 .md/.markdown 文件'))
+    }
   }
 
   const author = input.author === undefined ? undefined : asTrimmedString(input.author)
@@ -708,6 +761,9 @@ export function validatePluginManifest(input: unknown): PluginManifestValidation
     entry: entry!,
     permissions: permissions!,
     ...(description ? { description } : {}),
+    ...(icon ? { icon } : {}),
+    ...(locale ? { locale } : {}),
+    ...(detail ? { detail } : {}),
     ...(author ? { author } : {}),
     ...(license ? { license } : {}),
     ...(homepage ? { homepage } : {}),

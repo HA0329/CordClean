@@ -1,4 +1,5 @@
 import type { RuleTarget } from './rules.ts'
+import type { PluginDisplayInfo } from './plugin-display.ts'
 /**
  * @cordclean/shared —— 与宿主环境无关的公共契约层。
  *
@@ -422,6 +423,10 @@ export interface PluginInfo {
   id: string
   name: string
   description: string
+  /** 可选：插件品牌图标（v2 清单 icon 字段读取的 data URL；读不到时不展示，不影响文字元数据） */
+  iconDataUrl?: string
+  /** v0.31.0：本地化标题/描述、locale、detail 展示元信息（见 plugin-display.ts） */
+  display?: PluginDisplayInfo
   category: CategoryId
   /** 内置插件 / 来自外部目录的第三方插件 */
   source: 'builtin' | 'external'
@@ -682,6 +687,9 @@ export function emptyReport(scanId: string): ScanReport {
 export * from './rules.ts'
 export * from './plugin-code.ts'
 export * from './plugin-manifest.ts'
+export * from './plugin-display.ts'
+export * from './plugin-bundle.ts'
+export * from './bundle-patch.ts'
 export * from './plugin-api.ts'
 export type * from './task.ts'
 export * from './services.ts'

@@ -619,7 +619,7 @@ export default defineCleanerPlugin<RegistryConfig>({
         description: '清理无效/孤儿卸载项与失效的 App Paths，删除前自动导出 .reg 备份',
         category: 'system',
         risk: 'risky',
-        icon: '🗃️',
+        icon: 'registry',
         defaultSelected: false,
         requiresAdmin: true,
         estimatedMs: 5000,

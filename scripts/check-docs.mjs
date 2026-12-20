@@ -170,7 +170,7 @@ for (const id of readdirSync(pluginRoot).sort()) {
   }
   const pluginPackage = JSON.parse(read(packageFile))
   const source = read(sourceFile)
-  const runtimeVersion = source.match(/version:\s*'([^']+)'/)?.[1]
+  const runtimeVersion = source.match(/version:\s*'([^']+)'/)?.[1] ?? source.match(/export\s+const\s+version\s*=\s*'([^']+)'/)?.[1]
   if (!runtimeVersion || pluginPackage.version !== runtimeVersion) {
     failures.push(`${id}: package.json 版本 ${pluginPackage.version ?? '(缺失)'} 与运行时版本 ${runtimeVersion ?? '(缺失)'} 不一致`)
   }
@@ -223,16 +223,36 @@ if (baseline.capabilities?.runtimeGuard) {
   if (baseline.capabilities.runtimeGuard.osSandbox !== false) failures.push(`${baselineFile}: runtimeGuard.osSandbox 仍应为 false（当前没有 OS 级沙箱）`)
   if (baseline.capabilities.runtimeGuard.scope !== 'legacy-worker') failures.push(`${baselineFile}: runtimeGuard.scope 应为 legacy-worker`)
 }
-if (baseline.capabilities?.nativeRuntime !== 'worker-first-external') {
-  failures.push(`${baselineFile}: nativeRuntime 应为 worker-first-external（外部 cleaner/widget/active worker；内置与 desktop/integration 进程内）`)
+if (baseline.capabilities?.nativeRuntime !== 'os-sandbox-external') {
+  failures.push(`${baselineFile}: nativeRuntime 应为 os-sandbox-external（外部 cleaner/widget/active 默认 OS 沙箱子进程，helper 缺失回退 worker；内置全部 worker；desktop/integration 进程内）`)
 }
 if (baseline.capabilities?.nativeWorker) {
   const nw = baseline.capabilities.nativeWorker
-  if (nw.transport !== 'worker_threads') failures.push(`${baselineFile}: nativeWorker.transport 应为 worker_threads`)
+  if (nw.transport !== 'os-sandbox' || nw.fallbackTransport !== 'worker_threads') failures.push(`${baselineFile}: nativeWorker.transport/fallbackTransport 应为 os-sandbox/worker_threads`)
   if (JSON.stringify(nw.externalKinds) !== JSON.stringify(['cleaner', 'widget', 'active'])) failures.push(`${baselineFile}: nativeWorker.externalKinds 应为 cleaner/widget/active`)
   if (JSON.stringify(nw.inProcessKinds) !== JSON.stringify(['desktop', 'integration'])) failures.push(`${baselineFile}: nativeWorker.inProcessKinds 应为 desktop/integration`)
-  if (nw.builtinInProcess !== true || nw.rpcFacade !== true || nw.hostSoleDeleter !== true || nw.osSandbox !== false) {
-    failures.push(`${baselineFile}: nativeWorker 能力标记与当前实现不符（内置进程内 / RPC façade / 宿主唯一删除入口 / 非 OS 沙箱）`)
+  if (nw.builtinInProcess !== false || nw.rpcFacade !== true || nw.hostSoleDeleter !== true) {
+    failures.push(`${baselineFile}: nativeWorker 能力标记与当前实现不符（内置全部 worker / RPC façade / 宿主唯一删除入口）`)
+  }
+  const osb = nw.osSandbox
+  if (!osb || osb.production !== true || osb.scope !== 'external-v2' || osb.defaultMode !== 'auto' || osb.requiredMode !== 'required' || osb.disableMode !== 'off') {
+    failures.push(`${baselineFile}: nativeWorker.osSandbox 能力标记缺失或与 v0.28.0 生产策略不符`)
+  }
+  const enforced = Array.isArray(osb?.enforced) ? osb.enforced.join(',') : ''
+  const notEnforced = Array.isArray(osb?.notEnforced) ? osb.notEnforced.join(',') : ''
+  for (const required of [
+    'write-delete-acl',
+    'low-integrity',
+    'file-delete-child-deny',
+    'job-object',
+    'kill-on-close',
+    'process-memory-limit',
+    'suspended-create-before-job-assign',
+  ]) {
+    if (!enforced.includes(required)) failures.push(`${baselineFile}: nativeWorker.osSandbox.enforced 缺少 ${required}`)
+  }
+  for (const residual of ['read', 'network', 'node-child-process']) {
+    if (!notEnforced.includes(residual)) failures.push(`${baselineFile}: nativeWorker.osSandbox.notEnforced 必须如实包含 ${residual}`)
   }
 } else {
   failures.push(`${baselineFile}: 缺少 capabilities.nativeWorker 能力标记`)
