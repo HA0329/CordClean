@@ -1,6 +1,6 @@
 {
   "name": "cordclean",
-  "version": "0.26.2",
+  "version": "0.27.0",
   "private": true,
   "type": "module",
   "description": "CordClean - 基于 Cordis 插件架构的 Windows 安全清理工具（本科毕业设计）",
@@ -45,7 +45,10 @@
     "builtin-workers:generate": "node scripts/build-builtin-workers.mjs",
     "builtin-workers:check": "node scripts/build-builtin-workers.mjs --check",
     "test:plugins": "vitest run tests/builtin-manifest.test.ts",
-    "verify:checks": "pnpm facts:check && pnpm docs:check && pnpm sdk:check && pnpm test:sdk && pnpm plugins:check && pnpm product:baseline:check && pnpm ui:layout:check"
+    "verify:checks": "pnpm facts:check && pnpm docs:check && pnpm docs:sync:check && pnpm sdk:check && pnpm test:sdk && pnpm plugins:check && pnpm product:baseline:check && pnpm ui:layout:check",
+    "docs:sync": "tsx scripts/sync-docs.ts",
+    "docs:sync:check": "tsx scripts/sync-docs.ts --check",
+    "version:bump": "node scripts/bump-version.mjs"
   },
   "devDependencies": {
     "@cordclean/core": "workspace:*",
