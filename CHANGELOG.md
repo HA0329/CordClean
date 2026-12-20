@@ -1,3 +1,14 @@
+## v0.27.0 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.27.0.md](docs/release-notes-v0.27.0.md) · 验证记录：[docs/verification/doc-efficiency-2026-12-20.md](docs/verification/doc-efficiency-2026-12-20.md) · 指南：[docs/doc-single-source.md](docs/doc-single-source.md)
+
+主题：**文档/工程效率“反内卷”**——版本/事实单一来源 + `<!--cc:token-->` 自动标记 + `docs:sync`/`docs:sync:check` + `pnpm version:bump`；不再每次发版手改十几份文档。无产品运行时行为变更；无新 RPC（仍 83）。
+
+- **新增**：`scripts/doc-markers.ts`（17 个 token、16 个当前口径文档清单、标记替换/剥离）、`scripts/sync-docs.ts`（`pnpm docs:sync` / `docs:sync:check`，后者加入 `verify:checks`）、`scripts/bump-version.mjs`（`pnpm version:bump X.Y.Z`：版本源 + facts + SDK + 12 worker 产物 + docs 标记一条命令）。
+- **迁移**：当前文档 86 处手写版本/计数 → **113 处 cc 标记**；README 顶部跨版本长摘要改为自动 `latestReleaseBlock`（历史只看 CHANGELOG）；mentor-brief 去掉重复 `data-count` 静态副本，05-script 改读标记文本；`check-docs.mjs` 检查前剥标记保持旧口径守卫。
+- **验证**：新增 `tests/doc-sync.test.ts` 3 用例；facts 自动从 147 文件/1210 用例变 **148 文件 / 1213 用例**；`pnpm facts && pnpm docs:sync` 自动更新 5 个文档的计数、无需手改；`pnpm version:bump 0.27.0` 实测升级（11 个文档/113 处标记变 0.27.0）；`docs:check` / `docs:sync:check` / `typecheck` 通过。
+- **文档/版本**：新增 `docs/doc-single-source.md`、release-notes-v0.27.0、doc-efficiency 验证记录；release-process/CONTRIBUTING/README 工作流更新；current-baseline §21；仍手工的边界（未入 facts 的派生展示值、release notes/CHANGELOG/验证记录、历史章节）已写明。
+
 ## v0.26.2 — 2026-12-19
 
 > 发布说明：[docs/release-notes-v0.26.2.md](docs/release-notes-v0.26.2.md) · 验证记录：[docs/verification/ui-full-audit-2026-12-19.md](docs/verification/ui-full-audit-2026-12-19.md)
