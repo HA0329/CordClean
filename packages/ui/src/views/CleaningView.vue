@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import AppIcon from '../components/icons/AppIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { formatBytes, formatDuration } from '@cordclean/shared'
@@ -131,10 +133,10 @@ function failureMessage(message: string): string {
         <p>{{ cleaning ? '清理在后台进行；切换侧边栏不会中断，可以随时回到这里查看。' : '本次清理已经结束，以下为结果摘要。' }}</p>
       </div>
       <div class="cc-actions">
-        <el-button v-if="cleaning" type="danger" plain @click="cancel">取消清理</el-button>
-        <el-button v-if="cleaning" @click="backToClean">返回清理页</el-button>
-        <el-button v-else type="primary" @click="backToClean">返回清理页</el-button>
-        <el-button v-if="!cleaning && report" @click="openHistory">查看历史</el-button>
+        <CcButton v-if="cleaning" type="danger" plain @click="cancel">取消清理</CcButton>
+        <CcButton v-if="cleaning" @click="backToClean">返回清理页</CcButton>
+        <CcButton v-else type="primary" @click="backToClean">返回清理页</CcButton>
+        <CcButton v-if="!cleaning && report" @click="openHistory">查看历史</CcButton>
       </div>
     </div>
 
@@ -168,7 +170,9 @@ function failureMessage(message: string): string {
 
     <div v-else-if="report" class="cc-card cleaning-result">
       <div class="result-title">
-        <span class="result-icon">{{ report.cancelled ? '⏹' : report.dryRun ? '🧪' : '✅' }}</span>
+        <span class="result-icon" aria-hidden="true">
+          <AppIcon :name="report.cancelled ? 'stop' : report.dryRun ? 'flask' : 'check'" :size="26" :weight="'medium'" />
+        </span>
         <div>
           <h2>{{ report.cancelled ? '本次清理已取消' : report.dryRun ? '预演结果' : '清理完成' }}</h2>
           <p class="cc-faint">耗时 {{ formatDuration(report.elapsedMs) }} · 模式 {{ modeLabel }}</p>
@@ -215,14 +219,14 @@ function failureMessage(message: string): string {
       </div>
 
       <div v-if="!report.cancelled" class="result-actions">
-        <el-button type="primary" @click="continueCleaning">{{ report?.dryRun ? '继续实际清理' : '返回清理页' }}</el-button>
-        <el-button @click="openHistory">查看清理历史</el-button>
+        <CcButton type="primary" @click="continueCleaning">{{ report?.dryRun ? '继续实际清理' : '返回清理页' }}</CcButton>
+        <CcButton @click="openHistory">查看清理历史</CcButton>
       </div>
     </div>
 
     <div v-else class="cc-card cc-empty">
       <p>当前没有正在进行的清理。</p>
-      <el-button type="primary" @click="backToClean">去清理页</el-button>
+      <CcButton type="primary" @click="backToClean">去清理页</CcButton>
     </div>
   </div>
 </template>
@@ -252,7 +256,7 @@ function failureMessage(message: string): string {
   height: 14px;
   border: 2px solid var(--cc-border);
   border-top-color: var(--cc-primary);
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   animation: cleaning-spin 0.8s linear infinite;
 }
 
@@ -275,7 +279,7 @@ function failureMessage(message: string): string {
 .cleaning-stats > div,
 .result-stats > div {
   padding: 12px;
-  border: 1px solid var(--cc-border);
+  border: 0.5px solid var(--cc-border);
   border-radius: var(--cc-radius);
   background: var(--cc-panel-solid);
 }
@@ -292,7 +296,7 @@ function failureMessage(message: string): string {
   display: block;
   margin-top: 6px;
   font-size: 19px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .has-failure {
@@ -302,8 +306,8 @@ function failureMessage(message: string): string {
 .cleaning-current {
   margin-top: 14px;
   padding: 10px 12px;
-  border: 1px solid var(--cc-border);
-  border-radius: 8px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-hover-bg);
   overflow: hidden;
 }

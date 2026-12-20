@@ -149,6 +149,15 @@ describe('v2 插件清单校验', () => {
     expect(codes(result)).toContain('invalid-contribute-id-tasks')
   })
 
+  it('contributes.slots 可作为声明式 slot id 预览并通过校验', () => {
+    const result = validatePluginManifest(validManifest({ contributes: { slots: ['slot-a', 'slot-b'] } }))
+    expect(result.ok).toBe(true)
+    expect(result.manifest?.contributes?.slots).toEqual(['slot-a', 'slot-b'])
+    const invalid = validatePluginManifest(validManifest({ contributes: { slots: ['Bad Slot'] } }))
+    expect(invalid.ok).toBe(false)
+    expect(codes(invalid)).toContain('invalid-contribute-id-slots')
+  })
+
   it('依赖声明沿用插件依赖校验（拒绝 git/URL 规格）', () => {
     const result = validatePluginManifest(
       validManifest({ dependencies: { 'left-pad': 'git+https://example.com/x.git' } }),
@@ -244,5 +253,38 @@ describe('路径与旧版清单', () => {
     expect(manifest.apiVersion).toBe(1)
     expect(manifest.engines.cordclean).toBe('*')
     expect(manifest.permissions.services).toEqual([])
+  })
+})
+
+describe('品牌图标清单字段', () => {
+  it('可选 icon 接受包内相对路径并归一化', () => {
+    const result = validatePluginManifest(validManifest({ icon: ' ./assets/icon.svg ' }))
+    expect(result.ok).toBe(true)
+    expect(result.manifest?.icon).toBe('./assets/icon.svg')
+    expect(codes(result)).not.toContain('unknown-field')
+  })
+
+  it('icon 拒绝越界路径与不支持的扩展名', () => {
+    expect(codes(validatePluginManifest(validManifest({ icon: '../icon.svg' })))).toContain('invalid-icon')
+    expect(codes(validatePluginManifest(validManifest({ icon: 'C:/icon.svg' })))).toContain('invalid-icon')
+    expect(codes(validatePluginManifest(validManifest({ icon: 'icon.txt' })))).toContain('invalid-icon-ext')
+    expect(codes(validatePluginManifest(validManifest({ icon: 42 })))).toContain('invalid-icon')
+  })
+})
+
+describe('locale / detail 展示元信息字段', () => {
+  it('可选 locale 归一化为 BCP 47 风格，detail 接受包内 Markdown 相对路径', () => {
+    const ok = validatePluginManifest(validManifest({ locale: ' zh_cn ', detail: 'docs/DETAIL.zh-CN.md' }))
+    expect(ok.ok).toBe(true)
+    expect(ok.manifest?.locale).toBe('zh-CN')
+    expect(ok.manifest?.detail).toBe('docs/DETAIL.zh-CN.md')
+    expect(codes(ok)).not.toContain('unknown-field')
+  })
+
+  it('locale 拒绝非法语言标签，detail 拒绝越界路径与非 Markdown 扩展', () => {
+    expect(codes(validatePluginManifest(validManifest({ locale: '../zh-CN' })))).toContain('invalid-locale')
+    expect(codes(validatePluginManifest(validManifest({ locale: 42 })))).toContain('invalid-locale')
+    expect(codes(validatePluginManifest(validManifest({ detail: '../README.md' })))).toContain('invalid-detail')
+    expect(codes(validatePluginManifest(validManifest({ detail: 'docs/readme.txt' })))).toContain('invalid-detail-ext')
   })
 })

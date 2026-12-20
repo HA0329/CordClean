@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import CcButton from './components/ui/CcButton.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { state, init, quitApp, refreshAppInfo } from './api/store.ts'
-import SectionIcon from './components/SectionIcon.vue'
+import AppIcon from './components/icons/AppIcon.vue'
+import IconSprite from './components/icons/IconSprite.vue'
 import { formatBytes } from '@cordclean/shared'
 import SidebarNav from './components/SidebarNav.vue'
 import PluginPageView from './views/PluginPageView.vue'
@@ -201,6 +203,7 @@ async function quitCordClean() {
 
 <template>
   <div class="shell">
+    <IconSprite />
     <a class="skip-link" href="#cc-main">跳到主内容</a>
 
     <SidebarNav :page="state.page" @navigate="navigate" />
@@ -215,19 +218,19 @@ async function quitCordClean() {
           <span class="cc-pill runtime-pill" :title="nodeTitle" @click="refreshAppInfo">{{ nodeText }}</span>
           <span class="cc-pill runtime-pill" :title="shellTitle" @click="refreshAppInfo">{{ shellText }}</span>
           <button type="button" v-if="state.cleaning" class="cleaning-back" aria-label="查看实时清理进度" title="查看实时清理进度" @click="navigate('cleaning')">
-            <SectionIcon name="broom" :size="14" /> 清理中 · 查看进度
+            <AppIcon name="broom" :size="14" /> 清理中 · 查看进度
           </button>
           <button v-else-if="state.scanning" class="cleaning-back" type="button" aria-label="查看实时扫描进度" title="查看实时扫描进度" @click="navigate('scanning')">
-            <SectionIcon name="scan" :size="14" /> 扫描中 · 查看进度
+            <AppIcon name="scan" :size="14" /> 扫描中 · 查看进度
           </button>
           <PluginStatusItems />
         </div>
         <div class="topbar-right">
           <span class="cc-faint" v-if="state.app">启动耗时 {{ state.app.bootMs }} ms</span>
           <span class="cc-faint">累计释放 {{ formatBytes(state.totals.freedBytes) }}</span>
-          <button type="button" class="quit-btn" title="退出 CordClean" aria-label="退出 CordClean" @click="quitCordClean"><SectionIcon name="power" :size="16" /></button>
+          <button type="button" class="quit-btn" title="退出 CordClean" aria-label="退出 CordClean" @click="quitCordClean"><AppIcon name="power" :size="16" /></button>
           <button class="theme-toggle" type="button" :title="theme === 'dark' ? '切换到亮色' : '切换到暗色'" :aria-label="theme === 'dark' ? '切换到亮色' : '切换到暗色'" :aria-pressed="theme === 'dark'" @click="toggleTheme">
-            <SectionIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="16" />
+            <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="16" />
           </button>
         </div>
       </header>
@@ -241,7 +244,7 @@ async function quitCordClean() {
         <div v-else-if="bootError" class="center-box">
           <h2>无法连接内核</h2>
           <p class="cc-muted">{{ bootError }}</p>
-          <el-button type="primary" @click="bootstrap">重试</el-button>
+          <CcButton type="primary" @click="bootstrap">重试</CcButton>
         </div>
 
         <KeepAlive v-else include="AiView">
@@ -273,9 +276,9 @@ async function quitCordClean() {
   left: 16px;
   z-index: 100;
   padding: 8px 14px;
-  border-radius: 8px;
-  background: var(--cc-primary);
-  color: #fff;
+  border-radius: var(--cc-radius-sm);
+  background: var(--cc-primary-fill);
+  color: var(--cc-on-primary);
   font-size: 13px;
   text-decoration: none;
   transition: top 0.16s ease;
@@ -291,9 +294,9 @@ async function quitCordClean() {
   align-items: center;
   justify-content: space-between;
   padding: 0 26px;
-  border-bottom: 1px solid var(--cc-border);
+  border-bottom: 0.5px solid var(--cc-border);
   background: var(--cc-topbar-bg);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(20px) saturate(140%);
 }
 
 .topbar-left,
@@ -311,6 +314,7 @@ async function quitCordClean() {
   padding: 6px 10px;
   border: 1px solid var(--cc-primary);
   border-radius: 999px;
+  corner-shape: round;
   background: var(--cc-primary-soft);
   color: var(--cc-primary);
   font-size: 12px;
@@ -319,13 +323,14 @@ async function quitCordClean() {
 }
 
 .cleaning-back:hover {
-  filter: brightness(0.96);
+  background: var(--cc-primary-soft);
+  color: var(--cc-primary);
 }
 
 .content {
   flex: 1;
   overflow: auto;
-  padding: 22px 26px 40px;
+  padding: 24px 28px 40px;
 }
 
 .center-box {
@@ -341,7 +346,7 @@ async function quitCordClean() {
 @media (max-width: 1100px) {
   .topbar { padding-inline: 16px; }
   .topbar-left, .topbar-right { gap: 6px; }
-  .content { padding: 18px 18px 32px; }
+  .content { padding: 20px 18px 32px; }
 }
 
 @media (max-width: 820px) {

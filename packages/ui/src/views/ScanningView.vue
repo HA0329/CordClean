@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import CcModal from '../components/ui/CcModal.vue'
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { formatBytes, formatDuration, getScanCompleteness } from '@cordclean/shared'
@@ -82,9 +84,9 @@ function back(): void {
         <p>{{ scanning ? '扫描在后台进行；切换侧边栏不会中断，可以随时回到这里查看。' : '扫描已结束，可以先查看结果和错误明细，再去选择要清理的项目。' }}</p>
       </div>
       <div class="cc-actions">
-        <el-button v-if="scanning" type="danger" plain @click="cancel">取消扫描</el-button>
-        <el-button v-if="scanning" @click="back">返回清理页</el-button>
-        <el-button v-else type="primary" @click="back">去选择可清理项</el-button>
+        <CcButton v-if="scanning" type="danger" plain @click="cancel">取消扫描</CcButton>
+        <CcButton v-if="scanning" @click="back">返回清理页</CcButton>
+        <CcButton v-else type="primary" @click="back">去选择可清理项</CcButton>
       </div>
     </div>
 
@@ -156,12 +158,12 @@ function back(): void {
       </el-alert>
 
       <div class="scan-actions">
-        <el-button type="primary" @click="back">去选择可清理项</el-button>
-        <el-button v-if="report.errors.length" @click="errorOpen = true">查看错误详情（{{ report.errors.length }}）</el-button>
+        <CcButton type="primary" @click="back">去选择可清理项</CcButton>
+        <CcButton v-if="report.errors.length" @click="errorOpen = true">查看错误详情（{{ report.errors.length }}）</CcButton>
         <span v-if="report.errors.length >= 200" class="cc-faint">已展示前 200 条（达到显示上限）</span>
       </div>
 
-      <el-dialog
+      <CcModal
         v-model="errorOpen"
         title="扫描错误详情"
         width="min(860px, 92vw)"
@@ -189,13 +191,13 @@ function back(): void {
             <template #default="{ row }"><span class="scan-error-ellipsis">{{ row.message }}</span></template>
           </el-table-column>
         </el-table>
-        <template #footer><el-button @click="errorOpen = false">关闭</el-button></template>
-      </el-dialog>
+        <template #footer><CcButton @click="errorOpen = false">关闭</CcButton></template>
+      </CcModal>
     </div>
 
     <div v-else class="cc-card cc-empty">
       <p>当前没有正在进行的扫描。</p>
-      <el-button type="primary" @click="back">去清理页</el-button>
+      <CcButton type="primary" @click="back">去清理页</CcButton>
     </div>
   </div>
 </template>
@@ -226,7 +228,7 @@ function back(): void {
   height: 14px;
   border: 2px solid var(--cc-border);
   border-top-color: var(--cc-primary);
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   animation: scan-spin 0.8s linear infinite;
 }
 
@@ -243,7 +245,7 @@ function back(): void {
 
 .scan-stats > div {
   padding: 12px;
-  border: 1px solid var(--cc-border);
+  border: 0.5px solid var(--cc-border);
   border-radius: var(--cc-radius);
   background: var(--cc-panel-solid);
 }
@@ -258,7 +260,7 @@ function back(): void {
   display: block;
   margin-top: 6px;
   font-size: 19px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .has-error {
@@ -318,7 +320,7 @@ function back(): void {
 .scan-current {
   margin-top: 14px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-hover-bg);
   overflow: hidden;
 }
@@ -353,7 +355,7 @@ function back(): void {
 }
 
 .scan-coverage-roots { margin-top: 12px; }
-.scan-coverage-root { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid var(--cc-border, #ddd); font-size: 12px; }
+.scan-coverage-root { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 7px 0; border-bottom: 0.5px solid var(--cc-border); font-size: 12px; }
 .scan-coverage-root code { min-width: 0; overflow-wrap: anywhere; }
-.scan-coverage-root span { grid-column: 1 / -1; color: var(--cc-muted, #888); }
+.scan-coverage-root span { grid-column: 1 / -1; color: var(--cc-muted); }
 </style>

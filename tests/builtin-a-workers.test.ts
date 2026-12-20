@@ -66,7 +66,7 @@ describe('可信内置 A 类 Worker-first', () => {
         name: '失效快捷方式',
         category: 'apps',
         risk: 'risky',
-        icon: '🔗',
+        icon: 'link',
         defaultSelected: false,
       })
       expect(task?.requiresAdmin).not.toBe(true)

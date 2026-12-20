@@ -1,5 +1,7 @@
 # Windows OS 级隔离可行性 spike（v0.20.0）
 
+> **v0.28.0 更新 / v0.29.0 DSH 加固**：本 spike 的写/删边界 + Job 回收已在生产运行时 `os-sandbox` 中接入（仅 Windows 外部 v2 cleaner/widget/active；默认 auto；读/网络/Node 子进程仍未隔离；不是完整 OS 沙箱）。**v0.29.0 参照 DeepSeek Harness 补上生产版 `FILE_DELETE_CHILD` 仅目录继承拒绝与先挂起创建后入 Job**；本文历史 spike 的“未实现”记录仍对应 v0.20.0 原型，不代表当前生产状态。生产实现见 [os-isolation-runtime.md](os-isolation-runtime.md)。
+
 > 结论先行：**局部可行，但不是完整 OS 沙箱，也未接入生产。** v0.20.0 在 `spike/os-isolation/` 验证了“独立子进程 + Job Object + `WRITE_RESTRICTED` 受限令牌 + Low IL + 能力 SID ACL 写边界”的可行性，并用自动化探针记录了写/删、读、网络、子进程、工具兼容性与 Job 回收的实际结果。生产插件运行时仍是 v0.19.0 的 **worker_threads + RPC façade**（非 OS 沙箱）。
 >
 > 实现与运行见 [spike/os-isolation/README.md](../spike/os-isolation/README.md)；验收测试 `tests/os-isolation-spike.test.ts`。
