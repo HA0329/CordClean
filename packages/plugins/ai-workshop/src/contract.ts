@@ -18,9 +18,12 @@
 import {
   PLUGIN_API_VERSION,
   PROJECT_BASELINE,
+  formatRuntimeBoundarySummary,
   PLUGIN_CLIENT_MODES,
   PLUGIN_KINDS,
   PLUGIN_SERVICES,
+  UI_SLOT_NAMES,
+  normalizeLanguageTag,
   checkPluginSource,
   isSafePluginFsRoot,
   isSafeRelativePath,
@@ -50,7 +53,7 @@ const MAX_DEPENDENCIES = 8
 const DEFAULT_ENGINE_RANGE = '>=0.6.0 <1.0.0'
 
 /** 清单 contributes 允许的桶（与 v2 规范一致） */
-const CONTRIBUTION_KEYS = ['tasks', 'overviewCards', 'pages', 'statusItems', 'commands'] as const
+const CONTRIBUTION_KEYS = ['tasks', 'overviewCards', 'slots', 'pages', 'statusItems', 'commands'] as const
 const CONTRIBUTION_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/
 
 /** 允许 import 的 Node 内置模块（与共享静态契约一致） */
@@ -263,15 +266,36 @@ const WORKSHOP_KNOWLEDGE: WorkshopKnowledgeChunk[] = [
     id: 'manifest-v2', source: 'packages/shared/src/plugin-manifest.ts',
     symbols: ['PLUGIN_API_VERSION', 'PLUGIN_KINDS', 'PLUGIN_SERVICES', 'PLUGIN_CLIENT_MODES', 'PluginManifest', 'PluginPermissions', 'PluginContributions', 'validatePluginManifest'],
     trust: 'shared-contract',
-    summary: 'v2 插件清单由 plugin.json 描述。apiVersion 当前为 2；kind、services、client.mode 必须来自共享常量。Manifest 包含 id/name/version/apiVersion/engines/kind/entry/permissions，可选 client/configSchema/contributes/dependencies。permissions 包含 services、network、subprocess，可选 fsRoots。清单校验使用共享 validatePluginManifest。',
-    keywords: ['manifest', 'plugin.json', 'apiVersion', 'kind', 'permissions', 'services', 'network', 'subprocess', 'client', 'contributes', 'dependencies', '清单', '权限'],
+    summary: 'v2 插件清单由 plugin.json 描述。apiVersion 当前为 2；kind、services、client.mode 必须来自共享常量。Manifest 包含 id/name/version/apiVersion/engines/kind/entry/permissions，可选 icon、locale、detail、client、configSchema、contributes、dependencies。icon 为包内图片路径（≤64 KiB、.svg/.png/.jpg/.jpeg/.webp）；locale 为 BCP 47 默认语言；detail 为包内 .md/.markdown 备用详情。permissions 包含 services、network、subprocess，可选 fsRoots。清单校验使用共享 validatePluginManifest。',
+    keywords: ['manifest', 'plugin.json', 'apiVersion', 'kind', 'permissions', 'services', 'network', 'subprocess', 'client', 'contributes', 'dependencies', 'icon', 'locale', 'detail', '清单', '权限', '本地化', '详情'],
   },
   {
     id: 'plugin-ui-api', source: 'packages/shared/src/plugin-api.ts',
-    symbols: ['UiContributionApi', 'PluginUiContributions', 'UiCardContribution', 'UiPageContribution', 'UiStatusItemContribution', 'UiCommandContribution', 'PluginWindowApi'],
+    symbols: ['UiContributionApi', 'PluginUiContributions', 'UiCardContribution', 'UiSlotContribution', 'UiPageContribution', 'UiStatusItemContribution', 'UiCommandContribution', 'PluginWindowApi'],
     trust: 'shared-contract',
-    summary: '声明式 UI 贡献包括 overviewCards、pages、statusItems、commands。ctx.ui 提供 register、resolve、command、runCommand、list、resolveValue、clear、emit、notify。resolve/command 注册应随插件生命周期注销；窗口能力由 PluginWindowApi 描述，是否可用取决于宿主壳。',
-    keywords: ['ui', 'resolve', 'command', 'overviewCards', 'pages', 'statusItems', 'notify', 'emit', 'window', '界面', '卡片', '命令'],
+    summary: '声明式 UI 贡献包括 overviewCards、slots、pages、statusItems、commands。ctx.ui 提供 register、resolve、command、runCommand、list、resolveValue、clear、emit、notify。resolve/command 注册应随插件生命周期注销；窗口能力由 PluginWindowApi 描述，是否可用取决于宿主壳。旧 overviewCards 继续由 overview.cards slot 渲染。',
+    keywords: ['ui', 'resolve', 'command', 'overviewCards', 'slots', 'pages', 'statusItems', 'notify', 'emit', 'window', '界面', '卡片', '命令', '插槽'],
+  },
+  {
+    id: 'plugin-ui-slots', source: 'packages/shared/src/plugin-api.ts',
+    symbols: ['UI_SLOT_NAMES', 'UI_SLOT_DEFINITIONS', 'UiSlotContribution', 'normalizeUiSlotContributions'],
+    trust: 'shared-contract',
+    summary: `宿主声明 ${UI_SLOT_NAMES.length} 个具名 list slots：${UI_SLOT_NAMES.join('、')}。插件可在模块 export const contributes.slots 或 ctx.ui.register({slots}) 提交数组，项字段：slot、id、type（metric|text|list|progress|info）、title、description?、resolve?、fallback?、refreshMs?、unit?、max?、order?（-1000..1000 整数，越小越靠前）。info 的 resolver 数据为 { rows: [{ label, value, hint?, tone?: default|good|warn|danger }] } 键值网格（最多 24 行），适合电脑信息等只读快照。带 resolve 时通过 ctx.ui.resolve(pluginId, resolve ?? id) 取数；省略 resolve 则使用 fallback、不请求解析器。未知 slot、同插件同 slot 重复 id、非法 id/type/order 或空 title 会使插件启用失败。旧 overviewCards 兼容渲染在 overview.cards；slots 仅是受控声明式卡片，不注入 Vue/React 组件或 HTML。`,
+    keywords: ['slots', 'slot', 'overview.cards', 'overview.banners', 'overview.system', 'plugins.header', 'order', 'fallback', 'resolve', 'info', 'UiSlotContribution', 'UI_SLOT_NAMES', '插槽', '具名', '声明式 UI'],
+  },
+  {
+    id: 'plugin-display-metadata', source: 'packages/shared/src/plugin-display.ts',
+    symbols: ['PluginDisplayInfo', 'PluginBundleInfo', 'resolvePluginBundle', 'normalizeLanguageTag', 'pickPluginLocale', 'readPluginDisplayMeta', 'PLUGIN_DISPLAY_DEFAULT_LOCALE'],
+    trust: 'shared-contract',
+    summary: '插件包展示元信息读取为 PluginDisplayInfo（locale、availableLocales、title?、description?、iconDataUrl?、detail?、diagnostics）。manifest 可选 icon/locale/detail；包内 locale/<lang>.json 为 { meta: { title?, description?, detail? } }（最多 16 个、每个 ≤64 KiB）；详情 Markdown ≤256 KiB、位于包内。回退顺序为请求语言前缀链 → manifest locale 默认语言 → en-US/en → 任意可用 locale；缺字段回退 manifest.name/description/detail。损坏、越界或缺失只产生 diagnostics、不阻止加载。icon/locale/detail 仅用于展示，不是签名或可信证明；宿主 UI 在插件卡/详情弹窗安全渲染。',
+    keywords: ['icon', 'locale', 'detail', 'metadata', 'PluginDisplayInfo', 'availableLocales', 'diagnostics', '本地化', '图标', '详情', '展示元信息'],
+  },
+  {
+    id: 'bundle-patch', source: 'packages/shared/src/bundle-patch.ts',
+    symbols: ['BundlePatchEntry', 'resolveBundlePatchLayers', 'parseBundlePatchDocument', 'resolveBuiltinBundleManifest'],
+    trust: 'shared-contract',
+    summary: 'v0.32.0 的 JSON bundle patch 只作用于受信任内置插件行：官方 bundles/official/cordis.patch.json 由生成器编译成 BUILTIN_BUNDLE_PATCH，运行期可叠加 dataDir/bundle.patch.json 用户层，支持 insert 行与按 id 更新 disabled/config（config 整块替换、纯 JSON、拒绝 !!js/表达式/未知 id）。外部 v2 插件包不是 bundle patch 行，不能通过 patch 自动安装、授权或替换模块；不支持 YAML、动态模块、HMR 或 delete。',
+    keywords: ['bundle', 'patch', 'cordis.patch', 'BUILTIN_BUNDLE_PATCH', 'bundle.patch.json', '内置', '禁用', 'config', 'JSON patch'],
   },
   {
     id: 'cleaner-service', source: 'packages/shared/src/services.ts',
@@ -375,11 +399,12 @@ export function buildWorkshopContextSnapshot(input: {
       manifestRequired: ['id', 'name', 'version', 'apiVersion', 'engines.cordclean', 'kind', 'entry', 'permissions.services', 'permissions.network', 'permissions.subprocess'],
       lifecycle: [
         '入口模块导出 name、kind、inject、apply(ctx)，按需导出 contributes。',
+        '可按需在模块 export const contributes.slots 中向宿主声明的 list slots（overview.cards/overview.banners/overview.system/plugins.header）贡献声明式卡片；带 resolve 用 ctx.ui.resolve 取数，省略 resolve 用 fallback；未知 slot/重复 id/非法字段会使启用失败。',
         'apply(ctx) 注册能力；监听器、resolver、command 和定时器等副作用必须通过 ctx.effect 管理，并提供 dispose。',
         '清理插件通过 ctx.cleaner.define 注册任务；scan 只枚举并 emit 候选，不执行删除或移动。',
         'inject 与 manifest.permissions.services 必须一致，且只声明实际使用的服务。',
-        '插件由宿主以原生 Cordis 插件方式加载；本契约不提供进程或操作系统级沙箱。',
-        '入口遵循 native Cordis 包契约；检查、暂存与启用前会复核包内全部服务端脚本的静态契约与相对导入；外部 v2 cleaner/widget/active 包由 worker_threads 运行（经 RPC façade 代理宿主服务，宿主是唯一删除入口，只支持 scan 候选），外部 cleaner/widget/active 与可信内置 12 个 worker（A 类纯扫描 shortcuts/large-files/duplicates/empty-dirs；B 类 privileged recycle/startup/registry/leftovers；C 类 rule-pack/scheduler/ai/ai-workshop 均为可信内置 C worker，经显式 C 服务桥/宿主服务与事件代理，宿主审计）在 worker_threads 中运行：B 类 custom clean 经宿主受控桥，deleteInternal 由宿主执行器代理，注册表读取/导出备份/删除与备份目录创建经宿主受控 broker（broker.reg/broker.powershell/broker.backup.ensureDir）；worker 仍非 OS 沙箱。C 类已完成迁出宿主进程（推翻“保持进程内”旧决策）：rule-pack/scheduler/ai/ai-workshop 均为可信内置 worker，经显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、宿主 async 事件桥与 Service 代理（ctx.ai/ctx.aiWorkshop）运行并由宿主审计；desktop/integration 保持宿主进程内；legacy worker 插件另有 JS 层运行时能力守卫（fs/network/subprocess）；worker 线程不是 OS 沙箱。',
+        '插件由宿主以原生 Cordis 插件方式加载；契约本身不提供隔离保证。Windows 上外部 v2 cleaner/widget/active 默认运行在 os-sandbox 独立受限子进程（仅写/删 + Job 边界；读/网络/Node 子进程未隔离，不是完整 OS 沙箱）；helper 不可用/off 回退 worker_threads。',
+        `入口遵循 native Cordis 包契约；检查、暂存与启用前会复核包内全部服务端脚本的静态契约与相对导入。${formatRuntimeBoundarySummary()} 外部 v2 包中 cleaner/widget/active 只支持 cleaner/ui/system/pathPolicy/只读 settings（经 RPC façade；宿主唯一删除入口，清理任务只支持 scan 候选）；可信内置 12 个 worker（A4+B4+C4）在 worker_threads 中运行（B 类 custom clean 经宿主受控桥、deleteInternal 与注册表/备份经宿主受控 broker；C 类经显式服务桥/事件桥/Service 代理与宿主审计）；desktop/integration 保持宿主进程内；legacy worker 另有 JS 层运行时能力守卫。`,
       ],
       packageLimits: { maxFiles: 50, maxFileBytes: 256 * 1024, maxTotalBytes: 4 * 1024 * 1024, maxDependencies: 8 },
     },
@@ -401,23 +426,25 @@ export function buildWorkshopContextSnapshot(input: {
     projectBaseline: {
       asOf: PROJECT_BASELINE.asOf,
       facts: PROJECT_BASELINE.facts,
-      focus: `当前基线 ${PROJECT_BASELINE.asOf}（自动派生自 ${PROJECT_BASELINE.source}）：${PROJECT_BASELINE.facts.plugins} 个内置插件、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.rules} 条规则。插件包 v2（client.nav 入口元数据）、全包静态契约、testkit、legacy worker 运行时能力守卫、规则 schema v${PROJECT_BASELINE.capabilities.ruleSchemaVersion} 与 rule-pack 增量目录索引已落地；自 ${PROJECT_BASELINE.asOf} 起外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade、宿主唯一删除入口），12 个可信内置 worker（A 类 4 个纯扫描 + B 类 4 个 privileged + C 类 4 个 rule-pack/scheduler/ai/ai-workshop 经显式 C 服务桥/宿主服务与事件代理）在 worker_threads 中运行（B 类注册表/备份经宿主受控 broker；C 类服务代理与审计已启用）；desktop/integration 保持进程内；Windows OS 级隔离已完成可行性 spike（独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，未接入生产运行时），当前 worker 不是 OS 沙箱。`,
+      focus: `当前基线 ${PROJECT_BASELINE.asOf}（自动派生自 ${PROJECT_BASELINE.source}）：${PROJECT_BASELINE.facts.plugins} 个内置插件、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.rules} 条规则。插件包 v2、全包静态契约、testkit、legacy worker 守卫、规则 schema v${PROJECT_BASELINE.capabilities.ruleSchemaVersion}、rule-pack 增量索引、Vue 组件包装器/布局验收、bundle icon/locale/detail 展示元信息、声明式 list slots 与 JSON bundle patch 已落地。${formatRuntimeBoundarySummary()}`,
       completed: [
         `事实基线（自动派生）：${PROJECT_BASELINE.facts.plugins} 个内置插件（默认启用 ${PROJECT_BASELINE.facts.defaultEnabledPlugins} 个）、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.ruleCategories} 类 / ${PROJECT_BASELINE.facts.rules} 条规则、${PROJECT_BASELINE.facts.testFiles} 个测试文件 / ${PROJECT_BASELINE.facts.testCases} 个自动化用例（以当前 docs/project-facts.md 为准）。`,
         '插件包 v2 清单/安装事务/客户端页面与侧边栏入口元数据 client.nav（label/icon/order）。',
+        'v0.30–v0.32 及后续演进：DSH 风格 Vue 组件包装器与安全 DetailMarkdown；插件包 icon/locale/detail 展示元信息 + locale/<lang>.json + 详情 Markdown；宿主声明式 list slots（overview.cards/overview.banners/overview.system/plugins.header，旧 overviewCards 兼容；后续新增 overview.system 与 info 键值渲染）；官方 cordis.patch.json JSON bundle patch + 可选 dataDir/bundle.patch.json 用户层（只作用于受信内置行；无 YAML/!!js/HMR）；内置电脑信息插件 system-info（in-process widget，默认启用）向 overview.system 贡献只读电脑快照。',
         '包内全部服务端脚本的静态契约与相对导入在检查、暂存、启用前统一复核；plugin testkit 做静态自检与临时暂存演练（不执行代码、不安装依赖）。',
         'legacy worker 插件有 JS 层运行时能力守卫：默认拒绝 fs/network/subprocess，按 capabilities 在 setup 前更新；fsRoots 做 realpath/fd 校验。',
-        '外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；宿主是唯一删除入口，清理任务只支持 scan 候选）；12 个可信内置 worker（A 类纯扫描 shortcuts/large-files/duplicates/empty-dirs；B 类 privileged recycle/startup/registry/leftovers；C 类 rule-pack/scheduler/ai/ai-workshop 均经显式 C 服务桥/宿主服务与事件代理，宿主审计）在 worker_threads 中运行：B 类 custom clean 经宿主受控桥、deleteInternal 由宿主执行器代理、注册表读取/导出备份/删除与备份目录创建经宿主受控 broker（broker.reg/broker.powershell/broker.backup.ensureDir）；worker 仍非 OS 沙箱。C 类已完成迁出宿主进程（推翻“保持进程内”旧决策）：rule-pack/scheduler/ai/ai-workshop 均为可信内置 worker，经显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、宿主 async 事件桥与 Service 代理（ctx.ai/ctx.aiWorkshop）运行并由宿主审计；desktop/integration 保持宿主进程内。',
+        '外部 v2 cleaner/widget/active 在 Windows 默认运行于 os-sandbox 独立受限子进程（写/删 + Job 边界；读/网络/子进程未隔离，不是完整 OS 沙箱；helper 缺失/off 回退 worker_threads）；12 个可信内置 worker（A4+B4+C4）在 worker_threads 中运行（B/C 类通过宿主受控桥/服务桥与审计；desktop/integration 进程内）。',
         '规则 schema v2 归一化与 v1 兼容迁移；rule-pack 增量目录枚举索引（目录 mtime+ctime 失效、逐文件 lstat、内存 LRU）。',
         '扫描任务完整性/覆盖证据与自动清理 fail-closed 契约保持有效；当前仓库的 Vitest、类型检查、构建与 Electron E2E 已执行验证，但不代表其它环境也通过。',
       ],
       knownLimits: [
         '覆盖报告仍依赖插件主动上报，不是宿主对文件系统穷尽范围的独立证明。',
-        '外部 cleaner/widget/active 包在 worker_threads 中运行，但 worker_threads 共享宿主进程资源，不是 OS 级隔离或安全沙箱；C 类已完成迁出：rule-pack/scheduler/ai/ai-workshop 均在 worker_threads 运行（显式 C 服务桥、宿主 async 事件桥与 Service 代理 ctx.ai/ctx.aiWorkshop、宿主审计）；desktop/integration 与旧式单文件 native 插件仍在宿主进程内并拥有完整宿主 Node 权限；A 类 4 + B 类 4 + C 类 4 共 12 个可信内置 worker 在 worker_threads 中运行（B 类 custom clean 经宿主受控桥、deleteInternal 与注册表/备份经宿主受控 broker；非 OS 沙箱）。',
-        'OS 级隔离目前只是可行性 spike（spike/os-isolation：独立子进程 + Job Object + WRITE_RESTRICTED/Low IL/能力 SID ACL 写边界原型），尚未接入 PluginManager/worker 运行时；读/网络/子进程/工具兼容性等残余边界见 docs/os-isolation-spike.md。',
+        '外部 v2 cleaner/widget/active 在 Windows 默认 os-sandbox 独立受限子进程，但只强制写/删与 Job 回收：读、网络、Node 子进程未隔离，不是完整 OS 沙箱；helper 不可用/off 回退 worker_threads（非 OS 沙箱）；desktop/integration 与旧式原生插件仍在宿主进程内并拥有完整宿主 Node 权限；12 个可信内置 worker 在 worker_threads 中运行。',
+        'OS 级隔离生产运行时仅覆盖外部 v2 cleaner/widget/active 的 Windows 写/删 + Job 边界，且默认 auto / required fail-closed / off 回退 worker_threads；读/网络/子进程/Everyone/硬链接/ACL 可写路径等残余见 docs/os-isolation-runtime.md 与 docs/os-isolation-spike.md。',
         'legacy worker 的 JS 层能力守卫只是 worker 线程内 API 包装，不能防御原生扩展、Node 内部实现漏洞、资源耗尽或绕过 JS 层的攻击；不是绝对安全。',
         '增量目录索引仅在 rule-pack 插件生命周期内的内存中，依赖文件系统更新目录 mtime/ctime；不缓存清理结果、规则判断或安全授权。',
         '签名包、发布者信任与插件市场尚未实现；生产使用只应安装可信来源插件并保留人工审阅。',
+        '声明式 slots 仅支持宿主声明的 4 个 list 锚点与 metric/text/list/progress/info 卡片渲染，不向宿主 Vue 注入任意组件/HTML；bundle patch 只作用于受信任内置行，外部 v2 插件包不能通过 patch 自动安装、授权或替换模块，也不支持 YAML/!!js/delete/HMR。',
         'Windows ACL、NTFS 重解析点、注册表、计划任务、回收站和多 SID 行为仍需在目标 Windows 环境实测；docs/project-facts.md 计数以当前 pnpm facts 生成为准。',
       ],
     },
@@ -430,7 +457,7 @@ export function buildWorkshopContextSnapshot(input: {
       '任务事实用于避免重复注册，不构成删除授权，也不包含目标路径。插件事实只含 ID/名称/分类/来源/版本/状态/任务数，不包含配置、绝对路径、权限秘密或错误堆栈。',
       '扫描覆盖报告由插件主动上报；即使内核交叉核验结构，也不能独立证明插件未隐瞒范围或穷尽文件系统。',
       `项目基线标记 asOf=${PROJECT_BASELINE.asOf}（自动派生）；验证状态只描述当前仓库已执行验证，不得推断其它环境也通过。`,
-      '生成插件仍是不可信原生代码：外部 cleaner/widget/active 在 worker_threads 中运行并经 RPC façade 访问宿主服务，宿主保持唯一删除入口；worker 线程不是 OS 沙箱；desktop/integration 仍不在 worker 中（A/B/C 类共 12 个可信内置 worker 均已迁出）；legacy worker 另有 JS 层能力守卫。',
+      '生成插件仍是不可信原生代码：Windows 上外部 cleaner/widget/active 默认在 os-sandbox 独立受限子进程运行（只写/删 + Job 边界；读/网络/Node 子进程未隔离，不是完整 OS 沙箱），helper 缺失/off 回退 worker_threads；宿主保持唯一删除入口；desktop/integration 仍不在 worker 中；legacy worker 另有 JS 层能力守卫。',
     ],
   }
 }
@@ -448,9 +475,10 @@ export const WORKSHOP_PACKAGE_CONTRACT = [
   '【交付验证】notes 应列出新增/修改文件、依赖、权限、宿主 API 假设、测试建议和未验证事项；不得声称运行过宿主没有提供的测试或构建。清理插件只扫描候选，最终删除始终交给内核。',
   '1. 必须调用 emit_plugin 输出完整 JSON：name（kebab-case）、kind、manifest、files、dependencies、notes；不要用 Markdown 围栏、不要输出解释文字。',
   '2. files 必填且必须包含入口文件 index.mjs（manifest.entry 必须指向 files 内的 .mjs/.js 文件，默认 index.mjs）；files 内不能出现 plugin.json；路径用 / 分隔，不能以 / 开头、不能含 .. 或反斜杠。允许按职责拆分 lib/、services/、client/ 等目录，不能把复杂插件强行塞成一个超长入口文件。',
+  '2.1 展示元数据（可选，仅用于展示、不是签名/可信证明）：manifest.icon 指向包内 .svg/.png/.jpg/.jpeg/.webp（≤64 KiB，建议 36×36 自包含 icon.svg）；manifest.locale 为 BCP 47 默认语言（如 zh-CN）；manifest.detail 指向包内 .md/.markdown 备用详情。可提供 locale/<lang>.json：{"meta":{"title":"…","description":"…","detail":"docs/DETAIL.<lang>.md"}}（最多 16 个、每个 ≤64 KiB）和详情 Markdown（≤256 KiB、位于包内）；读取失败仅产生 diagnostics、不阻止加载。缺字段回退 manifest.name/description；不要编造签名、来源证明或运行时能力。',
   '3. manifest 必须齐全且字段合法：id（2-40 位小写字母/数字/连字符）、name（≤64 字符）、version（严格 semver，如 1.0.0）、apiVersion: 2、engines.cordclean（合法 semver range，如 ">=0.6.0 <1.0.0"）、kind（cleaner/widget/active/desktop/integration）、entry、permissions{services,network:false,subprocess:false}。',
   '4. permissions.services 只能列出插件真正 inject 的宿主服务（cleaner/ui/window/settings/system/pathPolicy/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress）；不要声明没 inject 的服务，也不要注入不存在的服务。',
-  '4.1 cleaner/widget/active 在 worker_threads 中运行，只支持 cleaner/ui/system/pathPolicy/只读 settings；不要声明 window/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress（需要这些能力请选择 desktop/integration）。',
+  '4.1 外部 cleaner/widget/active 在 Windows 默认由 os-sandbox 独立受限子进程运行（helper 不可用/关时回退 worker_threads；宿主是唯一删除入口），只支持 cleaner/ui/system/pathPolicy/只读 settings；不要声明 window/rules/evaluator/history/quarantine/compensate/executor/recycleBin/ai/aiContext/egress（需要这些能力请选择 desktop/integration）。',
   '5. inject 必须与 ctx 使用一致：用 ctx.cleaner 就 export const inject = ["cleaner"]；用 ctx.ui 就加 "ui"；禁止 if (ctx.xxx) 探测未声明的服务，禁止臆造宿主 API。副作用注册（resolver、command、事件监听、定时器）必须由 ctx.effect 管理，并返回完整 dispose/clear 函数。',
   '5.1 cleaner/widget/active 推荐导出 export function Config(raw) { return { ...默认值, ...(raw || {}) } }，用 apply(ctx, config) / scan.config 读取；worker 内 ctx.settings 是只读快照，不得写配置。desktop/integration 可不导出 Config。',
   '6. 只允许 import node:fs、node:fs/promises、node:path、node:os、node:url、node:util、node:crypto，以及 dependencies 中声明的 npm 包；禁止 import @cordisjs/*、@cordclean/* 或未声明包，不要臆造包名。零依赖时 dependencies 输出 {}。',
@@ -460,10 +488,11 @@ export const WORKSHOP_PACKAGE_CONTRACT = [
   '8.2 主动策略排除调用 markExcluded(path, reason)；权限拒绝、IO/解析错误、无法确认的范围、遍历/候选/哈希预算上限调用 addError 或 markIncomplete(reason, path?)。不要 catch 后静默忽略，也不要在发生缺口后把同一根改报 scanned。',
   '8.3 complete/partial/limited/cancelled 由宿主 getScanCompleteness 根据任务状态、错误、取消、截断和覆盖统计交叉计算；插件不能自行设置 complete，也不能把“已扫描声明根”表述为“全盘穷尽”。覆盖证据是插件自报，不是安全沙箱或宿主独立证明。',
   '8.4 外部 cleaner 任务不得提供自定义 clean 回调（worker 运行时会拒绝）；文件/目录删除只能由宿主清理引擎执行。',
-  '8.5 除非用户明确要求最小示例，不要生成空壳：按需求提供 Config、多文件 helper、多种 UI 贡献（overviewCards/statusItems/commands 或独立页面）、空态/错误/取消/覆盖处理，并在 notes 说明测试建议与未验证事项。',
+  '8.5 除非用户明确要求最小示例，不要生成空壳：按需求提供 Config、多文件 helper、多种 UI 贡献（overviewCards/slots/statusItems/commands 或独立页面）、空态/错误/取消/覆盖处理，并在 notes 说明测试建议与未验证事项。',
+  '8.6 声明式 list slots（v0.32.0；后续增加 overview.system 与 info）：export const contributes.slots = [{slot,id,type,title,description?,resolve?,fallback?,refreshMs?,unit?,max?,order?}]；slot 仅限 overview.cards / overview.banners / overview.system / plugins.header，type 仅限 metric/text/list/progress/info，order 为 -1000..1000 整数（越小越靠前）；同一插件同一 slot 的 id 不得重复；未知 slot、重复 id、非法 type/order 或空 title 会使插件启用失败。带 resolve 的项用 ctx.ui.resolve(name, resolveId, fn) 取数；省略 resolve 时直接使用 fallback，不请求解析器。info 的 data 为 { rows: [{ label, value, hint?, tone? }] }（最多 24 行键值网格，适合电脑信息等只读快照）。overview.cards 兼容旧 overviewCards；slots 只是受控声明式卡片，不是任意 Vue/React 组件入口。',
   '9. 需要独立页面时必须输出 client/index.html，并写 manifest.client = {"mode":"page","entry":"client/index.html"}；页面只能通过 {type:"cordclean/plugin-page",method:"resolve",id,resolverId,params} 取数、监听 cordclean/plugin-page-result 回包，禁止自定义字段；不需要页面时 client 写 {"mode":"declarative"}。宿主左侧边栏支持插件页面入口：启用含 client.mode=page 的 v2 包后，宿主自动把 manifest.name 加入「插件页面」分组并在主内容区以 sandbox iframe 打开 client/index.html；核心导航（概览/清理/插件/工坊/AI/历史/设置）不可被插件修改或替换。禁止 import SidebarNav 或访问宿主 DOM；如页面还需多 section 导航，可在 client/index.html 内自建页面级左侧导航（自包含、响应式）。插件禁用/卸载时入口由宿主自动移除。可选 manifest.client.nav = {"label":"入口名","icon":"sparkles","order":10} 控制入口展示（label ≤24 字符、icon 仅限 puzzle/home/broom/flask/sparkles/clock/gear/scan、order 为 -1000..1000 整数）；默认 manifest.name / puzzle / 0，仅影响「插件页面」分组，不能修改核心导航。',
   '10. 所有 .mjs/.js 文件都会分别执行语法检查；所有相对 import 都必须能解析到包内文件（必须写出完整扩展名并与文件路径精确一致），禁止悬空引用。入口、helper、client 资源按职责拆分，避免循环依赖与重复实现。',
-  '10.1 生成后可用 pnpm plugin:test <插件包目录> 做静态自检与暂存演练（不执行插件代码、不安装依赖）；安装检查/暂存/启用前宿主会复核包内全部服务端脚本静态契约。testkit 与静态契约不代替运行时沙箱、安全认证或安装授权；当前生成物的 cleaner/widget/active 会在 worker_threads 中运行（RPC façade，宿主是唯一删除入口，只支持 scan 候选），C 类 4 个（rule-pack/scheduler/ai/ai-workshop）也已在 worker_threads 中运行；desktop/integration 仍暂留宿主进程；A/B/C 类共 12 个可信内置 worker 在 worker_threads 中运行；legacy worker 另有 JS 层守卫；worker 线程不是 OS 沙箱，不得宣称已 OS 隔离。',
+  '10.1 生成后可用 pnpm plugin:test <插件包目录> 做静态自检与暂存演练（不执行插件代码、不安装依赖）；安装检查/暂存/启用前宿主会复核包内全部服务端脚本静态契约。testkit 与静态契约不代替运行时沙箱、安全认证或安装授权；Windows 上外部 cleaner/widget/active 默认在 os-sandbox 独立受限子进程运行（写/删 + Job 边界；读/网络/Node 子进程未隔离，不是完整 OS 沙箱），helper 缺失/off 回退 worker_threads；desktop/integration 仍暂留宿主进程；12 个可信内置 worker 在 worker_threads 中运行；legacy worker 插件另有 JS 层能力守卫（非 OS 沙箱）。',
   '11. 代码必须完整、括号配对、没有省略号占位；任何校验失败都会把具体错误原因回喂给你，请逐条修正后重新输出完整插件包。',
 ].join('\n')
 
@@ -865,6 +894,34 @@ function buildManifest(options: {
   const contributions = sanitizeContributions(raw.contributes, repairs)
   const description = clip(textOf(raw.description), 512)
 
+  // v0.31.0：保留可选的展示元数据（icon/locale/detail）；不存在或非法的路径/语言按可见修复处理，
+  // 不把模型臆造的路径带入安装前校验。它们只用于展示，不是签名/可信证明。
+  let icon: string | undefined
+  const rawIcon = textOf(raw.icon).replace(/\\/g, '/').replace(/^\.\//, '')
+  if (rawIcon) {
+    if (isSafeRelativePath(rawIcon) && /\.(svg|png|jpe?g|webp)$/i.test(rawIcon) && files.some((file) => file.path === rawIcon)) {
+      icon = rawIcon
+    } else {
+      repairs.push(`manifest.icon 指向的图片不存在或非法，已移除：${rawIcon}`)
+    }
+  }
+  let locale: string | undefined
+  const rawLocale = textOf(raw.locale)
+  if (rawLocale) {
+    const normalizedLocale = normalizeLanguageTag(rawLocale)
+    if (normalizedLocale) locale = normalizedLocale
+    else repairs.push(`manifest.locale 不是合法 BCP 47 语言标签，已移除：${rawLocale}`)
+  }
+  let detail: string | undefined
+  const rawDetail = textOf(raw.detail).replace(/\\/g, '/').replace(/^\.\//, '')
+  if (rawDetail) {
+    if (isSafeRelativePath(rawDetail) && /\.(md|markdown)$/i.test(rawDetail) && files.some((file) => file.path === rawDetail)) {
+      detail = rawDetail
+    } else {
+      repairs.push(`manifest.detail 指向的 Markdown 不存在或非法，已移除：${rawDetail}`)
+    }
+  }
+
   return {
     id,
     name,
@@ -876,6 +933,9 @@ function buildManifest(options: {
     client,
     ...(configSchema ? { configSchema } : {}),
     permissions: { services, fsRoots, network, subprocess },
+    ...(icon ? { icon } : {}),
+    ...(locale ? { locale } : {}),
+    ...(detail ? { detail } : {}),
     ...(contributions ? { contributes: contributions } : {}),
     ...(Object.keys(dependencies).length ? { dependencies } : {}),
     ...(description ? { description } : {}),

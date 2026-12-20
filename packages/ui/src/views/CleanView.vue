@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import CcInput from '../components/ui/CcInput.vue'
+import CcSelect from '../components/ui/CcSelect.vue'
+import CcModal from '../components/ui/CcModal.vue'
+import CcMenu from '../components/ui/CcMenu.vue'
+import type { CcMenuItem } from '../components/ui/types.ts'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import WorkflowSteps from '../components/WorkflowSteps.vue'
-import SectionIcon from '../components/SectionIcon.vue'
+import AppIcon from '../components/icons/AppIcon.vue'
+import { resolveIconName } from '../components/icons/artwork.ts'
 import CleanTaskPicker from '../components/CleanTaskPicker.vue'
 import { buildCleanPreflight, buildMaintenancePlanPreview } from './clean-preflight.ts'
 import {
@@ -194,7 +201,7 @@ const taskMap = computed(() => {
 })
 
 const taskName = (taskId: string) => taskMap.value.get(taskId)?.name ?? taskId
-const taskIcon = (taskId: string) => taskMap.value.get(taskId)?.icon ?? '🧹'
+const taskIcon = (taskId: string) => resolveIconName(taskMap.value.get(taskId)?.icon)
 
 const protectedItems = computed(() => allItems.value.filter((item) => item.protected))
 const protectedIdSet = computed(() => new Set(protectedItems.value.map((item) => item.id)))
@@ -726,13 +733,23 @@ async function askMove() {
   }
 }
 
-async function handleBulkCommand(command: string) {
-  if (command === 'recommend') applyRecommendation()
-  else if (command === 'safe') selectSafeOnly()
-  else if (command === 'large') selectLargeFiles()
-  else if (command === 'filtered') selectFiltered()
-  else if (command === 'invert') invertFiltered()
-  else if (command === 'clear') clearSelection()
+const BULK_MENU_ITEMS: readonly CcMenuItem[] = [
+  { command: 'recommend', label: '应用推荐（智能勾选）', icon: 'sparkles' },
+  { command: 'safe', label: '只选推荐项', icon: 'check' },
+  { command: 'large', label: '选 ≥ 100 MB 的内容', icon: 'files' },
+  { command: 'filtered', label: '选中当前筛选结果', icon: 'search', divided: true },
+  { command: 'invert', label: '反选当前筛选结果', icon: 'refresh' },
+  { command: 'clear', label: '清空选择', icon: 'close', danger: true },
+]
+
+async function handleBulkCommand(command: string | number) {
+  const action = String(command)
+  if (action === 'recommend') applyRecommendation()
+  else if (action === 'safe') selectSafeOnly()
+  else if (action === 'large') selectLargeFiles()
+  else if (action === 'filtered') selectFiltered()
+  else if (action === 'invert') invertFiltered()
+  else if (action === 'clear') clearSelection()
 }
 </script>
 
@@ -741,13 +758,13 @@ async function handleBulkCommand(command: string) {
     <el-alert v-if="scanning" type="info" :closable="false" show-icon class="scanning-banner">
       <template #title>
         <span>扫描正在进行，本页操作已暂停。</span>
-        <el-button link type="primary" @click="state.page = 'scanning'">查看实时扫描进度</el-button>
+        <CcButton link type="primary" @click="state.page = 'scanning'">查看实时扫描进度</CcButton>
       </template>
     </el-alert>
     <el-alert v-if="cleaning" type="warning" :closable="false" show-icon class="cleaning-banner">
       <template #title>
         <span>清理正在进行，本页操作已暂停。</span>
-        <el-button link type="primary" @click="state.page = 'cleaning'">查看实时清理进度</el-button>
+        <CcButton link type="primary" @click="state.page = 'cleaning'">查看实时清理进度</CcButton>
       </template>
     </el-alert>
     <div class="cc-page-title">
@@ -757,10 +774,10 @@ async function handleBulkCommand(command: string) {
       </div>
       <div class="cc-actions">
         <el-switch v-model="dryRun" active-text="仅预演" />
-        <el-button :disabled="!scanning" @click="cancelScan">取消</el-button>
-        <el-button type="primary" :loading="scanning" :disabled="scanning || cleaning" @click="runScan">
+        <CcButton :disabled="!scanning" @click="cancelScan">取消</CcButton>
+        <CcButton type="primary" :loading="scanning" :disabled="scanning || cleaning" @click="runScan">
           {{ scanning ? '扫描中…' : '开始扫描' }}
-        </el-button>
+        </CcButton>
       </div>
     </div>
 
@@ -808,9 +825,9 @@ async function handleBulkCommand(command: string) {
           }}
         </p>
         <div class="cc-actions">
-          <el-button v-if="protectedItems.length" size="small" @click="view = 'protected'">查看受保护项（{{ protectedItems.length }}）</el-button>
-          <el-button size="small" type="primary" :disabled="scanning || cleaning" @click="runScan">重新扫描</el-button>
-          <el-button size="small" @click="resetFilters">重置筛选</el-button>
+          <CcButton v-if="protectedItems.length" size="small" @click="view = 'protected'">查看受保护项（{{ protectedItems.length }}）</CcButton>
+          <CcButton size="small" type="primary" :disabled="scanning || cleaning" @click="runScan">重新扫描</CcButton>
+          <CcButton size="small" @click="resetFilters">重置筛选</CcButton>
         </div>
       </div>
       <div v-if="cleanableItems.length" class="cc-grid cc-grid-4">
@@ -847,7 +864,7 @@ async function handleBulkCommand(command: string) {
       <!-- 推荐策略横幅 -->
       <div v-if="cleanableItems.length" class="cc-card recommend-banner">
         <div class="banner-main">
-          <div class="banner-icon">✨</div>
+          <div class="banner-icon" aria-hidden="true"><AppIcon name="sparkles" :size="20" :weight="'medium'" /></div>
           <div class="banner-text">
             <b>智能推荐</b>
             <p>
@@ -861,16 +878,16 @@ async function handleBulkCommand(command: string) {
         <div class="banner-actions">
           <label class="policy-field">
             <span>推荐阈值</span>
-            <el-select v-model="recommendMinSize" size="small" style="width: 116px" class="recommend-min-size">
+            <CcSelect v-model="recommendMinSize" size="small" style="width: 116px" class="recommend-min-size">
               <el-option v-for="option in SIZE_OPTIONS" :key="option.value" :label="option.value === 'all' ? '不限大小' : option.label" :value="option.bytes" />
-            </el-select>
+            </CcSelect>
           </label>
           <label class="policy-field">
             <el-switch v-model="recommendIncludeCaution" size="small" class="recommend-caution" />
             <span>包含谨慎项</span>
           </label>
-          <el-button size="small" @click="selectSafeOnly">只选推荐项</el-button>
-          <el-button size="small" type="primary" @click="applyRecommendation">应用推荐</el-button>
+          <CcButton size="small" @click="selectSafeOnly">只选推荐项</CcButton>
+          <CcButton size="small" type="primary" @click="applyRecommendation">应用推荐</CcButton>
         </div>
       </div>
 
@@ -883,17 +900,17 @@ async function handleBulkCommand(command: string) {
             <button type="button" class="view-tab" :class="{ active: view === 'protected' }" data-view="protected" @click="view = 'protected'">受保护（{{ protectedItems.length }}）</button>
           </div>
           <div class="result-actions">
-            <el-input v-model="search" size="small" placeholder="搜索名称 / 路径 / 说明…" clearable class="search-input" style="width: 220px" />
-            <el-select v-if="view !== 'protected'" v-model="sizeFilter" size="small" style="width: 118px" class="size-filter">
+            <CcInput v-model="search" size="small" placeholder="搜索名称 / 路径 / 说明…" clearable class="search-input" style="width: 220px" />
+            <CcSelect v-if="view !== 'protected'" v-model="sizeFilter" size="small" style="width: 118px" class="size-filter">
               <el-option v-for="option in SIZE_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
-            <el-select v-if="view !== 'protected'" v-model="taskFilter" size="small" style="width: 150px" class="task-filter">
+            </CcSelect>
+            <CcSelect v-if="view !== 'protected'" v-model="taskFilter" size="small" style="width: 150px" class="task-filter">
               <el-option label="全部任务" value="all" />
               <el-option v-for="task in tasks.filter((t) => itemsByTask.has(t.id))" :key="task.id" :label="task.name" :value="task.id" />
-            </el-select>
-            <el-select v-if="view !== 'protected'" v-model="sort" size="small" style="width: 150px" class="sort-select">
+            </CcSelect>
+            <CcSelect v-if="view !== 'protected'" v-model="sort" size="small" style="width: 150px" class="sort-select">
               <el-option v-for="option in SORT_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
+            </CcSelect>
             <el-checkbox v-if="view !== 'protected'" v-model="onlyRecommended" size="small" class="only-recommended">只看推荐</el-checkbox>
           </div>
         </div>
@@ -908,10 +925,10 @@ async function handleBulkCommand(command: string) {
           <span v-if="scan.stats.truncated" class="cc-pill risk-caution">结果已截断</span>
           <span class="cc-faint">当前筛选 {{ filtered.length.toLocaleString('zh-CN') }} 项 · {{ formatBytes(filteredBytes) }}</span>
           <span class="filter-spacer" />
-          <el-button size="small" text :disabled="!filtered.length" @click="selectFiltered">选中筛选结果</el-button>
-          <el-button size="small" text :disabled="!filtered.length" @click="invertFiltered">反选</el-button>
-          <el-button size="small" text :disabled="!selected.size" @click="clearSelection">清空选择</el-button>
-          <el-button size="small" text :disabled="!filtersActive" @click="resetFilters">重置筛选</el-button>
+          <CcButton size="small" text :disabled="!filtered.length" @click="selectFiltered">选中筛选结果</CcButton>
+          <CcButton size="small" text :disabled="!filtered.length" @click="invertFiltered">反选</CcButton>
+          <CcButton size="small" text :disabled="!selected.size" @click="clearSelection">清空选择</CcButton>
+          <CcButton size="small" text :disabled="!filtersActive" @click="resetFilters">重置筛选</CcButton>
         </div>
 
         <!-- 分组总览 -->
@@ -933,7 +950,7 @@ async function handleBulkCommand(command: string) {
               />
               <div class="group-main">
                 <div class="group-title">
-                  <span class="task-icon">{{ taskIcon(group.taskId) }}</span>
+                  <span class="task-icon"><AppIcon :name="taskIcon(group.taskId)" :size="16" :weight="'medium'" /></span>
                   <b>{{ group.name }}</b>
                   <span class="cc-pill" :class="`risk-${group.risk}`">{{ RISK_META[group.risk].name }}</span>
                   <span v-if="group.recommendCount" class="recommend-tag">推荐 {{ group.recommendCount }}</span>
@@ -952,9 +969,9 @@ async function handleBulkCommand(command: string) {
               </div>
               <div class="group-actions">
                 <button type="button" class="mini-btn subtle-btn" :aria-expanded="expanded.has(group.taskId)" @click="toggleExpanded(group.taskId)">
-                  <SectionIcon name="book" :size="13" />
+                  <AppIcon name="book" :size="13" />
                   <span>{{ expanded.has(group.taskId) ? '收起说明' : `说明 / 样例（${group.samples.length}）` }}</span>
-                  <span class="btn-chevron" :class="{ open: expanded.has(group.taskId) }" aria-hidden="true">⌄</span>
+                <span class="btn-chevron" :class="{ open: expanded.has(group.taskId) }" aria-hidden="true"><AppIcon name="chevron-down" :size="12" /></span>
                 </button>
                 <button type="button" class="mini-btn detail-btn" @click="showTaskItems(group.taskId)">
                   <span>查看明细</span>
@@ -987,8 +1004,8 @@ async function handleBulkCommand(command: string) {
 
           <div v-if="!categoryGroups.length" class="cc-empty">
             {{ filtersActive ? '当前筛选没有匹配项。' : '本次扫描没有可清理项。' }}
-            <el-button v-if="filtersActive" size="small" text @click="resetFilters">重置筛选</el-button>
-            <el-button v-else size="small" text @click="runScan">重新扫描</el-button>
+            <CcButton v-if="filtersActive" size="small" text @click="resetFilters">重置筛选</CcButton>
+            <CcButton v-else size="small" text @click="runScan">重新扫描</CcButton>
           </div>
         </div>
 
@@ -1085,7 +1102,7 @@ async function handleBulkCommand(command: string) {
         <!-- 受保护项 -->
         <div v-else class="protected-list">
           <div class="protected-tip">
-            🛡️ 这些项目命中路径策略的保护名单（系统关键目录 / 用户重要目录），CordClean 不会删除，也不会出现在可清理列表里。
+            <AppIcon name="shield" :size="15" /> 这些项目命中路径策略的保护名单（系统关键目录 / 用户重要目录），CordClean 不会删除，也不会出现在可清理列表里。
           </div>
           <div v-for="item in protectedFiltered" :key="item.id" class="protected-row">
             <div class="protected-main">
@@ -1106,7 +1123,7 @@ async function handleBulkCommand(command: string) {
           <div v-if="!protectedItems.length" class="cc-empty">本次扫描没有受保护项。</div>
           <div v-else-if="!protectedFiltered.length" class="cc-empty">
             没有匹配「{{ search }}」的受保护项。
-            <el-button size="small" text @click="search = ''">清除搜索</el-button>
+            <CcButton size="small" text @click="search = ''">清除搜索</CcButton>
           </div>
         </div>
       </div>
@@ -1114,7 +1131,7 @@ async function handleBulkCommand(command: string) {
       <!-- 清理结果 -->
       <div v-if="state.lastClean" class="cc-card">
         <div class="cc-card-title">
-          <h3><SectionIcon name="check" /> 上次清理结果</h3>
+          <h3><AppIcon name="check" /> 上次清理结果</h3>
           <span class="cc-faint">{{ formatTime(state.lastClean.startedAt) }}</span>
         </div>
         <div class="cc-grid cc-grid-4">
@@ -1150,7 +1167,7 @@ async function handleBulkCommand(command: string) {
       <!-- 维护计划预览（只读）：不执行、不改变选择，最终以清理报告为准 -->
       <div v-if="scan && selected.size" class="cc-card maintenance-plan" data-testid="maintenance-plan-preview" aria-label="维护计划预览">
         <div class="cc-card-title">
-          <h3><SectionIcon name="check" /> 维护计划预览</h3>
+          <h3><AppIcon name="check" /> 维护计划预览</h3>
           <span class="cc-pill plan-readonly">只读 · 不执行</span>
         </div>
         <div class="cc-grid cc-grid-4 plan-stats">
@@ -1202,24 +1219,14 @@ async function handleBulkCommand(command: string) {
         <span v-if="summary.byTask.length" class="cc-faint">涉及 {{ summary.byTask.length }} 个任务</span>
       </div>
       <div class="cc-actions">
-        <el-dropdown trigger="click" @command="handleBulkCommand">
-          <el-button size="small">批量选择 ▾</el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="recommend">应用推荐（智能勾选）</el-dropdown-item>
-              <el-dropdown-item command="safe">只选推荐项</el-dropdown-item>
-              <el-dropdown-item command="large">选 ≥ 100 MB 的内容</el-dropdown-item>
-              <el-dropdown-item command="filtered" divided>选中当前筛选结果</el-dropdown-item>
-              <el-dropdown-item command="invert">反选当前筛选结果</el-dropdown-item>
-              <el-dropdown-item command="clear">清空选择</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <el-button v-if="cleaning" @click="cancelClean">取消清理</el-button>
-        <el-button size="large" :disabled="!selected.size || cleaning || scanning" @click="askMove">移动到…</el-button>
-        <el-button type="primary" size="large" :loading="cleaning" :disabled="!selected.size || scanning || cleaning" @click="askClean">
+        <CcMenu :items="BULK_MENU_ITEMS" @command="handleBulkCommand">
+          <CcButton size="small">批量选择 <AppIcon name="chevron-down" :size="12" /></CcButton>
+        </CcMenu>
+        <CcButton v-if="cleaning" @click="cancelClean">取消清理</CcButton>
+        <CcButton size="large" :disabled="!selected.size || cleaning || scanning" @click="askMove">移动到…</CcButton>
+        <CcButton type="primary" size="large" :loading="cleaning" :disabled="!selected.size || scanning || cleaning" @click="askClean">
           {{ dryRun ? '预演清理' : '开始清理' }}
-        </el-button>
+        </CcButton>
       </div>
     </div>
 
@@ -1259,17 +1266,17 @@ async function handleBulkCommand(command: string) {
         </div>
 
         <div class="detail-actions">
-          <el-button size="small" @click="openPath(detail.path)">打开位置</el-button>
-          <el-button v-if="!detail.protected" size="small" type="primary" @click="toggleDetailSelection">
+          <CcButton size="small" @click="openPath(detail.path)">打开位置</CcButton>
+          <CcButton v-if="!detail.protected" size="small" type="primary" @click="toggleDetailSelection">
             {{ detailSelected(detail) ? '取消选择' : '选中此项' }}
-          </el-button>
+          </CcButton>
           <span v-if="detail.protected" class="cc-faint">受保护项不可清理</span>
         </div>
       </div>
     </el-drawer>
 
     <!-- 清理确认 -->
-    <el-dialog v-model="showConfirm" title="确认清理" width="520px">
+    <CcModal v-model="showConfirm" title="确认清理" width="520px">
       <div class="confirm-dialog">
         <p>
           即将{{ dryRun ? '预演' : '' }}处理 <b>{{ cleanPreflight.actionable }}</b> 项，扫描时记录大小合计 <b>{{ formatBytes(cleanPreflight.bytes) }}</b>。
@@ -1305,10 +1312,10 @@ async function handleBulkCommand(command: string) {
         <p class="cc-faint">取消不会丢失当前选择，可继续调整后再清理。</p>
       </div>
       <template #footer>
-        <el-button @click="showConfirm = false">取消</el-button>
-        <el-button type="primary" @click="confirmClean">{{ dryRun ? '开始预演' : '确认清理' }}</el-button>
+        <CcButton @click="showConfirm = false">取消</CcButton>
+        <CcButton type="primary" @click="confirmClean">{{ dryRun ? '开始预演' : '确认清理' }}</CcButton>
       </template>
-    </el-dialog>
+    </CcModal>
   </div>
 </template>
 
@@ -1319,8 +1326,8 @@ async function handleBulkCommand(command: string) {
   gap: 6px;
   padding: 10px 12px;
   margin: 12px 0;
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
+  border: 0.5px solid var(--el-border-color);
+  border-radius: var(--cc-radius-sm);
 }
 
 .cleaning-banner {
@@ -1360,7 +1367,7 @@ async function handleBulkCommand(command: string) {
   align-items: flex-start;
   padding: 14px;
   border: 1px dashed var(--cc-border-strong);
-  border-radius: 12px;
+  border-radius: var(--cc-radius-md);
   background: var(--cc-bg-soft);
 }
 
@@ -1375,13 +1382,13 @@ async function handleBulkCommand(command: string) {
   width: 22px;
   height: 22px;
   flex: 0 0 auto;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   display: grid;
   place-items: center;
   background: var(--cc-primary-soft);
   color: var(--cc-primary);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* ---------- 推荐横幅 ---------- */
@@ -1391,10 +1398,8 @@ async function handleBulkCommand(command: string) {
   justify-content: space-between;
   gap: 18px;
   flex-wrap: wrap;
-  border-color: rgba(47, 107, 255, 0.28);
-  background:
-    linear-gradient(90deg, rgba(47, 107, 255, 0.10), rgba(41, 193, 150, 0.08)),
-    var(--cc-panel);
+  border-color: color-mix(in srgb, var(--cc-primary) 18%, var(--cc-border));
+  background: var(--cc-panel);
 }
 
 .banner-main {
@@ -1406,13 +1411,13 @@ async function handleBulkCommand(command: string) {
 }
 
 .banner-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--cc-radius-md);
   display: grid;
   place-items: center;
   background: var(--cc-primary-soft);
-  font-size: 17px;
+  color: var(--cc-primary);
   flex: 0 0 auto;
 }
 
@@ -1461,9 +1466,9 @@ async function handleBulkCommand(command: string) {
 .view-tabs {
   display: flex;
   gap: 6px;
-  background: var(--cc-hover-bg);
-  padding: 3px;
-  border-radius: 10px;
+  background: var(--cc-soft);
+  padding: 4px;
+  border-radius: var(--cc-radius-md);
 }
 
 .view-tab {
@@ -1471,8 +1476,8 @@ async function handleBulkCommand(command: string) {
   background: transparent;
   color: var(--cc-text-dim);
   font-size: 13px;
-  padding: 7px 14px;
-  border-radius: 8px;
+  padding: 6px 14px;
+  border-radius: var(--cc-radius-sm);
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -1480,8 +1485,8 @@ async function handleBulkCommand(command: string) {
 .view-tab.active {
   background: var(--cc-panel-solid);
   color: var(--cc-primary);
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  font-weight: 500;
+  box-shadow: 0 0 0 0.5px var(--cc-border);
 }
 
 .result-actions {
@@ -1500,12 +1505,12 @@ async function handleBulkCommand(command: string) {
 }
 
 .risk-filter {
-  border: 1px solid var(--cc-border);
+  border: 0.5px solid var(--cc-border);
   background: var(--cc-bg-soft);
   color: var(--cc-text-dim);
   font-size: 12px;
   padding: 4px 11px;
-  border-radius: 999px;
+  border-radius: 999px; corner-shape: round;
   cursor: pointer;
 }
 
@@ -1518,7 +1523,7 @@ async function handleBulkCommand(command: string) {
   border-color: var(--cc-primary);
   color: var(--cc-primary);
   background: var(--cc-primary-soft);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .filter-sep {
@@ -1562,7 +1567,7 @@ async function handleBulkCommand(command: string) {
 .category-dot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
 }
 
 .group-row {
@@ -1571,8 +1576,8 @@ async function handleBulkCommand(command: string) {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--cc-border);
-  border-radius: 12px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-md);
   background: var(--cc-bg-soft);
   transition: border-color 0.15s ease;
 }
@@ -1605,7 +1610,7 @@ async function handleBulkCommand(command: string) {
 .group-bar {
   margin-top: 7px;
   height: 5px;
-  border-radius: 999px;
+  border-radius: 999px; corner-shape: round;
   background: var(--cc-border);
   overflow: hidden;
 }
@@ -1613,8 +1618,8 @@ async function handleBulkCommand(command: string) {
 .group-bar > span {
   display: block;
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #4f8cff, #29c196);
+  border-radius: 999px; corner-shape: round;
+  background: var(--cc-primary);
   transition: width 0.3s ease;
 }
 
@@ -1624,7 +1629,7 @@ async function handleBulkCommand(command: string) {
 
 .group-size {
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1644,10 +1649,10 @@ async function handleBulkCommand(command: string) {
 .recommend-tag {
   font-size: 11px;
   color: var(--cc-success);
-  border: 1px solid rgba(41, 193, 150, 0.35);
-  background: rgba(41, 193, 150, 0.1);
+  border: 0.5px solid color-mix(in srgb, var(--cc-success) 32%, transparent);
+  background: var(--cc-success-soft);
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: 999px; corner-shape: round;
 }
 
 .protected-tag {
@@ -1655,7 +1660,7 @@ async function handleBulkCommand(command: string) {
   color: var(--cc-text-faint);
   border: 1px dashed var(--cc-border-strong);
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: 999px; corner-shape: round;
 }
 
 .group-samples {
@@ -1665,7 +1670,7 @@ async function handleBulkCommand(command: string) {
   gap: 6px;
   margin-top: 4px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-hover-bg);
 }
 
@@ -1760,12 +1765,29 @@ async function handleBulkCommand(command: string) {
 }
 
 .protected-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   font-size: 12.5px;
   color: var(--cc-text-dim);
   background: var(--cc-hover-bg);
-  border-radius: 10px;
+  border-radius: var(--cc-radius-sm);
   padding: 10px 12px;
   line-height: 1.6;
+}
+
+.protected-tip .cc-icon {
+  margin-top: 2px;
+  color: var(--cc-primary);
+}
+
+.task-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  color: var(--cc-primary);
 }
 
 .protected-row {
@@ -1774,8 +1796,8 @@ async function handleBulkCommand(command: string) {
   align-items: center;
   gap: 12px;
   padding: 9px 12px;
-  border: 1px solid var(--cc-border);
-  border-radius: 10px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-bg-soft);
 }
 
@@ -1792,10 +1814,10 @@ async function handleBulkCommand(command: string) {
   justify-content: space-between;
   gap: 16px;
   padding: 14px 18px;
-  border: 1px solid var(--cc-border);
-  border-radius: 14px;
+  border: 0;
+  border-radius: var(--cc-radius-lg);
   background: var(--cc-panel-solid);
-  backdrop-filter: blur(12px);
+  box-shadow: var(--cc-elevation-prominent);
   z-index: 10;
 }
 
@@ -1822,14 +1844,14 @@ async function handleBulkCommand(command: string) {
 
 .detail-title {
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 500;
   word-break: break-all;
 }
 
 .detail-path {
   margin-top: 8px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-hover-bg);
   white-space: normal;
   word-break: break-all;
@@ -1845,7 +1867,7 @@ async function handleBulkCommand(command: string) {
 
 .detail-block-title {
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--cc-text-dim);
   margin-bottom: 6px;
 }
@@ -1859,24 +1881,24 @@ async function handleBulkCommand(command: string) {
 
 .detail-safety {
   padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
+  border: 0.5px solid var(--cc-border);
   background: var(--cc-hover-bg);
 }
 
 .detail-safety.risk-safe {
-  border-color: rgba(41, 193, 150, 0.35);
-  background: rgba(41, 193, 150, 0.08);
+  border-color: color-mix(in srgb, var(--cc-success) 32%, transparent);
+  background: var(--cc-success-soft);
 }
 
 .detail-safety.risk-caution {
-  border-color: rgba(255, 159, 67, 0.4);
-  background: rgba(255, 159, 67, 0.08);
+  border-color: color-mix(in srgb, var(--cc-warning) 32%, transparent);
+  background: var(--cc-warning-soft);
 }
 
 .detail-safety.risk-risky {
-  border-color: rgba(240, 80, 110, 0.4);
-  background: rgba(240, 80, 110, 0.08);
+  border-color: color-mix(in srgb, var(--cc-danger) 32%, transparent);
+  background: var(--cc-danger-soft);
 }
 
 .detail-safety.protected {
@@ -1918,7 +1940,7 @@ async function handleBulkCommand(command: string) {
   max-height: 200px;
   overflow: auto;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-hover-bg);
 }
 
@@ -1940,8 +1962,8 @@ async function handleBulkCommand(command: string) {
   gap: 5px;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--cc-border);
-  border-radius: 8px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-panel-solid, var(--cc-bg-soft));
   color: var(--cc-text-dim);
   font-family: inherit;
@@ -1968,7 +1990,7 @@ async function handleBulkCommand(command: string) {
   outline-offset: 2px;
 }
 
-.mini-btn .section-icon {
+.mini-btn .cc-icon {
   margin-right: 0;
   color: currentColor;
 }
@@ -1978,20 +2000,20 @@ async function handleBulkCommand(command: string) {
   color: var(--cc-primary);
   border-color: color-mix(in srgb, var(--cc-primary) 28%, transparent);
   background: var(--cc-primary-soft);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .mini-btn.detail-btn:hover,
 .link.item-detail-btn:hover {
-  color: #fff;
-  border-color: var(--cc-primary);
-  background: var(--cc-primary);
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--cc-primary) 24%, transparent);
+  color: var(--cc-on-primary);
+  border-color: var(--cc-primary-fill);
+  background: var(--cc-primary-fill);
 }
 
 .btn-chevron {
-  display: inline-block;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
   transition: transform .16s ease;
 }
@@ -2066,9 +2088,9 @@ async function handleBulkCommand(command: string) {
 }
 
 .plan-readonly {
-  border: 1px solid var(--el-border-color);
+  border: 0.5px solid var(--cc-border);
   color: var(--el-text-color-secondary);
-  background: var(--el-fill-color-light);
+  background: var(--cc-soft);
   font-size: 12px;
 }
 
@@ -2091,15 +2113,15 @@ async function handleBulkCommand(command: string) {
 .plan-attention {
   margin-top: 10px;
   padding: 10px 12px;
-  border: 1px solid var(--el-color-warning-light-5, #f3d19e);
-  border-radius: 8px;
-  background: var(--el-color-warning-light-9, #fdf6ec);
+  border: 0.5px solid color-mix(in srgb, var(--cc-warning) 30%, transparent);
+  border-radius: var(--cc-radius-sm);
+  background: var(--cc-warning-soft);
   font-size: 13px;
   line-height: 1.6;
 }
 
 .plan-attention-title {
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: 4px;
 }
 

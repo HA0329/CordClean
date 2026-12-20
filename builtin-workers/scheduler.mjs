@@ -1053,6 +1053,13 @@ var require_lib2 = __commonJS({
 var import_schemastery = __toESM(require_lib2(), 1);
 import { createHash } from "node:crypto";
 
+// packages/shared/src/plugin-display.ts
+var PLUGIN_LOCALE_FILE_MAX_BYTES = 64 * 1024;
+var PLUGIN_DETAIL_FILE_MAX_BYTES = 256 * 1024;
+
+// packages/shared/src/bundle-patch.ts
+var MAX_CONFIG_BYTES = 64 * 1024;
+
 // packages/shared/src/services.ts
 function defineCleanerPlugin(options) {
   const plugin = {
@@ -1085,20 +1092,20 @@ var AI_INTERFACE_LIMITS = {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.27.0",
-  version: "0.27.0",
+  asOf: "v0.34.0",
+  version: "0.34.0",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
-    plugins: 12,
-    defaultEnabledPlugins: 8,
-    activePlugins: 8,
+    plugins: 13,
+    defaultEnabledPlugins: 9,
+    activePlugins: 9,
     tasks: 38,
-    rpcMethods: 83,
+    rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 148,
-    testCases: 1213
+    testFiles: 156,
+    testCases: 1274
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -1107,7 +1114,7 @@ var project_baseline_generated_default = {
   capabilities: {
     pluginApiVersion: 2,
     ruleSchemaVersion: 2,
-    nativeRuntime: "worker-first-external",
+    nativeRuntime: "os-sandbox-external",
     runtimeGuard: {
       scope: "legacy-worker",
       enforced: [
@@ -1118,7 +1125,8 @@ var project_baseline_generated_default = {
       osSandbox: false
     },
     nativeWorker: {
-      transport: "worker_threads",
+      transport: "os-sandbox",
+      fallbackTransport: "worker_threads",
       externalKinds: [
         "cleaner",
         "widget",
@@ -1128,10 +1136,30 @@ var project_baseline_generated_default = {
         "desktop",
         "integration"
       ],
-      builtinInProcess: true,
+      builtinInProcess: false,
       rpcFacade: true,
       hostSoleDeleter: true,
-      osSandbox: false
+      osSandbox: {
+        production: true,
+        scope: "external-v2",
+        enforced: [
+          "write-delete-acl",
+          "low-integrity",
+          "file-delete-child-deny",
+          "job-object",
+          "kill-on-close",
+          "process-memory-limit",
+          "suspended-create-before-job-assign"
+        ],
+        notEnforced: [
+          "read",
+          "network",
+          "node-child-process"
+        ],
+        defaultMode: "auto",
+        requiredMode: "required",
+        disableMode: "off"
+      }
     },
     staticContract: {
       coversAllServerScripts: true,

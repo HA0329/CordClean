@@ -14,12 +14,14 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { ExternalPluginProxy } from './external-proxy.ts'
 import {
+  buildNativeWorkerData,
   NativeWorkerProxy,
   normalizeWorkerTaskDefinition,
   snapshotTaskEnv,
   type NativeWorkerHostCallbacks,
   type NativeWorkerMeta,
 } from './native-worker-proxy.ts'
+import { createOsSandboxTransport, resolveOsSandboxPolicy } from './os-sandbox.ts'
 import { callRegistryBroker } from './registry-broker.ts'
 import { auditPluginPackageSources } from './plugin-source-audit.ts'
 import path from 'node:path'
@@ -36,16 +38,20 @@ import {
   type PluginPackageIssue,
   type PluginPackageReview,
   type PluginRuntimeInfo,
+  type PluginDisplayInfo,
+  PLUGIN_DISPLAY_DEFAULT_LOCALE,
 } from '@cordclean/shared'
 import { errorMessage, isAbsolutePath, isSubPath } from '@cordclean/utils'
 import {
   PLUGIN_PACKAGES_DIR,
   pluginClientEntryRelative,
+  readPluginIconDataUrl,
   scanPluginPackages,
   type PluginPackageScan,
   type ScannedPluginPackage,
 } from './plugin-package.ts'
 import { cleanupPluginStaging, inspectPluginPackage, installPluginPackage, removePluginPackage } from './plugin-installer.ts'
+import { readPluginDisplayMeta } from './plugin-display.ts'
 
 const AUTO_INJECT_SERVICES = new Set([
   'cleaner',
@@ -118,8 +124,10 @@ export interface PluginManifestEntry {
   version?: string
   /** 默认是否启用 */
   defaultEnabled?: boolean
+  /** v0.32.0：bundle patch 提供的整块 config（用户已保存的 settings.plugins[id].config 优先） */
+  bundleConfig?: Record<string, unknown>
   /** v0.22.0：可信内置 Worker-first 元数据；worker = 随应用发布的自包含 worker 入口（非 OS 沙箱） */
-  runtime?: 'worker' | 'in-process'
+  runtime?: 'worker' | 'os-sandbox' | 'in-process'
   workerEntry?: string
   workerKind?: 'cleaner' | 'widget' | 'active'
   workerServices?: string[]
@@ -188,6 +196,8 @@ interface RuntimeRecord {
   /** v0.19.0：外部 v2 cleaner/widget/active 的 worker 运行时（非 OS 沙箱） */
   workerRuntime?: NativeWorkerProxy
   workerMeta?: NativeWorkerMeta
+  /** v0.28.0：外部 v2 插件当前是否运行在 OS 沙箱子进程中（仅外部 cleaner/widget/active） */
+  workerSandbox?: boolean
   /** v0.22.0：可信内置 worker 入口（随应用发布、不可通过 settings 篡改；可用 CORDCLEAN_BUILTIN_WORKER=0 回退进程内） */
   builtinWorker?: { entryPath: string; manifest: PluginManifest; allowCustomClean?: boolean; allowRegistryBroker?: boolean; allowCBridge?: boolean; secretEnv?: string[] }
   /** v0.25.0：可信内置 C 类 worker 在宿主侧登记的资源清理器（rules/evaluator 等） */
@@ -313,6 +323,9 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         config: stored?.config ?? {},
         taskIds: [],
       }
+      if (entry.bundleConfig && Object.keys(entry.bundleConfig).length > 0) {
+        ;(record as any).bundleConfig = entry.bundleConfig
+      }
       if (entry.runtime === 'worker' && entry.workerEntry) {
         const entryPath = resolveBuiltinWorkerEntry(entry.workerEntry)
         if (entryPath) record.builtinWorker = { entryPath, manifest: builtinWorkerManifest(entry, this.appVersion), allowCustomClean: entry.workerCustomClean === true, allowRegistryBroker: entry.workerRegistryBroker === true, allowCBridge: entry.workerCBridge === true, secretEnv: Array.isArray(entry.workerSecretEnv) ? entry.workerSecretEnv.slice() : [] }
@@ -380,7 +393,20 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       this.ctx.logger?.warn?.(`插件包扫描警告：${problem.message}`)
     }
     for (const pkg of scan.packages) {
-      this.registerPackagePlugin(pkg)
+      let iconDataUrl: string | undefined
+      if (pkg.iconPath) {
+        const icon = await readPluginIconDataUrl(pkg.iconPath)
+        if (icon.error) {
+          this.ctx.logger?.warn?.(`插件包 ${pkg.manifest.id} 图标不可用：${icon.error.message}`)
+        } else {
+          iconDataUrl = icon.dataUrl
+        }
+      }
+      const display = await readPluginDisplayMeta(pkg.dir, pkg.manifest, {
+        language: PLUGIN_DISPLAY_DEFAULT_LOCALE,
+        ...(iconDataUrl ? { iconDataUrl } : {}),
+      })
+      this.registerPackagePlugin(pkg, iconDataUrl, display)
       const id = packagePluginId(pkg.manifest.id)
       const stored = this.ctx.settings.get().plugins[id]
       if (options.autoEnable !== false && stored?.enabled !== false && this.records.has(id)) {
@@ -390,7 +416,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
   }
 
   /** 把扫描到的插件包注册为运行时记录（不启动） */
-  private registerPackagePlugin(pkg: ScannedPluginPackage): void {
+  private registerPackagePlugin(pkg: ScannedPluginPackage, iconDataUrl?: string, display?: PluginDisplayInfo): void {
     const id = packagePluginId(pkg.manifest.id)
     if (this.records.has(id)) {
       this.ctx.logger?.warn?.(`插件包 ${pkg.manifest.id} 与已登记插件 id 冲突，已跳过`)
@@ -424,6 +450,8 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     ;(record as any).externalType = 'package'
     ;(record as any).manifest = manifest
     ;(record as any).permissions = manifest.permissions
+    ;(record as any).iconDataUrl = iconDataUrl
+    ;(record as any).display = display
     ;(record as any).packageEntryPath = pkg.entryPath
     ;(record as any).clientEntryPath = pkg.clientEntryPath
     ;(record as any).capabilities = {
@@ -481,7 +509,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       const runtime: PluginRuntimeInfo['runtime'] = externalType === 'worker'
         ? 'legacy-worker'
         : externalType === 'package' && manifestKind && NATIVE_WORKER_KINDS.has(manifestKind) && process.env.CORDCLEAN_NATIVE_WORKER !== '0'
-          ? 'worker'
+          ? (record.workerSandbox === true ? 'os-sandbox' : 'worker')
           : builtinWorker
             ? 'worker'
             : 'in-process'
@@ -505,6 +533,8 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         capabilities: (record as any).capabilities,
         manifest: (record as any).manifest,
         permissions: (record as any).permissions,
+        iconDataUrl: (record as any).iconDataUrl,
+        display: (record as any).display,
       }
     })
   }
@@ -611,7 +641,9 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         // 兼容旧状态/异常启动：record 为空时优先从已持久化的 settings 恢复配置，
         // 而不是直接用默认值覆盖（否则 AI 工坊等插件的 API Key 会在启用时丢失）。
         const stored = this.ctx.settings.get().plugins[record.entry.id]?.config
-        record.config = stored && Object.keys(stored).length ? stored : defaultConfigOf(plugin)
+        record.config = stored && Object.keys(stored).length
+          ? stored
+          : { ...defaultConfigOf(plugin), ...((record as any).bundleConfig ?? {}) }
       }
       fiber = this.ctx.plugin(plugin as any, record.config) as Fiber
       await fiber
@@ -939,6 +971,9 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       // v0.26.0：worker 启用同样必须优先恢复已持久化配置（AI 工坊 API Key 等），不能直接用空配置覆盖
       const stored = this.ctx.settings.get().plugins[id]?.config
       if (stored && Object.keys(stored).length) record.config = stored
+      else if ((record as any).bundleConfig && Object.keys((record as any).bundleConfig).length) {
+        record.config = { ...(record as any).bundleConfig }
+      }
     }
     const manifest = ((record as any).manifest as PluginManifest | undefined) ?? record.builtinWorker?.manifest
     const entryPath = ((record as any).packageEntryPath as string | undefined) ?? record.builtinWorker?.entryPath
@@ -1000,7 +1035,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         const value = process.env[name]
         if (typeof value === 'string' && value.length > 0) workerEnv.vars[name] = value
       }
-      const created = await NativeWorkerProxy.create({
+      const workerOptions = {
         pluginId: id,
         manifestKind: manifest.kind,
         modulePath: entryPath,
@@ -1011,9 +1046,38 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         allowCustomClean,
         allowRegistryBroker,
         allowCBridge,
-      })
+      }
+      let created: { proxy: NativeWorkerProxy; meta: NativeWorkerMeta } | undefined
+      let usedSandbox = false
+      // v0.28.0：仅外部 v2 cleaner/widget/active（非可信内置）进入 OS 沙箱子进程；
+      // 可信内置 worker / 旧式 worker / desktop/integration 保持原受信路径。
+      const sandboxEligible = (record as any).externalType === 'package' && !record.builtinWorker && NATIVE_WORKER_KINDS.has(manifest.kind)
+      if (sandboxEligible) {
+        const policy = resolveOsSandboxPolicy()
+        if (policy.mode === 'required' && !policy.useSandbox) {
+          throw new Error(`OS 沙箱要求启用但不可用：${policy.reason}`)
+        }
+        if (policy.useSandbox && policy.helperPath) {
+          try {
+            const spawned = await createOsSandboxTransport({
+              pluginId: id,
+              helperPath: policy.helperPath,
+              dataDir: this.ctx.system.env.dataDir,
+              workerData: buildNativeWorkerData(workerOptions),
+            })
+            created = await NativeWorkerProxy.createOnTransport(spawned.transport, workerOptions)
+            usedSandbox = true
+          } catch (error) {
+            if (policy.mode === 'required') throw error
+            try { (this.ctx.logger as any)?.warn?.(`[${id}] OS 沙箱启动失败，回退 worker_threads：${errorMessage(error)}`) } catch { /* ignore */ }
+            created = undefined
+          }
+        }
+      }
+      if (!created) created = await NativeWorkerProxy.create(workerOptions)
       runtime = created.proxy
       record.workerRuntime = runtime
+      record.workerSandbox = usedSandbox
       record.workerMeta = created.meta
       record.module = {
         name: created.meta.name,
@@ -1041,6 +1105,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         }
       }
       record.workerRuntime = undefined
+      record.workerSandbox = undefined
       record.workerMeta = undefined
       record.module = undefined
       record.taskIds = []
@@ -1063,6 +1128,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
   private async stopNativeWorker(record: RuntimeRecord): Promise<void> {
     const runtime = record.workerRuntime
     record.workerRuntime = undefined
+    record.workerSandbox = undefined
     if (runtime) {
       try {
         await runtime.dispose()
