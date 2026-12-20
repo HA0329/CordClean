@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
 /**
  * 插件页面宿主视图（v0.9.0）。
  *
@@ -11,7 +12,7 @@
  * 侧边栏入口自动消失；停留在该路由时展示可恢复的“页面不可用”提示。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import SectionIcon from '../components/SectionIcon.vue'
+import AppIcon from '../components/icons/AppIcon.vue'
 import { pluginClientUrl, resolvePluginUi, state } from '../api/store.ts'
 import { buildPluginPageResponse, parsePluginPageRequest } from '../api/plugin-page-bridge.ts'
 import { parsePluginPageRoute, pluginPageTitle } from '../plugin-nav.ts'
@@ -111,22 +112,22 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
   <div class="plugin-page-view">
     <div class="cc-page-title">
       <div>
-        <h1><SectionIcon name="puzzle" /> {{ title }}</h1>
+        <h1><AppIcon name="puzzle" /> {{ title }}</h1>
         <p>插件页面 · 独立 iframe 沙箱渲染；禁用或卸载插件后入口自动移除。</p>
       </div>
       <div class="cc-actions">
-        <el-button size="small" @click="backToPlugins">返回插件管理</el-button>
+        <CcButton size="small" @click="backToPlugins">返回插件管理</CcButton>
       </div>
     </div>
 
     <div class="cc-card plugin-page-card">
       <div v-if="missingReason" class="plugin-page-empty">
         <p>{{ missingReason }}</p>
-        <el-button type="primary" plain @click="backToPlugins">返回插件管理</el-button>
+        <CcButton type="primary" plain @click="backToPlugins">返回插件管理</CcButton>
       </div>
       <div v-else-if="loadError && !iframeSrc" class="plugin-page-empty">
         <p>插件页面加载失败：{{ loadError }}</p>
-        <el-button type="primary" plain @click="backToPlugins">返回插件管理</el-button>
+        <CcButton type="primary" plain @click="backToPlugins">返回插件管理</CcButton>
       </div>
       <div v-else-if="loading && !iframeSrc" class="plugin-page-empty">
         <p>正在加载插件页面…</p>
@@ -149,7 +150,7 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 .plugin-page-card {
   padding: 0;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--cc-radius-xl);
   background: var(--cc-panel-solid, var(--cc-bg-soft));
 }
 .plugin-page-frame {
@@ -158,7 +159,7 @@ onBeforeUnmount(() => window.removeEventListener('message', onMessage))
   height: calc(100vh - 220px);
   min-height: 520px;
   border: 0;
-  background: #fff;
+  background: var(--cc-on-primary);
 }
 .plugin-page-empty {
   display: flex;

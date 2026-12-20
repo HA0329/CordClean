@@ -2,7 +2,7 @@
 
 感谢你愿意改进 CordClean。这个项目优先保证 **安全、可恢复、可测试**，其次才是功能数量。
 
-> 当前版本：<!--cc:versionCode-->`0.27.0`<!--/cc:versionCode--> · 测试基线：<!--cc:testFiles-->148<!--/cc:testFiles--> 个测试文件 / <!--cc:testCases-->1213<!--/cc:testCases--> 个用例（以 [项目事实表](docs/project-facts.md) 的 `pnpm facts` 生成结果为准）· 发布约定见 [docs/release-process.md](docs/release-process.md)。
+> 当前版本：<!--cc:versionCode-->`0.34.0`<!--/cc:versionCode--> · 测试基线：<!--cc:testFiles-->156<!--/cc:testFiles--> 个测试文件 / <!--cc:testCases-->1274<!--/cc:testCases--> 个用例（以 [项目事实表](docs/project-facts.md) 的 `pnpm facts` 生成结果为准）· 发布约定见 [docs/release-process.md](docs/release-process.md)。
 
 > 文档效率（v0.27.0）：上面的版本/测试数是 `<!--cc:token-->` 自动标记——改了代码/测试后运行 `pnpm facts && pnpm docs:sync` 即可同步；升版本用 `pnpm version:bump X.Y.Z`；`pnpm verify:checks` 已含 `docs:sync:check`。详见 [文档单一来源](docs/doc-single-source.md)。
 
@@ -27,7 +27,7 @@ pnpm dev:desktop    # Electron 桌面外壳
 ```powershell
 pnpm typecheck      # tsc
 pnpm typecheck:ui   # vue-tsc
-pnpm test           # <!--cc:testFiles-->148<!--/cc:testFiles--> 个文件 / <!--cc:testCases-->1213<!--/cc:testCases--> 个用例（会先构建 UI；口径以 pnpm facts 为准）
+pnpm test           # <!--cc:testFiles-->156<!--/cc:testFiles--> 个文件 / <!--cc:testCases-->1274<!--/cc:testCases--> 个用例（会先构建 UI；口径以 pnpm facts 为准）
 pnpm build          # UI + 桌面主进程
 ```
 

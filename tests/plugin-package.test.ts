@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { PLUGIN_PACKAGES_DIR, scanPluginPackages } from '@cordclean/core'
+import { PLUGIN_PACKAGES_DIR, readPluginIconDataUrl, scanPluginPackages } from '@cordclean/core'
 
 const root = mkdtempSync(path.join(os.tmpdir(), 'cordclean-plugin-package-'))
 
@@ -138,5 +138,46 @@ describe('插件包目录扫描', () => {
     const result = await scanPluginPackages(pluginsDir)
     expect(result.packages).toHaveLength(1)
     expect(result.warnings.map((item) => item.code)).toContain('id-directory-mismatch')
+  })
+})
+
+describe('插件品牌图标（icon 可选元数据）', () => {
+  it('扫描合法的 icon.svg 并读成可展示 data URL', async () => {
+    const pluginsDir = createPluginsDir('brand-icon')
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="#4176e6"/></svg>'
+    writePackage(pluginsDir, 'brand', { ...validManifest('brand'), icon: 'icon.svg' }, {
+      'index.mjs': "export const name = 'brand'\nexport function apply() {}\n",
+      'icon.svg': svg,
+    })
+    const result = await scanPluginPackages(pluginsDir)
+    expect(result.problems).toEqual([])
+    expect(result.warnings).toEqual([])
+    expect(result.packages[0]!.iconPath?.endsWith('icon.svg')).toBe(true)
+    const icon = await readPluginIconDataUrl(result.packages[0]!.iconPath!)
+    expect(icon.error).toBeUndefined()
+    expect(icon.dataUrl).toMatch(/^data:image\/svg\+xml;base64,/)
+    expect(Buffer.from(icon.dataUrl!.split(',')[1]!, 'base64').toString('utf8')).toBe(svg)
+  })
+
+  it('图标文件缺失只产生警告，不阻止插件包加载', async () => {
+    const pluginsDir = createPluginsDir('brand-missing')
+    writePackage(pluginsDir, 'brand-missing', { ...validManifest('brand-missing'), icon: 'icon.svg' })
+    const result = await scanPluginPackages(pluginsDir)
+    expect(result.packages).toHaveLength(1)
+    expect(result.packages[0]!.iconPath).toBeUndefined()
+    expect(result.warnings.map((item) => item.code)).toContain('plugin-icon-unavailable')
+  })
+
+  it('图标体积超限时读取诊断失败，且不返回 data URL', async () => {
+    const pluginsDir = createPluginsDir('brand-large')
+    const large = '<svg>' + 'x'.repeat(70 * 1024) + '</svg>'
+    writePackage(pluginsDir, 'brand-large', { ...validManifest('brand-large'), icon: 'icon.svg' }, {
+      'index.mjs': "export const name = 'brand-large'\nexport function apply() {}\n",
+      'icon.svg': large,
+    })
+    const result = await scanPluginPackages(pluginsDir)
+    const icon = await readPluginIconDataUrl(result.packages[0]!.iconPath!)
+    expect(icon.dataUrl).toBeUndefined()
+    expect(icon.error?.code).toBe('plugin-icon-too-large')
   })
 })
