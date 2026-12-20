@@ -38,7 +38,8 @@ export function buildPluginProjectBrief(tasks: ReadonlyArray<TaskDescriptor>): s
     '  ctx.system.env.get(name)、ctx.pathPolicy.check(path)、ctx.settings.get()',
     '  ctx.window.open/createTray 仅 Electron 桌面壳',
     'UI 数据：metric={value,unit?}；text={text}；list=string[] 或 {items:string[]}；progress={value,max}',
-    '插件页只渲染 contributes.overviewCards/statusItems/commands/pages；widget/active/desktop 至少提供一个 commands 手动入口。',
+    '插件页/页面只渲染 contributes.overviewCards/slots/statusItems/commands/pages；具名 list slots 仅限 overview.cards、overview.banners、overview.system、plugins.header，按 order 排序，省略 resolve 时用 fallback；widget/active/desktop 至少提供一个 commands 手动入口。',
+    '可选展示元数据：manifest.icon/locale/detail、locale/<lang>.json 与 docs 详情 Markdown；仅用于展示，读取失败只产生诊断，不改变权限或运行时。',
     '内置清理任务（不要重复定义；可以按需组合/补充）：' + (tasks.length ? tasks.map((task) => `${task.id}（${task.name}，${task.category}/${task.risk}）`).join('、') : '暂无'),
   ].join('\n')
 }

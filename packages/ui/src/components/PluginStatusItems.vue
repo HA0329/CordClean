@@ -91,18 +91,18 @@ onUnmounted(() => {
 <style scoped>
 .plugin-status b {
   margin-left: 4px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .tone-success {
-  color: var(--cc-success, #22a06b);
+  color: var(--cc-success);
 }
 
 .tone-warning {
-  color: var(--cc-warning, #d97706);
+  color: var(--cc-warning);
 }
 
 .tone-danger {
-  color: var(--cc-danger, #dc2626);
+  color: var(--cc-danger);
 }
 </style>

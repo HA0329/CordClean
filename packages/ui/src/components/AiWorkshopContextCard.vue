@@ -27,7 +27,7 @@ defineProps<{ report: SdkContextCheckReport }>()
 </template>
 
 <style scoped>
-.sdk-context-card { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--el-border-color); border-radius: 10px; background: var(--el-fill-color-blank); }
+.sdk-context-card { margin: 8px 0 12px; padding: 10px 12px; border: 0.5px solid var(--el-border-color); border-radius: var(--cc-radius-sm); background: var(--el-fill-color-blank); }
 .sdk-context-card.is-complete { border-color: var(--el-color-success-light-5); }
 .sdk-context-card.is-partial { border-color: var(--el-color-warning-light-5); }
 .sdk-context-card.is-stale, .sdk-context-card.is-conflict, .sdk-context-card.is-insufficient { border-color: var(--el-color-danger-light-5); }

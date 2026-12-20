@@ -47,4 +47,4 @@ export interface WorkshopRuntimeTestReport {
 export const WORKSHOP_RUNTIME_SUPPORTED_KINDS = ['cleaner', 'widget', 'active'] as const
 
 export const WORKSHOP_RUNTIME_LIMITS_NOTE =
-  'MVP 仅支持 cleaner / widget / active（worker_threads），在临时数据目录与临时夹具中运行；不执行 clean、不自动安装第三方依赖；worker 线程不是 OS 沙箱，通过测试不等于安全认证或安装授权。'
+  'MVP 仅支持 cleaner / widget / active（Windows 默认 os-sandbox 独立受限子进程，helper 不可用/回退时 worker_threads；非 Windows worker_threads），在临时数据目录与临时夹具中运行；不执行 clean、不自动安装第三方依赖；os-sandbox 仅写/删边界+Job 回收（读/网络未隔离），不是 OS 沙箱（也不是完整沙箱）；通过测试不等于安全认证或安装授权。'

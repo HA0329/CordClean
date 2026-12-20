@@ -48,7 +48,7 @@ export async function apply(ctx: any, rawConfig?: Partial<ShortcutsConfig>): Pro
       description: '检查开始菜单、桌面与快速启动栏中的 .lnk/.url，找出目标已不存在的死链',
       category: 'apps',
       risk: 'risky',
-      icon: '🔗',
+      icon: 'link',
       defaultSelected: false,
       requiresAdmin: false,
       estimatedMs: 2000,

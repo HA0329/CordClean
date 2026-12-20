@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CcButton from './ui/CcButton.vue'
 import type { WorkshopReadiness } from '../views/ai-workshop-view-model.ts'
 
 defineProps<{
@@ -44,16 +45,16 @@ defineEmits<{
           <b>{{ blocker.title }}</b>
           <p>{{ blocker.detail }}</p>
         </div>
-        <el-button v-if="blocker.action === 'enable'" type="primary" :loading="enabling" @click="$emit('enable')">
+        <CcButton v-if="blocker.action === 'enable'" type="primary" :loading="enabling" @click="$emit('enable')">
           {{ blocker.actionLabel }}
-        </el-button>
-        <el-button v-else-if="blocker.action === 'settings'" type="primary" @click="$emit('settings')">
+        </CcButton>
+        <CcButton v-else-if="blocker.action === 'settings'" type="primary" @click="$emit('settings')">
           {{ blocker.actionLabel }}
-        </el-button>
-        <el-button v-else-if="blocker.action === 'refresh'" :loading="statusLoading" @click="$emit('refresh')">
+        </CcButton>
+        <CcButton v-else-if="blocker.action === 'refresh'" :loading="statusLoading" @click="$emit('refresh')">
           {{ blocker.actionLabel }}
-        </el-button>
-        <el-button v-else @click="$emit('plugins')">{{ blocker.actionLabel }}</el-button>
+        </CcButton>
+        <CcButton v-else @click="$emit('plugins')">{{ blocker.actionLabel }}</CcButton>
       </div>
     </div>
   </section>
@@ -64,17 +65,27 @@ defineEmits<{
 .guide-list { display: flex; flex-direction: column; gap: 8px; }
 .guide-item {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  border: 1px solid var(--cc-border); border-radius: 9px;
+  border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm);
 }
-.guide-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cc-warning, #d97706); flex: none; }
+.guide-dot { width: 8px; height: 8px; border-radius: 50%; corner-shape: round; background: var(--cc-warning); flex: none; }
 .guide-copy { flex: 1; min-width: 0; }
 .guide-copy b { font-size: 13px; }
 .guide-copy p { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--cc-text-dim); }
 .guide-loading { display: flex; flex-direction: column; gap: 8px; }
 .skeleton-line {
-  display: block; height: 12px; border-radius: 6px;
-  background: linear-gradient(90deg, var(--cc-border) 25%, var(--cc-hover-bg, rgba(0, 0, 0, 0.06)) 37%, var(--cc-border) 63%);
+  display: block; height: 12px; border-radius: var(--cc-radius-sm);
+  background: var(--cc-bg-skeleton);
+  animation: guide-pulse 1.4s ease-in-out infinite;
 }
+.guide-loading .skeleton-line:nth-child(2) { animation-delay: 0.15s; }
+@keyframes guide-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.guide-loading .skeleton-line:nth-child(2) { animation-delay: 0.15s; }
 .skeleton-line.w40 { width: 40%; }
 .skeleton-line.w60 { width: 60%; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line { animation: none; }
+}
 </style>
