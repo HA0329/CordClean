@@ -1,21 +1,21 @@
-# CordClean 当前基线（v0.26.2）
+# CordClean 当前基线（<!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag-->）
 
-> 本文是 **可信内置 A/B 类 Worker-first（含注册表/备份宿主 broker）与 C 类 trusted-core 收口之后、OS 隔离生产接入之前**的统一现状说明，最后同步于 v0.26.2（2026-12-19）。
+> 本文是 **可信内置 A/B 类 Worker-first（含注册表/备份宿主 broker）与 C 类 trusted-core 收口之后、OS 隔离生产接入之前**的统一现状说明，最后同步于 <!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag-->（2026-12-20）。
 > 口径优先级：可执行代码与测试 > `docs/project-facts.md/json` 事实表（`pnpm facts` 重新生成）> 本文与专题文档 > 历史发布说明/验收记录。
 > 历史 release notes、verification、defect-log 保留当时快照，不应当作当前状态引用。
 
 ## 0. 版本与发布状态
 
-- 当前版本：**0.26.2**（package.json、内核 `APP_VERSION`、SDK 基线、自动派生 `PROJECT_BASELINE` 一致）；v0.26.0 让 **C 类 4 个全部离开宿主进程**：`scheduler`、`ai`、`ai-workshop` 迁为可信内置 worker（scheduler 经 cleaner/plugins/settings/async 事件桥；ai 经 aiContext/egress/cleaner/evaluator 注册回调桥 + `ctx.ai` Service 代理；ai-workshop 经 plugins/cleaner/events + `ctx.aiWorkshop` 代理）；`rule-pack` 已在 v0.25.0 迁出；12 个内置插件全部为 worker（12 个 workerCBridge 白名单），0 个 in-process，旧“C 类保持进程内”决策已彻底推翻；v0.24.0 B broker + 维护计划预览；v0.23.0 B 类 privileged worker；v0.22.0 A 类 worker；生产运行时为 worker_threads + RPC façade，**worker 不是 OS 沙箱**；
+- 当前版本：**<!--cc:version-->0.27.0<!--/cc:version-->**（package.json、内核 `APP_VERSION`、SDK 基线、自动派生 `PROJECT_BASELINE` 一致）；v0.26.0 让 **C 类 4 个全部离开宿主进程**：`scheduler`、`ai`、`ai-workshop` 迁为可信内置 worker（scheduler 经 cleaner/plugins/settings/async 事件桥；ai 经 aiContext/egress/cleaner/evaluator 注册回调桥 + `ctx.ai` Service 代理；ai-workshop 经 plugins/cleaner/events + `ctx.aiWorkshop` 代理）；`rule-pack` 已在 v0.25.0 迁出；12 个内置插件全部为 worker（12 个 workerCBridge 白名单），0 个 in-process，旧“C 类保持进程内”决策已彻底推翻；v0.24.0 B broker + 维护计划预览；v0.23.0 B 类 privileged worker；v0.22.0 A 类 worker；生产运行时为 worker_threads + RPC façade，**worker 不是 OS 沙箱**；
 - 为什么仍是 0.x：既有 v2 插件包普遍声明 `engines.cordclean` 为 `>=0.x <1.0.0` 一类范围；直接升 1.0.0 会让既有插件因 semver 上限被拒绝加载。进入 1.x 前需要先准备插件 engines 迁移策略；
 - 最新提交/标签/源码包以每轮最终说明与 `git tag` 为准；不推送远端（除非用户明确要求）；
 - 签名包、发布者信任、插件市场**未实现**，近期不做。
 
-## 1. 当前能力矩阵（截至 v0.26.2）
+## 1. 当前能力矩阵（截至 <!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag-->）
 
 | 方向 | 状态 | 关键位置 / 证据 |
 | --- | --- | --- |
-| 12 个内置插件、38 个默认清理任务、395 条规则、83 个 RPC | ✅ | `docs/project-facts.md`（`pnpm facts`）；默认启用 8 个插件 |
+| <!--cc:plugins-->12<!--/cc:plugins--> 个内置插件、<!--cc:tasks-->38<!--/cc:tasks--> 个默认清理任务、<!--cc:rules-->395<!--/cc:rules--> 条规则、<!--cc:rpc-->83<!--/cc:rpc--> 个 RPC | ✅ | `docs/project-facts.md`（`pnpm facts`）；默认启用 8 个插件 |
 | 六层删除安全链（路径策略 / 链接祖先 / 补偿票据 / 执行器复核 / 隔离区或回收站 / 审计） | ✅ 不变 | `packages/core/src/domains/safety/`；`docs/threat-model.md` |
 | 插件包 v2（plugin.json、清单校验、staging→commit/回滚、client 资源、AI 工坊输出） | ✅ | `docs/plugin-package-v2.md` |
 | 壳层自托管：核心页面元数据/视图成为内置 core-shell 贡献，Sidebar/App 统一 shell contribution 组合 | ✅ v0.10.0 | `packages/ui/src/shell/`、[v0.10.0](release-notes-v0.10.0.md) |
@@ -67,11 +67,11 @@
 - ❌ 持久化增量索引与跨进程失效策略（当前只在 rule-pack 生命周期内存中）；
 - ❌ 签名包、发布者信任、插件市场。
 
-## 3. 当前提示词与文档口径（v0.26.2）
+## 3. 当前提示词与文档口径（<!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag-->）
 
 - **AI 清理顾问** `DEFAULT_SYSTEM_PROMPT`：`提示词契约版本：5`（`AI_ADVISOR_PROMPT_CONTRACT_VERSION`）；项目版本/规则 schema 通过 `PROJECT_BASELINE.asOf` / `CURRENT_RULE_SCHEMA_VERSION` 自动派生。规则契约：新规则建议只是候选数据，采纳前必须经 `validateRules` / `normalizeRuleSchema` 与用户确认，不得声称已导入/已生效；
 - **AI 插件工坊** `PLUGIN_SYSTEM_PROMPT` + `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt` + 工程规划 prompt：已同步 `client.nav`、`pnpm plugin:test` 自检、全包静态契约、legacy worker 守卫范围与当前边界“12 个可信内置 worker（A 类纯扫描 4 个 + B 类 privileged 4 个 + C 类 rule-pack/scheduler/ai/ai-workshop 4 个）在 worker_threads 运行；B 类 custom clean 经宿主受控桥，deleteInternal 与注册表/备份经宿主受控 broker；C 类经显式服务桥、async 事件桥与 Service 代理并由宿主审计；0 个 in-process；worker 非 OS 沙箱；OS 级隔离仅完成可行性 spike、未接入生产”；v0.20.1 补充 worker 服务子集、`export function Config(raw)` 约定、外部 worker 禁止自定义 `clean` 与丰富度要求；`PLUGIN_SYSTEM_PROMPT` 的项目基线从 `PROJECT_BASELINE` 动态生成；
-- 工坊工程事实快照：`projectBaseline.asOf = PROJECT_BASELINE.asOf`（当前 v0.26.2）、`projectBaseline.facts = PROJECT_BASELINE.facts`；`WORKSHOP_CONTEXT_SCHEMA_VERSION = 6`（v0.20.0 未改 schema）；计数以当前 `docs/project-facts.md` 为准；
+- 工坊工程事实快照：`projectBaseline.asOf = PROJECT_BASELINE.asOf`（当前 <!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag-->）、`projectBaseline.facts = PROJECT_BASELINE.facts`；`WORKSHOP_CONTEXT_SCHEMA_VERSION = 6`（v0.20.0 未改 schema）；计数以当前 `docs/project-facts.md` 为准；
 - 安装闸门口径：`docs/plugin-package-v2.md` / `docs/plugin-usage.md` / `docs/threat-model.md` 已写明 RPC 强制 `acknowledgePermissions`、单文件 import 前静态校验、UI 审阅勾选、工坊静态报告 `blocked` 闸门与 `eval`/`new Function` 禁止；同时明确这些都**不是运行时沙箱**；
 - 可手动编辑的补充提示词入口不变：AI 顾问与工坊各自 `config.systemPrompt`（最多 20,000 字符），只追加为不可信偏好，不覆盖安全基线；详见 [docs/ai-prompts.md](ai-prompts.md)；
 - AI 顾问/工坊配置独立，互不共用；模型仍只给建议/草稿，不能执行删除、安装或授权。
@@ -251,3 +251,12 @@ v0.20.0 已完成 Windows OS 级隔离**可行性 spike**；生产运行时仍�
 - **回归**：既有 `e2e-ui.mjs` 通过；`verify-clean-ui.mjs`（mock 3000 项）25/25；全量 vitest 146 文件 / 1201 passed / 5 skipped（1206 执行）；facts 147 文件 / 1210 用例 / 83 RPC。
 - **边界**：OS 原生副作用按钮（文件选择器/外部打开/导出）与真实模型 UI 生成调用未实际点击；破坏性确认（清空历史/隔离区、外部包安装卸载等）仅验证到确认框或由单元/集成测试覆盖；详见 [ui-full-audit-2026-12-19.md](verification/ui-full-audit-2026-12-19.md)。
 - **发布**：版本 0.26.2；无新 RPC（83）；未推送远端。
+
+## 21. v0.27.0：文档/工程效率“反内卷”（单一来源 + 自动标记 + 版本一条命令）
+
+- **问题**：每次版本/计数变化需手改十几份文档与生成物，v0.26.2 发布触及约 48 个文件；README 顶部成为跨版本长摘要，mentor-brief 的 data-count 与文本两处并存。
+- **实现**：`scripts/doc-markers.ts` 定义 17 个 `<!--cc:token-->` token 与 16 个当前口径文档 `DOC_SYNC_FILES`；`scripts/sync-docs.ts`（`pnpm docs:sync` / `docs:sync:check`，后者已入 `verify:checks`）；`scripts/bump-version.mjs`（`pnpm version:bump X.Y.Z`：更新版本源 → facts → SDK → 12 worker → docs:sync）。`scripts/check-docs.mjs` 先剥离标记，旧口径检查保持有效。
+- **迁移**：86 处手写版本/计数 → **113 处 cc 标记** / 16 个文档；README 顶部改为自动 `latestReleaseBlock`（历史看 CHANGELOG）；mentor-brief 移除 data-count 副本并改 05-script 读取标记文本；current-baseline 仅顶部当前状态加标记，§11–§20 历史章节保留原样。详见 [doc-single-source.md](doc-single-source.md)。
+- **验证**：新增 `tests/doc-sync.test.ts` 3 用例；facts 147/1210 → **148 文件 / 1213 用例** 后 `pnpm facts && pnpm docs:sync` 自动更新 5 个文档计数，`docs:check` 通过；`pnpm version:bump 0.27.0` 实测（11 个文档 / 113 处标记更新）。
+- **仍手工的边界**：未入 facts 的派生展示值（默认装载 35 类/344 条、默认勾选 16 类/178 条、deepOnly 51 条、候选根 416、缺陷 76 条、历史耗时）、release notes/CHANGELOG/验证记录、历史发布链接；后续若频繁变动先把派生量纳入 facts。
+- **发布**：版本 0.27.0；无新 RPC（83）；未推送远端。
