@@ -267,7 +267,7 @@ export default defineCleanerPlugin<RecycleConfig>({
         description: '清空各磁盘回收站中等待删除的文件，并检测 $I/$R 配对异常（孤立元数据/孤立数据）',
         category: 'system',
         risk: 'safe',
-        icon: '🗑️',
+        icon: 'trash',
         requiresAdmin: false,
         defaultSelected: true,
         estimatedMs: 1500,

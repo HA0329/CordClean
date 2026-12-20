@@ -1363,6 +1363,13 @@ var import_schemastery = __toESM(require_lib2(), 1);
 import { promises as fs2 } from "node:fs";
 import path from "node:path";
 
+// packages/shared/src/plugin-display.ts
+var PLUGIN_LOCALE_FILE_MAX_BYTES = 64 * 1024;
+var PLUGIN_DETAIL_FILE_MAX_BYTES = 256 * 1024;
+
+// packages/shared/src/bundle-patch.ts
+var MAX_CONFIG_BYTES = 64 * 1024;
+
 // packages/shared/src/services.ts
 function defineCleanerPlugin(options) {
   const plugin = {
@@ -1395,20 +1402,20 @@ var AI_INTERFACE_LIMITS = {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.27.0",
-  version: "0.27.0",
+  asOf: "v0.34.0",
+  version: "0.34.0",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
-    plugins: 12,
-    defaultEnabledPlugins: 8,
-    activePlugins: 8,
+    plugins: 13,
+    defaultEnabledPlugins: 9,
+    activePlugins: 9,
     tasks: 38,
-    rpcMethods: 83,
+    rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 148,
-    testCases: 1213
+    testFiles: 156,
+    testCases: 1279
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -1417,7 +1424,7 @@ var project_baseline_generated_default = {
   capabilities: {
     pluginApiVersion: 2,
     ruleSchemaVersion: 2,
-    nativeRuntime: "worker-first-external",
+    nativeRuntime: "os-sandbox-external",
     runtimeGuard: {
       scope: "legacy-worker",
       enforced: [
@@ -1428,7 +1435,8 @@ var project_baseline_generated_default = {
       osSandbox: false
     },
     nativeWorker: {
-      transport: "worker_threads",
+      transport: "os-sandbox",
+      fallbackTransport: "worker_threads",
       externalKinds: [
         "cleaner",
         "widget",
@@ -1438,10 +1446,30 @@ var project_baseline_generated_default = {
         "desktop",
         "integration"
       ],
-      builtinInProcess: true,
+      builtinInProcess: false,
       rpcFacade: true,
       hostSoleDeleter: true,
-      osSandbox: false
+      osSandbox: {
+        production: true,
+        scope: "external-v2",
+        enforced: [
+          "write-delete-acl",
+          "low-integrity",
+          "file-delete-child-deny",
+          "job-object",
+          "kill-on-close",
+          "process-memory-limit",
+          "suspended-create-before-job-assign"
+        ],
+        notEnforced: [
+          "read",
+          "network",
+          "node-child-process"
+        ],
+        defaultMode: "auto",
+        requiredMode: "required",
+        disableMode: "off"
+      }
     },
     staticContract: {
       coversAllServerScripts: true,
@@ -1918,7 +1946,7 @@ var index_default = defineCleanerPlugin({
         description: "\u68C0\u67E5\u5F00\u59CB\u83DC\u5355\u3001\u684C\u9762\u4E0E\u5FEB\u901F\u542F\u52A8\u680F\u4E2D\u7684 .lnk/.url\uFF0C\u627E\u51FA\u76EE\u6807\u5DF2\u4E0D\u5B58\u5728\u7684\u6B7B\u94FE",
         category: "apps",
         risk: "risky",
-        icon: "\u{1F517}",
+        icon: "link",
         defaultSelected: false,
         requiresAdmin: false,
         estimatedMs: 2e3,
@@ -1974,7 +2002,7 @@ async function apply(ctx, rawConfig) {
       description: "\u68C0\u67E5\u5F00\u59CB\u83DC\u5355\u3001\u684C\u9762\u4E0E\u5FEB\u901F\u542F\u52A8\u680F\u4E2D\u7684 .lnk/.url\uFF0C\u627E\u51FA\u76EE\u6807\u5DF2\u4E0D\u5B58\u5728\u7684\u6B7B\u94FE",
       category: "apps",
       risk: "risky",
-      icon: "\u{1F517}",
+      icon: "link",
       defaultSelected: false,
       requiresAdmin: false,
       estimatedMs: 2e3,

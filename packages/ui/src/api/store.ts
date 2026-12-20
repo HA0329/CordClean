@@ -24,6 +24,7 @@ import type {
   LogEntry,
   PluginRuntime,
   PluginRuntimeInfo,
+  PluginBundleInfo,
   PluginManifest,
   PluginManifestIssue,
   PluginPackageIssue,
@@ -449,6 +450,11 @@ export async function pluginClientUrl(id: string): Promise<{ url: string; entry:
 /** 读取插件贡献的 UI 声明（概览卡片/页面/状态项/命令） */
 export async function fetchUiContributions(): Promise<UiContributionEntry[]> {
   return requireTransport().request('ui/contributions', undefined)
+}
+
+/** v0.31.0：声明式内置 bundle 的展示元信息（icon/locale/detail + 成员清单） */
+export async function fetchPluginBundle(language = 'zh-CN'): Promise<PluginBundleInfo> {
+  return requireTransport().request('plugins/bundle', { language })
 }
 
 /** 调用插件声明的数据解析器（声明式卡片用） */

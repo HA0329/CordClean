@@ -20,6 +20,7 @@ import { RecycleBinService } from './domains/safety/recycle-bin.ts'
 import { HistoryService } from './domains/engine/history.ts'
 import { PathPolicyService } from './domains/safety/path-policy.ts'
 import { PluginManagerService, type PluginManifestEntry } from './domains/kernel/plugins.ts'
+import { resolveBuiltinBundleManifest } from './domains/kernel/bundle-patch.ts'
 import { QuarantineService } from './domains/safety/quarantine.ts'
 import { RulesService } from './domains/rules/rules.ts'
 import { SettingsService } from './domains/kernel/settings.ts'
@@ -29,7 +30,7 @@ import { PluginWindowService } from './domains/kernel/window.ts'
 import type { PluginWindowBackend } from './domains/kernel/window.ts'
 
 export const APP_NAME = 'CordClean'
-export const APP_VERSION = '0.27.0'
+export const APP_VERSION = '0.34.0'
 
 export interface AppOptions {
   /** 数据目录，默认 `%LOCALAPPDATA%\\CordClean` */
@@ -98,8 +99,17 @@ export async function createApp(options: AppOptions = {}): Promise<App> {
   await ctx.plugin(UiContributionService)
   await ctx.plugin(PluginWindowService)
   if (options.windowBackend) (ctx.window as PluginWindowService).attachBackend(options.windowBackend)
+  // 默认内置清单走声明式 bundle patch（官方层 + dataDir/bundle.patch.json 用户层）。
+  // 测试/定制注入的 options.manifest 保持原样，不被官方 patch 改写。
+  let effectiveManifest: PluginManifestEntry[] = options.manifest ?? BUILTIN_MANIFEST
+  if (options.manifest === undefined) {
+    const patched = await resolveBuiltinBundleManifest(dataDir)
+    for (const warning of patched.warnings) ctx.logger?.warn?.('bundle patch: %s', warning)
+    for (const error of patched.errors) ctx.logger?.warn?.('bundle patch: %s', error)
+    if (patched.errors.length === 0 || patched.rows.length > 0) effectiveManifest = patched.manifest
+  }
   await ctx.plugin(PluginManagerService, {
-    manifest: options.manifest ?? BUILTIN_MANIFEST,
+    manifest: effectiveManifest,
     appVersion: APP_VERSION,
   })
 

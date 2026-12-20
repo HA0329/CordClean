@@ -333,7 +333,7 @@ describe('插件装载', () => {
       name: '失效快捷方式',
       category: 'apps',
       risk: 'risky',
-      icon: '🔗',
+      icon: 'link',
       defaultSelected: false,
       requiresAdmin: false,
     })
@@ -363,4 +363,3 @@ describe('快捷方式扫描覆盖证据', () => {
     expect(roots[0]).toMatchObject({ path: missingRoot, status: 'unsupported' })
   })
 })
-

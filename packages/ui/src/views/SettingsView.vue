@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import CcInput from '../components/ui/CcInput.vue'
+import CcSelect from '../components/ui/CcSelect.vue'
+import CcModal from '../components/ui/CcModal.vue'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { formatBytes } from '@cordclean/shared'
@@ -23,7 +27,7 @@ import {
   purgeQuarantine,
   state,
 } from '../api/store.ts'
-import SectionIcon from '../components/SectionIcon.vue'
+import AppIcon from '../components/icons/AppIcon.vue'
 import SettingsCleanBehaviorCard from '../components/settings/SettingsCleanBehaviorCard.vue'
 import SettingsScanPerformanceCard from '../components/settings/SettingsScanPerformanceCard.vue'
 import SettingsRulesCard from '../components/settings/SettingsRulesCard.vue'
@@ -851,10 +855,10 @@ async function doClearEgress() {
         <p>清理行为、扫描性能、规则库、隔离区与隐私开关都在这里集中管理。</p>
       </div>
       <div class="cc-actions">
-        <el-button @click="resetDefaults">恢复默认</el-button>
-        <el-button @click="exportSettings">导出</el-button>
-        <el-button @click="openImport">导入</el-button>
-        <el-button type="primary" :loading="saving" :disabled="!saveState.ok" :title="saveState.reason" @click="save">保存设置</el-button>
+        <CcButton @click="resetDefaults">恢复默认</CcButton>
+        <CcButton @click="exportSettings">导出</CcButton>
+        <CcButton @click="openImport">导入</CcButton>
+        <CcButton type="primary" :loading="saving" :disabled="!saveState.ok" :title="saveState.reason" @click="save">保存设置</CcButton>
       </div>
     </div>
 
@@ -862,7 +866,7 @@ async function doClearEgress() {
     <div class="cc-card settings-toolbar">
       <div class="settings-toolbar-row">
         <div class="settings-search" :class="{ focused: searchFocused }">
-          <span aria-hidden="true">🔍</span>
+          <span aria-hidden="true"><AppIcon name="search" :size="16" /></span>
           <input
             ref="searchInput"
             v-model="searchQuery"
@@ -893,7 +897,7 @@ async function doClearEgress() {
       <div v-if="filterResult.active && visibleGroupMeta.length" class="settings-search-hits">
         <span class="cc-faint">跳到：</span>
         <button v-for="group in visibleGroupMeta" :key="group.id" type="button" class="settings-hit" @click="jumpToGroup(group.id)">
-          <SectionIcon :name="group.icon" :size="14" /> {{ group.title
+          <AppIcon :name="group.icon" :size="14" /> {{ group.title
           }}<span v-if="filterResult.matches[group.id]?.length" class="settings-hit-count">{{ filterResult.matches[group.id]?.length }}</span>
         </button>
       </div>
@@ -909,8 +913,8 @@ async function doClearEgress() {
         </div>
       </div>
       <div class="cc-actions">
-        <el-button size="small" @click="discardChanges">放弃修改</el-button>
-        <el-button size="small" type="primary" :loading="saving" @click="save">保存修改</el-button>
+        <CcButton size="small" @click="discardChanges">放弃修改</CcButton>
+        <CcButton size="small" type="primary" :loading="saving" @click="save">保存修改</CcButton>
       </div>
     </div>
 
@@ -937,7 +941,7 @@ async function doClearEgress() {
     <!-- 危险设置说明：按当前表单值评估，保存后生效 -->
     <div v-if="risks.length" class="cc-card settings-risk" role="status" aria-live="polite">
       <div class="settings-risk-head">
-        <h3><SectionIcon name="alert" /> 当前配置有 {{ risks.length }} 项风险提示</h3>
+        <h3><AppIcon name="alert" /> 当前配置有 {{ risks.length }} 项风险提示</h3>
         <span class="cc-faint">按本页当前值评估，点「保存设置」后生效</span>
       </div>
       <ul class="settings-risk-list">
@@ -957,13 +961,13 @@ async function doClearEgress() {
     <div v-if="saveFailure" class="cc-card settings-save-error" role="alert">
       <div class="settings-save-error-head">
         <div>
-          <strong>⚠️ {{ saveFailure.title }}</strong>
+          <strong class="save-error-title"><AppIcon name="alert" :size="15" /> {{ saveFailure.title }}</strong>
           <p class="cc-muted">{{ saveFailure.reason }}</p>
           <p class="cc-faint">{{ saveFailure.hint }}</p>
         </div>
         <div class="cc-actions">
-          <el-button v-if="saveFailure.retriable" size="small" type="primary" :loading="saving" @click="save">重试保存</el-button>
-          <el-button size="small" @click="saveFailure = undefined">关闭</el-button>
+          <CcButton v-if="saveFailure.retriable" size="small" type="primary" :loading="saving" @click="save">重试保存</CcButton>
+          <CcButton size="small" @click="saveFailure = undefined">关闭</CcButton>
         </div>
       </div>
     </div>
@@ -972,28 +976,28 @@ async function doClearEgress() {
     <div v-if="filterResult.emptyReason" class="cc-card cc-empty settings-empty" role="status">
       <p>{{ emptyFilter.title }}</p>
       <p class="cc-faint">{{ emptyFilter.hint }}</p>
-      <el-button size="small" type="primary" @click="clearSearch">清空筛选</el-button>
+      <CcButton size="small" type="primary" @click="clearSearch">清空筛选</CcButton>
     </div>
 
     <div class="settings-grid">
       <div v-if="visibleGroups.has('schedule')" id="settings-group-schedule" tabindex="-1" class="cc-card schedule-card">
         <div class="cc-card-title">
-          <h3><SectionIcon name="alarm" /> 定时任务</h3>
+          <h3><AppIcon name="alarm" /> 定时任务</h3>
           <span class="cc-faint">按间隔或每天固定时间扫描；自动清理需授权，规则一变授权失效</span>
         </div>
         <p v-if="!schedulerPlugin" class="cc-hint">没有找到「定时扫描」插件：请到插件页启用它。</p>
         <template v-else>
           <div class="plan-row">
-            <el-select v-model="selectedPlanId" size="small" style="width: 220px">
+            <CcSelect v-model="selectedPlanId" size="small" style="width: 220px">
               <el-option v-for="plan in plans" :key="plan.id" :label="plan.name" :value="plan.id" />
-            </el-select>
-            <el-button size="small" @click="createPlan">新建任务</el-button>
-            <el-button size="small" type="danger" plain :disabled="plans.length <= 1" @click="removePlan">删除任务</el-button>
+            </CcSelect>
+            <CcButton size="small" @click="createPlan">新建任务</CcButton>
+            <CcButton size="small" type="danger" plain :disabled="plans.length <= 1" @click="removePlan">删除任务</CcButton>
             <span class="cc-faint">{{ plans.length }} 个任务</span>
           </div>
           <el-form label-position="left" label-width="120px" size="small" class="schedule-form">
             <el-form-item label="任务名称">
-              <el-input v-model="schedule.name" maxlength="40" show-word-limit placeholder="例如：每周清理开发缓存" />
+              <CcInput v-model="schedule.name" maxlength="40" show-word-limit placeholder="例如：每周清理开发缓存" />
             </el-form-item>
             <el-form-item label="启用"><el-switch v-model="schedule.enabled" /></el-form-item>
             <el-form-item label="执行方式">
@@ -1011,9 +1015,9 @@ async function doClearEgress() {
               <el-input-number v-model="schedule.atMinute" :min="0" :max="59" />
             </el-form-item>
             <el-form-item label="任务范围">
-              <el-select v-model="schedule.taskIds" multiple collapse-tags clearable placeholder="留空 = 全部任务" style="width: 100%">
+              <CcSelect v-model="schedule.taskIds" multiple collapse-tags clearable placeholder="留空 = 全部任务" style="width: 100%">
                 <el-option v-for="task in state.tasks" :key="task.id" :label="task.name" :value="task.id" />
-              </el-select>
+              </CcSelect>
             </el-form-item>
             <el-form-item label="模式">
               <el-radio-group v-model="schedule.mode">
@@ -1027,10 +1031,10 @@ async function doClearEgress() {
             </el-form-item>
           </el-form>
           <div class="schedule-actions">
-            <el-button type="primary" @click="saveSchedule">保存</el-button>
-            <el-button @click="runScheduleNow">立即运行</el-button>
-            <el-button type="warning" plain @click="authorizeSchedule">授权自动清理</el-button>
-            <el-button @click="revokeSchedule">清除授权</el-button>
+            <CcButton type="primary" @click="saveSchedule">保存</CcButton>
+            <CcButton @click="runScheduleNow">立即运行</CcButton>
+            <CcButton type="warning" plain @click="authorizeSchedule">授权自动清理</CcButton>
+            <CcButton @click="revokeSchedule">清除授权</CcButton>
           </div>
         </template>
       </div>
@@ -1056,7 +1060,7 @@ async function doClearEgress() {
       </div>
 
       <div v-if="visibleGroups.has('scope')" id="settings-group-scope" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="folders" /> 扫描范围</h3><span class="cc-faint">分析读取与清理授权分开管理</span></div>
+        <div class="cc-card-title"><h3><AppIcon name="folders" /> 扫描范围</h3><span class="cc-faint">分析读取与清理授权分开管理</span></div>
         <div class="roots">
           <div class="roots-title">手动扫描根（允许内置分析插件声明清理辖区）</div>
           <div class="chips">
@@ -1067,8 +1071,8 @@ async function doClearEgress() {
             <span v-if="!form.roots.length" class="cc-faint">未添加</span>
           </div>
           <div class="add-row">
-            <el-input v-model="newRoot" placeholder="例如 D:\\Videos" size="small" @keyup.enter="addRoot" />
-            <el-button size="small" @click="addRoot">添加</el-button>
+            <CcInput v-model="newRoot" placeholder="例如 D:\\Videos" size="small" @keyup.enter="addRoot" />
+            <CcButton size="small" @click="addRoot">添加</CcButton>
           </div>
         </div>
         <div class="roots" style="margin-top: 14px">
@@ -1092,21 +1096,21 @@ async function doClearEgress() {
             <span v-if="!form.excludes.length" class="cc-faint">未添加</span>
           </div>
           <div class="add-row">
-            <el-input v-model="newExclude" placeholder="例如 D:\\Projects" size="small" @keyup.enter="addExclude" />
-            <el-button size="small" @click="addExclude">添加</el-button>
+            <CcInput v-model="newExclude" placeholder="例如 D:\\Projects" size="small" @keyup.enter="addExclude" />
+            <CcButton size="small" @click="addExclude">添加</CcButton>
           </div>
         </div>
       </div>
 
       <div v-if="visibleGroups.has('plugins')" id="settings-group-plugins" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="puzzle" /> 插件系统与扩展目录</h3><span class="cc-faint">v2 插件包 / 外部插件</span></div>
+        <div class="cc-card-title"><h3><AppIcon name="puzzle" /> 插件系统与扩展目录</h3><span class="cc-faint">v2 插件包 / 外部插件</span></div>
         <div class="data-actions">
           <div class="data-row">
             <div>
               <div class="data-title">插件目录</div>
               <div class="cc-faint" style="word-break: break-all">{{ pluginsDir || '（未获取）' }}</div>
             </div>
-            <el-button size="small" @click="openPluginsDirectory">打开</el-button>
+            <CcButton size="small" @click="openPluginsDirectory">打开</CcButton>
           </div>
           <div class="data-row">
             <div>
@@ -1116,14 +1120,14 @@ async function doClearEgress() {
                 v2 插件包 {{ packagePluginCount }} 个 · 清理任务 {{ state.tasks.length }} 个
               </div>
             </div>
-            <el-button size="small" @click="state.page = 'plugins'">插件页</el-button>
+            <CcButton size="small" @click="state.page = 'plugins'">插件页</CcButton>
           </div>
           <div class="data-row">
             <div>
               <div class="data-title">AI 插件工坊</div>
               <div class="cc-faint">生成 v2 插件包（清单 / 权限 / 安装事务）并审阅安装</div>
             </div>
-            <el-button size="small" @click="state.page = 'workshop'">打开工坊</el-button>
+            <CcButton size="small" @click="state.page = 'workshop'">打开工坊</CcButton>
           </div>
         </div>
         <p class="cc-hint">
@@ -1133,59 +1137,59 @@ async function doClearEgress() {
       </div>
 
       <div v-if="visibleGroups.has('data')" id="settings-group-data" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="toolbox" /> 数据维护</h3><span class="cc-faint">不会删除你的文件</span></div>
+        <div class="cc-card-title"><h3><AppIcon name="toolbox" /> 数据维护</h3><span class="cc-faint">不会删除你的文件</span></div>
         <div class="data-actions">
           <div class="data-row">
             <div>
               <div class="data-title">数据目录</div>
               <div class="cc-faint">{{ state.app?.dataDir ?? '（未获取）' }}</div>
             </div>
-            <el-button size="small" @click="revealDataDir">打开</el-button>
+            <CcButton size="small" @click="revealDataDir">打开</CcButton>
           </div>
           <div class="data-row">
             <div><div class="data-title">历史记录</div><div class="cc-faint">清理历史与统计</div></div>
-            <el-button size="small" type="warning" plain @click="doClearHistory">清空历史</el-button>
+            <CcButton size="small" type="warning" plain @click="doClearHistory">清空历史</CcButton>
           </div>
           <div class="data-row">
             <div><div class="data-title">隔离区</div><div class="cc-faint">永久删除隔离文件（不可恢复）</div></div>
-            <el-button size="small" type="danger" plain @click="doPurgeQuarantine">清空隔离区</el-button>
+            <CcButton size="small" type="danger" plain @click="doPurgeQuarantine">清空隔离区</CcButton>
           </div>
         </div>
       </div>
 
       <div v-if="visibleGroups.has('diagnostics')" id="settings-group-diagnostics" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="health" /> 诊断与日志</h3><span class="cc-faint">出问题时先看这里</span></div>
+        <div class="cc-card-title"><h3><AppIcon name="health" /> 诊断与日志</h3><span class="cc-faint">出问题时先看这里</span></div>
         <div class="data-actions">
           <div class="data-row">
             <div><div class="data-title">运行日志</div><div class="cc-faint">记录启动、扫描、清理、插件与 AI 请求</div></div>
-            <el-button size="small" @click="viewLogs">查看最近日志</el-button>
+            <CcButton size="small" @click="viewLogs">查看最近日志</CcButton>
           </div>
           <div class="data-row">
             <div><div class="data-title">结构化诊断（JSON）</div><div class="cc-faint">环境 + 最近 2000 条结构化日志，便于机器分析</div></div>
-            <el-button size="small" @click="exportJsonDiagnostics">导出 JSON</el-button>
+            <CcButton size="small" @click="exportJsonDiagnostics">导出 JSON</CcButton>
           </div>
           <div class="data-row">
             <div><div class="data-title">日志目录</div><div class="cc-faint">资源管理器打开 logs 目录</div></div>
-            <el-button size="small" @click="openLogDirectory">打开</el-button>
+            <CcButton size="small" @click="openLogDirectory">打开</CcButton>
           </div>
           <div class="data-row">
             <div><div class="data-title">诊断报告</div><div class="cc-faint">环境 + 设置摘要 + 最近日志</div></div>
-            <el-button size="small" type="primary" plain @click="exportDiag">导出</el-button>
+            <CcButton size="small" type="primary" plain @click="exportDiag">导出</CcButton>
           </div>
         </div>
       </div>
 
       <div v-if="visibleGroups.has('logging')" id="settings-group-logging" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="receipt" /> 日志设置</h3><span class="cc-faint">运行时生效，无需重启</span></div>
+        <div class="cc-card-title"><h3><AppIcon name="receipt" /> 日志设置</h3><span class="cc-faint">运行时生效，无需重启</span></div>
         <div class="log-settings">
           <label>
             <span>日志级别</span>
-            <el-select v-model="logConfig.level" size="small" style="width: 150px">
+            <CcSelect v-model="logConfig.level" size="small" style="width: 150px">
               <el-option label="debug（最详细）" value="debug" />
               <el-option label="info（默认）" value="info" />
               <el-option label="warn（安静）" value="warn" />
               <el-option label="error（只记错误）" value="error" />
-            </el-select>
+            </CcSelect>
           </label>
           <label>
             <span>单文件上限（MB）</span>
@@ -1203,29 +1207,29 @@ async function doClearEgress() {
             <span>重复日志合并窗口（ms）</span>
             <el-input-number v-model="logConfig.dedupeWindowMs" size="small" :min="0" :max="60000" :step="1000" />
           </label>
-          <el-button size="small" type="primary" :loading="savingLogConfig" @click="applyLogSettings">应用日志设置</el-button>
+          <CcButton size="small" type="primary" :loading="savingLogConfig" @click="applyLogSettings">应用日志设置</CcButton>
         </div>
         <div class="log-plugin-levels">
           <span class="cc-faint">插件级别覆盖（留空表示跟随全局）</span>
           <div v-for="plugin in state.plugins" :key="plugin.id" class="log-plugin-row">
             <span>{{ plugin.name || plugin.id }}</span>
-            <el-select v-model="logConfig.pluginLevels[plugin.id]" size="small" placeholder="跟随全局" clearable style="width: 140px">
+            <CcSelect v-model="logConfig.pluginLevels[plugin.id]" size="small" placeholder="跟随全局" clearable style="width: 140px">
               <el-option label="debug" value="debug" />
               <el-option label="info" value="info" />
               <el-option label="warn" value="warn" />
               <el-option label="error" value="error" />
-            </el-select>
+            </CcSelect>
           </div>
         </div>
         <p class="cc-hint">日志级别/轮转/保留会立即应用到统一日志；旧版 app-*.log 会在启动时按保留天数清理。</p>
       </div>
 
       <div v-if="visibleGroups.has('env')" id="settings-group-env" tabindex="-1" class="cc-card">
-        <div class="cc-card-title"><h3><SectionIcon name="info" /> 版本与运行环境</h3><span class="cc-faint">反馈问题时可直接复制</span></div>
+        <div class="cc-card-title"><h3><AppIcon name="info" /> 版本与运行环境</h3><span class="cc-faint">反馈问题时可直接复制</span></div>
         <div class="data-actions">
           <div class="data-row">
             <div><div class="data-title">版本</div><div class="cc-faint">CordClean v{{ state.app?.version ?? '0.1.0' }} · 协议版本 {{ state.app?.protocolVersion ?? '—' }}</div></div>
-            <el-button size="small" @click="copyEnvInfo">复制环境信息</el-button>
+            <CcButton size="small" @click="copyEnvInfo">复制环境信息</CcButton>
           </div>
           <div class="data-row">
             <div><div class="data-title">运行外壳</div><div class="cc-faint">{{ state.app?.shell === 'desktop' || state.transport?.kind === 'electron' ? '桌面外壳（Electron）' : '浏览器外壳（HTTP + WebSocket）' }}</div></div>
@@ -1244,31 +1248,31 @@ async function doClearEgress() {
       </div>
     </div>
 
-    <el-dialog v-model="logsOpen" title="运行日志" width="1080px" @closed="stopLogTimer">
+    <CcModal v-model="logsOpen" title="运行日志" width="1080px" @closed="stopLogTimer">
       <div class="log-toolbar">
-        <el-select v-model="logLevelFilter" size="small" style="width: 112px">
+        <CcSelect v-model="logLevelFilter" size="small" style="width: 112px">
           <el-option label="全部级别" value="all" />
           <el-option label="error" value="error" />
           <el-option label="warn" value="warn" />
           <el-option label="info" value="info" />
           <el-option label="debug" value="debug" />
-        </el-select>
-        <el-select v-model="logScopeFilter" size="small" style="width: 132px">
+        </CcSelect>
+        <CcSelect v-model="logScopeFilter" size="small" style="width: 132px">
           <el-option label="全部来源" value="all" />
           <el-option v-for="scope in logScopes" :key="scope" :label="scope" :value="scope" />
-        </el-select>
-        <el-input v-model="logSearch" size="small" placeholder="搜索日志（消息/来源/字段）…" clearable style="width: 230px" />
-        <el-button size="small" :loading="loadingLogs" @click="refreshLogs">刷新</el-button>
-        <el-button size="small" :type="logPaused ? 'warning' : 'default'" @click="logPaused = !logPaused">
+        </CcSelect>
+        <CcInput v-model="logSearch" size="small" placeholder="搜索日志（消息/来源/字段）…" clearable style="width: 230px" />
+        <CcButton size="small" :loading="loadingLogs" @click="refreshLogs">刷新</CcButton>
+        <CcButton size="small" :type="logPaused ? 'warning' : 'default'" @click="logPaused = !logPaused">
           {{ logPaused ? '已暂停' : '暂停' }}
-        </el-button>
-        <el-button size="small" :type="logAutoRefresh ? 'primary' : 'default'" @click="toggleLogAutoRefresh">
+        </CcButton>
+        <CcButton size="small" :type="logAutoRefresh ? 'primary' : 'default'" @click="toggleLogAutoRefresh">
           {{ logAutoRefresh ? '自动刷新中' : '自动刷新' }}
-        </el-button>
+        </CcButton>
         <span class="cc-faint">实时</span>
         <el-switch v-model="logLive" size="small" @change="toggleLogLive" />
-        <el-button size="small" @click="copyLogs">复制</el-button>
-        <el-button size="small" @click="openLogDirectory">打开日志目录</el-button>
+        <CcButton size="small" @click="copyLogs">复制</CcButton>
+        <CcButton size="small" @click="openLogDirectory">打开日志目录</CcButton>
         <span class="cc-faint">{{ filteredEntries.length }} 条 · {{ logBytesText }}</span>
       </div>
       <div class="log-view">
@@ -1284,19 +1288,19 @@ async function doClearEgress() {
       </div>
       <p class="cc-faint log-path">{{ logInfo?.file || '日志文件尚未初始化' }}</p>
       <template #footer>
-        <el-button @click="logsOpen = false">关闭</el-button>
+        <CcButton @click="logsOpen = false">关闭</CcButton>
       </template>
-    </el-dialog>
+    </CcModal>
 
-    <el-dialog v-model="importOpen" title="导入设置（JSON）" width="620px">
+    <CcModal v-model="importOpen" title="导入设置（JSON）" width="620px">
       <p class="cc-hint">粘贴导出的 JSON，或选择一个 cordclean-settings.json 文件。</p>
       <input type="file" accept="application/json" @change="pickImportFile" />
-      <el-input v-model="importText" type="textarea" :rows="10" style="margin-top: 10px" />
+      <CcInput v-model="importText" type="textarea" :rows="10" style="margin-top: 10px" />
       <template #footer>
-        <el-button @click="importOpen = false">取消</el-button>
-        <el-button type="primary" @click="doImport">导入并生效</el-button>
+        <CcButton @click="importOpen = false">取消</CcButton>
+        <CcButton type="primary" @click="doImport">导入并生效</CcButton>
       </template>
-    </el-dialog>
+    </CcModal>
   </div>
 </template>
 
@@ -1357,9 +1361,9 @@ async function doClearEgress() {
 }
 .data-title {
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
 }
-.log-view { max-height: 520px; overflow: auto; font-family: Consolas, monospace; font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; background: var(--cc-primary-soft); padding: 12px; border-radius: 10px; }
+.log-view { max-height: 520px; overflow: auto; font-family: Consolas, monospace; font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; background: var(--cc-primary-soft); padding: 12px; border-radius: var(--cc-radius-sm); }
 </style>
 
 <style scoped>
@@ -1391,14 +1395,19 @@ async function doClearEgress() {
   gap: 6px;
   min-width: 300px;
   padding: 5px 10px;
-  border: 1px solid var(--cc-border-strong);
-  border-radius: 9px;
+  border: 0;
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-bg-soft);
+  box-shadow: 0 0 0 0.5px var(--cc-border-strong) inset;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .settings-search.focused {
-  border-color: var(--cc-primary);
-  box-shadow: 0 0 0 3px var(--cc-primary-soft);
+  box-shadow: 0 0 0 1px var(--cc-primary) inset, 0 0 0 3px var(--cc-focus-ring);
+}
+.settings-search > span {
+  display: inline-grid;
+  place-items: center;
+  color: var(--cc-text-faint);
 }
 .settings-search-input {
   flex: 1;
@@ -1449,8 +1458,8 @@ async function doClearEgress() {
   align-items: center;
   gap: 5px;
   padding: 3px 9px;
-  border: 1px solid var(--cc-border-strong);
-  border-radius: 999px;
+  border: 0.5px solid var(--cc-border-strong);
+  border-radius: 999px; corner-shape: round;
   background: transparent;
   color: var(--cc-text-dim);
   font-size: 11.5px;
@@ -1463,7 +1472,7 @@ async function doClearEgress() {
 }
 .settings-hit-count {
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: 999px; corner-shape: round;
   background: var(--cc-primary-soft);
   color: var(--cc-primary);
   font-size: 10.5px;
@@ -1473,7 +1482,7 @@ async function doClearEgress() {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  border-color: rgba(217, 154, 43, 0.4);
+  border-color: color-mix(in srgb, var(--cc-warning) 32%, transparent);
 }
 .settings-dirty-main > p {
   margin: 5px 0 0;
@@ -1490,7 +1499,7 @@ async function doClearEgress() {
   font-size: 11.5px;
   color: var(--cc-text-dim);
   background: var(--cc-primary-soft);
-  border-radius: 6px;
+  border-radius: var(--cc-radius-sm);
   padding: 2px 8px;
 }
 
@@ -1514,10 +1523,10 @@ async function doClearEgress() {
 
 .settings-origin-chip {
   font-size: 11.5px;
-  border-radius: 6px;
+  border-radius: var(--cc-radius-sm);
   padding: 2px 8px;
-  border: 1px solid var(--cc-border);
-  background: var(--cc-panel-2, rgba(0, 0, 0, 0.02));
+  border: 0.5px solid var(--cc-border);
+  background: var(--cc-soft);
 }
 
 .settings-origin-chip.origin-custom {
@@ -1528,10 +1537,10 @@ async function doClearEgress() {
 .settings-origin-chip.origin-unsaved {
   color: var(--cc-warning);
   border-color: color-mix(in srgb, var(--cc-warning) 40%, transparent);
-  background: color-mix(in srgb, var(--cc-warning) 10%, transparent);
+  background: var(--cc-warning-soft);
 }
 .settings-risk {
-  border-color: rgba(240, 80, 110, 0.35);
+  border-color: color-mix(in srgb, var(--cc-danger) 28%, transparent);
 }
 .settings-risk-head {
   display: flex;
@@ -1581,7 +1590,13 @@ async function doClearEgress() {
   text-decoration: underline;
 }
 .settings-save-error {
-  border-color: rgba(240, 80, 110, 0.5);
+  border-color: color-mix(in srgb, var(--cc-danger) 36%, transparent);
+}
+.save-error-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cc-danger);
 }
 .settings-save-error-head {
   display: flex;

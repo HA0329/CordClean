@@ -1241,6 +1241,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -1262,6 +1268,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -1280,6 +1289,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -1293,6 +1305,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -1511,6 +1526,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -1532,6 +1553,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -1550,6 +1574,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -1563,6 +1590,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -1725,6 +1755,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -1746,6 +1782,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -1764,6 +1803,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -1777,6 +1819,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -1971,6 +2016,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -1992,6 +2043,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -2010,6 +2064,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -2023,6 +2080,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -2184,6 +2244,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -2205,6 +2271,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -2223,6 +2292,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -2236,6 +2308,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -3260,6 +3335,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -3281,6 +3362,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -3299,6 +3383,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -3312,6 +3399,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -3539,6 +3629,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -3560,6 +3656,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -3578,6 +3677,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -3591,6 +3693,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -3868,6 +3973,9 @@
                             "pages": {
                               "description": "Array<string>"
                             },
+                            "slots": {
+                              "description": "Array<string>"
+                            },
                             "statusItems": {
                               "description": "Array<string>"
                             },
@@ -3881,6 +3989,9 @@
                           "description": "Record<string, string>"
                         },
                         "description": {
+                          "type": "string"
+                        },
+                        "detail": {
                           "type": "string"
                         },
                         "engines": {
@@ -3901,6 +4012,9 @@
                         "homepage": {
                           "type": "string"
                         },
+                        "icon": {
+                          "type": "string"
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -3914,6 +4028,9 @@
                           ]
                         },
                         "license": {
+                          "type": "string"
+                        },
+                        "locale": {
                           "type": "string"
                         },
                         "name": {
@@ -4132,6 +4249,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -4153,6 +4276,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -4171,6 +4297,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -4184,6 +4313,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -4577,6 +4709,9 @@
                             "pages": {
                               "description": "Array<string>"
                             },
+                            "slots": {
+                              "description": "Array<string>"
+                            },
                             "statusItems": {
                               "description": "Array<string>"
                             },
@@ -4590,6 +4725,9 @@
                           "description": "Record<string, string>"
                         },
                         "description": {
+                          "type": "string"
+                        },
+                        "detail": {
                           "type": "string"
                         },
                         "engines": {
@@ -4610,6 +4748,9 @@
                         "homepage": {
                           "type": "string"
                         },
+                        "icon": {
+                          "type": "string"
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -4623,6 +4764,9 @@
                           ]
                         },
                         "license": {
+                          "type": "string"
+                        },
+                        "locale": {
                           "type": "string"
                         },
                         "name": {
@@ -6565,6 +6709,104 @@
           ],
           "additionalProperties": false
         },
+        "plugins/bundle": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "availableLocales": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "description": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    },
+                    "language": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "content",
+                    "language",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                },
+                "diagnostics": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "iconDataUrl": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "locale": {
+                  "type": "string"
+                },
+                "pluginIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "availableLocales",
+                "diagnostics",
+                "id",
+                "locale",
+                "pluginIds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "additionalProperties": false
+        },
         "plugins/client-url": {
           "type": "object",
           "properties": {
@@ -6808,6 +7050,12 @@
                             "description": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "description": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -6829,6 +7077,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -6847,6 +7098,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -6860,6 +7114,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -7163,6 +7420,12 @@
                             "type": "string"
                           }
                         },
+                        "slots": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "statusItems": {
                           "type": "array",
                           "items": {
@@ -7184,6 +7447,9 @@
                     "description": {
                       "type": "string"
                     },
+                    "detail": {
+                      "type": "string"
+                    },
                     "engines": {
                       "type": "object",
                       "properties": {
@@ -7202,6 +7468,9 @@
                     "homepage": {
                       "type": "string"
                     },
+                    "icon": {
+                      "type": "string"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -7215,6 +7484,9 @@
                       ]
                     },
                     "license": {
+                      "type": "string"
+                    },
+                    "locale": {
                       "type": "string"
                     },
                     "name": {
@@ -7355,6 +7627,74 @@
                   "description": {
                     "type": "string"
                   },
+                  "display": {
+                    "type": "object",
+                    "properties": {
+                      "availableLocales": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": "object",
+                        "properties": {
+                          "content": {
+                            "type": "string"
+                          },
+                          "language": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "content",
+                          "language",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "diagnostics": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "iconDataUrl": {
+                        "type": "string"
+                      },
+                      "locale": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "availableLocales",
+                      "diagnostics",
+                      "locale"
+                    ],
+                    "additionalProperties": false
+                  },
                   "enabled": {
                     "enum": [
                       false,
@@ -7365,6 +7705,9 @@
                     "type": "string"
                   },
                   "errorStack": {
+                    "type": "string"
+                  },
+                  "iconDataUrl": {
                     "type": "string"
                   },
                   "id": {
@@ -7416,6 +7759,9 @@
                           "pages": {
                             "description": "Array<string>"
                           },
+                          "slots": {
+                            "description": "Array<string>"
+                          },
                           "statusItems": {
                             "description": "Array<string>"
                           },
@@ -7429,6 +7775,9 @@
                         "description": "Record<string, string>"
                       },
                       "description": {
+                        "type": "string"
+                      },
+                      "detail": {
                         "type": "string"
                       },
                       "engines": {
@@ -7449,6 +7798,9 @@
                       "homepage": {
                         "type": "string"
                       },
+                      "icon": {
+                        "type": "string"
+                      },
                       "id": {
                         "type": "string"
                       },
@@ -7462,6 +7814,9 @@
                         ]
                       },
                       "license": {
+                        "type": "string"
+                      },
+                      "locale": {
                         "type": "string"
                       },
                       "name": {
@@ -7589,6 +7944,14 @@
                       "subprocess"
                     ],
                     "additionalProperties": false
+                  },
+                  "runtime": {
+                    "enum": [
+                      "in-process",
+                      "worker",
+                      "os-sandbox",
+                      "legacy-worker"
+                    ]
                   },
                   "source": {
                     "enum": [
@@ -10516,6 +10879,7 @@
                             "type": {
                               "enum": [
                                 "progress",
+                                "info",
                                 "metric",
                                 "text",
                                 "list"
@@ -10567,6 +10931,65 @@
                             "id",
                             "mode",
                             "title"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "slots": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "description": {
+                              "description": "string"
+                            },
+                            "fallback": {
+                              "description": "unknown"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "max": {
+                              "description": "number"
+                            },
+                            "order": {
+                              "description": "number"
+                            },
+                            "refreshMs": {
+                              "description": "number"
+                            },
+                            "resolve": {
+                              "description": "string"
+                            },
+                            "slot": {
+                              "enum": [
+                                "overview.cards",
+                                "overview.banners",
+                                "overview.system",
+                                "plugins.header"
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "enum": [
+                                "progress",
+                                "info",
+                                "metric",
+                                "text",
+                                "list"
+                              ]
+                            },
+                            "unit": {
+                              "description": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "slot",
+                            "title",
+                            "type"
                           ],
                           "additionalProperties": false
                         }
@@ -10717,6 +11140,7 @@
         "history/list",
         "history/sessions",
         "history/totals",
+        "plugins/bundle",
         "plugins/client-url",
         "plugins/config",
         "plugins/defaults",
@@ -11649,6 +12073,74 @@
         "description": {
           "type": "string"
         },
+        "display": {
+          "type": "object",
+          "properties": {
+            "availableLocales": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "object",
+              "properties": {
+                "content": {
+                  "type": "string"
+                },
+                "language": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "content",
+                "language",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "iconDataUrl": {
+              "type": "string"
+            },
+            "locale": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "availableLocales",
+            "diagnostics",
+            "locale"
+          ],
+          "additionalProperties": false
+        },
         "enabled": {
           "enum": [
             false,
@@ -11656,6 +12148,9 @@
           ]
         },
         "error": {
+          "type": "string"
+        },
+        "iconDataUrl": {
           "type": "string"
         },
         "id": {
@@ -11888,6 +12383,12 @@
                 "type": "string"
               }
             },
+            "slots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "statusItems": {
               "type": "array",
               "items": {
@@ -11909,6 +12410,9 @@
         "description": {
           "type": "string"
         },
+        "detail": {
+          "type": "string"
+        },
         "engines": {
           "type": "object",
           "properties": {
@@ -11927,6 +12431,9 @@
         "homepage": {
           "type": "string"
         },
+        "icon": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -11940,6 +12447,9 @@
           ]
         },
         "license": {
+          "type": "string"
+        },
+        "locale": {
           "type": "string"
         },
         "name": {
@@ -12214,6 +12724,12 @@
                     "type": "string"
                   }
                 },
+                "slots": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "statusItems": {
                   "type": "array",
                   "items": {
@@ -12235,6 +12751,9 @@
             "description": {
               "type": "string"
             },
+            "detail": {
+              "type": "string"
+            },
             "engines": {
               "type": "object",
               "properties": {
@@ -12253,6 +12772,9 @@
             "homepage": {
               "type": "string"
             },
+            "icon": {
+              "type": "string"
+            },
             "id": {
               "type": "string"
             },
@@ -12266,6 +12788,9 @@
               ]
             },
             "license": {
+              "type": "string"
+            },
+            "locale": {
               "type": "string"
             },
             "name": {
@@ -12481,6 +13006,74 @@
         "description": {
           "type": "string"
         },
+        "display": {
+          "type": "object",
+          "properties": {
+            "availableLocales": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "object",
+              "properties": {
+                "content": {
+                  "type": "string"
+                },
+                "language": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "content",
+                "language",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "iconDataUrl": {
+              "type": "string"
+            },
+            "locale": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "availableLocales",
+            "diagnostics",
+            "locale"
+          ],
+          "additionalProperties": false
+        },
         "enabled": {
           "enum": [
             false,
@@ -12491,6 +13084,9 @@
           "type": "string"
         },
         "errorStack": {
+          "type": "string"
+        },
+        "iconDataUrl": {
           "type": "string"
         },
         "id": {
@@ -12572,6 +13168,12 @@
                     "type": "string"
                   }
                 },
+                "slots": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "statusItems": {
                   "type": "array",
                   "items": {
@@ -12593,6 +13195,9 @@
             "description": {
               "type": "string"
             },
+            "detail": {
+              "type": "string"
+            },
             "engines": {
               "type": "object",
               "properties": {
@@ -12611,6 +13216,9 @@
             "homepage": {
               "type": "string"
             },
+            "icon": {
+              "type": "string"
+            },
             "id": {
               "type": "string"
             },
@@ -12624,6 +13232,9 @@
               ]
             },
             "license": {
+              "type": "string"
+            },
+            "locale": {
               "type": "string"
             },
             "name": {
@@ -12756,6 +13367,7 @@
           "enum": [
             "in-process",
             "worker",
+            "os-sandbox",
             "legacy-worker"
           ]
         },
@@ -12881,6 +13493,7 @@
               "type": {
                 "enum": [
                   "progress",
+                  "info",
                   "metric",
                   "text",
                   "list"
@@ -12932,6 +13545,65 @@
               "id",
               "mode",
               "title"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "fallback": {
+                "description": "unknown"
+              },
+              "id": {
+                "type": "string"
+              },
+              "max": {
+                "type": "number"
+              },
+              "order": {
+                "type": "number"
+              },
+              "refreshMs": {
+                "type": "number"
+              },
+              "resolve": {
+                "type": "string"
+              },
+              "slot": {
+                "enum": [
+                  "overview.cards",
+                  "overview.banners",
+                  "overview.system",
+                  "plugins.header"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "progress",
+                  "info",
+                  "metric",
+                  "text",
+                  "list"
+                ]
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "slot",
+              "title",
+              "type"
             ],
             "additionalProperties": false
           }

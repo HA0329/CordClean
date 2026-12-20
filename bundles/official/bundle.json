@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "official",
+  "name": "CordClean 官方清理套件",
+  "description": "内置可信清理插件的声明式集合。",
+  "icon": "icon.svg",
+  "locale": "zh-CN",
+  "detail": "docs/DETAIL.zh-CN.md",
+  "patch": "cordis.patch.json",
+  "plugins": [
+    "rule-pack",
+    "scheduler",
+    "shortcuts",
+    "recycle",
+    "large-files",
+    "duplicates",
+    "empty-dirs",
+    "leftovers",
+    "startup",
+    "registry",
+    "ai-workshop",
+    "ai",
+    "system-info"
+  ]
+}

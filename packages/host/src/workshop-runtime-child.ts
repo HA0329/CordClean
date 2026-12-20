@@ -189,14 +189,15 @@ export async function runRuntimeChild(inputPath: string, outputPath: string): Pr
         const info: any = app.ctx.plugins.list().find((item) => item.id === installedId)
         if (!info) throw new Error('启用后未找到插件记录')
         if (info.status !== 'active') throw new Error(`插件启用后状态为 ${String(info.status)}${info.error ? '：' + String(info.error) : ''}`)
-        if (info.runtime !== 'worker') throw new Error(`期望 worker 运行时，实际为 ${String(info.runtime ?? 'unknown')}`)
+        // v0.28.0：Windows 默认外部 v2 插件进入 OS 沙箱子进程（os-sandbox）；helper 不可用/回退时为 worker。
+        if (info.runtime !== 'worker' && info.runtime !== 'os-sandbox') throw new Error(`期望 worker/os-sandbox 运行时，实际为 ${String(info.runtime ?? 'unknown')}`)
         observedRuntime = String(info.runtime)
-        pushStep('enable', '启用插件（active + worker）', 'passed', t, `runtime=${String(info.runtime)}；configurable=${info.configurable === true}`)
+        pushStep('enable', '启用插件（active + 运行时）', 'passed', t, `runtime=${String(info.runtime)}；configurable=${info.configurable === true}`)
       } catch (error) {
         const info: any = app.ctx.plugins.list().find((item) => item.id === installedId)
         const rawError = info?.error ? new Error(String(info.error)) : error
         addIssue('enable', rawError, 'error', { stack: info?.errorStack ?? stackText(error) })
-        pushStep('enable', '启用插件（active + worker）', 'failed', t, messageOf(rawError))
+        pushStep('enable', '启用插件（active + 运行时）', 'failed', t, messageOf(rawError))
       }
     }
 

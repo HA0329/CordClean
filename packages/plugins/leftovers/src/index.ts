@@ -756,7 +756,7 @@ export default defineCleanerPlugin<LeftoversConfig>({
         description: '找出已卸载软件留下的注册表卸载项与疑似残留目录（目录仅提示，永不删除）',
         category: 'apps',
         risk: 'risky',
-        icon: '🧩',
+        icon: 'puzzle',
         defaultSelected: false,
         estimatedMs: 6000,
         targets: [...UNINSTALL_ROOTS, ...defaultSuspectRoots(env).map((root) => root.path)].filter(Boolean),

@@ -284,5 +284,80 @@ v0.12.0 起，插件可以在清单里声明导航入口，宿主据此在侧边
 ```
 
 - `label`/`icon`/`order` 只影响展示，页面路由仍是 `#plugin/<pluginId>/<pageId>`；
-- 图标名必须来自宿主的 `SectionIcon` 路径表，未定义的名字会被静态检查拦下；
+- 图标名必须来自宿主的 `PLUGIN_NAV_ICONS` 白名单（`puzzle/home/broom/flask/sparkles/clock/gear/scan`），未定义的名字会被静态检查拦下；完整图标契约见 [界面设计系统](ui-design-system.md#6-图标系统)；
 - 页面运行在沙箱 iframe 内，需要宿主数据时用 §7 的 bridge 契约，不要假设同源。
+
+### 10.1 插件品牌图标（v0.30.0）
+
+v2 插件包可以在 `plugin.json` 顶层声明一个可选的品牌图标；它与 `client.nav.icon`（侧边栏线性图标）是两套用途：
+
+```json
+{
+  "id": "dev-cache",
+  "icon": "./icon.svg"
+}
+```
+
+- 推荐 36×36、透明底、自包含的 `icon.svg`；也支持 `.png` / `.jpg` / `.jpeg` / `.webp`，单个图标 ≤64 KiB。
+- 宿主在扫描/加载包时把它读成 data URL，插件卡片左侧 36×36 品牌位通过 `<img>` 展示；不会把 SVG 注入宿主 DOM，也不影响未声明该字段的插件（按类别回退图标，最后回退 `puzzle`）。
+- 路径必须是包内相对路径；越界路径/不支持的扩展名属于清单校验错误。文件缺失、无法读取或超限只记录 warning 诊断，不阻塞文字元数据与插件加载。
+- 该字段只用于展示，不是签名、来源证明或可信声明；安装前仍需按 [v2 插件包规范](plugin-package-v2.md) 审阅权限与源码。
+
+### 10.2 本地化文案与详情文档（v0.31.0）
+
+插件包（bundle）可以把展示元信息做成只读数据，宿主读取时**不激活、不执行插件代码**：
+
+```json
+{
+  "icon": "./icon.svg",
+  "locale": "zh-CN",
+  "detail": "docs/FALLBACK.md",
+  "description": "manifest 里的默认描述"
+}
+```
+
+```text
+locale/zh-CN.json   { "meta": { "title": "开发缓存清理", "description": "…", "detail": "docs/DETAIL.zh-CN.md" } }
+locale/en-US.json   { "meta": { "title": "Developer cache cleanup", "description": "…", "detail": "docs/DETAIL.en-US.md" } }
+docs/DETAIL.zh-CN.md / docs/DETAIL.en-US.md
+```
+
+- `meta.title`（1..120 字符）、`meta.description`（1..512 字符）与 `meta.detail`（包内 `.md/.markdown` 路径）均为可选字段；某个字段无效只丢弃该字段并记录诊断，其他有效文本继续展示。
+- 语言回退：请求语言逐级前缀 → 清单 `locale` 默认语言 → `en-US`/`en` → 任意可用 locale；缺 locale 时回退 `manifest.name` / `manifest.description`，缺 `meta.detail` 时回退 `manifest.detail`。
+- `locale/` 最多 16 个 JSON，每个 ≤64 KiB；详情 Markdown ≤256 KiB，必须经 realpath 确认位于插件包内。读取失败（`plugin-locale-*` / `plugin-detail-*` 诊断）不阻止加载。
+- 插件卡会使用本地化标题、描述与品牌图标；有详情时出现“详情”按钮，以无 `v-html` 的 `DetailMarkdown` 在 R28 弹窗内展示；有诊断时显示提示徽标。
+- 契约细节与 RPC `plugins/bundle` 见 [bundle 展示元信息](bundle-manifest.md)。
+
+### 10.3 声明式 slots 贡献（v0.32.0；v0.34.0 扩展 overview.system 与 info）
+
+宿主声明固定的 `list` slots，插件通过 `contributes.slots`（包模块导出，或原生插件 `ctx.ui.register`）向它们贡献声明式卡片；宿主用 `UiSlotOutlet.vue` 统一渲染：
+
+| slot | 位置 | 渲染类型 |
+|---|---|---|
+| `overview.cards` | 概览页插件卡片区（兼容旧 `overviewCards`） | `metric` / `text` / `list` / `progress` / `info` |
+| `overview.banners` | 概览统计卡上方的扩展提示区 | 同上 |
+| `overview.system` | 概览统计卡下方、与磁盘卡并列的「电脑信息」区；内置 `system-info` 插件（in-process widget，默认启用，独立启停）在此贡献只读电脑快照 | 同上；`info` 为键值网格（≤24 行） |
+| `plugins.header` | 插件页标题/操作区下方的扩展提示区 | 同上 |
+
+```js
+// index.mjs（worker 包静态 fallback；native 插件可在 apply 中 ctx.ui.resolve 取数）
+export const contributes = {
+  slots: [{
+    slot: 'plugins.header', id: 'dev-cache-tip', type: 'text', title: '开发缓存提示',
+    description: '来自 dev-cache 的提示', fallback: '缓存超过 500 MB 时建议清理', order: 20,
+  }],
+}
+```
+
+- `order` 越小越靠前（-1000..1000 整数）；同 order 按注册顺序。带 `resolve` 的项通过既有 `ctx.ui.resolve(pluginId, id)` 取数；省略 `resolve` 时使用 `fallback`，不请求解析器。
+- `type='info'` 的 resolver/fallback 数据：`{ rows: [{ label, value, hint?, tone?: 'default'|'good'|'warn'|'danger' }] }`；宿主渲染为两列键值网格（≤24 行），适合电脑信息、环境摘要等只读快照。
+- 每个贡献必须有 `slot`、`id`、`type`、`title`；同一插件同一 slot 的 id 不可重复；未知 slot/非法字段会使该插件启用失败（宿主报错），不会静默渲染。
+- 生命周期沿用 Cordis/PluginManager：禁用/卸载即移除该插件的所有 slot 贡献。旧 `overviewCards`/`statusItems` 不变。
+- 这是受控数据契约，不是任意 Vue/React 组件注入；自定义复杂 UI 仍使用沙箱 iframe 页面（§10）。
+
+### 10.4 声明式官方 bundle 与 JSON bundle patch（v0.32.0）
+
+- 成员/展示信息由 `bundles/official/bundle.json` 声明；`cordis.patch.json` 是该 bundle 的 JSON patch（DSH 语义的声明式子集），`pnpm plugins:generate` 校验后生成 `BUILTIN_BUNDLE` 与 `BUILTIN_BUNDLE_PATCH`。
+- 官方 patch 通过 `insert` 声明全部 13 个受信任内置行（12 worker + in-process `system-info`）、`disabled` 决定默认启用；运行期可叠加 `dataDir/bundle.patch.json` 用户层更新 `disabled`/`config`。`config` 为纯 JSON 整块替换；不支持 YAML/`!!js`/动态模块/HMR，也不能引用未受信插件。
+- 用户已保存的 `settings.plugins[id]` 优先于 patch 默认值；坏 overlay 不阻塞启动。外部 v2 插件包不进入 bundle patch 自动安装/授权。
+- 详见 [bundle 展示元信息](bundle-manifest.md)（§2.3）与 [插件组织评估](plugin-organization-evaluation.md)。

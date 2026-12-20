@@ -1,6 +1,6 @@
 {
   "name": "@cordclean/core",
-  "version": "0.27.0",
+  "version": "0.34.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -22,6 +22,7 @@
     "@cordclean/plugin-startup": "workspace:*",
     "@cordclean/plugin-registry": "workspace:*",
     "@cordclean/plugin-ai": "workspace:*",
-    "@cordclean/plugin-ai-workshop": "workspace:*"
+    "@cordclean/plugin-ai-workshop": "workspace:*",
+    "@cordclean/plugin-system-info": "workspace:*"
   }
 }

@@ -1,11 +1,12 @@
 import { RISK_META, type CategoryId, type PluginRuntime, type RiskLevel, type TaskDescriptor } from '@cordclean/shared'
+import type { IconName } from './icons/artwork.ts'
 
 export interface HealthWorkflow {
   id: string
   title: string
   description: string
   categoryIds: CategoryId[]
-  icon: string
+  icon: IconName
 }
 
 export interface HealthWorkflowCard extends HealthWorkflow {
@@ -20,10 +21,10 @@ export interface HealthWorkflowModel {
 }
 
 export const HEALTH_WORKFLOWS: HealthWorkflow[] = [
-  { id: 'maintenance', title: '系统维护', description: '整理系统缓存、临时文件及常见维护数据。', categoryIds: ['system', 'apps', 'dev'], icon: '🛠️' },
-  { id: 'storage', title: '磁盘空间', description: '定位大文件、重复文件和可释放的磁盘空间。', categoryIds: ['disk'], icon: '💽' },
-  { id: 'privacy', title: '隐私整理', description: '检查浏览器数据与隐私痕迹，逐项确认处理范围。', categoryIds: ['privacy', 'browser'], icon: '🛡️' },
-  { id: 'startup', title: '启动与应用', description: '检查启动项及应用残留相关任务。', categoryIds: ['startup'], icon: '🚀' },
+  { id: 'maintenance', title: '系统维护', description: '整理系统缓存、临时文件及常见维护数据。', categoryIds: ['system', 'apps', 'dev'], icon: 'toolbox' },
+  { id: 'storage', title: '磁盘空间', description: '定位大文件、重复文件和可释放的磁盘空间。', categoryIds: ['disk'], icon: 'disk' },
+  { id: 'privacy', title: '隐私整理', description: '检查浏览器数据与隐私痕迹，逐项确认处理范围。', categoryIds: ['privacy', 'browser'], icon: 'shield' },
+  { id: 'startup', title: '启动与应用', description: '检查启动项及应用残留相关任务。', categoryIds: ['startup'], icon: 'rocket' },
 ]
 
 /**

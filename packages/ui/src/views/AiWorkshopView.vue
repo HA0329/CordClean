@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import CcInput from '../components/ui/CcInput.vue'
+import CcSelect from '../components/ui/CcSelect.vue'
 /**
  * AI 插件工坊（独立页面 + 独立插件）。
  *
@@ -16,7 +19,7 @@ defineOptions({ name: 'AiWorkshopView' })
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { AI_INTERFACE_LIMITS, AI_WORKSHOP_PROFILES, formatBytes, formatTime, type AiWorkshopProfile } from '@cordclean/shared'
-import SectionIcon from '../components/SectionIcon.vue'
+import AppIcon from '../components/icons/AppIcon.vue'
 import AiFlowSteps from '../components/AiFlowSteps.vue'
 import AiWorkshopContextCard from '../components/AiWorkshopContextCard.vue'
 import type { AiFlowStep } from './ai-flow.ts'
@@ -1277,17 +1280,17 @@ onUnmounted(() => {
   <div class="workshop-page">
     <div class="workshop-head cc-card">
       <div>
-        <h2><SectionIcon name="flask" /> AI 插件工坊</h2>
+        <h2><AppIcon name="flask" /> AI 插件工坊</h2>
         <p class="cc-hint">
           用一句话描述 → 生成 <b>v2 插件包</b>（清单 + 多文件 + 可选 <code>client/</code> 页面）→ 静态校验 → 审阅与编辑 → 通过
           staging 安装事务落盘（失败自动回滚）。安装前必须人工确认：插件以完整 Node 权限运行。
         </p>
       </div>
       <div class="workshop-meta">
-        <el-select v-model="selectedInstalledPlugin" size="small" clearable filterable placeholder="导入已安装插件" style="width: 220px" :disabled="importingInstalled || busy || installing || planReviewOpen">
+        <CcSelect v-model="selectedInstalledPlugin" size="small" clearable filterable placeholder="导入已安装插件" style="width: 220px" :disabled="importingInstalled || busy || installing || planReviewOpen">
           <el-option v-for="plugin in importableInstalledPlugins" :key="plugin.id" :label="`${plugin.name} · ${plugin.version}`" :value="plugin.id" />
-        </el-select>
-        <el-button size="small" :loading="importingInstalled" :disabled="!selectedInstalledPlugin || importingInstalled || busy || installing || planReviewOpen" @click="importInstalledPlugin">导入为工作副本</el-button>
+        </CcSelect>
+        <CcButton size="small" :loading="importingInstalled" :disabled="!selectedInstalledPlugin || importingInstalled || busy || installing || planReviewOpen" @click="importInstalledPlugin">导入为工作副本</CcButton>
         <span class="cc-pill" :class="{ 'is-ok': available, 'is-warn': !available }">
           插件 {{ available ? '已启用' : '未启用' }}
         </span>
@@ -1325,12 +1328,12 @@ onUnmounted(() => {
             <span class="cc-faint">越具体越好：清理目标 / 触发方式 / UI 形态</span>
           </div>
           <el-form-item label="插件类型 / 生成蓝图" class="profile-picker">
-            <el-select v-model="selectedProfile" style="width: 100%" :disabled="busy || installing || planReviewOpen">
+            <CcSelect v-model="selectedProfile" style="width: 100%" :disabled="busy || installing || planReviewOpen">
               <el-option v-for="item in AI_WORKSHOP_PROFILES" :key="item.id" :label="item.label" :value="item.id" />
-            </el-select>
+            </CcSelect>
             <p class="cc-hint">{{ selectedProfileInfo.description }}</p>
           </el-form-item>
-          <el-input
+          <CcInput
             v-model="requirement"
             type="textarea"
             :rows="5"
@@ -1354,7 +1357,7 @@ onUnmounted(() => {
             </button>
           </div>
           <div class="workshop-actions">
-            <el-button
+            <CcButton
               type="primary"
               :loading="busy"
               :disabled="!generateAvailability.ok"
@@ -1362,11 +1365,11 @@ onUnmounted(() => {
               @click="generate"
             >
               生成 v2 插件包草稿
-            </el-button>
+            </CcButton>
             <span v-if="!generateAvailability.ok && requirement.trim() && !busy" class="gate-hint" role="status">
               {{ generateAvailability.reason }}
             </span>
-            <el-button
+            <CcButton
               v-if="draft"
               type="warning"
               plain
@@ -1374,12 +1377,12 @@ onUnmounted(() => {
               :disabled="busy || installing || !requirement.trim() || !configured"
               title="使用左侧输入的本轮修改要求，基于当前插件包生成新版本；不会直接覆盖当前草稿"
               @click="modifyCurrentPlugin"
-            >基于当前插件继续修改</el-button>
+            >基于当前插件继续修改</CcButton>
           </div>
           <div class="context-check-row">
-            <el-button size="small" plain :loading="contextChecking" :disabled="busy || installing || !requirement.trim()" @click="checkContext(true)">
+            <CcButton size="small" plain :loading="contextChecking" :disabled="busy || installing || !requirement.trim()" @click="checkContext(true)">
               检查工程上下文
-            </el-button>
+            </CcButton>
             <span class="cc-faint">源码事实 / SDK 知识 / 权限 / 执行契约；生成前宿主会再次强制检查</span>
           </div>
           <AiWorkshopContextCard v-if="contextReport" :report="contextReport" />
@@ -1390,7 +1393,7 @@ onUnmounted(() => {
 
           <div v-if="busy" class="generation-progress" role="status" aria-live="polite">
             <div class="generation-head">
-              <span>⏳ {{ generationStage }}</span>
+              <span><AppIcon name="hourglass" :size="14" /> {{ generationStage }}</span>
               <span class="cc-faint">已等待 {{ elapsed }} 秒</span>
             </div>
             <el-progress :percentage="generation.percent" :show-text="false" :stroke-width="6" :duration="3" />
@@ -1399,12 +1402,12 @@ onUnmounted(() => {
               <span v-for="stage in generation.stages" :key="stage.id" :class="stage.state">{{ stage.label }}</span>
             </div>
             <div class="workshop-actions">
-              <el-button size="small" @click="cancelGenerate">放弃本次生成</el-button>
+              <CcButton size="small" @click="cancelGenerate">放弃本次生成</CcButton>
               <span class="cc-faint">放弃会请求中断宿主 HTTP 请求；即使取消失败，迟到结果也会被丢弃，不会替换当前草稿。</span>
             </div>
           </div>
 
-          <p v-if="cancelledNotice && !busy" class="cancelled-notice" role="status">⏹ {{ cancelledNotice }}</p>
+            <p v-if="cancelledNotice && !busy" class="cancelled-notice" role="status"><AppIcon name="stop" :size="14" /> {{ cancelledNotice }}</p>
 
           <div v-if="generationError && !busy" class="generation-failure" role="alert">
             <div class="failure-head">
@@ -1416,7 +1419,7 @@ onUnmounted(() => {
             </p>
             <p class="cc-faint">{{ generationError.hint }}</p>
             <div class="workshop-actions">
-              <el-button
+              <CcButton
                 v-if="generationError.retryable"
                 type="primary"
                 plain
@@ -1426,17 +1429,17 @@ onUnmounted(() => {
                 @click="retryGenerate"
               >
                 重试生成
-              </el-button>
-              <el-button v-if="generationError.actions.includes('settings')" size="small" @click="settingsOpen = true">
+              </CcButton>
+              <CcButton v-if="generationError.actions.includes('settings')" size="small" @click="settingsOpen = true">
                 打开接口设置
-              </el-button>
-              <el-button v-if="generationError.actions.includes('enable')" size="small" :loading="enabling" @click="enableWorkshop">
+              </CcButton>
+              <CcButton v-if="generationError.actions.includes('enable')" size="small" :loading="enabling" @click="enableWorkshop">
                 启用插件
-              </el-button>
-              <el-button v-if="generationError.actions.includes('refresh')" size="small" :loading="statusLoading" @click="loadWorkshopStatus(false)">
+              </CcButton>
+              <CcButton v-if="generationError.actions.includes('refresh')" size="small" :loading="statusLoading" @click="loadWorkshopStatus(false)">
                 刷新状态
-              </el-button>
-              <el-button v-if="generationError.actions.includes('plugins')" size="small" @click="openPlugins">去插件页</el-button>
+              </CcButton>
+              <CcButton v-if="generationError.actions.includes('plugins')" size="small" @click="openPlugins">去插件页</CcButton>
             </div>
           </div>
 
@@ -1451,11 +1454,11 @@ onUnmounted(() => {
             <h3>操作入口与草稿历史</h3>
             <span class="cc-faint">接口设置 · 状态刷新 · 本地草稿恢复</span>
           </div>
-          <p v-if="readiness.ready" class="guide-ready" role="status">✓ {{ readiness.headline }}</p>
+          <p v-if="readiness.ready" class="guide-ready" role="status"><AppIcon name="check" :size="14" /> {{ readiness.headline }}</p>
           <div class="workshop-actions">
-            <el-button type="primary" plain @click="settingsOpen = true">打开接口设置</el-button>
-            <el-button :loading="statusLoading" @click="loadWorkshopStatus(false)">刷新状态</el-button>
-            <el-button v-if="!available" type="primary" :loading="enabling" @click="enableWorkshop">启用插件</el-button>
+            <CcButton type="primary" plain @click="settingsOpen = true">打开接口设置</CcButton>
+            <CcButton :loading="statusLoading" @click="loadWorkshopStatus(false)">刷新状态</CcButton>
+            <CcButton v-if="!available" type="primary" :loading="enabling" @click="enableWorkshop">启用插件</CcButton>
           </div>
           <p class="cc-hint">设置保存在独立插件 <code>ai-workshop</code> 中；生成结果进入右侧审阅区，不会自动安装。</p>
 
@@ -1479,7 +1482,7 @@ onUnmounted(() => {
                     </span>
                   </button>
                   <div class="draft-actions">
-                    <el-button
+                    <CcButton
                       text
                       size="small"
                       :disabled="busy || installing || planReviewOpen"
@@ -1487,8 +1490,8 @@ onUnmounted(() => {
                       @click="fillRequirementFromHistory(item.id)"
                     >
                       回填需求
-                    </el-button>
-                    <el-button
+                    </CcButton>
+                    <CcButton
                       text
                       size="small"
                       type="danger"
@@ -1497,12 +1500,12 @@ onUnmounted(() => {
                       @click="removeHistoryItem(item.id)"
                     >
                       删除
-                    </el-button>
+                    </CcButton>
                   </div>
                 </li>
               </ul>
               <div class="workshop-actions">
-                <el-button size="small" text type="danger" @click="clearDraftHistory">清空本地草稿历史</el-button>
+                <CcButton size="small" text type="danger" @click="clearDraftHistory">清空本地草稿历史</CcButton>
                 <span class="cc-faint">草稿只保存在本机浏览器存储（最多 {{ MAX_DRAFT_HISTORY }} 份），不会上传。</span>
               </div>
             </el-collapse-item>
@@ -1528,7 +1531,7 @@ onUnmounted(() => {
         <template v-else-if="draft">
           <div v-if="busy" class="review-busy-banner" role="status">
             正在生成新草稿…当前草稿在新结果返回前保持不变；
-            <el-button text size="small" @click="cancelGenerate">放弃本次生成</el-button>
+            <CcButton text size="small" @click="cancelGenerate">放弃本次生成</CcButton>
           </div>
           <div class="pkg-head">
             <div>
@@ -1565,10 +1568,10 @@ onUnmounted(() => {
             </div>
           </div>
           <div class="workshop-actions workspace-version-actions">
-            <el-button size="small" @click="saveWorkspaceVersion()">保存版本</el-button>
-            <el-button size="small" @click="exportWorkspace">导出插件包</el-button>
-            <el-button size="small" :disabled="versionHistory.length === 0" @click="versionPanelOpen = !versionPanelOpen">版本记录（{{ versionHistory.length }}）</el-button>
-            <el-button size="small" @click="debugPanelOpen = !debugPanelOpen">调试日志（{{ debugEvents.length }}）</el-button>
+            <CcButton size="small" @click="saveWorkspaceVersion()">保存版本</CcButton>
+            <CcButton size="small" @click="exportWorkspace">导出插件包</CcButton>
+            <CcButton size="small" :disabled="versionHistory.length === 0" @click="versionPanelOpen = !versionPanelOpen">版本记录（{{ versionHistory.length }}）</CcButton>
+            <CcButton size="small" @click="debugPanelOpen = !debugPanelOpen">调试日志（{{ debugEvents.length }}）</CcButton>
           </div>
           <el-collapse-transition>
             <div v-if="versionPanelOpen" class="cc-subcard">
@@ -1576,13 +1579,13 @@ onUnmounted(() => {
               <p class="cc-hint">最多保存 {{ MAX_WORKSHOP_VERSIONS }} 份（单份不超过 650 KB），保存在本机浏览器；回滚后必须重新校验和审阅。</p>
               <div v-for="version in versionHistory" :key="version.id" class="draft-item">
                 <span>{{ version.label }} · {{ formatTime(version.at) }} · {{ version.draft.name }}</span>
-                <el-button size="small" text :disabled="busy || installing || planReviewOpen" @click="restoreWorkspaceVersion(version.id)">恢复</el-button>
+                <CcButton size="small" text :disabled="busy || installing || planReviewOpen" @click="restoreWorkspaceVersion(version.id)">恢复</CcButton>
               </div>
             </div>
           </el-collapse-transition>
           <el-collapse-transition>
             <div v-if="debugPanelOpen" class="cc-subcard">
-              <div class="cc-card-title"><b>工坊调试事件</b><el-button text size="small" @click="clearDebugEvents">清空</el-button></div>
+              <div class="cc-card-title"><b>工坊调试事件</b><CcButton text size="small" @click="clearDebugEvents">清空</CcButton></div>
               <p class="cc-hint">仅记录阶段、字符数、工具调用数和耗时；不记录提示词、密钥或模型输出正文。</p>
               <div v-for="(event, index) in debugEvents.slice().reverse()" :key="`${event.at}-${index}`" class="draft-meta">
                 {{ formatTime(event.at) }} · {{ event.phase }} · {{ event.textLength }} chars · {{ event.toolCalls }} tools · {{ event.elapsedMs }} ms
@@ -1601,16 +1604,16 @@ onUnmounted(() => {
             <span v-for="item in manifestPermissionChanges" :key="item">{{ item }} · </span>
             <span v-for="item in dependencyChanges" :key="item">依赖{{ item }} · </span>
           </div>
-          <p v-if="autoRepairNote" class="cc-hint repair-note" :title="draft.notes">🛠 {{ autoRepairNote }}</p>
+          <p v-if="autoRepairNote" class="cc-hint repair-note" :title="draft.notes"><AppIcon name="toolbox" :size="14" /> {{ autoRepairNote }}</p>
 
           <!-- 安装前校验摘要：闸门通过/未通过 + 危险 API 命中 -->
           <div class="validation-summary" :class="'is-' + validationSummary.status" aria-live="polite">
             <div class="validation-head">
               <b>{{ validationSummary.headline }}</b>
               <span v-if="validating" class="cc-faint">重新校验中…</span>
-              <el-button v-else-if="validationSummary.status === 'failed'" text size="small" @click="revalidate()">
+              <CcButton v-else-if="validationSummary.status === 'failed'" text size="small" @click="revalidate()">
                 重新校验
-              </el-button>
+              </CcButton>
             </div>
             <div class="gate-grid" role="list" aria-label="校验闸门">
               <div
@@ -1622,7 +1625,7 @@ onUnmounted(() => {
                 :aria-label="`${gate.label}：${gate.ok ? '通过' : '未通过（' + gate.errors.length + ' 个错误）'}`"
                 :title="gate.ok ? `${gate.label}：通过` : gate.errors.join('；')"
               >
-                <span class="gate-icon" aria-hidden="true">{{ gate.ok ? '✓' : '✗' }}</span>
+                <span class="gate-icon" aria-hidden="true"><AppIcon :name="gate.ok ? 'check' : 'close'" :size="14" :weight="'medium'" /></span>
                 <span class="gate-label">{{ gate.label }}</span>
                 <span v-if="!gate.ok" class="gate-count">{{ gate.errors.length }}</span>
               </div>
@@ -1640,7 +1643,7 @@ onUnmounted(() => {
               <el-collapse-item
                 :title="`原始校验信息（错误 ${validationSummary.errors.length} · 提示 ${validationSummary.warningCount}）`"
               >
-                <p v-if="!validationSummary.errors.length" class="cc-hint">✓ 没有错误</p>
+                <p v-if="!validationSummary.errors.length" class="cc-hint"><AppIcon name="check" :size="14" /> 没有错误</p>
                 <button v-for="(item, index) in validationSummary.errors" :key="'err-' + index" type="button" class="error-text diagnostic-link" @click="focusDiagnostic(item)">{{ item }} <span>（定位文件）</span></button>
                 <p v-for="(item, index) in validationSummary.warnings" :key="'warn-' + index" class="cc-faint">提示：{{ item }}</p>
               </el-collapse-item>
@@ -1654,7 +1657,7 @@ onUnmounted(() => {
             </div>
             <div class="static-check-grid">
               <span v-for="check in staticTestReport.checks" :key="check.id" :class="'check-' + check.status">
-                {{ check.status === 'passed' ? '✓' : check.status === 'failed' ? '✕' : '!' }} {{ check.label }}
+                <AppIcon :name="check.status === 'passed' ? 'check' : check.status === 'failed' ? 'close' : 'alert'" :size="13" /> {{ check.label }}
               </span>
             </div>
             <ul v-if="staticTestReport.findings.length" class="static-finding-list">
@@ -1681,7 +1684,7 @@ onUnmounted(() => {
           <div class="review-body">
             <aside class="file-sidebar" aria-label="插件包文件列表">
               <div class="file-sidebar-head">文件（{{ files.length }}）</div>
-              <el-input v-model="fileSearch" size="small" clearable placeholder="搜索路径或文件内容" aria-label="搜索插件文件" />
+              <CcInput v-model="fileSearch" size="small" clearable placeholder="搜索路径或文件内容" aria-label="搜索插件文件" />
               <div class="file-change-summary" aria-live="polite">
                 新增 {{ changeSummary.added }} · 修改 {{ changeSummary.modified }} · 删除 {{ changeSummary.removed }}
               </div>
@@ -1703,15 +1706,15 @@ onUnmounted(() => {
               </button>
               <p v-if="!visibleFiles.length" class="cc-faint file-search-empty">没有匹配的文件</p>
               <div class="file-sidebar-actions">
-                <el-button size="small" :disabled="installing" @click="addFile">添加文件</el-button>
-                <el-button
+                <CcButton size="small" :disabled="installing" @click="addFile">添加文件</CcButton>
+                <CcButton
                   size="small"
                   :disabled="activeFile === entryPath || installing"
                   :title="activeFile === entryPath ? '入口文件不能删除；如需更换入口，请修改 manifest.entry' : ''"
                   @click="removeFile(activeFile)"
                 >
                   删除
-                </el-button>
+                </CcButton>
               </div>
             </aside>
             <div class="editor-pane">
@@ -1722,8 +1725,8 @@ onUnmounted(() => {
                 {{ activeFile === entryPath ? '（入口文件，编辑会同步草稿代码）' : '' }}
               </div>
               <div class="workshop-actions file-repair-actions">
-                <el-button size="small" type="warning" plain :loading="repairBusy" :disabled="!activeFile || installing || busy" @click="repairActiveFile">AI 仅修复当前文件</el-button>
-                <el-button v-if="generatedBaseline[activeFile] !== undefined && generatedBaseline[activeFile] !== activeContent" size="small" plain :disabled="installing || busy" @click="restoreFileToBaseline(activeFile)">恢复此文件</el-button>
+                <CcButton size="small" type="warning" plain :loading="repairBusy" :disabled="!activeFile || installing || busy" @click="repairActiveFile">AI 仅修复当前文件</CcButton>
+                <CcButton v-if="generatedBaseline[activeFile] !== undefined && generatedBaseline[activeFile] !== activeContent" size="small" plain :disabled="installing || busy" @click="restoreFileToBaseline(activeFile)">恢复此文件</CcButton>
                 <span class="cc-faint">仅发送当前文件、诊断和少量结构摘要；模型结果先预览确认，不会自动覆盖。</span>
               </div>
               <el-collapse class="manifest-editor">
@@ -1749,7 +1752,7 @@ onUnmounted(() => {
                   </div>
                 </el-collapse-item>
               </el-collapse>
-              <el-input
+              <CcInput
                 :model-value="activeContent"
                 type="textarea"
                 :rows="20"
@@ -1760,7 +1763,7 @@ onUnmounted(() => {
               />
               <el-collapse class="manifest-editor">
                 <el-collapse-item title="plugin.json 清单（可直接编辑，保存前会重新校验）">
-                  <el-input v-model="manifestText" type="textarea" :rows="12" class="cc-mono" spellcheck="false" @update:model-value="updateManifest" />
+                  <CcInput v-model="manifestText" type="textarea" :rows="12" class="cc-mono" spellcheck="false" @update:model-value="updateManifest" />
                   <p v-if="manifestError" class="error-text">清单 JSON 不合法：{{ manifestError }}</p>
                   <p v-else class="cc-hint">清单修改后会重新校验；client / permissions / entry 都在这里调整。</p>
                 </el-collapse-item>
@@ -1770,7 +1773,7 @@ onUnmounted(() => {
 
           <div v-if="removedFiles.length" class="file-change-summary removed-files">
             <span>已从草稿移除：</span>
-            <span v-for="path in removedFiles" :key="path" class="removed-file-item"><code>{{ path }}</code><el-button size="small" text type="primary" :disabled="installing || busy" @click="restoreRemovedFile(path)">恢复</el-button></span>
+            <span v-for="path in removedFiles" :key="path" class="removed-file-item"><code>{{ path }}</code><CcButton size="small" text type="primary" :disabled="installing || busy" @click="restoreRemovedFile(path)">恢复</CcButton></span>
           </div>
 
           <div v-if="dependencies.length" class="deps-box">
@@ -1788,7 +1791,7 @@ onUnmounted(() => {
             安装前宿主会再用与安装同一套校验器检查清单 / 入口源码 / client 页面；任一项不通过都会拒绝安装且不写入文件。
           </p>
           <div class="workshop-actions">
-            <el-button
+            <CcButton
               type="primary"
               :loading="installing"
               :disabled="!installAvailability.ok"
@@ -1796,22 +1799,22 @@ onUnmounted(() => {
               @click="install"
             >
               {{ installing ? '正在安装插件包…' : '安装并启用' }}
-            </el-button>
-            <el-button :disabled="installing" @click="discard">放弃草稿</el-button>
-            <el-button
+            </CcButton>
+            <CcButton :disabled="installing" @click="discard">放弃草稿</CcButton>
+            <CcButton
               :disabled="!generateAvailability.ok"
               :title="generateAvailability.ok ? '' : generateAvailability.reason"
               @click="retryGenerate"
             >
               用当前需求重新生成
-            </el-button>
+            </CcButton>
             <span v-if="!installAvailability.ok" class="gate-hint" role="status">{{ installAvailability.reason }}</span>
           </div>
           <p v-if="installError" class="error-text" role="alert">安装失败：{{ installError }}</p>
         </template>
 
         <div v-else class="review-empty">
-          <div class="review-empty-icon" aria-hidden="true">🧩</div>
+          <div class="review-empty-icon" aria-hidden="true"><AppIcon name="puzzle" :size="26" :weight="'medium'" /></div>
           <h4>插件包会显示在这里</h4>
           <p>左侧描述需求并生成后，这里会展示清单、权限、多文件内容与校验结果；你可以添加、删除、编辑任意文件，确认无误后再安装。</p>
           <div class="review-empty-grid">
@@ -1868,11 +1871,11 @@ onUnmounted(() => {
 <style scoped>
 .file-search-empty { padding: 10px 6px; }
 .diff-toolbar { align-items: center; justify-content: space-between; margin: 8px 0; }
-.side-by-side-diff { overflow: auto; max-height: 420px; border: 1px solid var(--el-border-color-lighter); border-radius: 6px; font: 12px/1.55 var(--el-font-family); }
+.side-by-side-diff { overflow: auto; max-height: 420px; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); font: 12px/1.55 var(--cc-font-sans); }
 .side-diff-head, .side-diff-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.side-diff-head { position: sticky; top: 0; z-index: 1; background: var(--el-bg-color-page); border-bottom: 1px solid var(--el-border-color); }
+.side-diff-head { position: sticky; top: 0; z-index: 1; background: var(--el-bg-color-page); border-bottom: 0.5px solid var(--el-border-color); }
 .side-diff-head b { padding: 6px 8px; }
-.side-diff-head b + b, .side-diff-cell + .side-diff-cell { border-left: 1px solid var(--el-border-color-lighter); }
+.side-diff-head b + b, .side-diff-cell + .side-diff-cell { border-left: 0.5px solid var(--cc-border); }
 .side-diff-cell { display: flex; min-width: 0; gap: 8px; padding: 1px 8px; }
 .side-diff-cell span { flex: 0 0 34px; text-align: right; color: var(--el-text-color-placeholder); user-select: none; }
 .side-diff-cell code { white-space: pre; overflow: visible; }
@@ -1890,28 +1893,28 @@ onUnmounted(() => {
 .workshop-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .workshop-head h2 { margin: 0 0 6px; font-size: 20px; }
 .workshop-meta { display: flex; gap: 8px; flex-wrap: wrap; }
-.workshop-meta .is-ok { color: #1f9d55; }
-.workshop-meta .is-warn { color: #c07a00; }
+.workshop-meta .is-ok { color: var(--cc-success); }
+.workshop-meta .is-warn { color: var(--cc-warning); }
 .workshop-grid { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .workflow-card { display: flex; flex-direction: column; gap: 6px; }
 .workflow-steps { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
 .workflow-step {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-  border: 1px solid var(--cc-border); border-radius: 8px; font-size: 12.5px; color: var(--cc-text-dim);
+  border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); font-size: 12.5px; color: var(--cc-text-dim);
 }
 .workflow-step b {
-  width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  background: var(--cc-panel-2, rgba(79,124,255,0.08)); color: var(--cc-text); font-size: 11.5px; flex: none;
+  width: 22px; height: 22px; border-radius: 50%; corner-shape: round; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--cc-soft); color: var(--cc-text); font-size: 11.5px; flex: none;
 }
-.workflow-step span { color: var(--cc-text); font-weight: 600; }
+.workflow-step span { color: var(--cc-text); font-weight: 500; }
 .workflow-step small { margin-left: auto; color: var(--cc-text-faint); font-size: 11px; text-align: right; }
-.workflow-step.done b { background: rgba(31,157,85,0.15); color: #1f9d55; }
+.workflow-step.done b { background: var(--cc-success-soft); color: var(--cc-success); }
 .workshop-controls { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .review-card { min-height: 580px; }
 .review-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 8px; }
 .workshop-examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .workshop-examples .example {
-  cursor: pointer; font-size: 11.5px; font-family: inherit; background: var(--cc-bg-soft, transparent); line-height: 1.4;
+  cursor: pointer; font-size: 11.5px; font-family: inherit; background: var(--cc-bg-soft); line-height: 1.4;
   text-align: left; white-space: normal;
 }
 .workshop-examples .example:hover:not(:disabled) { color: var(--cc-primary); border-color: var(--cc-primary); }
@@ -1920,25 +1923,25 @@ onUnmounted(() => {
 .file-item:focus-visible,
 .draft-restore:focus-visible { outline: 2px solid var(--cc-primary); outline-offset: 1px; }
 .workshop-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
-.gate-hint { font-size: 12px; color: var(--cc-warning, #b45309); }
+.gate-hint { font-size: 12px; color: var(--cc-warning); }
 .setup-blocked-note {
   margin: 8px 0 0;
   padding: 8px 10px;
   border: 1px dashed var(--cc-border);
-  border-radius: 8px;
-  color: var(--cc-warning, #b45309);
+  border-radius: var(--cc-radius-sm);
+  color: var(--cc-warning);
 }
-.repair-note { color: var(--cc-warning, #b45309); }
+.repair-note { color: var(--cc-warning); }
 .install-check-hint { margin: 6px 0 0; }
-.guide-ready { margin: 0 0 6px; font-size: 12.5px; color: var(--cc-success, #1f9d55); }
+.guide-ready { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12.5px; color: var(--cc-success); }
 .workshop-guide .cc-card-title { margin-bottom: 10px; }
 .guide-list { display: flex; flex-direction: column; gap: 8px; }
 .guide-item {
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  border: 1px solid var(--cc-border); border-radius: 9px;
-  background: var(--cc-panel-2, rgba(0, 0, 0, 0.015));
+  border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm);
+  background: var(--cc-soft);
 }
-.guide-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cc-warning, #d97706); flex: none; }
+.guide-dot { width: 8px; height: 8px; border-radius: 50%; corner-shape: round; background: var(--cc-warning); flex: none; }
 .guide-copy { flex: 1; min-width: 0; }
 .guide-copy b { font-size: 13px; }
 .guide-copy p { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--cc-text-dim); }
@@ -1949,7 +1952,7 @@ onUnmounted(() => {
   padding-bottom: 4px;
   border-bottom: 1px dashed var(--cc-border);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--cc-text-dim);
   letter-spacing: 0.02em;
 }
@@ -1963,7 +1966,7 @@ onUnmounted(() => {
   padding: 46px 20px 30px;
   min-height: 440px;
 }
-.review-empty-icon { font-size: 40px; line-height: 1; opacity: 0.85; }
+.review-empty-icon { width: 48px; height: 48px; display: inline-grid; place-items: center; border-radius: var(--cc-radius-lg); background: var(--cc-primary-soft); color: var(--cc-primary); }
 .review-empty h4 { margin: 0; font-size: 16px; }
 .review-empty p { margin: 0; max-width: 560px; font-size: 12.5px; line-height: 1.7; color: var(--cc-text-dim); }
 .review-empty-grid {
@@ -1979,8 +1982,8 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid var(--cc-border);
-  border-radius: 8px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
   font-size: 12px;
   color: var(--cc-text-dim);
 }
@@ -1994,48 +1997,47 @@ onUnmounted(() => {
 .option-hint { float: right; color: var(--cc-text-faint); font-size: 11.5px; }
 .pkg-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .pkg-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.file-sidebar { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--cc-border); border-radius: 10px; padding: 10px; background: var(--cc-panel-2, rgba(0,0,0,0.015)); }
+.file-sidebar { display: flex; flex-direction: column; gap: 6px; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); padding: 10px; background: var(--cc-soft); }
 .file-sidebar-head { font-size: 12px; color: var(--cc-text-dim); margin-bottom: 2px; }
 .file-item {
   display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
   border: 1px solid transparent; background: transparent; color: var(--cc-text-dim);
-  border-radius: 7px; padding: 6px 8px; font-size: 12px; cursor: pointer;
+  border-radius: var(--cc-radius-sm); padding: 6px 8px; font-size: 12px; cursor: pointer;
 }
-.file-item:hover { background: var(--cc-hover, rgba(79,124,255,0.06)); }
-.file-item.active { border-color: var(--cc-accent, #4f7cff); color: var(--cc-text); background: var(--cc-panel, #fff); }
+.file-item:hover { background: var(--cc-hover-bg); }
+.file-item.active { border-color: var(--cc-primary); color: var(--cc-text); background: var(--cc-bg-soft); }
 .file-item-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .file-item-size { font-size: 10.5px; color: var(--cc-text-faint); }
-.file-item-tag { font-size: 10px; border-radius: 4px; padding: 1px 4px; background: rgba(79,124,255,0.12); color: var(--cc-accent, #4f7cff); }
+.file-item-tag { font-size: 10px; border-radius: var(--cc-radius-xs); padding: 1px 4px; background: var(--cc-primary-soft); color: var(--cc-primary); }
 .file-sidebar-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .editor-pane { min-width: 0; }
 .file-meta { font-size: 11.5px; margin-bottom: 6px; }
 .manifest-editor { margin-top: 10px; }
-.deps-box { margin: 10px 0; padding: 10px; border: 1px solid var(--cc-border); border-radius: 8px; }
+.deps-box { margin: 10px 0; padding: 10px; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); }
 .deps-box ul { margin: 6px 0; padding-left: 20px; }
 @media (max-width: 1280px) { .workshop-grid { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); } }
 @media (max-width: 1100px) { .workshop-grid { grid-template-columns: 1fr; } .review-body { grid-template-columns: 180px minmax(0, 1fr); } }
 @media (max-width: 760px) { .review-body { grid-template-columns: 1fr; } .file-sidebar { flex-direction: row; flex-wrap: wrap; } }
 
 /* ---------- 生成进度 / 失败 ---------- */
-.generation-progress { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--cc-border); border-radius: 8px; background: var(--cc-panel-2, rgba(0,0,0,0.02)); }
+.generation-progress { margin: 10px 0; padding: 10px 12px; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); background: var(--cc-soft); }
 .generation-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
 .generation-stages { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--cc-text-faint); }
-.generation-stages .done { color: var(--cc-success, #2e9b62); }
+.generation-stages .done { color: var(--cc-success); }
 .generation-stages .active { color: var(--cc-primary); font-weight: 500; }
 .cancelled-notice { margin: 10px 0 0; font-size: 12.5px; color: var(--cc-text-dim); }
 .generation-failure {
-  margin: 10px 0 0; padding: 10px 12px; border: 1px solid rgba(220, 47, 79, 0.35);
-  border-radius: 8px; background: rgba(220, 47, 79, 0.06);
+  margin: 10px 0 0; padding: 10px 12px; border: 0.5px solid color-mix(in srgb, var(--cc-danger) 28%, transparent);
+  border-radius: var(--cc-radius-sm); background: var(--cc-danger-soft);
 }
 .failure-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .failure-detail { margin: 6px 0 4px; font-size: 12px; color: var(--cc-text-dim); word-break: break-word; }
 .review-skeleton { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; }
 .review-skeleton p { margin: 6px 0 0; }
 .skeleton-line {
-  display: block; height: 12px; border-radius: 6px;
-  background: linear-gradient(90deg, var(--cc-border) 25%, var(--cc-hover-bg, rgba(0,0,0,0.06)) 37%, var(--cc-border) 63%);
-  background-size: 400% 100%;
-  animation: workshop-skeleton 1.4s ease infinite;
+  display: block; height: 12px; border-radius: var(--cc-radius-sm);
+  background: var(--cc-bg-skeleton);
+  animation: workshop-skeleton 1.4s ease-in-out infinite;
 }
 .skeleton-line.w30 { width: 30%; }
 .skeleton-line.w40 { width: 40%; }
@@ -2044,47 +2046,47 @@ onUnmounted(() => {
 .skeleton-line.w80 { width: 80%; }
 .skeleton-line.w90 { width: 90%; height: 180px; }
 @keyframes workshop-skeleton {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0 50%; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton-line { animation: none; }
 }
 .review-busy-banner {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin: 0 0 8px; padding: 8px 10px; border-radius: 8px;
-  border: 1px solid var(--cc-border); background: var(--cc-primary-soft);
+  margin: 0 0 8px; padding: 8px 10px; border-radius: var(--cc-radius-sm);
+  border: 0.5px solid var(--cc-border); background: var(--cc-primary-soft);
   font-size: 12.5px; color: var(--cc-text-dim);
 }
 
 /* ---------- 校验摘要 ---------- */
 .validation-summary {
-  margin: 10px 0; padding: 10px 12px; border: 1px solid var(--cc-border); border-radius: 8px;
-  background: var(--cc-panel-2, rgba(0,0,0,0.015));
+  margin: 10px 0; padding: 10px 12px; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm);
+  background: var(--cc-soft);
 }
-.validation-summary.is-passed { border-color: rgba(31, 157, 85, 0.35); }
-.validation-summary.is-failed { border-color: rgba(220, 47, 79, 0.35); }
+.validation-summary.is-passed { border-color: color-mix(in srgb, var(--cc-success) 28%, transparent); }
+.validation-summary.is-failed { border-color: color-mix(in srgb, var(--cc-danger) 28%, transparent); }
 .validation-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
 .gate-grid { display: flex; flex-wrap: wrap; gap: 6px; }
 .gate-item {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
-  border: 1px solid rgba(220, 47, 79, 0.35); border-radius: 999px;
-  font-size: 11.5px; color: var(--cc-danger, #c2334f); background: rgba(220, 47, 79, 0.06);
+  border: 0.5px solid color-mix(in srgb, var(--cc-danger) 28%, transparent); border-radius: 999px; corner-shape: round;
+  font-size: 11.5px; color: var(--cc-danger); background: var(--cc-danger-soft);
 }
-.gate-item.ok { border-color: rgba(31, 157, 85, 0.35); color: var(--cc-success, #1f9d55); background: rgba(31, 157, 85, 0.07); }
-.gate-icon { font-weight: 700; }
+.gate-item.ok { border-color: color-mix(in srgb, var(--cc-success) 28%, transparent); color: var(--cc-success); background: var(--cc-success-soft); }
+.gate-icon { display: inline-grid; place-items: center; font-weight: 500; }
 .gate-count { font-size: 10.5px; opacity: 0.85; }
 .risk-list { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--cc-border); }
-.risk-title { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--cc-warning, #b45309); }
+.risk-title { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--cc-warning); }
 .risk-list ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .risk-list li { font-size: 12px; color: var(--cc-text-dim); }
 .risk-list li b { color: var(--cc-text); margin-right: 6px; }
-.risk-list li.risk-danger b { color: var(--cc-danger, #c2334f); }
-.risk-list li.risk-warn b { color: var(--cc-warning, #b45309); }
+.risk-list li.risk-danger b { color: var(--cc-danger); }
+.risk-list li.risk-warn b { color: var(--cc-warning); }
 .validation-raw { margin-top: 8px; }
 .diagnostic-link { display: block; width: 100%; padding: 2px 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .diagnostic-link span { color: var(--cc-primary); font-size: 11px; }
-.error-text { color: var(--cc-danger, #c2334f); font-size: 12.5px; margin: 4px 0; word-break: break-word; }
+.error-text { color: var(--cc-danger); font-size: 12.5px; margin: 4px 0; word-break: break-word; }
 
 /* ---------- 本地草稿历史 ---------- */
 .history-collapse { margin-top: 12px; }
@@ -2092,7 +2094,7 @@ onUnmounted(() => {
 .draft-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .draft-item {
   display: flex; flex-direction: column; gap: 2px;
-  border: 1px solid var(--cc-border); border-radius: 8px; padding: 6px 8px;
+  border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); padding: 6px 8px;
 }
 .draft-restore {
   display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
@@ -2101,20 +2103,20 @@ onUnmounted(() => {
 }
 .draft-restore:hover:not(:disabled) .draft-title { color: var(--cc-primary); }
 .draft-restore:disabled { cursor: not-allowed; opacity: 0.6; }
-.draft-title { font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+.draft-title { font-size: 12.5px; font-weight: 500; line-height: 1.5; }
 .draft-meta { font-size: 11px; color: var(--cc-text-faint); line-height: 1.5; }
 .draft-actions { display: flex; gap: 2px; }
 
 .file-repair-actions { margin: 8px 0; align-items: center; }
-.line-diff { max-height: 320px; overflow: auto; border: 1px solid var(--cc-border); border-radius: 6px; background: var(--cc-panel-2); }
+.line-diff { max-height: 320px; overflow: auto; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); background: var(--cc-panel-2); }
 .repair-preview-diff { max-height: 55vh; }
 .diff-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 1px 8px; min-height: 19px; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
 .diff-row code { overflow-x: auto; color: var(--cc-text); }
 .diff-sign { color: var(--cc-text-faint); user-select: none; }
-.diff-add { background: rgba(31,157,85,.10); }
-.diff-add .diff-sign { color: var(--cc-success, #1f9d55); }
-.diff-remove { background: rgba(220,47,79,.10); }
-.diff-remove .diff-sign { color: var(--cc-danger, #c2334f); }
+.diff-add { background: var(--cc-success-soft); }
+.diff-add .diff-sign { color: var(--cc-success); }
+.diff-remove { background: var(--cc-danger-soft); }
+.diff-remove .diff-sign { color: var(--cc-danger); }
 </style>
 
 
@@ -2134,7 +2136,7 @@ onUnmounted(() => {
   .workshop-toolbar :deep(.el-select), .workshop-toolbar :deep(.el-input) { max-width: 100%; }
 }
 
-.static-test-report { margin: 12px 0 16px; padding: 12px 14px; border: 1px solid var(--el-border-color); border-radius: 10px; background: var(--el-fill-color-blank); }
+.static-test-report { margin: 12px 0 16px; padding: 12px 14px; border: 0.5px solid var(--el-border-color); border-radius: var(--cc-radius-sm); background: var(--el-fill-color-blank); }
 .static-test-report.is-blocked { border-color: var(--el-color-danger-light-5); }
 .static-test-report.is-attention { border-color: var(--el-color-warning-light-5); }
 .static-check-grid { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0; font-size: 12px; }
@@ -2160,8 +2162,8 @@ onUnmounted(() => {
   gap: 2px;
   min-width: 0;
   padding: 9px 11px;
-  border: 1px solid var(--cc-border);
-  border-radius: 10px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-bg-soft);
 }
 .draft-overview .result-metric span { color: var(--cc-text-faint); font-size: 11px; }

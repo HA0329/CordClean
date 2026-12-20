@@ -218,6 +218,15 @@
         "OPENAI_API_KEY",
         "DASHSCOPE_API_KEY"
       ]
+    },
+    {
+      "id": "system-info",
+      "packageName": "@cordclean/plugin-system-info",
+      "name": "电脑信息",
+      "description": "在概览中展示操作系统、处理器、内存、磁盘、启动时间与运行时等只读电脑信息",
+      "category": "system",
+      "defaultEnabled": true,
+      "runtime": "in-process"
     }
   ]
 }

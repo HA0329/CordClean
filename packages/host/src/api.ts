@@ -1,4 +1,4 @@
-import { moveFiles, elevatedCheckedAt } from '@cordclean/core'
+import { moveFiles, elevatedCheckedAt, getBuiltinBundle } from '@cordclean/core'
 import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { folderSize } from '@cordclean/utils'
@@ -482,6 +482,7 @@ export function createHandlers(api: ApiContext): HandlerMap {
     },
 
     'plugins/list': () => ctx.plugins.list(),
+    'plugins/bundle': ({ language }) => getBuiltinBundle(language),
     'plugins/enable': async ({ id }) => {
       await ctx.plugins.enable(id)
     },

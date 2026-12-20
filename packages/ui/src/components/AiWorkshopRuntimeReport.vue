@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import CcButton from './ui/CcButton.vue'
 import type { WorkshopRuntimeTestReport } from '@cordclean/shared'
+import AppIcon from './icons/AppIcon.vue'
+import type { IconName } from './icons/artwork.ts'
 
 const props = defineProps<{
   report: WorkshopRuntimeTestReport | null
@@ -14,8 +17,8 @@ const emit = defineEmits<{
   repair: [payload: { file: string; step: string; message: string }]
 }>()
 
-function statusIcon(status: string): string {
-  return status === 'passed' ? '✓' : status === 'failed' ? '✕' : status === 'warning' ? '!' : '–'
+function statusIcon(status: string): IconName {
+  return status === 'passed' ? 'check' : status === 'failed' ? 'close' : status === 'warning' ? 'alert' : 'minus'
 }
 
 function run(): void {
@@ -40,9 +43,9 @@ function repair(issue: { file?: string; step: string; message: string }): void {
         <span v-if="report" class="cc-faint">{{ report.durationMs }} ms · {{ report.kind }}<template v-if="report.runtime"> · {{ report.runtime }}</template></span>
         <span v-else-if="testing" class="cc-faint">正在启动临时环境…</span>
       </div>
-      <el-button size="small" type="primary" plain :loading="testing" :disabled="disabled || testing" @click="run">
+      <CcButton size="small" type="primary" plain :loading="testing" :disabled="disabled || testing" @click="run">
         {{ testing ? '运行中…' : report ? '重新运行测试' : '运行临时环境测试' }}
-      </el-button>
+      </CcButton>
     </div>
     <p class="cc-hint runtime-intro">
       在临时数据目录 + 临时夹具 + 真实 worker 中执行：安装 → 启用 → Config → 只读扫描 / UI 命令 → 禁用 → 卸载。
@@ -64,7 +67,7 @@ function repair(issue: { file?: string; step: string; message: string }): void {
           role="listitem"
           :title="step.detail || step.label"
         >
-          <span class="step-icon" aria-hidden="true">{{ statusIcon(step.status) }}</span>
+          <span class="step-icon" aria-hidden="true"><AppIcon :name="statusIcon(step.status)" :size="14" :weight="'medium'" /></span>
           <span class="step-label">{{ step.label }}</span>
           <span class="step-time">{{ step.durationMs }} ms</span>
           <span v-if="step.detail" class="step-detail">{{ step.detail }}</span>
@@ -79,7 +82,7 @@ function repair(issue: { file?: string; step: string; message: string }): void {
               <span>{{ issue.message }}</span>
               <code v-if="issue.file">{{ issue.file }}</code>
             </div>
-            <el-button
+            <CcButton
               v-if="issue.file"
               size="small"
               type="warning"
@@ -89,7 +92,7 @@ function repair(issue: { file?: string; step: string; message: string }): void {
               @click="repair(issue)"
             >
               用日志修复此文件
-            </el-button>
+            </CcButton>
           </li>
         </ul>
       </div>
@@ -104,7 +107,7 @@ function repair(issue: { file?: string; step: string; message: string }): void {
 </template>
 
 <style scoped>
-.runtime-test-report { margin: 10px 0 12px; padding: 10px 12px; border: 1px solid var(--el-border-color); border-radius: 10px; background: var(--el-fill-color-blank); }
+.runtime-test-report { margin: 10px 0 12px; padding: 10px 12px; border: 0.5px solid var(--el-border-color); border-radius: var(--cc-radius-sm); background: var(--el-fill-color-blank); }
 .runtime-test-report.is-passed { border-color: var(--el-color-success-light-5); }
 .runtime-test-report.is-failed { border-color: var(--el-color-danger-light-5); }
 .runtime-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -113,25 +116,25 @@ function repair(issue: { file?: string; step: string; message: string }): void {
 .runtime-pill.pill-failed { color: var(--el-color-danger); }
 .runtime-intro { margin: 6px 0; }
 .runtime-progress { margin: 6px 0; }
-.runtime-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 6px 8px; border-radius: 8px; background: var(--el-fill-color-light); }
+.runtime-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 6px 8px; border-radius: var(--cc-radius-sm); background: var(--el-fill-color-light); }
 .runtime-summary.summary-passed { color: var(--el-color-success-dark-2); }
 .runtime-summary.summary-failed { color: var(--el-color-danger); }
 .runtime-summary.summary-skipped { color: var(--el-color-warning-dark-2); }
 .runtime-steps { display: grid; gap: 4px; }
 .runtime-step { display: grid; grid-template-columns: 18px minmax(150px, 220px) auto 1fr; gap: 6px; align-items: baseline; font-size: 12px; padding: 3px 0; border-bottom: 1px dashed var(--el-border-color-lighter); }
 .runtime-step:last-child { border-bottom: none; }
-.step-icon { font-weight: 700; text-align: center; }
+.step-icon { font-weight: 500; text-align: center; }
 .step-passed .step-icon { color: var(--el-color-success); }
 .step-failed .step-icon { color: var(--el-color-danger); }
 .step-warning .step-icon { color: var(--el-color-warning); }
 .step-skipped .step-icon { color: var(--el-text-color-placeholder); }
-.step-label { font-weight: 600; }
+.step-label { font-weight: 500; }
 .step-time { color: var(--el-text-color-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .step-detail { color: var(--el-text-color-secondary); overflow-wrap: anywhere; }
 .runtime-issues { margin-top: 10px; }
-.issues-title { margin: 0 0 6px; font-weight: 600; font-size: 13px; }
+.issues-title { margin: 0 0 6px; font-weight: 500; font-size: 13px; }
 .runtime-issues ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.runtime-issues li { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 6px 8px; border-radius: 8px; background: var(--el-fill-color-light); font-size: 12px; }
+.runtime-issues li { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 6px 8px; border-radius: var(--cc-radius-sm); background: var(--el-fill-color-light); font-size: 12px; }
 .runtime-issues li.issue-error { border-left: 3px solid var(--el-color-danger); }
 .runtime-issues li.issue-warning { border-left: 3px solid var(--el-color-warning); }
 .issue-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }

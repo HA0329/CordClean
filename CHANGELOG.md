@@ -1,3 +1,105 @@
+## v0.34.0 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.34.0.md](docs/release-notes-v0.34.0.md) · 验证记录：[docs/verification/system-info-overview-2026-12-20.md](docs/verification/system-info-overview-2026-12-20.md) · 作者指南：[docs/plugin-authoring.md](docs/plugin-authoring.md)
+
+主题：**概览电脑信息增强并拆为独立内置插件 `system-info`**。新增 `overview.system` slot 与 `info` 键值网格渲染器；信息更丰富（OS 版本/架构、CPU 型号/逻辑核/基准频率/间隔使用率、内存明细、启动时间+运行时长、主机名/用户/权限、时区/区域、Node/Electron、数据目录、每磁盘可用/总量/已用%）；电脑信息卡移到统计卡下方、与磁盘卡并列；可独立启停。内置插件 **13（12 worker + 1 in-process）**、默认启用 **9**；RPC 仍 84、任务 38、规则 395。
+
+- **`system-info` 插件**：`packages/plugins/system-info` 可信 in-process widget，`inject:['ui','system']`，通过 `ctx.effect` 注册 `ctx.ui.register` + `ctx.ui.resolve`，禁用/卸载自动撤回；`overview.system` + `type:'info'` + `refreshMs:15000`；默认启用、不可卸载；无 Config/UI；只读系统信息（`ctx.system.info()/live()` + Node os），不清理/不联网/不写文件；CPU 首轮开机均值、后续 15 秒间隔差分。
+- **slots/info 渲染**：`UI_SLOT_NAMES` 加入 `overview.system`（4 个）；`UiCardContribution.type` 加入 `info`（5 种）；新增 `UiInfoRow`/`UiInfoCardValue`；`UiSlotOutlet.vue` 新增 `asInfoRows()`（≤24 行、tone 白名单、异常行安全跳过）与两列键值网格（≤980px 单列/≤560px 调整）、`overview.system` 图标 monitor/不显示计数、info 不渲染嵌套卡片边框与插件名；`OverviewView.vue` 移除旧内嵌系统信息卡，把磁盘+电脑信息移到统计卡正下方；`system-info` 缺失时磁盘卡占满(`:only-child`)；`check-ui-layout` 更新为 10 页并检查 UiSlotOutlet 响应式规则。
+- **清单/生成器**：`builtin-plugins.json` 加 `system-info`（runtime in-process/default true，排末尾）；core 依赖；`bundles/official` 13 成员/13 插件 locale 描述；`generate-builtin-manifest.ts`、`check-product-baseline.mjs`、`check-docs.mjs` 支持 `export const version`；`system-info/package.json` 加 `schemastery`。`plugins:check` 通过 13 内置/12 worker。
+- **AI/文档**：`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT` 8.6、profile/规划 prompt、`buildPluginProjectBrief`、`WORKSHOP_KNOWLEDGE`（动态 4 slots）、上下文 lifecycle/completed/knownLimits 同步 `overview.system`/`info`/`system-info`（顾问契约 v5/工坊上下文常量 6 不变）；更新 README、current-baseline §28、ai overview/ai-prompts、architecture §15.5、known-issues、plugin-authoring/package-v2/generic-framework/ui-navigation/ui-design-system/plugin-organization-evaluation/plugin-usage/test-plan/native-worker-runtime/runtime-capability-guard/bundle-manifest 等当前文档；历史发布说明保留当时口径。
+- **测试/验证**：新增 `tests/system-info-plugin.test.ts`（2：默认启用/overview.system+info/resolver/禁用撤回/重启用）；`ui-slots` 6、`ui-components` 7；manifest 13/9、bundle/pluginIds 13、C worker 断言 1 in-process；全量 **155 文件通过；1265 passed / 5 skipped（1270 executed）**；facts **156 文件 / 1274 用例 / 13 插件 / 38 任务 / 84 RPC / 395 规则**；typecheck/verify/build 通过；e2e-ui 新增概览电脑信息断言并刷新截图；隐藏布局审计 35 状态 + 弹窗通过；未跑真实模型线上调用。
+- **发布**：`pnpm version:bump 0.34.0`（facts/SDK/12 worker/115 文档标记）；提交/标签/源码包见交付。
+
+## v0.33.0 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.33.0.md](docs/release-notes-v0.33.0.md) · AI 双插件总览：[docs/ai-plugins-overview.md](docs/ai-plugins-overview.md) · 提示词说明：[docs/ai-prompts.md](docs/ai-prompts.md) · 验证记录：[docs/verification/ai-docs-sync-2026-12-20.md](docs/verification/ai-docs-sync-2026-12-20.md)
+
+主题：**全面文档同步，重点 AI 插件提示词/知识/工坊上下文**（把 v0.30–v0.32 的包装器/布局、bundle 展示元信息、声明式 slots、JSON bundle patch 补进 AI 两个插件与当前文档）；无 RPC/权限/清理/沙箱/产品 UI 行为变更，顾问契约 v5、工坊上下文 schema 常量 6 不变（内容更新）。
+
+- **AI 提示词/契约**：`PLUGIN_SYSTEM_PROMPT` 新增 slots（三锚点、字段、order、resolve/fallback、失败边界、非任意组件）与展示元数据（icon/locale/detail、locale 文件、详情上限、回退/非签名）；`WORKSHOP_PACKAGE_CONTRACT` 新增 2.1 展示元数据、8.6 slots、8.5 丰富度纳入 slots；`buildWorkshopProfilePrompt`、工坊规划 prompt、`buildPluginProjectBrief` 同步；工程规划 `ui=declarative` 可规划 slots。
+- **AI 知识/上下文**：`WORKSHOP_KNOWLEDGE` 更新 `manifest-v2`/`plugin-ui-api`，新增 `plugin-ui-slots`/`plugin-display-metadata`/`bundle-patch`（共 10 片段，按需求取最多 8）；上下文 `sdkContract.lifecycle`、`projectBaseline.focus/completed/knownLimits` 加入 v0.30–v0.32 事实与边界；`PluginContributions.slots?: string[]` 预览与 manifest 校验/sanitize 同步；`prepareWorkshopDraft()` 保留合法 `icon/locale/detail` 与 slots 预览 id，非法/缺失路径 repair 移除。
+- **当前文档全面更新**：新增 `ai-plugins-overview.md`；重写/更新 `ai-prompts.md`（v0.30–v0.33 变化、实现位置、禁区）、`README.md`（特性/技术栈 84 RPC/架构图/`ai-workshop` 行/AI 配置表/文档索引）、`current-baseline.md`（§0/§1/§3/§4 + 补齐 §23–§27 的 v0.29–v0.33）、`architecture.md`（§15）、`known-issues.md`（v0.33 边界）、`plugin-package-v2.md`/`generic-plugin-framework.md`/`ui-navigation.md`/`test-plan.md` 与 round47 历史提示；修正 README 82 RPC/22 文件/`systemPrompt` 覆盖/重复行与 v2 表格损坏行。
+- **验证**：facts **155 文件 / 1270 用例 / 84 RPC / 395 规则**；全量 Vitest **154 文件通过；1261 passed / 5 skipped（1266）**；AI 契约 26/26、ai-hardening 33/33、profile 4/4、manifest 28/28；typecheck/typecheck:ui/verify:checks/build 通过；e2e-ui（0.33.0 工程上下文、slots/详情/扫描等）与隐藏窗口布局审计 35 状态+弹窗通过；未跑真实模型线上复验（不宣称线上生成已稳定支持新契约）。
+- **发布**：`pnpm version:bump 0.33.0`（facts/SDK/12 worker/114 文档标记）；提交/标签/源码包见交付。
+
+## v0.32.0 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.32.0.md](docs/release-notes-v0.32.0.md) · 评估复盘：[docs/plugin-organization-evaluation.md](docs/plugin-organization-evaluation.md) · bundle patch 契约：[docs/bundle-manifest.md](docs/bundle-manifest.md) · 作者指南：[docs/plugin-authoring.md](docs/plugin-authoring.md)
+
+主题：**基于 Cordis 落地 DSH 式声明式 slots 与 JSON bundle patch**（回应“并不困难”的反馈；修正 v0.31.0 评估口径）。RPC 仍 84，无新权限，无清理/沙箱行为变更。
+
+- **声明式 list slots**：共享 `UI_SLOT_NAMES` / `UI_SLOT_DEFINITIONS` / `UiSlotContribution` / `normalizeUiSlotContributions()`；3 个宿主锚点 `overview.cards`（兼容旧 overviewCards）、`overview.banners`、`plugins.header`；`contributes.slots` / `ctx.ui.register({slots})` 提交；`order` 升序、`slot/id/type/title` 校验、未知/重复抛错（声明即认领）；禁用/卸载自动移除。新 `UiSlotOutlet.vue` 替代 `PluginOverviewCards.vue`，统一解析/fallback/定时刷新；无 resolver 的 slot 使用 fallback 不发解析请求。e2e 外部 os-sandbox widget 贡献 `plugins.header` slot 并验证禁用移除（截图 `ui-plugin-slot.png`）。边界：受控数据槽，不含任意 Vue/React 组件、single/chain/hoc/factory 或 React renderer。
+- **JSON bundle patch**：`bundles/official/bundle.json` 增加 `"patch": "cordis.patch.json"`；新增 `bundles/official/cordis.patch.json`（DSH patch 的 JSON 子集：`insert` + 按 id 更新 `disabled`/`config`）；12 行与受信内置清单一一对应、4 个默认禁用一致；`config` 纯 JSON、整块替换、拒绝 `!!js`/函数/未知字段。生成器校验并输出 `BUILTIN_BUNDLE_PATCH`；运行期 `resolveBuiltinBundleManifest(dataDir)` 叠加官方层 + 可选 `dataDir/bundle.patch.json` 用户层，用户 settings 优先，坏 overlay 忽略且不阻塞；无 YAML/表达式/动态模块/HMR/delete/多 profile。
+- **评估修正**：重写 `docs/plugin-organization-evaluation.md`，承认 Cordis 宿主数据层确实容易，暂缓主要是优先级/范围取舍；记录已落地子集与仍不照搬的 DSH 完整能力及后续触发条件。
+- **测试/验证**：新增 `tests/ui-slots.test.ts`（5）、`tests/bundle-patch.test.ts`（5）；`ui-components` 6、`builtin-manifest` 4。全量 Vitest **154 文件通过；1257 passed / 5 skipped（1262）**；facts **155 文件 / 1266 用例 / 12 插件 / 38 任务 / 84 RPC / 395 规则**；typecheck/typecheck:ui/verify:checks/build 通过；`e2e-ui` 通过（含 slot 贡献/禁用移除、工程上下文 0.32.0）；隐藏窗口布局审计 35 状态 + 弹窗通过（v0.31.1 黑块修正保持）。
+- **发布**：`pnpm version:bump 0.32.0`（facts/SDK/12 worker/113 处文档标记）；源码包 v0.32.0 与提交/标签见交付。
+
+## v0.31.1 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.31.1.md](docs/release-notes-v0.31.1.md) · v0.31.0 说明：[docs/release-notes-v0.31.0.md](docs/release-notes-v0.31.0.md) · 验证记录（§5.3 复盘）：[docs/verification/ui-dsh-components-2026-12-20.md](docs/verification/ui-dsh-components-2026-12-20.md)
+
+主题：**修正布局审计测试窗口黑块假象**（用户反馈；仅测试工具/测试窗口控制与文档，产品 UI/清理/沙箱行为不变，RPC 仍 84）。
+
+- **根因**：`scripts/e2e-layout-audit.mjs` v0.31.0 在**可见** Electron 窗口（原生约 1320×880）中调用 CDP `Emulation.setDeviceMetricsOverride(width:960/600, height:900)` 模拟窄视口。Emulation 只改布局视口、不改原生表面；只绘制 600×900 区域，其余露出 `BrowserWindow.backgroundColor #0b0f16`，形成黑块。宽度 1304/960/600 与高度 841/800/900 循环使黑块形状各异；用户截图（1306×873、内容止于 x=600）对应 `light-narrow/clean`。属测试工具假象，不是产品 UI 缺陷；当时只看 `Page.captureScreenshot` 的 viewport 截图、未检查原生窗口，故我未察觉——验收方法缺陷。
+- **修正**：`apps/desktop/src/main.ts` 新增仅测试用 `CORDCLEAN_E2E_HIDDEN=1`：BrowserWindow 置屏外 x/y=-32000、`opacity:0`、`skipTaskbar:true`，`ready-to-show` 后 `showInactive()` 保持真实绘制表面供 CDP 截图；正常启动不设该 env 时完全保持原 `show()` 行为。`scripts/e2e-layout-audit.mjs` 启动时传该 env、结束调用 `Emulation.clearDeviceMetricsOverride`、隐藏窗口下等侧栏宽度落定再测量（修复偶发过渡态）；头注释与文档明确 **960/600 是 Web viewport 模拟，不是 Electron 原生窗（桌面壳 minWidth=1080）**，纠正此前把它当原生 600px 窄窗的口径。
+- **验证**：隐藏窗口 `e2e-layout-audit --shots` 重跑：35 页面状态 + 宽/窄弹窗全部通过（0 违规/0 JS 错误）；审计期间真实桌面截屏确认没有 CordClean 测试窗口/黑块；`Page.captureScreenshot` 对屏外透明窗口仍正常。正常可见窗口 `e2e-ui` 回归通过；typecheck/typecheck:ui/verify:checks/build 通过；全量 Vitest 见验证记录。
+- **文档**：新增 `release-notes-v0.31.1.md`；`ui-design-system.md`、v0.31.0 发布说明（顶部更正）、验证记录（§5.3 复盘）与自动派生文档标记同步。
+- **发布**：`pnpm version:bump 0.31.1`；无新增 RPC（84）/权限/产品行为变更。
+
+## v0.31.0 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.31.0.md](docs/release-notes-v0.31.0.md) · 验证记录：[docs/verification/ui-dsh-components-2026-12-20.md](docs/verification/ui-dsh-components-2026-12-20.md) · 设计系统：[docs/ui-design-system.md](docs/ui-design-system.md) · bundle 清单：[docs/bundle-manifest.md](docs/bundle-manifest.md) · 插件组织评估：[docs/plugin-organization-evaluation.md](docs/plugin-organization-evaluation.md)
+
+主题：**组件与布局收口 + bundle 展示元信息与声明式插件清单**——新增 6 类 Vue 组件包装器并完成全部业务模板迁移；设置卡片全断点 R20、模式弹窗 R28、0.5px 发丝线与 7 页 × 5 状态布局审计通过；v2 插件/内置官方 bundle 引入 icon/locale/detail 元信息、`bundles/official/bundle.json` 与只读 `plugins/bundle` RPC；slots / bundle patch 单独评估后暂缓。新增 1 个只读 RPC（83 → 84），无新权限/无清理与沙箱行为变更。
+
+- **Vue 包装器**：新增 `components/ui/{CcButton,CcInput,CcSelect,CcMenu,CcModal,CcTooltip}.vue`（+ `DetailMarkdown` / `types.ts` / `index.ts`）；业务模板无直接 `el-button/input/select/dialog/tooltip/dropdown`；所有包装器透传 attrs/事件/插槽并带 `data-cc-control`；`el-option`/表单/数字输入/开关/表格/告警等继续直用 Element（统一 token 外观）。
+- **布局几何**：`.cc-card`（含设置卡片）全断点 R20，≤1200px 设置网格 2→1 列；`.el-dialog`/CcModal R28、`border:0` + `--cc-elevation-prominent`（0.5px 发丝线）；窄屏卡片不再降 R16；设置/操作/搜索/标题在 600px 下换行对齐无溢出。
+- **逐页验收**：新增 `scripts/e2e-layout-audit.mjs` 真实 Electron 审计：overview/clean/plugins/workshop/ai/history/settings ×（亮宽 1304 / 暗宽 1304 / 亮中 960 / 亮窄 600 / 暗窄 600）= **35 状态**，37 张可见卡片 R20、设置列数 2/2/1/1/1、侧栏 232/232/232/68/68，文档/网格/卡片横向溢出 0、JS 错误 0；导入弹窗宽 1304→620×480/R28、窄 600→568×480/R28、border 0、box-shadow 含 0.5px 且 fits。提交代表截图 `ui-settings-import-{wide,narrow}.png`、`ui-settings-narrow*.png`、`ui-plugins-narrow.png`、`ui-plugin-detail.png`。
+- **bundle 展示元信息**：v2 清单新增可选 `locale`（BCP47 默认语言）与 `detail`（Markdown 备用路径）；包内 `locale/<lang>.json` 的 `meta.title/description/detail` + `icon` 读取为 `PluginInfo.display`（locale/availableLocales/title/description/iconDataUrl/detail/diagnostics）；≤16 locale×64KiB、detail≤256KiB、realpath 约束；损坏/越界/缺失仅诊断降级不阻塞；回退 请求链→默认 locale→en→任意；插件卡显示本地化标题/描述/locale/图标、诊断徽标与“详情”按钮；`DetailMarkdown` 安全渲染（无 v-html）。
+- **声明式官方 bundle**：新增 `bundles/official/{bundle.json,icon.svg,locale/{zh-CN,en-US}.json,docs/DETAIL.{zh-CN,en-US}.md}`；`pnpm plugins:generate` 校验成员均为受信内置插件且官方 bundle 覆盖全部 12 个，生成 `BUILTIN_BUNDLE`（icon data URL + 各 locale 文本/详情）；新增只读 RPC **`plugins/bundle`**（`{language?}` → title/description/icon/locale/detail/pluginIds/availableLocales）；插件页显示只读官方 bundle 概览（44px 图标/zh-CN/12 个声明插件/查看详情 R28 弹窗）。
+- **选择性评估**：新增 `docs/plugin-organization-evaluation.md`；不引入 DSH slots 组件贡献运行时（当前 Cordis Service + `ctx.ui` 固定声明式贡献 + iframe 已够用），不引入 bundle patch/HMR/YAML/`!!js`（与受信清单/PluginManager 重叠）；仅采纳只读展示元数据、声明式成员清单与生成期校验；列出重新评估触发条件和渐进路径。
+- **测试与文档**：新增 `ui-components`（5）、`plugin-display`（9），`plugin-manifest` +2、`plugin-package-manager` 扩展 display、`plugin-package-api` +1；全量 Vitest **152 文件通过；1246 passed / 5 skipped（1251）**；facts **153 文件 / 1255 用例 / 12 插件 / 38 任务 / 84 RPC / 395 规则**；`verify:checks`、typecheck、typecheck:ui、`build`、`e2e-ui`、布局审计全部通过。更新 `ui-design-system`（§10 包装器/§11 布局验收）、`plugin-authoring`（§10.2/10.3）、`plugin-package-v2`、`test-plan`、README 索引与自动派生文档标记。
+- **发布**：`pnpm version:bump 0.31.0`（版本、facts、SDK 84 RPC、12 内置 worker、113 处文档标记）；未推送远端。
+
+## v0.30.0 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.30.0.md](docs/release-notes-v0.30.0.md) · 验证记录：[docs/verification/ui-dsh-style-2026-12-20.md](docs/verification/ui-dsh-style-2026-12-20.md) · 设计系统：[docs/ui-design-system.md](docs/ui-design-system.md)
+
+主题：**参照 DSH 的视觉基础层 + 统一图标系统**——把渐变/玻璃/大圆角风格改为偏蓝中性灰 + DeepSeek 蓝的扁平语义 token、0.5px 发丝线、4/8/12/16/20/28 圆角阶梯、elevation 三件套与双线重 16px symbol 图标；同时为 v2 插件包增加可选 `icon.svg` 品牌图标。无新 RPC（仍 83）。
+
+- **视觉基础层（Phase 1）**：`styles.css` 重写 token 层（`--cc-static-neutral-bluish-*`、`--cc-static-deepseek-*`、语义别名、亮/暗主题、Element Plus 全量映射）；移除径向/线性渐变、渐变文字、彩色光晕、玻璃卡片；卡片 R20 + 0.5px 边无投影，对话框/消息框 R28 + 0 边框 + elevation，菜单 blur(40px) saturate(150%)，遮罩不模糊；`superellipse(1.5)` 与 `corner-shape: round` 配对；字体 Segoe UI/PingFang/Microsoft YaHei，功能 CSS 字重 ≤500。
+- **统一图标系统（Phase 2）**：新增 `components/icons/{artwork.ts,IconSprite.vue,AppIcon.vue}` 单一仓库；16×16 网格、Regular 1px / Medium 1.3px、`non-scaling-stroke`、`currentColor`、每个图标 regular/medium 两个 symbol；删除 `AreaIcon/SectionIcon/section-icons`；全部宿主模板迁到 `<AppIcon>`，无业务内联 SVG / 散落 emoji；内置任务与 `rule-pack` 类别改用内置图标名，旧 emoji 由 `resolveIconName()` 兼容；历史/概览/插件/设置/清理/AI/工坊的空态、状态、闸门、流程图标统一。
+- **插件品牌图标**：`plugin.json` 新增可选顶层 `icon`（`./icon.svg` 等 5 种类型、包内相对路径、≤64 KiB）；扫描得到 `iconPath`，PluginManager 读取为 data URL 并通过 `PluginInfo.iconDataUrl` / `PluginRuntimeInfo.iconDataUrl` 暴露；插件卡 36×36 品牌位优先展示，缺失/失败只 warning 并按类别 → puzzle 回退；不阻塞加载。
+- **页面/文档**：新增 `docs/ui-design-system.md`，更新 `ui-navigation`、`plugin-authoring`、`plugin-package-v2`、`test-plan`、README 索引；清理概览/清理/历史/设置/插件/AI/工坊/扫描页的旧字面量颜色、渐变、圆角与光晕。
+- **测试**：新增 `tests/ui-icons.test.ts`（6）与 `tests/ui-theme.test.ts`（6）；`ui-template-integrity` 迁 AppIcon；`plugin-manifest` +2、`plugin-package` +3、`plugin-package-manager` +1；同步内置任务图标旧期望（🔗→link）。全量 Vitest **150 文件通过；1229 passed / 5 skipped**；facts **151 文件 / 1238 用例 / 12 插件 / 38 任务 / 83 RPC / 395 规则**；`verify:checks`、typecheck、typecheck:ui、`build`、Electron E2E 通过；截图全部刷新。
+- **发布**：`pnpm version:bump 0.30.0`（自动更新版本、facts、SDK、12 内置 worker、113 处文档标记）；无新 RPC（83）；未推送远端。
+
+## v0.29.0 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.29.0.md](docs/release-notes-v0.29.0.md) · 验证记录：[docs/verification/os-isolation-dsh-hardening-2026-12-20.md](docs/verification/os-isolation-dsh-hardening-2026-12-20.md) · 运行时说明：[docs/os-isolation-runtime.md](docs/os-isolation-runtime.md)
+
+主题：**参照 DeepSeek Harness 加固 Windows ACL 沙箱**——在 v0.28.0 os-sandbox 上移植 DSH 的 world `FILE_DELETE_CHILD` 环境性删除拒绝、先 `CREATE_SUSPENDED` 创建再入 Job 后恢复、幂等 ACL 生命周期。**仍只强制写/删 + Job 边界，读/网络/Node 子进程未隔离，不是完整 OS 沙箱**；无新 RPC（仍 83）。
+
+- **ACL（DSH 式）**：helper `--acl-grant` 在一次 `SetAccessControl` 写入能力 SID `Modify` Allow + world（Everyone）`FILE_DELETE_CHILD`(DC) Deny（仅 `ContainerInherit`）；让能力 ACE 的 DELETE 位成为 work 内删除唯一来源；`--acl-revoke` 同时移除 SID/deny 并恢复 Medium 标签；重复授权/撤销幂等；宿主在授权中途失败时回滚已写入 ACE。
+- **进程创建（DSH 式）**：`CreateProcessAsUserW` / `CreateProcessWithTokenW` 使用 `CREATE_SUSPENDED`，`AssignProcessToJobObject` 成功后才 `ResumeThread`，关闭创建到入 Job 的竞态窗口；Job `KILL_ON_JOB_CLOSE` + 256MB 进程内存上限保持不变。
+- **测试**：`tests/os-isolation-runtime.test.ts` 增至 **7 用例**——新增 world deny ACE 继承/撤销断言、构造无文件级 DELETE 授权文件后无法借父目录删除、派生的 `detached:true, stdio:'ignore'` 后代在禁用后被 Job 回收；原有写/删边界、env、协议、Job、fail-closed/fallback、cleaner scan 回归全通过。全量 vitest **148 文件；1211 passed / 5 skipped**；facts **149 文件 / 1220 用例**。
+- **基线/文档**：`osSandbox.enforced` 新增 `file-delete-child-deny`、`suspended-create-before-job-assign`；`formatRuntimeBoundarySummary()`、`docs/check-docs.mjs` 同步校验；更新 `os-isolation-runtime.md`、current-baseline、threat-model、native-worker-runtime、architecture、known-issues、README、AI 提示词与验证记录；新增 release-notes-v0.29.0。
+- **未发布 AppContainer 试验**：本轮曾试做 AppContainer 读/网络隔离，遇到 Node 子进程 stdio/NAMED pipe 与 AppContainer 的平台限制；按用户决定回到 DSH 受限令牌模型，不把“完整 OS 沙箱”写成已实现能力。**读/网络/Node 子进程仍未隔离；helper 未签名；父死 watch 本轮未单独验收。**
+- **发布**：`pnpm version:bump 0.29.0`（自动同步 facts/SDK/12 worker/docs 标记）；无新 RPC（83）；未推送远端。
+
+## v0.28.0 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.28.0.md](docs/release-notes-v0.28.0.md) · 验证记录：[docs/verification/os-isolation-production-2026-12-20.md](docs/verification/os-isolation-production-2026-12-20.md) · 运行时说明：[docs/os-isolation-runtime.md](docs/os-isolation-runtime.md)
+
+主题：**OS 级隔离生产化**——Windows 外部 v2 `cleaner/widget/active` 默认进入 **os-sandbox** 独立受限子进程：受限令牌/Low IL/每插件能力 SID ACL **写/删边界** + Job（kill-on-close、256MB）+ 生产 stdio IPC/ACL 生命周期/最小环境/策略开关。**读、网络、Node 子进程未隔离，不是完整 OS 沙箱**；不替代签名/来源信任。12 个可信内置 worker 仍 worker_threads；desktop/integration/旧式 native 仍进程内。
+
+- **新增**：`scripts/os-sandbox/OsSandboxLauncher.cs` + `scripts/build-os-sandbox.mjs`（`pnpm os-sandbox:build`；`build:desktop` 自动编译 `os-sandbox-launcher.exe`）；`packages/core/src/domains/kernel/os-sandbox.ts`；`NativeWorkerProxy.createOnTransport()` / `NativeWorkerTransport` / `buildNativeWorkerData` / 导出 `NATIVE_WORKER_RUNTIME_SCRIPT`；插件管理器外部 v2 选择 os-sandbox；`runtime: 'os-sandbox'` 类型与插件卡片透明标签；AI 工坊运行时测试器接受 os-sandbox。
+- **边界/策略**：仅 own sandbox `work` 目录可写/删（EPERM/EACCES outside）；ACL 授权/撤销幂等；Job kill-on-close/256MB；父进程死亡终止 Job；最小 env（不含 API Key/Token/NODE_OPTIONS）；`CORDCLEAN_OS_SANDBOX=auto|required|off`（Windows 默认 auto；required fail-closed；off/helper 缺失回退 worker_threads）；`CORDCLEAN_OS_SANDBOX_HELPER` 覆盖 helper。**读/网络/Node 子进程未隔离；cmd.exe 兼容性残差；无 CPU/IO 配额；helper 未签名；不是完整 OS 沙箱。**
+- **基线/提示词/文档**：`PROJECT_BASELINE` 能力更新（`nativeRuntime=os-sandbox-external`、`nativeWorker.transport=os-sandbox`、`fallbackTransport=worker_threads`、`builtinInProcess=false`、`osSandbox` enforced/notEnforced）；`formatRuntimeBoundarySummary()` 注入 AI 顾问/工坊提示词；`docs:check` 校验强制/残余标记；新增 `os-isolation-runtime.md`、release-notes、验证记录，更新 current-baseline/threat-model/native-worker-runtime/plugin-package-v2/runtime-capability-guard/README/thesis/architecture 等。
+- **测试**：新增 `tests/os-isolation-runtime.test.ts` 5 用例（ACL 幂等、写/删边界+env+协议、Job 回收、required fail-closed/auto fallback、os-sandbox cleaner scan+宿主删除）；既有 worker/工坊/prompt 测试适配双运行时；Electron E2E 临时外部 widget 实测 `runtime=os-sandbox`；facts 149 文件 / 1218 用例 / 83 RPC。
+- **发布**：`pnpm version:bump 0.28.0`（113 标记/16 文档自动同步）；无新 RPC（83）；未推送远端。
+
 ## v0.27.0 — 2026-12-20
 
 > 发布说明：[docs/release-notes-v0.27.0.md](docs/release-notes-v0.27.0.md) · 验证记录：[docs/verification/doc-efficiency-2026-12-20.md](docs/verification/doc-efficiency-2026-12-20.md) · 指南：[docs/doc-single-source.md](docs/doc-single-source.md)

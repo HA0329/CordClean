@@ -12,8 +12,8 @@ export interface UiCardContribution {
   id: string
   title: string
   description?: string
-  /** metric/text/list/progress 由宿主渲染；未知类型会被忽略 */
-  type: 'metric' | 'text' | 'list' | 'progress'
+  /** metric/text/list/progress/info 由宿主渲染；未知类型会被忽略。info 用于键值网格（如电脑信息）。 */
+  type: 'metric' | 'text' | 'list' | 'progress' | 'info'
   /** 数据来源：插件通过 ctx.ui.resolve 注册的取值函数 ID */
   resolve?: string
   /** 建议刷新间隔（毫秒），宿主会限制最小值 */
@@ -23,6 +23,85 @@ export interface UiCardContribution {
   /** 可选单位/最大值，用于 metric/progress */
   unit?: string
   max?: number
+}
+
+/** 信息卡的一行键值；tone 仅影响强调色。 */
+export interface UiInfoRow {
+  label: string
+  value: string | number
+  hint?: string
+  tone?: 'default' | 'good' | 'warn' | 'danger'
+}
+
+/** type=info 的 resolver/fallback 数据形状。 */
+export interface UiInfoCardValue {
+  rows: UiInfoRow[]
+}
+
+/** v0.32.0：宿主已声明的具名 UI 插槽（声明式 list slots；不是任意 Vue/React 组件注入）。 */
+export const UI_SLOT_NAMES = ['overview.cards', 'overview.banners', 'overview.system', 'plugins.header'] as const
+export type UiSlotName = (typeof UI_SLOT_NAMES)[number]
+
+export interface UiSlotDefinition {
+  name: UiSlotName
+  title: string
+  description: string
+}
+
+export const UI_SLOT_DEFINITIONS: readonly UiSlotDefinition[] = [
+  { name: 'overview.cards', title: '插件卡片', description: '由通用插件贡献' },
+  { name: 'overview.banners', title: '扩展提示', description: '由概览插槽贡献' },
+  { name: 'overview.system', title: '电脑信息', description: '本机只读快照' },
+  { name: 'plugins.header', title: '插件页扩展', description: '由插件页插槽贡献' },
+]
+
+/** 向具名 list slot 贡献一项声明式内容；order 越小越靠前。 */
+export interface UiSlotContribution extends UiCardContribution {
+  slot: UiSlotName
+  order?: number
+}
+
+const UI_CARD_TYPES = ['metric', 'text', 'list', 'progress', 'info'] as const
+const UI_SLOT_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/
+
+/**
+ * 校验并归一化一个插件提交的 slot 列表（DSH 式“声明即认领”）：
+ * 未知 slot、重复 slot:id、未知渲染类型、非法 order 或标题为空会直接抛错，
+ * 由插件加载器记录为该插件的失败原因，而不是静默丢弃。
+ */
+export function normalizeUiSlotContributions(input: unknown, pluginId: string): UiSlotContribution[] {
+  if (!Array.isArray(input)) throw new Error(`插件 ${pluginId} 的 slots 必须是数组`)
+  const seen = new Set<string>()
+  return input.map((raw, index) => {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error(`插件 ${pluginId} 的 slots[${index}] 必须是对象`)
+    }
+    const item = raw as Record<string, unknown>
+    if (typeof item.slot !== 'string' || !(UI_SLOT_NAMES as readonly string[]).includes(item.slot)) {
+      throw new Error(`插件 ${pluginId} 声明了未声明的 slot：${String(item.slot)}`)
+    }
+    if (typeof item.id !== 'string' || !UI_SLOT_ID_RE.test(item.id)) {
+      throw new Error(`插件 ${pluginId} 的 slot 贡献 id 非法：${String(item.id)}`)
+    }
+    const key = `${item.slot}:${item.id}`
+    if (seen.has(key)) throw new Error(`插件 ${pluginId} 的 slot 贡献重复：${key}`)
+    seen.add(key)
+    if (typeof item.title !== 'string' || !item.title.trim()) {
+      throw new Error(`插件 ${pluginId} 的 slot 贡献 ${key} 缺少 title`)
+    }
+    if (typeof item.type !== 'string' || !(UI_CARD_TYPES as readonly string[]).includes(item.type)) {
+      throw new Error(`插件 ${pluginId} 的 slot 贡献 ${key} 渲染类型非法：${String(item.type)}`)
+    }
+    if (item.order !== undefined && (typeof item.order !== 'number' || !Number.isInteger(item.order) || item.order < -1000 || item.order > 1000)) {
+      throw new Error(`插件 ${pluginId} 的 slot 贡献 ${key} order 必须是 -1000..1000 的整数`)
+    }
+    return {
+      ...(item as unknown as UiSlotContribution),
+      slot: item.slot as UiSlotName,
+      id: item.id,
+      title: item.title.trim(),
+    }
+  })
 }
 
 /** 插件页面：声明式或 iframe 沙箱 */
@@ -61,6 +140,8 @@ export interface UiCommandContribution {
 /** 一个插件贡献的 UI 集合 */
 export interface PluginUiContributions {
   overviewCards?: UiCardContribution[]
+  /** v0.32.0：向宿主具名 list slot 贡献声明式卡片（见 UI_SLOT_DEFINITIONS） */
+  slots?: UiSlotContribution[]
   pages?: UiPageContribution[]
   statusItems?: UiStatusItemContribution[]
   commands?: UiCommandContribution[]

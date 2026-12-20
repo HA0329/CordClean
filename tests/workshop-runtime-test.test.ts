@@ -7,7 +7,7 @@ import { createHandlers, runWorkshopRuntimeTest } from '@cordclean/host'
 import { validateParams } from '../packages/host/src/validation.ts'
 import { createSandbox, manifestOf } from './helpers.ts'
 
-const VERSION = '0.27.0'
+const VERSION = '0.34.0'
 const sandbox = createSandbox()
 afterAll(() => rmSync(sandbox.root, { recursive: true, force: true }))
 
@@ -144,7 +144,7 @@ describe('AI 工坊运行时测试器（MVP）', () => {
     expect(report.ok).toBe(true)
     expect(report.kind).toBe('cleaner')
     expect(report.pluginId).toBe('runtime-cleaner-demo')
-    expect(report.runtime).toBe('worker')
+    expect(['worker', 'os-sandbox']).toContain(report.runtime)
     for (const id of ['install', 'enable', 'config', 'tasks', 'scan', 'disable', 'uninstall']) {
       const step = report.steps.find((item) => item.id === id)
       expect(step, `${id} step missing: ${JSON.stringify(report.steps)}`).toBeTruthy()

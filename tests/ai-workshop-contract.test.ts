@@ -122,6 +122,9 @@ describe('输出契约（提示词）', () => {
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('export function Config')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('不得提供自定义 clean 回调')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('只支持 cleaner/ui/system/pathPolicy/只读 settings')
+    for (const keyword of ['contributes.slots', 'overview.cards / overview.banners / overview.system / plugins.header', 'info', 'locale/<lang>.json', 'manifest.icon', '256 KiB', '不是任意 Vue/React 组件入口']) {
+      expect(WORKSHOP_PACKAGE_CONTRACT).toContain(keyword)
+    }
   })
 
   it('工程上下文快照只包含白名单服务与脱敏任务事实，并显式标记未知能力', () => {
@@ -139,6 +142,7 @@ describe('输出契约（提示词）', () => {
     expect(snapshot.sdkContract.manifestRequired).toContain('permissions.services')
     expect(snapshot.sdkContract.lifecycle.join(' ')).toContain('ctx.effect')
     expect(snapshot.sdkContract.lifecycle.join(' ')).toContain('不执行删除或移动')
+    expect(snapshot.sdkContract.lifecycle.join(' ')).toContain('contributes.slots')
     expect(snapshot.sdkContract.packageLimits.maxFiles).toBe(50)
     expect(snapshot.services).toEqual(['ai', 'cleaner'])
     expect(snapshot.taskFacts.map((task) => task.id)).toEqual(['browser-cache'])
@@ -159,6 +163,10 @@ describe('输出契约（提示词）', () => {
     expect(snapshot.projectBaseline.knownLimits.join(' ')).not.toContain('第四十六轮')
     expect(snapshot.projectBaseline.completed.join(' ')).toContain('plugin testkit')
     expect(snapshot.projectBaseline.completed.join(' ')).toContain('规则 schema v2')
+    expect(snapshot.projectBaseline.completed.join(' ')).toContain('声明式 list slots')
+    expect(snapshot.projectBaseline.completed.join(' ')).toContain('icon/locale/detail')
+    expect(snapshot.projectBaseline.completed.join(' ')).toContain('JSON bundle patch')
+    expect(snapshot.projectBaseline.knownLimits.join(' ')).toContain('不向宿主 Vue 注入任意组件/HTML')
     expect(snapshot.knowledge.length).toBeGreaterThan(0)
     expect(snapshot.knowledge.every((item) => item.source.startsWith('packages/shared/src/'))).toBe(true)
   })
@@ -251,6 +259,17 @@ describe('输出契约（提示词）', () => {
     const coverage = buildWorkshopKnowledgeSnapshot('scan coverage reportRoot markIncomplete 扫描覆盖率', 3)
     expect(coverage.chunks.some((item) => item.id === 'scan-coverage-contract')).toBe(true)
     expect(coverage.chunks.find((item) => item.id === 'scan-coverage-contract')?.symbols).toContain('getScanCompleteness')
+  })
+
+  it('slots / 展示元数据 / bundle patch 需求能检索到对应共享契约片段', () => {
+    const slots = buildWorkshopKnowledgeSnapshot('slots plugins.header order fallback 声明式 插槽', 3)
+    expect(slots.chunks.some((item) => item.id === 'plugin-ui-slots')).toBe(true)
+    expect(slots.chunks.find((item) => item.id === 'plugin-ui-slots')?.summary).toContain('overview.banners')
+    const display = buildWorkshopKnowledgeSnapshot('icon locale detail 本地化 详情 展示元信息', 3)
+    expect(display.chunks.some((item) => item.id === 'plugin-display-metadata')).toBe(true)
+    const patch = buildWorkshopKnowledgeSnapshot('bundle patch cordis.patch BUILTIN_BUNDLE_PATCH config', 3)
+    expect(patch.chunks.some((item) => item.id === 'bundle-patch')).toBe(true)
+    expect(patch.chunks.find((item) => item.id === 'bundle-patch')?.summary).toContain('只作用于受信任内置插件行')
   })
 
   it('按需求检索真实共享契约片段，并限制知识片段数量', () => {
@@ -381,6 +400,39 @@ export function apply(ctx) {
     expect(prep.draft.manifest?.kind).toBe('active')
     expect(prep.draft.manifest?.contributes?.commands).toEqual(['run-selfcheck'])
     assertInstallable(prep.draft)
+  })
+
+  it('保留 contributes.slots 预览 id 与 icon/locale/detail 展示元数据', () => {
+    const code = [
+      "export const name = 'widget-demo'",
+      "export const kind = 'widget'",
+      "export const inject = ['ui']",
+      'export const contributes = {',
+      "  slots: [{ slot: 'plugins.header', id: 'tip', type: 'text', title: '提示', fallback: '来自 slot 的提示' }],",
+      "  commands: [{ id: 'refresh', title: '刷新' }],",
+      '}',
+      'export function apply(ctx) { ctx.effect(() => ctx.ui.command(name, "refresh", () => ({ ok: true }))) }',
+      '',
+    ].join('\n')
+    const prep = prepareWorkshopDraft({
+      name: 'widget-demo',
+      code,
+      manifest: {
+        id: 'widget-demo', kind: 'widget', apiVersion: 2, icon: 'icon.svg', locale: 'zh-CN', detail: 'docs/DETAIL.md',
+        contributes: { slots: ['tip'], commands: ['refresh'] },
+      },
+      files: [
+        { path: 'index.mjs', content: code },
+        { path: 'icon.svg', content: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="9" fill="#4176e6"/></svg>' },
+        { path: 'docs/DETAIL.md', content: '# 详情\n\n来自 docs/DETAIL.md。' },
+        { path: 'locale/zh-CN.json', content: JSON.stringify({ meta: { title: '组件演示', description: '来自 locale', detail: 'docs/DETAIL.md' } }) },
+      ],
+    })
+    expect(prep.errors).toEqual([])
+    expect(prep.draft.manifest?.contributes?.slots).toEqual(['tip'])
+    expect(prep.draft.manifest?.icon).toBe('icon.svg')
+    expect(prep.draft.manifest?.locale).toBe('zh-CN')
+    expect(prep.draft.manifest?.detail).toBe('docs/DETAIL.md')
   })
 })
 

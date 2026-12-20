@@ -6,6 +6,8 @@
  * 检查：pnpm plugins:check
  */
 import type { PluginManifestEntry } from './domains/kernel/plugins.ts'
+import type { PluginBundleSource } from '@cordclean/shared'
+import type { BundlePatchEntry } from '@cordclean/shared'
 
 export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
   {
@@ -177,4 +179,118 @@ export const BUILTIN_MANIFEST: PluginManifestEntry[] = [
     workerSecretEnv: ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'DASHSCOPE_API_KEY'],
     load: () => import('@cordclean/plugin-ai'),
   },
+  {
+    id: 'system-info',
+    name: '电脑信息',
+    description: '在概览中展示操作系统、处理器、内存、磁盘、启动时间与运行时等只读电脑信息',
+    category: 'system',
+    version: '1.0.0',
+    defaultEnabled: true,
+    runtime: 'in-process',
+    load: () => import('@cordclean/plugin-system-info'),
+  },
+]
+
+export const BUILTIN_BUNDLE: PluginBundleSource = {
+  "schemaVersion": 1,
+  "id": "official",
+  "locale": "zh-CN",
+  "iconDataUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNiAzNiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJDb3JkQ2xlYW4gb2ZmaWNpYWwgYnVuZGxlIj4KICA8cmVjdCB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI5IiBmaWxsPSIjNDE3NmU2Ii8+CiAgPHBhdGggZD0iTTE4IDguNSAyOCAxMy43IDE4IDE4LjkgOCAxMy43WiIgZmlsbD0iI2ZmZmZmZiIvPgogIDxwYXRoIGQ9Ik04IDE4LjIgMTggMjMuNCAyOCAxOC4yIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBvcGFjaXR5PSIuODIiLz4KICA8cGF0aCBkPSJNOCAyMi40IDE4IDI3LjYgMjggMjIuNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgb3BhY2l0eT0iLjU4Ii8+Cjwvc3ZnPgo=",
+  "pluginIds": [
+    "rule-pack",
+    "scheduler",
+    "shortcuts",
+    "recycle",
+    "large-files",
+    "duplicates",
+    "empty-dirs",
+    "leftovers",
+    "startup",
+    "registry",
+    "ai-workshop",
+    "ai",
+    "system-info"
+  ],
+  "locales": {
+    "en-US": {
+      "title": "CordClean official cleanup bundle",
+      "description": "Trusted built-in plugins for computer information, rules, recycle bin, large files, duplicates, leftovers and AI assistants.",
+      "detail": {
+        "source": "docs/DETAIL.en-US.md",
+        "content": "# CordClean official cleanup bundle\n\nThis bundle is the set of trusted built-in plugins shipped with CordClean. It covers system junk, the recycle bin, disk space, application leftovers, startup entries and AI assistance.\n\n## What is inside\n\n- **Rule pack** turns JSON rules into cleanup tasks for system, browser and developer caches.\n- **Scheduled scan** runs on an interval or a fixed time; automatic cleanup requires separate authorization.\n- **Broken shortcuts** only reports `.lnk` targets that no longer exist.\n- **Recycle bin**, **large files**, **empty directories** and **duplicates** help you review space before deleting anything.\n- **Leftover analysis** and **startup** inspect applications and startup entries.\n- **AI Plugin Workshop** and **AI Cleanup Advisor** are optional and require a configured model endpoint.\n\n## Manifest and safety\n\n- Membership is declared in `bundle.json` and may reference only already registered built-in plugins.\n- The bundle adds no permissions and executes no code from its manifest, locale files or icon.\n- Icon, title, description and this document are display metadata only.\n\n## Maintaining the bundle\n\n1. Add existing built-in plugin ids to `plugins` in `bundles/official/bundle.json`.\n2. Keep `meta.title`, `meta.description` and `meta.detail` in `bundles/official/locale/*.json`.\n3. Run `pnpm plugins:generate`; it validates membership against `scripts/plugins/builtin-plugins.json`.\n4. Run `pnpm verify:checks` and the full test suite.\n"
+      }
+    },
+    "zh-CN": {
+      "title": "CordClean 官方清理套件",
+      "description": "内置可信插件集合：电脑信息、规则库、回收站、大文件、重复文件、应用残留与 AI 助手，共 13 个插件。",
+      "detail": {
+        "source": "docs/DETAIL.zh-CN.md",
+        "content": "# CordClean 官方清理套件\n\n这一套件是 CordClean 随应用发布的可信内置插件，覆盖系统垃圾、回收站、磁盘空间、应用残留、启动项与 AI 辅助。\n\n## 套件包含什么\n\n- **规则库**：把 JSON 规则转换为清理任务，是系统、浏览器、开发缓存等类别的主要来源。\n- **定时扫描**：按间隔或固定时间执行扫描；自动清理需要单独授权。\n- **失效快捷方式**：只清理目标不存在的 `.lnk` 文件。\n- **回收站**：统计并清空磁盘回收站，适合先复核再释放空间。\n- **大文件扫描 / 空目录清理 / 重复文件查找**：只报告候选，删除仍需人工选择。\n- **应用残留分析 / 启动项**：发现卸载残留和启动项，不直接改动系统服务。\n- **AI 插件工坊 / AI 清理顾问**：在配置模型接口后才可用；工坊产出的插件包需人工审阅与安装。\n\n## 清单与安全\n\n- 本页的成员清单来自声明式 `bundle.json`，只引用已经登记的可信内置插件，不会扫描或执行任意目录中的代码。\n- 每个内置插件仍按自己的清单运行在 worker 或受信任宿主路径中；bundle 只描述分组与展示，不授予额外权限。\n- 图标、标题与这份说明属于展示元信息；它们不参与权限判定或执行。\n\n## 如何维护\n\n1. 在 `bundles/official/bundle.json` 的 `plugins` 中登记已存在的内置插件 id；\n2. 在 `bundles/official/locale/*.json` 维护 `meta.title`、`meta.description` 与 `meta.detail`；\n3. 运行 `pnpm plugins:generate`，生成器会校验成员均属于 `scripts/plugins/builtin-plugins.json` 并生成只读 bundle 信息；\n4. 运行 `pnpm verify:checks` 与全量测试确认清单、locale、图标和产物一致。\n"
+      }
+    }
+  },
+  "diagnostics": []
+}
+
+export const BUILTIN_BUNDLE_PATCH: BundlePatchEntry[] = [
+  {
+    "insert": [
+      {
+        "id": "rule-pack",
+        "name": "@cordclean/plugin-rule-pack"
+      },
+      {
+        "id": "scheduler",
+        "name": "@cordclean/plugin-scheduler",
+        "disabled": true
+      },
+      {
+        "id": "shortcuts",
+        "name": "@cordclean/plugin-shortcuts",
+        "disabled": true
+      },
+      {
+        "id": "recycle",
+        "name": "@cordclean/plugin-recycle"
+      },
+      {
+        "id": "large-files",
+        "name": "@cordclean/plugin-large-files"
+      },
+      {
+        "id": "duplicates",
+        "name": "@cordclean/plugin-duplicates"
+      },
+      {
+        "id": "empty-dirs",
+        "name": "@cordclean/plugin-empty-dirs"
+      },
+      {
+        "id": "leftovers",
+        "name": "@cordclean/plugin-leftovers"
+      },
+      {
+        "id": "startup",
+        "name": "@cordclean/plugin-startup"
+      },
+      {
+        "id": "registry",
+        "name": "@cordclean/plugin-registry"
+      },
+      {
+        "id": "ai-workshop",
+        "name": "@cordclean/plugin-ai-workshop",
+        "disabled": true
+      },
+      {
+        "id": "ai",
+        "name": "@cordclean/plugin-ai",
+        "disabled": true
+      },
+      {
+        "id": "system-info",
+        "name": "@cordclean/plugin-system-info"
+      }
+    ]
+  }
 ]

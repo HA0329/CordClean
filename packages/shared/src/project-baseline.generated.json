@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "asOf": "v0.27.0",
-  "version": "0.27.0",
+  "asOf": "v0.34.0",
+  "version": "0.34.0",
   "generatedBy": "pnpm facts",
   "source": "docs/project-facts.json",
   "facts": {
-    "plugins": 12,
-    "defaultEnabledPlugins": 8,
-    "activePlugins": 8,
+    "plugins": 13,
+    "defaultEnabledPlugins": 9,
+    "activePlugins": 9,
     "tasks": 38,
-    "rpcMethods": 83,
+    "rpcMethods": 84,
     "ruleCategories": 37,
     "rules": 395,
-    "testFiles": 148,
-    "testCases": 1213
+    "testFiles": 156,
+    "testCases": 1279
   },
   "promptContracts": {
     "aiAdvisor": 5,
@@ -22,7 +22,7 @@
   "capabilities": {
     "pluginApiVersion": 2,
     "ruleSchemaVersion": 2,
-    "nativeRuntime": "worker-first-external",
+    "nativeRuntime": "os-sandbox-external",
     "runtimeGuard": {
       "scope": "legacy-worker",
       "enforced": [
@@ -33,7 +33,8 @@
       "osSandbox": false
     },
     "nativeWorker": {
-      "transport": "worker_threads",
+      "transport": "os-sandbox",
+      "fallbackTransport": "worker_threads",
       "externalKinds": [
         "cleaner",
         "widget",
@@ -43,10 +44,30 @@
         "desktop",
         "integration"
       ],
-      "builtinInProcess": true,
+      "builtinInProcess": false,
       "rpcFacade": true,
       "hostSoleDeleter": true,
-      "osSandbox": false
+      "osSandbox": {
+        "production": true,
+        "scope": "external-v2",
+        "enforced": [
+          "write-delete-acl",
+          "low-integrity",
+          "file-delete-child-deny",
+          "job-object",
+          "kill-on-close",
+          "process-memory-limit",
+          "suspended-create-before-job-assign"
+        ],
+        "notEnforced": [
+          "read",
+          "network",
+          "node-child-process"
+        ],
+        "defaultMode": "auto",
+        "requiredMode": "required",
+        "disableMode": "off"
+      }
     },
     "staticContract": {
       "coversAllServerScripts": true,

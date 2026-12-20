@@ -2,6 +2,8 @@
 
 > 背景：v0.19.0 已把**外部** v2 `cleaner/widget/active` 包迁移到 `worker_threads` + RPC façade；v0.20.0 完成了独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界的可行性 spike（未接入生产，OS 生产化暂缓）；v0.20.1 完成了 AI 双插件的真实 V4.1 Flash 适配与生成能力验证。
 >
+> **v0.28.0 更新 / v0.29.0 DSH 加固**：OS 级隔离已生产接入——Windows 外部 v2 `cleaner/widget/active` 默认 os-sandbox 独立受限子进程（写/删 + Job 边界；v0.29.0 参照 DSH 加 world `FILE_DELETE_CHILD` 环境性删除拒绝、先挂起后入 Job；读/网络/子进程未隔离，不是完整 OS 沙箱；helper 缺失/off 回退 worker_threads）。见 [os-isolation-runtime.md](os-isolation-runtime.md)；本文的 A/B/C 内置分级仍是历史评估。
+>
 > 问题：**新架构/新设计下，原来的 12 个内置插件能否升级改造？**
 >
 > 结论：**能，但不能“全部一键迁移”。** 12 个内置插件按依赖与删除方式分为三类：4 个是可优先迁移到 Worker-first 的纯扫描型；4 个依赖注册表/回收站/自定义清理，需先补宿主清理代理协议；4 个属于规则/调度/AI 编排或可信核心服务，应保持宿主进程内。该分类对未来 OS 级隔离（独立子进程）同样成立。

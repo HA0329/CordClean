@@ -13,11 +13,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SETTINGS_GROUPS } from '../packages/ui/src/views/settings-view-model.ts'
-import { SECTION_ICON_PATHS } from '../packages/ui/src/components/section-icons.ts'
+import { ICON_ARTWORK } from '../packages/ui/src/components/icons/artwork.ts'
 
 const UI_SRC = path.resolve('packages/ui/src')
-const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
-const SECTION_ICON_TAG = /<SectionIcon\s+name="([a-z-]+)"/g
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}]/u
+const APP_ICON_TAG = /<AppIcon\b[^>]*>/g
 
 function walk(dir: string): string[] {
   const entries = readdirSync(dir, { withFileTypes: true })
@@ -61,7 +61,7 @@ describe('UI 模板完整性', () => {
     expect(problems, `源码里出现字面量 [^<]*：${problems.join(', ')}`).toEqual([])
   })
 
-  it('设置页分组标题用 SectionIcon + 纯文案（无 emoji / 正则 / 反斜杠）', () => {
+  it('设置页分组标题用 AppIcon + 纯文案（无 emoji / 正则 / 反斜杠）', () => {
     // 49.4 把设置卡片拆到 components/settings；标题规范必须同时覆盖组合层与子组件。
     const settingsFiles = [
       path.join(UI_SRC, 'views', 'SettingsView.vue'),
@@ -73,10 +73,10 @@ describe('UI 模板完整性', () => {
     ]
     const settings = settingsFiles.map((file) => readFileSync(file, 'utf8')).join('\n')
     const blocks = [...settings.matchAll(/<h3>([\s\S]*?)<\/h3>/g)].map((match) => match[1])
-    const iconBlocks = blocks.filter((block) => block.includes('<SectionIcon'))
+    const iconBlocks = blocks.filter((block) => block.includes('<AppIcon'))
     expect(iconBlocks.length).toBeGreaterThanOrEqual(12)
     for (const block of iconBlocks) {
-      const text = block.replace(/<SectionIcon[^>]*\/>/g, '').trim()
+      const text = block.replace(/<AppIcon[^>]*\/>/g, '').trim()
       expect(text.length).toBeGreaterThan(0)
       expect(text).not.toMatch(EMOJI)
       expect(text).not.toContain('[^<')
@@ -180,7 +180,7 @@ describe('UI 模板完整性', () => {
     expect(advisor).toContain('提示词：')
     expect(advisor).toContain('上下文 {{ form.contextProviders.length }}')
     expect(advisor).toContain('查看上次结果')
-    expect(advisor).toContain('<SectionIcon name="lock"')
+    expect(advisor).toContain('<AppIcon name="lock"')
     const workshop = readFileSync(path.join(UI_SRC, 'views', 'AiWorkshopView.vue'), 'utf8')
     expect(workshop).toContain('<AiFlowSteps')
     expect(workshop).toContain('draft-overview')
@@ -232,13 +232,13 @@ describe('UI 模板完整性', () => {
     expect(problems, `手写体积格式化：\n${problems.join('\n')}`).toEqual([])
   })
 
-  it('设置分组图标都在 SectionIcon 路径表里，且路径数据非空', () => {
+  it('设置分组图标都在统一图标仓库里，且路径数据非空', () => {
     expect(SETTINGS_GROUPS.length).toBe(12)
-    const known = SECTION_ICON_PATHS as Record<string, readonly string[]>
+    const known = ICON_ARTWORK as Record<string, readonly string[]>
     for (const group of SETTINGS_GROUPS) {
       expect(typeof group.icon).toBe('string')
       const paths = known[group.icon]
-      expect(paths, `分组「${group.title}」的图标 ${group.icon} 未在 SectionIcon 中定义`).toBeTruthy()
+      expect(paths, `分组「${group.title}」的图标 ${group.icon} 未在 AppIcon 图标仓库中定义`).toBeTruthy()
       expect(paths.length).toBeGreaterThan(0)
       for (const d of paths) {
         expect(d.startsWith('M')).toBe(true)
@@ -247,15 +247,16 @@ describe('UI 模板完整性', () => {
     }
   })
 
-  it('模板里用到的 SectionIcon 名称都有路径定义', () => {
-    const known = SECTION_ICON_PATHS as Record<string, readonly string[]>
+  it('模板里用到的 AppIcon 名称都有路径定义', () => {
+    const known = ICON_ARTWORK as Record<string, readonly string[]>
     const missing: string[] = []
     for (const file of vueFiles) {
       const text = readFileSync(file, 'utf8')
-      for (const match of text.matchAll(SECTION_ICON_TAG)) {
-        if (!known[match[1]]) missing.push(`${path.relative(process.cwd(), file)}: ${match[1]}`)
+      for (const match of text.matchAll(APP_ICON_TAG)) {
+        const name = match[0].match(/\sname="([a-z0-9-]+)"/)?.[1]
+        if (name && !known[name]) missing.push(`${path.relative(process.cwd(), file)}: ${name}`)
       }
     }
-    expect(missing, `模板引用了未定义的 SectionIcon：${missing.join(', ')}`).toEqual([])
+    expect(missing, `模板引用了未定义的 AppIcon：${missing.join(', ')}`).toEqual([])
   })
 })

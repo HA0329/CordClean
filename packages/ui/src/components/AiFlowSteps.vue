@@ -4,6 +4,7 @@
  * 只展示状态与提示，不承担操作；具体动作仍由页面按钮与确认流程控制。
  */
 import type { AiFlowStep } from '../views/ai-flow.ts'
+import AppIcon from './icons/AppIcon.vue'
 
 defineProps<{ steps: ReadonlyArray<AiFlowStep>; label?: string }>()
 </script>
@@ -18,8 +19,8 @@ defineProps<{ steps: ReadonlyArray<AiFlowStep>; label?: string }>()
       :aria-current="step.state === 'active' ? 'step' : undefined"
     >
       <span class="ai-flow-index" aria-hidden="true">
-        <template v-if="step.state === 'done'">✓</template>
-        <template v-else-if="step.state === 'error'">!</template>
+        <AppIcon v-if="step.state === 'done'" name="check" :size="14" :weight="'medium'" />
+        <AppIcon v-else-if="step.state === 'error'" name="alert" :size="14" :weight="'medium'" />
         <template v-else>{{ index + 1 }}</template>
       </span>
       <span class="ai-flow-copy">
@@ -38,8 +39,8 @@ defineProps<{ steps: ReadonlyArray<AiFlowStep>; label?: string }>()
   list-style: none;
   margin: 0;
   padding: 12px 14px;
-  border: 1px solid var(--cc-border);
-  border-radius: 12px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-md);
   background: var(--cc-bg-soft);
 }
 .ai-flow-step {
@@ -50,7 +51,7 @@ defineProps<{ steps: ReadonlyArray<AiFlowStep>; label?: string }>()
   align-items: center;
   gap: 8px;
   padding: 2px 4px;
-  border-radius: 8px;
+  border-radius: var(--cc-radius-sm);
 }
 .ai-flow-step + .ai-flow-step::before {
   content: '';
@@ -67,12 +68,12 @@ defineProps<{ steps: ReadonlyArray<AiFlowStep>; label?: string }>()
   height: 24px;
   display: inline-grid;
   place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--cc-border);
+  border-radius: 50%; corner-shape: round;
+  border: 0.5px solid var(--cc-border);
   background: var(--cc-panel-solid, var(--cc-bg));
   color: var(--cc-text-faint);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1;
 }
 .ai-flow-copy {
@@ -84,7 +85,7 @@ defineProps<{ steps: ReadonlyArray<AiFlowStep>; label?: string }>()
 .ai-flow-copy b {
   color: var(--cc-text-dim);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -108,10 +109,9 @@ defineProps<{ steps: ReadonlyArray<AiFlowStep>; label?: string }>()
   background: var(--cc-primary-soft);
 }
 .ai-flow-step.is-active .ai-flow-index {
-  color: #fff;
-  border-color: var(--cc-primary);
-  background: var(--cc-primary);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--cc-primary) 28%, transparent);
+  color: var(--cc-on-primary);
+  border-color: var(--cc-primary-fill);
+  background: var(--cc-primary-fill);
 }
 .ai-flow-step.is-active .ai-flow-copy b { color: var(--cc-primary); }
 .ai-flow-step.is-error .ai-flow-index {

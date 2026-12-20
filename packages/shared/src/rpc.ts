@@ -28,6 +28,7 @@ import type {
   UiContributionEntry,
   PluginManifest,
   PluginManifestIssue,
+  PluginBundleInfo,
   PluginPackageIssue,
   PluginPackageReview,
   PluginPermissions,
@@ -172,6 +173,8 @@ export interface ApiMap {
   'ui/command': { params: { pluginId: string; id: string; params?: Record<string, unknown> }; result: unknown }
   'plugins/uninstall': { params: { id: string }; result: void }
   'plugins/list': { params: void; result: PluginRuntime[] }
+  /** v0.31.0：声明式内置 bundle 的只读展示元信息（icon/locale/detail + 成员清单） */
+  'plugins/bundle': { params: { language?: string }; result: PluginBundleInfo }
   'plugins/enable': { params: { id: string }; result: void }
   'plugins/disable': { params: { id: string }; result: void }
   'plugins/reload': { params: { id: string }; result: void }
@@ -299,6 +302,8 @@ export interface AppInfo {
 
 /** 插件运行时信息（提供给界面） */
 export interface PluginRuntime extends PluginInfo {
+  /** v0.28.0：运行时（in-process / worker / os-sandbox / legacy-worker） */
+  runtime?: 'in-process' | 'worker' | 'os-sandbox' | 'legacy-worker'
   errorStack?: string
   config: Record<string, unknown>
   configurable: boolean

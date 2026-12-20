@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T08:22:04.997Z",
-  "commit": "d7d61cf",
-  "version": "0.27.0",
+  "generatedAt": "2026-12-20T12:36:57.959Z",
+  "commit": "931e887",
+  "version": "0.34.0",
   "plugins": {
-    "total": 12,
-    "defaultEnabled": 8,
-    "activeAtRuntime": 8,
+    "total": 13,
+    "defaultEnabled": 9,
+    "activeAtRuntime": 9,
     "ids": [
       "rule-pack",
       "scheduler",
@@ -19,14 +19,15 @@
       "startup",
       "registry",
       "ai-workshop",
-      "ai"
+      "ai",
+      "system-info"
     ]
   },
   "tasks": 38,
-  "rpcMethods": 83,
+  "rpcMethods": 84,
   "tests": {
-    "files": 148,
-    "cases": 1213
+    "files": 156,
+    "cases": 1279
   },
   "rules": {
     "catalogCategories": 28,

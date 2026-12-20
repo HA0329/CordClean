@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CcButton from './ui/CcButton.vue'
+import CcModal from './ui/CcModal.vue'
 defineProps<{
   modelValue: boolean
   activeFile: string
@@ -13,7 +15,7 @@ defineEmits<{
 </script>
 
 <template>
-  <el-dialog
+  <CcModal
     :model-value="modelValue"
     title="审阅 AI 定点修复差异"
     width="min(920px, 92vw)"
@@ -27,8 +29,8 @@ defineEmits<{
       </div>
     </div>
     <template #footer>
-      <el-button @click="$emit('discard')">放弃修复</el-button>
-      <el-button type="primary" @click="$emit('apply')">只应用当前文件</el-button>
+      <CcButton @click="$emit('discard')">放弃修复</CcButton>
+      <CcButton type="primary" @click="$emit('apply')">只应用当前文件</CcButton>
     </template>
-  </el-dialog>
+  </CcModal>
 </template>

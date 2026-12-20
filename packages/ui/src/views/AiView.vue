@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import CcInput from '../components/ui/CcInput.vue'
+import CcModal from '../components/ui/CcModal.vue'
 defineOptions({ name: 'AiView' })
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { AI_INTERFACE_LIMITS, RISK_META, formatBytes, formatTime } from '@cordclean/shared'
-import SectionIcon from '../components/SectionIcon.vue'
+import AppIcon from '../components/icons/AppIcon.vue'
 import AiFlowSteps from '../components/AiFlowSteps.vue'
 import AiInterfaceSettingsCard from '../components/AiInterfaceSettingsCard.vue'
 import type { AiFlowStep } from './ai-flow.ts'
@@ -1057,14 +1060,14 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         <p>支持 chat / messages / responses 三种接口形态，模型、推理等级与请求参数都可以现场修改。未配置 API Key 或关闭在线 AI 时无法分析，也不会生成任何清理建议。</p>
       </div>
       <div class="cc-actions">
-        <el-button v-if="analysis && !running" plain @click="scrollToAnalysis">查看上次结果</el-button>
-        <el-button :loading="loadingModels" :disabled="!available" @click="loadModels">获取模型</el-button>
-        <el-button :disabled="!available" @click="loadEgress">外发记录</el-button>
-        <el-button v-if="running" type="danger" plain @click="cancelGeneration">取消生成</el-button>
-        <el-button :loading="probing" :disabled="!available || !hasKey" :title="!available ? 'AI 插件未启用' : !hasKey ? '请先填写 API Key' : ''" @click="doProbe">测试连接</el-button>
-        <el-button type="primary" :loading="running" :disabled="!runGate.ok" :title="runGate.reason ?? ''" @click="run">
+        <CcButton v-if="analysis && !running" plain @click="scrollToAnalysis">查看上次结果</CcButton>
+        <CcButton :loading="loadingModels" :disabled="!available" @click="loadModels">获取模型</CcButton>
+        <CcButton :disabled="!available" @click="loadEgress">外发记录</CcButton>
+        <CcButton v-if="running" type="danger" plain @click="cancelGeneration">取消生成</CcButton>
+        <CcButton :loading="probing" :disabled="!available || !hasKey" :title="!available ? 'AI 插件未启用' : !hasKey ? '请先填写 API Key' : ''" @click="doProbe">测试连接</CcButton>
+        <CcButton type="primary" :loading="running" :disabled="!runGate.ok" :title="runGate.reason ?? ''" @click="run">
           {{ analysis ? '重新分析' : '开始分析' }}
-        </el-button>
+        </CcButton>
       </div>
     </div>
 
@@ -1073,14 +1076,14 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
       <template #title>{{ setupGuide.title }}</template>
       <div class="alert-body">
         <span>{{ setupGuide.message }}</span>
-        <el-button
+        <CcButton
           v-for="action in setupGuide.actions"
           :key="action.id"
           size="small"
           :type="action.primary ? 'primary' : 'default'"
           :plain="!action.primary"
           @click="runSetupAction(action.id)"
-        >{{ action.label }}</el-button>
+        >{{ action.label }}</CcButton>
       </div>
     </el-alert>
 
@@ -1092,7 +1095,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         <span class="cc-pill" :class="{ 'status-active': hasKey }">
           {{ configured ? '凭据已配置' : hasKey ? 'API Key 已填写（未保存）' : '未配置 API Key' }}
         </span>
-        <el-button v-if="!hasKey" size="small" text type="primary" @click="focusApiKey">填写 API Key</el-button>
+        <CcButton v-if="!hasKey" size="small" text type="primary" @click="focusApiKey">填写 API Key</CcButton>
         <span class="cc-pill" :class="{ 'status-active': !formDirty, 'status-error': formDirty }">
           {{ formDirty ? '有未保存修改（分析前会自动保存）' : '配置已保存' }}
         </span>
@@ -1114,19 +1117,19 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
       <!-- 分析失败：结构化原因 + 可执行动作 + 已接收的流式输出兜底 -->
       <div v-if="analyzeError" class="cc-card analyze-error" role="alert" aria-live="assertive">
         <div class="cc-card-title">
-          <h3><SectionIcon name="alert" /> {{ analyzeError.title }}</h3>
-          <el-button size="small" text @click="dismissAnalyzeError">关闭</el-button>
+          <h3><AppIcon name="alert" /> {{ analyzeError.title }}</h3>
+          <CcButton size="small" text @click="dismissAnalyzeError">关闭</CcButton>
         </div>
         <p class="cc-hint">{{ analyzeError.hint }}</p>
         <div class="cc-actions">
-          <el-button
+          <CcButton
             v-for="action in analyzeError.actions"
             :key="action.id"
             size="small"
             :type="action.primary ? 'primary' : 'default'"
             :plain="!action.primary"
             @click="runErrorAction(action.id)"
-          >{{ action.label }}</el-button>
+          >{{ action.label }}</CcButton>
         </div>
         <el-collapse v-if="analyzeError.detail" class="error-detail">
           <el-collapse-item title="技术详情（已脱敏）">
@@ -1163,7 +1166,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
       <div class="cc-card">
         <div class="cc-card-title">
-          <h3><SectionIcon name="search" /> 分析范围（上下文采集器）</h3>
+          <h3><AppIcon name="search" /> 分析范围（上下文采集器）</h3>
           <span class="cc-faint">勾选即生效（分析时按当前勾选发送）；采集器只输出脱敏摘要</span>
         </div>
         <el-checkbox-group v-model="form.contextProviders">
@@ -1182,7 +1185,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
       <div class="cc-card">
         <div class="cc-card-title">
-          <h3><SectionIcon name="image" /> 截图诊断（可选）</h3>
+          <h3><AppIcon name="image" /> 截图诊断（可选）</h3>
           <span class="cc-faint">DeepSeek 官方仅 deepseek-flash 支持视觉；截图只发给模型，请勿包含隐私</span>
         </div>
         <div
@@ -1199,7 +1202,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
             <div class="vision-meta">
               <el-tag closable @close.stop="visionImage = null">{{ visionImage.name }}</el-tag>
               <span class="cc-faint">{{ visionSizeText }}</span>
-              <el-button size="small" link type="primary" @click.stop="pickVisionFile">重新选择</el-button>
+              <CcButton size="small" link type="primary" @click.stop="pickVisionFile">重新选择</CcButton>
             </div>
           </template>
           <template v-else>
@@ -1213,18 +1216,18 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
     <div class="cc-card">
         <div class="cc-card-title">
-          <h3><SectionIcon name="brain" /> 补充说明（可选）</h3>
+          <h3><AppIcon name="brain" /> 补充说明（可选）</h3>
           <span class="cc-faint">例如：这台机器主要用于视频剪辑，希望保留素材缓存</span>
         </div>
-        <el-input v-model="extra" type="textarea" :rows="2" placeholder="告诉 AI 你的使用习惯，建议会更准确…" />
+        <CcInput v-model="extra" type="textarea" :rows="2" placeholder="告诉 AI 你的使用习惯，建议会更准确…" />
       </div>
 
       <div v-if="running" class="cc-card analyzing-card" aria-live="polite" aria-busy="true">
         <div class="cc-card-title">
-          <h3><SectionIcon name="hourglass" /> 正在分析…</h3>
+          <h3><AppIcon name="hourglass" /> 正在分析…</h3>
           <div class="cc-actions">
             <span class="cc-faint">{{ streamActivity }}</span>
-            <el-button size="small" type="danger" plain @click="cancelGeneration">取消生成</el-button>
+            <CcButton size="small" type="danger" plain @click="cancelGeneration">取消生成</CcButton>
           </div>
         </div>
         <p class="cc-hint">模型正在生成：可以切到其它页面，完成后结果会保留；取消不会写入不完整结果。</p>
@@ -1239,7 +1242,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
       <template v-if="analysis">
     <div ref="analysisAnchor" class="cc-card" id="ai-analysis-result">
           <div class="cc-card-title">
-            <h3><SectionIcon name="pin" /> 分析摘要</h3>
+            <h3><AppIcon name="pin" /> 分析摘要</h3>
             <div class="meta-chips">
               <span class="cc-pill">{{ analysis.model }}</span>
               <span v-if="analysis.shape" class="cc-pill">{{ analysis.shape }}</span>
@@ -1284,7 +1287,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         </div>
 
         <div v-if="analysis.ruleSuggestions?.length" class="cc-card">
-          <div class="cc-card-title"><h3><SectionIcon name="puzzle" /> AI 建议的新规则</h3><span class="cc-faint">采纳后会经过校验并热加载，立即可用</span></div>
+          <div class="cc-card-title"><h3><AppIcon name="puzzle" /> AI 建议的新规则</h3><span class="cc-faint">采纳后会经过校验并热加载，立即可用</span></div>
           <div v-for="(rule, index) in analysis.ruleSuggestions" :key="index" class="rule-suggestion">
             <div>
               <strong>{{ rule.name }}</strong>
@@ -1294,15 +1297,15 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
               <code>{{ rule.target.type }} · {{ rule.target.path || rule.target.base || rule.target.pattern }}</code>
             </div>
             <div class="rule-actions">
-              <el-button size="small" @click="previewRule(rule)">试运行</el-button>
-              <el-button size="small" type="primary" plain @click="adoptRule(rule, index)">采纳</el-button>
+              <CcButton size="small" @click="previewRule(rule)">试运行</CcButton>
+              <CcButton size="small" type="primary" plain @click="adoptRule(rule, index)">采纳</CcButton>
             </div>
           </div>
         </div>
 
         <div v-if="rootSuggestions.length" class="cc-card">
         <div class="cc-card-title">
-          <h3><SectionIcon name="folder" /> AI 建议新增的扫描根</h3>
+          <h3><AppIcon name="folder" /> AI 建议新增的扫描根</h3>
           <span class="cc-faint">只来自用户目录一级目录，确认后仅加入只读分析范围</span>
         </div>
         <p class="cc-faint">AI 建议的扫描根可逐项选择；整个 AppData、Desktop、系统目录等范围较大的目录不会加入分析范围。这里只授权分析读取，不会授予清理权限。</p>
@@ -1317,24 +1320,24 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
           </div>
         </el-checkbox-group>
         <p v-if="broadRootCount" class="cc-hint">其中 {{ broadRootCount }} 个为范围较大的目录，已禁止由 AI 建议加入；如需分析整个目录，请自行评估风险后在设置中手动配置。</p>
-        <el-button type="primary" plain :disabled="!selectedRootPaths.length" @click="addSuggestedRoots">
+        <CcButton type="primary" plain :disabled="!selectedRootPaths.length" @click="addSuggestedRoots">
           添加选中的只读分析根（{{ selectedRootPaths.length }}）
-        </el-button>
+        </CcButton>
       </div>
 
       <div v-if="analysis.selection?.length" class="cc-card">
         <div class="cc-card-title">
-          <h3><SectionIcon name="check" /> AI 推荐的清理项</h3>
+          <h3><AppIcon name="check" /> AI 推荐的清理项</h3>
           <span class="cc-faint">
             共 {{ analysis.selectionSummary?.count ?? analysis.selection.length }} 项 ·
             {{ formatBytes(analysis.selectionSummary?.bytes ?? 0) }} · 只能来自本次扫描结果
           </span>
         </div>
         <p class="cc-hint">确认后会调用补偿链（路径策略 / 预算 / 预览一致性 / 回收站），与手动清理完全同一条路径。</p>
-        <el-button type="primary" @click="selectionOpen = true">对比并应用</el-button>
+        <CcButton type="primary" @click="selectionOpen = true">对比并应用</CcButton>
       </div>
 
-    <el-dialog v-model="dryRunOpen" title="规则试运行（只读，不会删除）" width="720px">
+    <CcModal v-model="dryRunOpen" title="规则试运行（只读，不会删除）" width="720px">
       <p v-if="dryRunLoading" class="cc-faint">正在统计命中项…</p>
       <template v-else-if="dryRunResult">
         <p>
@@ -1350,10 +1353,10 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
           <el-table-column prop="kind" label="类型" width="80" />
         </el-table>
       </template>
-      <template #footer><el-button @click="dryRunOpen = false">关闭</el-button></template>
-    </el-dialog>
+      <template #footer><CcButton @click="dryRunOpen = false">关闭</CcButton></template>
+    </CcModal>
 
-    <el-dialog v-model="selectionOpen" title="确认清理 AI 推荐的项" width="720px">
+    <CcModal v-model="selectionOpen" title="确认清理 AI 推荐的项" width="720px">
         <p class="cc-hint">共 {{ selectionRows.length }} 项，合计 {{ formatBytes(analysis?.selectionSummary?.bytes ?? 0) }}。风险项仍会走隔离区/回收站。</p>
         <el-table :data="selectionRows" size="small" max-height="360">
           <el-table-column prop="path" label="路径" min-width="260" show-overflow-tooltip />
@@ -1363,10 +1366,10 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
           <el-table-column prop="reason" label="AI 理由" min-width="160" show-overflow-tooltip />
         </el-table>
         <template #footer>
-          <el-button @click="selectionOpen = false">取消</el-button>
-          <el-button type="primary" :loading="applyingSelection" :disabled="applyingSelection" @click="applyAiSelection">确认清理</el-button>
+          <CcButton @click="selectionOpen = false">取消</CcButton>
+          <CcButton type="primary" :loading="applyingSelection" :disabled="applyingSelection" @click="applyAiSelection">确认清理</CcButton>
         </template>
-      </el-dialog>
+      </CcModal>
 
       <div class="suggestions">
           <div v-for="suggestion in analysis.suggestions" :key="suggestion.id" class="suggestion-card">
@@ -1389,31 +1392,31 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
       <div v-else-if="!running" class="cc-card ai-empty-state">
         <template v-if="viewPhase === 'needs-setup'">
-          <div class="ai-empty-icon" aria-hidden="true"><SectionIcon name="lock" :size="22" /></div>
+          <div class="ai-empty-icon" aria-hidden="true"><AppIcon name="lock" :size="22" /></div>
           <div>
             <h4>还差一步就能分析</h4>
             <p class="cc-hint">{{ setupGuide.message }}</p>
           </div>
           <div class="cc-actions">
-            <el-button size="small" type="primary" @click="runSetupAction(setupGuide.actions[0]?.id ?? 'fill-key')">
+            <CcButton size="small" type="primary" @click="runSetupAction(setupGuide.actions[0]?.id ?? 'fill-key')">
               {{ setupGuide.actions[0]?.label ?? '去配置' }}
-            </el-button>
-            <el-button size="small" @click="showAdvanced = true">检查接口设置</el-button>
+            </CcButton>
+            <CcButton size="small" @click="showAdvanced = true">检查接口设置</CcButton>
           </div>
         </template>
         <template v-else-if="viewPhase === 'failed'">
-          <div class="ai-empty-icon" aria-hidden="true"><SectionIcon name="alert" :size="22" /></div>
+          <div class="ai-empty-icon" aria-hidden="true"><AppIcon name="alert" :size="22" /></div>
           <div>
             <h4>本次分析没有生成结果</h4>
             <p class="cc-hint">失败原因见上方提示；已接收的流式输出已保留，可展开查看后重试。</p>
           </div>
           <div class="cc-actions">
-            <el-button size="small" type="primary" @click="run">重试分析</el-button>
-            <el-button size="small" @click="loadEgress">查看外发记录</el-button>
+            <CcButton size="small" type="primary" @click="run">重试分析</CcButton>
+            <CcButton size="small" @click="loadEgress">查看外发记录</CcButton>
           </div>
         </template>
         <template v-else>
-          <div class="ai-empty-icon" aria-hidden="true"><SectionIcon name="sparkles" :size="22" /></div>
+          <div class="ai-empty-icon" aria-hidden="true"><AppIcon name="sparkles" :size="22" /></div>
           <div>
             <h4>开始第一次 AI 分析</h4>
             <p class="cc-hint">
@@ -1421,12 +1424,12 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
             </p>
           </div>
           <div class="cc-actions">
-            <el-button size="small" type="primary" :disabled="!runGate.ok" @click="run">开始分析</el-button>
+            <CcButton size="small" type="primary" :disabled="!runGate.ok" @click="run">开始分析</CcButton>
             <span v-if="!runGate.ok" class="cc-hint">{{ runGate.reason }}</span>
           </div>
         </template>
       </div>
-    <el-dialog v-model="egressOpen" title="外发记录（不变量 8）" width="760px">
+    <CcModal v-model="egressOpen" title="外发记录（不变量 8）" width="760px">
       <p class="cc-faint">
         累计：{{ egress?.stats.requests ?? 0 }} 次请求 / {{ egress?.stats.bytes ?? 0 }} 字节 / token {{ egress?.stats.tokens ?? 0 }}
       </p>
@@ -1438,14 +1441,14 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
         <pre class="reasoning-text">{{ record.preview || '(无请求体)' }}</pre>
       </div>
       <p v-if="!(egress?.records?.length)" class="cc-empty">还没有外发记录：发起一次分析或测试连接后即可看到。</p>
-    </el-dialog>
+    </CcModal>
 
 
 
     </template>
     <div class="cc-card">
       <div class="cc-card-title">
-        <h3><SectionIcon name="lock" /> 隐私说明</h3>
+        <h3><AppIcon name="lock" /> 隐私说明</h3>
       </div>
       <p class="cc-hint">
         发送给模型的内容仅包含：磁盘容量与占用、系统版本、CPU/内存、清理任务统计与关键目录体积，
@@ -1459,7 +1462,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 <style scoped>
 .vision-drop {
   border: 1px dashed var(--cc-border);
-  border-radius: 10px;
+  border-radius: var(--cc-radius-sm);
   padding: 14px;
   margin: 8px 0;
   cursor: pointer;
@@ -1473,7 +1476,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 }
 .vision-drop:hover,
 .vision-drop:focus {
-  border-color: var(--cc-accent, #4f7cff);
+  border-color: var(--cc-primary);
   outline: none;
 }
 .vision-empty {
@@ -1483,7 +1486,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 .vision-preview {
   max-height: 220px;
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: var(--cc-radius-sm);
 }
 .vision-meta {
   display: flex;
@@ -1593,7 +1596,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 
 /* 分析失败：结构化原因 + 可执行动作 */
 .analyze-error {
-  border-color: rgba(240, 80, 110, 0.35);
+  border-color: color-mix(in srgb, var(--cc-danger) 28%, transparent);
 }
 
 .error-detail {
@@ -1621,18 +1624,23 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 }
 
 .ai-empty-icon {
-  font-size: 30px;
-  line-height: 1;
+  width: 48px;
+  height: 48px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--cc-radius-lg);
+  background: var(--cc-primary-soft);
+  color: var(--cc-primary);
 }
 
 .analyzing-card {
-  border-color: rgba(79, 140, 255, 0.35);
+  border-color: color-mix(in srgb, var(--cc-primary) 28%, transparent);
 }
 
 .reasoning-text {
   white-space: pre-wrap;
   word-break: break-word;
-  font-family: 'Cascadia Code', Consolas, monospace;
+  font-family: var(--cc-font-mono);
   font-size: 11.5px;
   line-height: 1.7;
   color: var(--cc-text-dim);
@@ -1648,8 +1656,8 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 }
 
 .suggestion-card {
-  border: 1px solid var(--cc-border);
-  border-radius: var(--cc-radius);
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-lg);
   background: var(--cc-panel);
   padding: 16px 18px;
   display: flex;
@@ -1678,13 +1686,13 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 }
 
 .target {
-  font-family: 'Cascadia Code', Consolas, monospace;
+  font-family: var(--cc-font-mono);
   font-size: 11px;
-  background: rgba(79, 140, 255, 0.1);
-  border: 1px solid rgba(79, 140, 255, 0.28);
+  background: var(--cc-primary-soft);
+  border: 0.5px solid color-mix(in srgb, var(--cc-primary) 28%, transparent);
   color: var(--cc-primary);
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: var(--cc-radius-sm);
   word-break: break-all;
 }
 
@@ -1700,7 +1708,7 @@ const effortLabel = computed(() => EFFORTS.find((item) => item.value === form.ef
 code {
   background: var(--cc-primary-soft);
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--cc-radius-xs);
 }
 
 .workshop-pending {
@@ -1715,7 +1723,7 @@ code {
   margin: 4px 0 0;
 }
 .root-suggestion-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
-.root-suggestion { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border: 1px solid var(--cc-border); border-radius: 8px; }
+.root-suggestion { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-sm); }
 .root-suggestion > div { flex: 1; min-width: 0; }
 .root-suggestion .cc-pill { margin-left: auto; flex: none; }
 .root-path { word-break: break-all; font-family: Consolas, monospace; font-size: 12px; }
@@ -1753,8 +1761,8 @@ code {
   gap: 2px;
   min-width: 0;
   padding: 9px 11px;
-  border: 1px solid var(--cc-border);
-  border-radius: 10px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-sm);
   background: var(--cc-bg-soft);
 }
 .result-metric span { color: var(--cc-text-faint); font-size: 11px; }

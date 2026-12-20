@@ -18,6 +18,7 @@ export const QUIET_RPC_METHODS = new Set([
   'system/hotspots',
   'tasks/list',
   'plugins/list',
+  'plugins/bundle',
   'plugins/defaults',
   'plugins/package-problems',
   'plugins/client-url',

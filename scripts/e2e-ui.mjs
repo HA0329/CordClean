@@ -27,10 +27,35 @@ mkdirSync(path.join(demoPkg, 'client'), { recursive: true })
 writeFileSync(path.join(demoPkg, 'plugin.json'), JSON.stringify({
   id: 'e2e-sidebar', name: '侧边栏演示插件', version: '1.0.0', description: '验证插件页面自动进入宿主侧边栏', apiVersion: 2,
   engines: { cordclean: '>=0.8.0 <1.0.0' }, kind: 'widget', entry: 'index.mjs',
+  icon: 'icon.svg', locale: 'zh-CN',
   client: { mode: 'page', entry: 'client/index.html' }, permissions: { services: [], network: false, subprocess: false },
 }, null, 2), 'utf8')
-writeFileSync(path.join(demoPkg, 'index.mjs'), "export const name = 'e2e-sidebar'\nexport const kind = 'widget'\nexport const inject = []\nexport function apply() {}\n", 'utf8')
+writeFileSync(path.join(demoPkg, 'index.mjs'), [
+  "export const name = 'e2e-sidebar'",
+  "export const kind = 'widget'",
+  "export const inject = []",
+  'export function apply() {}',
+  "export const contributes = {",
+  "  slots: [{",
+  "    slot: 'plugins.header',",
+  "    id: 'e2e-slot-demo',",
+  "    type: 'text',",
+  "    title: '插件页插槽演示',",
+  "    description: '来自声明式 contributes.slots',",
+  "    fallback: '这是由插件贡献到 plugins.header 的 slot 内容',",
+  "    order: 5,",
+  '  }],',
+  '}',
+  '',
+].join('\n'), 'utf8')
 writeFileSync(path.join(demoPkg, 'client', 'index.html'), '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>侧边栏演示</title><style>body{margin:0;font-family:system-ui;display:flex;min-height:100vh}aside{width:180px;padding:20px;background:#eef4ff;color:#225}main{padding:24px}p{color:#567}</style></head><body><aside><b>插件页面内导航</b><p>这是插件自己的左侧边栏</p></aside><main><h1>侧边栏演示插件</h1><p>宿主侧边栏的「插件页面」分组已挂载本页面。</p></main></body></html>', 'utf8')
+writeFileSync(path.join(demoPkg, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="9" fill="#4176e6"/><path d="M10 12h16v4H10zm0 8h16v4H10z" fill="#fff"/></svg>', 'utf8')
+mkdirSync(path.join(demoPkg, 'locale'), { recursive: true })
+mkdirSync(path.join(demoPkg, 'docs'), { recursive: true })
+writeFileSync(path.join(demoPkg, 'locale', 'zh-CN.json'), JSON.stringify({
+  meta: { title: '侧边栏演示插件（本地化）', description: '本地化简介：来自 locale/zh-CN.json 的展示描述。', detail: 'docs/DETAIL.md' },
+}), 'utf8')
+writeFileSync(path.join(demoPkg, 'docs', 'DETAIL.md'), '# 演示详情\n\n详情正文来自 demo bundle 的 docs/DETAIL.md。\n\n- locale 标题\n- icon 品牌位\n', 'utf8')
 
 const electronBin = path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe')
 const mainFile = path.join(root, 'apps', 'desktop', 'dist', 'main.mjs')
@@ -210,6 +235,16 @@ try {
       const text = await evaluate('document.querySelector(".cc-page-title h1")?.textContent?.trim() ?? ""')
       return text === item.title ? text : undefined
     }, 10_000)
+    if (item.page === 'overview') {
+      const infoText = await waitFor('概览电脑信息（system-info 插件）', async () => evaluate(`(() => {
+        const el = document.querySelector('[data-ui-slot="overview.system"]')
+        const text = el?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''
+        return text.includes('操作系统') && text.includes('物理内存') && text.includes('CPU 使用率') && text.includes('系统启动') && text.includes('磁盘')
+          ? text
+          : undefined
+      })()`), 20_000)
+      console.log('✓ 概览电脑信息插件：', infoText.slice(0, 130))
+    }
     const file = await capture(item.page)
     console.log(`✓ ${item.title.padEnd(8)} hash=${await evaluate('location.hash')}  截图=${path.relative(root, file)}`)
     void title
@@ -227,6 +262,8 @@ try {
   if (quitBox.width > 460) throw new Error(`退出确认框过宽：${quitBox.width}px`)
   if (!quitBox.title.includes('要退出 CordClean 吗')) throw new Error(`退出确认标题异常：${quitBox.title}`)
   console.log(`✓ 退出确认框：${quitBox.width}px · ${quitBox.title} · ${quitBox.buttons.join('/')}`)
+  // 等消息框入场动画结束再截图，避免验收截图停在半透明中间帧。
+  await new Promise((resolve) => setTimeout(resolve, 350))
   await capture('quit-confirm')
   await evaluate(`([...document.querySelectorAll('.el-message-box__btns button')].find((el) => el.textContent.includes('继续使用')))?.click()`)
   await waitFor('退出确认取消', async () => evaluate(`!document.querySelector('.el-message-box')`), 10_000)
@@ -235,8 +272,51 @@ try {
   const installedDemo = await evaluate(`window.cordclean.invoke('plugins/install-package', { path: ${JSON.stringify(demoPkg)}, acknowledgePermissions: true })`, true)
   console.log('✓ 侧边栏演示插件安装：', installedDemo?.id ?? installedDemo?.result?.id ?? 'ok')
   const demoRuntime = await evaluate(`window.cordclean.invoke('plugins/list', undefined).then((list) => { const p = list.find((item) => item.id === 'external:e2e-sidebar'); return p ? { runtime: p.runtime, status: p.status } : undefined })`, true)
-  if (demoRuntime?.runtime !== 'worker' || demoRuntime?.status !== 'active') throw new Error(`Worker-first 插件运行时异常：${JSON.stringify(demoRuntime)}`)
-  console.log(`✓ Worker-first 外部 widget 插件运行：runtime=${demoRuntime.runtime} status=${demoRuntime.status}`)
+  if (!['worker', 'os-sandbox'].includes(demoRuntime?.runtime) || demoRuntime?.status !== 'active') throw new Error(`外部 widget 插件运行时异常：${JSON.stringify(demoRuntime)}`)
+  console.log(`✓ 外部 widget 插件运行：runtime=${demoRuntime.runtime} status=${demoRuntime.status}`)
+  // 1.2a v0.31.0：bundle 展示元信息（icon/locale/detail）在插件卡片与详情弹窗中可见
+  await evaluate(`document.querySelector('[data-area="plugins"]')?.click()`)
+  const slotText = await waitFor('plugins.header 声明式 slot', async () => evaluate(`(() => {
+    const el = document.querySelector('[data-ui-slot="plugins.header"]')
+    return el?.textContent?.replace(/\\s+/g, ' ').trim() || undefined
+  })()`), 15_000)
+  if (!slotText.includes('插件页插槽演示') || !slotText.includes('这是由插件贡献到 plugins.header 的 slot 内容')) {
+    throw new Error(`plugins.header slot 内容异常：${slotText}`)
+  }
+  console.log('✓ 声明式 slot：', slotText.slice(0, 110))
+  await capture('plugin-slot')
+  const demoCard = await waitFor('本地化插件卡片', async () => evaluate(`(() => {
+    const card = document.querySelector('.plugin-card[data-plugin-id="external:e2e-sidebar"]')
+    if (!card) return undefined
+    const text = card.textContent.replace(/\\s+/g, ' ').trim()
+    return text.includes('侧边栏演示插件（本地化）') && text.includes('本地化简介') && text.includes('zh-CN') && card.querySelector('.plugin-brand img')
+      ? { text, hasArt: true }
+      : undefined
+  })()`), 20_000)
+  console.log('✓ 插件卡展示元信息：', demoCard.text.slice(0, 120))
+  await evaluate(`(() => {
+    const card = document.querySelector('.plugin-card[data-plugin-id="external:e2e-sidebar"]')
+    const btn = [...card.querySelectorAll('.el-button')].find((el) => el.textContent.trim() === '详情')
+    btn?.click()
+    return !!btn
+  })()`)
+  const bundleDetailText = await waitFor('bundle 详情弹窗', async () => evaluate(`(() => {
+    const box = document.querySelector('.el-dialog')
+    const body = box?.querySelector('.cc-detail-markdown')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''
+    return body.includes('详情正文来自 demo bundle') ? body : undefined
+  })()`), 10_000)
+  const detailRadius = await evaluate(`Math.round(parseFloat(getComputedStyle(document.querySelector('.el-dialog')).borderTopLeftRadius))`)
+  if (detailRadius !== 28) throw new Error(`模式弹窗圆角异常：${detailRadius}`)
+  console.log(`✓ 插件详情弹窗：R${detailRadius} · ${bundleDetailText.slice(0, 80)}`)
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  await capture('plugin-detail')
+  await evaluate(`(() => {
+    const box = document.querySelector('.el-dialog')
+    const btn = [...box.querySelectorAll('.el-dialog__footer .el-button')].find((el) => el.textContent.trim() === '关闭')
+    btn?.click()
+    return !!btn
+  })()`)
+  await waitFor('详情弹窗关闭', async () => evaluate(`!document.querySelector('.cc-detail-markdown')`), 10_000)
   const pluginEntry = await waitFor('侧边栏插件页面入口', async () => evaluate(`(() => {
     const el = [...document.querySelectorAll('.sidebar .plugin-nav-item')].find((node) => node.textContent.includes('侧边栏演示插件'))
     return el ? { text: el.textContent.trim(), route: el.getAttribute('data-plugin-route'), hash: location.hash } : undefined
@@ -257,6 +337,7 @@ try {
   await capture('plugin-sidebar')
   await evaluate(`window.cordclean.invoke('plugins/disable', { id: 'external:e2e-sidebar' })`, true)
   await waitFor('禁用插件后侧边栏入口移除', async () => evaluate(`![...document.querySelectorAll('.sidebar .plugin-nav-item')].some((node) => node.textContent.includes('侧边栏演示插件'))`), 20_000)
+  await waitFor('禁用插件后 plugins.header slot 移除', async () => evaluate(`!document.querySelector('[data-ui-slot="plugins.header"]')`), 10_000)
   const disabledNotice = await evaluate(`document.querySelector('.plugin-page-view .plugin-page-empty')?.textContent?.trim() ?? ''`)
   if (!disabledNotice.includes('插件已停用')) throw new Error(`禁用插件后的页面提示异常：${disabledNotice}`)
   console.log('✓ 禁用插件后侧边栏入口自动移除，停留页面展示可恢复提示')
@@ -431,7 +512,7 @@ try {
     },
     5_000,
   )
-  const icons = await evaluate("document.querySelectorAll('.sidebar .nav-item .area-icon').length")
+  const icons = await evaluate("document.querySelectorAll('.sidebar .nav-item .cc-icon').length")
   const labels = await evaluate("document.querySelectorAll('.sidebar .nav-label').length")
   await evaluate("document.querySelector('.sidebar [data-area=\"plugins\"]')?.click()")
   await new Promise((resolve) => setTimeout(resolve, 400))

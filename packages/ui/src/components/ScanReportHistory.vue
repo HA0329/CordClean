@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CcButton from './ui/CcButton.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { formatBytes, formatTime } from '@cordclean/shared'
 import { state } from '../api/store.ts'
@@ -43,7 +44,7 @@ watch(() => state.scan?.scanId, () => { if (state.scan) save(state.scan) })
         <h3 id="scan-report-history-title">扫描报告与历史对比</h3>
         <p class="cc-muted">自动保留最近 10 次扫描摘要，仅用于回顾和比较，不会恢复旧扫描的删除授权。</p>
       </div>
-      <el-button v-if="snapshots.length" size="small" text type="danger" @click="clearSnapshots">清除本机报告</el-button>
+      <CcButton v-if="snapshots.length" size="small" text type="danger" @click="clearSnapshots">清除本机报告</CcButton>
     </div>
     <el-alert v-if="!storageAvailable" type="warning" :closable="false" show-icon title="浏览器本地存储不可用，无法持久保存扫描摘要。" />
     <template v-if="latest">
@@ -80,6 +81,6 @@ watch(() => state.scan?.scanId, () => { if (state.scan) save(state.scan) })
 .scan-report-current, .scan-report-metrics { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 12px 0; }
 .scan-report-current span, .scan-report-metrics span { color: var(--cc-text-dim); font-size: 13px; }
 .scan-report-current b, .scan-report-metrics b { color: var(--cc-text); margin-right: 6px; }
-.scan-report-diff { border-top: 1px solid var(--cc-border); border-bottom: 1px solid var(--cc-border); padding: 12px 0; margin-bottom: 12px; }
-.scan-report-diff-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.scan-report-diff { border-top: 0.5px solid var(--cc-border); border-bottom: 0.5px solid var(--cc-border); padding: 12px 0; margin-bottom: 12px; }
+.scan-report-diff-title { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 </style>

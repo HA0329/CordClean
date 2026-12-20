@@ -4,19 +4,19 @@ import type { SdkBundle } from './sdk-context.ts'
 
 export const SDK_BUNDLE = {
   "schemaVersion": 1,
-  "sdkVersion": "sdk-82c4cafa24dd5035",
+  "sdkVersion": "sdk-a91e0c0f7bde2e1f",
   "baseline": {
     "schemaVersion": 1,
-    "projectVersion": "0.27.0",
-    "sdkVersion": "sdk-82c4cafa24dd5035",
+    "projectVersion": "0.34.0",
+    "sdkVersion": "sdk-a91e0c0f7bde2e1f",
     "typescriptVersion": "5.9.3",
     "generatorVersion": "48.1.0",
-    "knowledgeHash": "e41d94cc1f3a4dff51b4fad7dd76ba2d77104dbf0ac7359a5c85c8c28025ab04",
+    "knowledgeHash": "65750133b0133887ac388478866f908710ed214dd92868eddc48056b66785e9f",
     "types": [
       {
         "symbol": "AiWorkshopEngineeringPlan",
         "sourcePath": "packages/shared/src/ai-workshop.ts",
-        "sourceHash": "8aa82da16864d7ae818d0f3d51b8e665d28319cd730398e43eb90b7ad3983cab",
+        "sourceHash": "65b433821c180385c7531d18d17c888921245c86cf14638307b32a31edfdd976",
         "signatureHash": "8abf11fa78bc60622e9fe186846570e08e587b63ef13b33e070218f8d6f15c63",
         "topic": "ai-workshop",
         "risk": "high"
@@ -24,7 +24,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "ApiMap",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "signatureHash": "599db9fedb98bf384bd22fc98e23c4b9bcead9ad18f54213408ac968931e413d",
         "topic": "rpc",
         "risk": "high"
@@ -32,7 +32,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CleanAuditItem",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "8c572301d2b69e6eff3e41e235ebe477802c82a8393cffedb9b92184a3b1cfe1",
         "topic": "compensation",
         "risk": "high"
@@ -40,7 +40,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CleanItem",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "004becf90718c54ea644ed47f206221b24d5bfd3999b8c0da62cd33d153f1887",
         "topic": "clean-item",
         "risk": "high"
@@ -48,7 +48,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CleanItemChildResult",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "775f0a65fda98c9238de92ed30953d96ad2f8cede2568aa7e870f06d823cd440",
         "topic": "executor",
         "risk": "high"
@@ -56,7 +56,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CleanItemDraft",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "06c115e858d871a81a61fa069356d43258572cd5d05ad8d2de368a763510a2d5",
         "topic": "clean-item",
         "risk": "medium"
@@ -64,7 +64,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CleanItemResult",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "91181bd107ab63577018d8e434e517d3ced6ace50dd606fad368e131bddb60a4",
         "topic": "executor",
         "risk": "high"
@@ -72,7 +72,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CleanMode",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "dd09f1c6c85f2f9cdf96e3a9ab50e9165ce57b77210664fd18cdfefe6ebea834",
         "topic": "executor",
         "risk": "medium"
@@ -80,7 +80,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CleanOptions",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signatureHash": "c3c1949439ed4658becbdb98bd39dd4ee6ee09f0e9374de8f30d6488b8a36cc2",
         "topic": "executor",
         "risk": "medium"
@@ -88,7 +88,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CleanReport",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "b6954fde87ff41c01f8b746a3d58da63013b08e95d5bc86358a474df470ed2c0",
         "topic": "executor",
         "risk": "high"
@@ -96,7 +96,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "CompensateLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signatureHash": "b26ffbad849ba83821cea5c7fa67f208ad2af37951054ad226b29a3ce5c7c6de",
         "topic": "compensation",
         "risk": "high"
@@ -104,7 +104,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "ExecutorLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signatureHash": "a0e03d04e1084e3b47fcae66cd0dd0ab67aebebbb1aae54f67aefb3b15d3b578",
         "topic": "executor",
         "risk": "high"
@@ -136,7 +136,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginCompatibilityContext",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "signatureHash": "8e3e1c344f2e8d130d421a8bafb3156e6b4eda0ef79083fa8440a5ba0c077e0b",
         "topic": "plugin-install",
         "risk": "medium"
@@ -144,7 +144,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginInfo",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "d6e9ef069f5814e78f90de590a7d3b9651cbaa8ae57ed44fd81f16069f614ce5",
         "topic": "plugin-lifecycle",
         "risk": "medium"
@@ -152,7 +152,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginManagerLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signatureHash": "d9b545c982467944a45d80d2dee48f4c1d2fef6563b01b9ce7d4e72f03a30e0c",
         "topic": "plugin-lifecycle",
         "risk": "high"
@@ -160,7 +160,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginManifest",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "signatureHash": "8e43a824e4ce738e59b5aa77c419d97a42b92d2b32bf8477c605c9da45199be0",
         "topic": "manifest",
         "risk": "high"
@@ -168,7 +168,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginManifestIssue",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "signatureHash": "3956590ef79ca7917febdf4b57c17a8c4145f19beb508d8b9dd93ee9a042e473",
         "topic": "plugin-install",
         "risk": "medium"
@@ -176,7 +176,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginNotifyEvent",
         "sourcePath": "packages/shared/src/plugin-api.ts",
-        "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
+        "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
         "signatureHash": "aa61fadd0422a6165225dbb564de7a08ee3b98ddb683c7552ec8dac2c9007b57",
         "topic": "events",
         "risk": "low"
@@ -184,7 +184,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginPackageIssue",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "signatureHash": "5264b9751608dc17933b486ca77131328e721b096cb0448d5c71b477c463335e",
         "topic": "plugin-install",
         "risk": "medium"
@@ -192,7 +192,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginPackageReview",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "signatureHash": "eda108ab4091d43a5fba1ff86561a9164b977d684db2026c2398d2b22be8eb18",
         "topic": "plugin-install",
         "risk": "medium"
@@ -200,7 +200,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginPermissions",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "signatureHash": "1406c3812daf83193d0384ddd48f769f3bbc6339bc14769ae1334f3ad76d51bf",
         "topic": "manifest",
         "risk": "high"
@@ -208,7 +208,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginRuntimeInfo",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signatureHash": "eb139073b36db6947917545bd8da062d8010ff09c4ba8dec3e2a6aeb9b0a31e3",
         "topic": "plugin-lifecycle",
         "risk": "high"
@@ -216,7 +216,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginUiContributions",
         "sourcePath": "packages/shared/src/plugin-api.ts",
-        "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
+        "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
         "signatureHash": "ea17274db4f3a06e2a6eeefe76849459150320f44f1675689143159ab1306cda",
         "topic": "ui",
         "risk": "medium"
@@ -224,7 +224,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "PluginUiEvent",
         "sourcePath": "packages/shared/src/plugin-api.ts",
-        "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
+        "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
         "signatureHash": "7a5f92820a6f4b2fad71826ce433d97d67997cd21cfd360e87141e33a4995c6f",
         "topic": "events",
         "risk": "low"
@@ -232,7 +232,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "QuarantineLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signatureHash": "055919a7e88beb05e66bd5457c2d0932eaaea4ecedfde50aceae772e2d4a74c7",
         "topic": "quarantine",
         "risk": "high"
@@ -240,7 +240,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "QuarantineRecord",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "37624c7a4859627f297170cf4b1276caaf809b05e96688476af840b1b1390dce",
         "topic": "quarantine",
         "risk": "high"
@@ -248,7 +248,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "QuarantineSessionLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signatureHash": "ae49da5f2eedff3292030d783ec6c8acbb6c2740a8e61ba1cbee91fe14042a1a",
         "topic": "quarantine",
         "risk": "high"
@@ -256,7 +256,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "RPC_ERRORS",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "signatureHash": "e5be7208e63b0e9048d06fc5ca6e74b59b38689466412e6a094baca99d65d59d",
         "topic": "errors",
         "risk": "medium"
@@ -264,7 +264,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "RpcError",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "signatureHash": "bb238f89763286db57c55c178df26734cda8f4a97ce57db8857c01e3b0e518e9",
         "topic": "errors",
         "risk": "medium"
@@ -272,7 +272,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "RpcFailure",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "signatureHash": "e6f6461aae255d7452e1553ea9027e110e2b237be102b6163cec98af2675f4ae",
         "topic": "errors",
         "risk": "medium"
@@ -280,7 +280,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "ScanCompleteness",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "af2938979c03bd2b84075f4afd9e1363de916569e9566ac73f94606ba45deeec",
         "topic": "scan",
         "risk": "high"
@@ -288,7 +288,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "ScanCoverage",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "6ebbf769eba527f4edac7618a4cefd601ab01d96c639817678e52bdbaa209f1f",
         "topic": "scan",
         "risk": "high"
@@ -296,7 +296,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "ScanError",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "08b97e88741948a341b024114bb8bfa23b6784ea93c6468e20ebdc57d04c4a20",
         "topic": "scan",
         "risk": "medium"
@@ -304,7 +304,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "ScanReport",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "7b77abb1273618694b15cfa9fb521d33d497dc102fcf8a80bcd1e43674e4ae4d",
         "topic": "scan",
         "risk": "high"
@@ -312,7 +312,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "ScanRootCoverage",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "dc61552a77dabd56c06f21d6eecb308e1b9730394e3b044f8c972b82ec7bd724",
         "topic": "scan",
         "risk": "medium"
@@ -320,7 +320,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "ScanRootStatus",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "5468aa96fcccec7b90f1d2fd6b0c5a0b31ca21ea92371b0f0bc5ee361c72a84f",
         "topic": "scan",
         "risk": "medium"
@@ -352,7 +352,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "TaskScanResult",
         "sourcePath": "packages/shared/src/index.ts",
-        "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
+        "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
         "signatureHash": "0aa672539c5c62647b3c36fe754e548e46a35062b76199b31cf666d55b0f29f2",
         "topic": "scan",
         "risk": "medium"
@@ -360,7 +360,7 @@ export const SDK_BUNDLE = {
       {
         "symbol": "UiContributionApi",
         "sourcePath": "packages/shared/src/plugin-api.ts",
-        "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
+        "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
         "signatureHash": "a63c0fd547d1317d6342e310e7a1a0375378e3802aec2e814aa3d41df5de536c",
         "topic": "ui",
         "risk": "medium"
@@ -378,7 +378,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/analyze",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ taskIds?: Array<string> | undefined; extraContext?: string | undefined; contextProviders?: Array<string> | undefined; image?: { mime: string; data: string; } | undefined; }",
         "resultSignature": "AiAnalysis",
         "risk": "medium"
@@ -386,7 +386,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/apply-rule",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ suggestion: AiRuleSuggestion; }",
         "resultSignature": "{ applied: boolean; ruleId?: string | undefined; reason?: string | undefined; warnings?: Array<string> | undefined; }",
         "risk": "medium"
@@ -394,7 +394,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/cancel",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "void",
         "risk": "medium"
@@ -402,7 +402,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/egress",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ limit?: number | undefined; }",
         "resultSignature": "{ stats: { requests: number; bytes: number; tokens: number; }; records: Array<EgressRecord>; }",
         "risk": "medium"
@@ -410,7 +410,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/egress/clear",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ ok: true; }",
         "risk": "medium"
@@ -418,7 +418,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/last",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "AiAnalysis | null",
         "risk": "medium"
@@ -426,7 +426,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/models",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ refresh?: boolean | undefined; }",
         "resultSignature": "{ source: \"remote\" | \"fallback\"; models: Array<AiModelInfo>; }",
         "risk": "medium"
@@ -434,7 +434,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/plugin/draft",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ requirement: string; }",
         "resultSignature": "AiPluginDraft",
         "risk": "medium"
@@ -442,7 +442,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/plugin/install",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ name: string; code: string; dependencies?: Record<string, string> | undefined; acknowledgeDependencies?: boolean | undefined; acknowledgePermissions?: boolean | undefined; native?: boolean | undefined; format?: \"single-file\" | \"package\" | undefined; manifest?: PluginManifest | undefined; files?: Array<AiPluginFile> | undefined; }",
         "resultSignature": "{ path: string; id: string; manifest?: PluginManifest | undefined; }",
         "risk": "high"
@@ -450,7 +450,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/plugin/validate",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ code: string; dependencies?: Record<string, string> | undefined; native?: boolean | undefined; format?: \"single-file\" | \"package\" | undefined; manifest?: PluginManifest | undefined; files?: Array<AiPluginFile> | undefined; }",
         "resultSignature": "{ ok: boolean; errors: Array<string>; warnings: Array<string>; manifest?: PluginManifest | undefined; }",
         "risk": "medium"
@@ -458,7 +458,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/probe",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "AiProbeResult",
         "risk": "medium"
@@ -466,7 +466,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/rules/dry-run",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ suggestion: AiRuleSuggestion; }",
         "resultSignature": "{ ok: boolean; reason?: string | undefined; count: number; bytes: number; samples: Array<{ path: string; bytes: number; kind: string; }>; missing: Array<string>; }",
         "risk": "medium"
@@ -474,7 +474,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/status",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "AiRuntimeStatus",
         "risk": "medium"
@@ -482,7 +482,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/cancel",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ cancelled: boolean; }",
         "risk": "medium"
@@ -490,7 +490,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/context-check",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ requirement: string; profile?: string | undefined; }",
         "resultSignature": "SdkContextCheckReport",
         "risk": "medium"
@@ -498,7 +498,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/draft",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ requirement: string; profile?: string | undefined; plan?: AiWorkshopEngineeringPlan | undefined; }",
         "resultSignature": "AiPluginDraft",
         "risk": "high"
@@ -506,7 +506,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/import-installed",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ pluginId: string; }",
         "resultSignature": "AiPluginDraft",
         "risk": "medium"
@@ -514,7 +514,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/models",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ refresh?: boolean | undefined; }",
         "resultSignature": "{ source: \"remote\" | \"fallback\"; models: Array<AiModelInfo>; }",
         "risk": "medium"
@@ -522,7 +522,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/modify",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ requirement: string; profile?: string | undefined; draft: AiPluginDraft; }",
         "resultSignature": "AiPluginDraft",
         "risk": "medium"
@@ -530,7 +530,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/plan",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ requirement: string; profile?: string | undefined; }",
         "resultSignature": "AiWorkshopEngineeringPlan",
         "risk": "medium"
@@ -538,7 +538,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/repair-file",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ requirement: string; filePath: string; content: string; errors: Array<string>; context?: string | undefined; }",
         "resultSignature": "{ content: string; }",
         "risk": "medium"
@@ -546,7 +546,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/runtime-test",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ draft: AiPluginDraft; }",
         "resultSignature": "WorkshopRuntimeTestReport",
         "risk": "medium"
@@ -554,7 +554,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ai/workshop/status",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "AiWorkshopStatus",
         "risk": "medium"
@@ -562,7 +562,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/info",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "AppInfo",
         "risk": "low"
@@ -570,7 +570,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/logs/entries",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ limit?: number | undefined; }",
         "resultSignature": "Array<LogEntry>",
         "risk": "low"
@@ -578,7 +578,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/logs/export",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ path: string; }",
         "risk": "low"
@@ -586,7 +586,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/logs/export-json",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ path: string; }",
         "risk": "low"
@@ -594,7 +594,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/logs/info",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ file: string; bytes: number; }",
         "risk": "low"
@@ -602,7 +602,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/logs/open",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "void",
         "risk": "low"
@@ -610,7 +610,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/logs/recent",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ limit?: number | undefined; }",
         "resultSignature": "{ lines: Array<string>; }",
         "risk": "low"
@@ -618,7 +618,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/open-data-dir",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "string",
         "risk": "low"
@@ -626,7 +626,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/open-editor",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ path: string; }",
         "resultSignature": "void",
         "risk": "low"
@@ -634,7 +634,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/open-path",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ path: string; }",
         "resultSignature": "void",
         "risk": "low"
@@ -642,7 +642,7 @@ export const SDK_BUNDLE = {
       {
         "name": "app/quit",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ ok: true; }",
         "risk": "low"
@@ -650,7 +650,7 @@ export const SDK_BUNDLE = {
       {
         "name": "clean/audit-get",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ sessionId: string; }",
         "resultSignature": "CleanReport | null",
         "risk": "high"
@@ -658,7 +658,7 @@ export const SDK_BUNDLE = {
       {
         "name": "clean/audit-list",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<{ sessionId: string; startedAt: number; elapsedMs: number; cleaned: number; failed: number; skipped: number; vanished: number; freedBytes: number; mode: CleanMode; cancelled: boolean; itemCount: number; truncated: boolean; }>",
         "risk": "high"
@@ -666,7 +666,7 @@ export const SDK_BUNDLE = {
       {
         "name": "clean/cancel",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ sessionId?: string | undefined; }",
         "resultSignature": "void",
         "risk": "high"
@@ -674,7 +674,7 @@ export const SDK_BUNDLE = {
       {
         "name": "clean/recovery-inspect",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ sessionId: string; }",
         "resultSignature": "{ sessionId: string; startedAt: number; items: Array<{ itemId: string; taskId: string; state: string; recovery: string; journalState: string; auditStatus?: string | undefined; path?: string | undefined; }>; }",
         "risk": "high"
@@ -682,7 +682,7 @@ export const SDK_BUNDLE = {
       {
         "name": "clean/recovery-list",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<{ sessionId: string; startedAt: number; status: \"interrupted\"; taskIds: Array<string>; pending: number; running: number; completed: number; failed: number; uncertainItemIds: Array<string>; }>",
         "risk": "high"
@@ -690,7 +690,7 @@ export const SDK_BUNDLE = {
       {
         "name": "clean/start",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ itemIds?: Array<string> | undefined; dryRun?: boolean | undefined; forceQuarantine?: boolean | undefined; }",
         "resultSignature": "CleanReport",
         "risk": "high"
@@ -698,7 +698,7 @@ export const SDK_BUNDLE = {
       {
         "name": "clean/undo",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ restored: number; recyclePending: number; permanent: number; failed: number; failures?: Array<{ id?: string | undefined; path?: string | undefined; reason: string; }> | undefined; }",
         "risk": "high"
@@ -706,7 +706,7 @@ export const SDK_BUNDLE = {
       {
         "name": "clean/undo-state",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ available: boolean; at?: number | undefined; quarantine: number; recycle: number; permanent: number; }",
         "risk": "high"
@@ -714,7 +714,7 @@ export const SDK_BUNDLE = {
       {
         "name": "files/move",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ paths: Array<string>; targetDir: string; link?: boolean | undefined; }",
         "resultSignature": "{ moved: Array<{ from: string; to: string; bytes: number; }>; failed: Array<{ path: string; error: string; }>; freedBytes: number; }",
         "risk": "low"
@@ -722,7 +722,7 @@ export const SDK_BUNDLE = {
       {
         "name": "history/clear",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "void",
         "risk": "medium"
@@ -730,7 +730,7 @@ export const SDK_BUNDLE = {
       {
         "name": "history/list",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ limit?: number | undefined; }",
         "resultSignature": "Array<HistoryEntry>",
         "risk": "medium"
@@ -738,7 +738,7 @@ export const SDK_BUNDLE = {
       {
         "name": "history/sessions",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<{ sessionId: string; startedAt: number; status: string; taskIds: Array<string>; }>",
         "risk": "medium"
@@ -746,15 +746,23 @@ export const SDK_BUNDLE = {
       {
         "name": "history/totals",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ sessions: number; freedBytes: number; cleaned: number; }",
         "risk": "medium"
       },
       {
+        "name": "plugins/bundle",
+        "sourcePath": "packages/shared/src/rpc.ts",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
+        "paramsSignature": "{ language?: string | undefined; }",
+        "resultSignature": "PluginBundleInfo",
+        "risk": "medium"
+      },
+      {
         "name": "plugins/client-url",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "{ url: string; entry: string; }",
         "risk": "medium"
@@ -762,7 +770,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/config",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; config: Record<string, unknown>; }",
         "resultSignature": "void",
         "risk": "medium"
@@ -770,7 +778,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/defaults",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "Record<string, unknown>",
         "risk": "medium"
@@ -778,7 +786,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/disable",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "void",
         "risk": "medium"
@@ -786,7 +794,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/enable",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "void",
         "risk": "medium"
@@ -794,7 +802,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/inspect-package",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ path: string; }",
         "resultSignature": "PluginPackageReview",
         "risk": "medium"
@@ -802,7 +810,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/install",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ path: string; allowCustomClean?: boolean | undefined; acknowledgePermissions: boolean; }",
         "resultSignature": "void",
         "risk": "high"
@@ -810,7 +818,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/install-native",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ path: string; acknowledgePermissions: boolean; }",
         "resultSignature": "{ id: string; }",
         "risk": "high"
@@ -818,7 +826,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/install-package",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ path: string; enable?: boolean | undefined; upgrade?: boolean | undefined; acknowledgePermissions: boolean; }",
         "resultSignature": "{ id: string; manifest: PluginManifest; warnings: Array<PluginManifestIssue>; }",
         "risk": "high"
@@ -826,7 +834,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/list",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<PluginRuntime>",
         "risk": "medium"
@@ -834,7 +842,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/package-problems",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<PluginPackageIssue>",
         "risk": "medium"
@@ -842,7 +850,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/reload",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "void",
         "risk": "medium"
@@ -850,7 +858,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/source",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "{ path: string; }",
         "risk": "medium"
@@ -858,7 +866,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/source-content",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "{ path: string; content: string; bytes: number; truncated: boolean; }",
         "risk": "medium"
@@ -866,7 +874,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/uninstall",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "void",
         "risk": "high"
@@ -874,7 +882,7 @@ export const SDK_BUNDLE = {
       {
         "name": "plugins/uninstall-package",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ id: string; }",
         "resultSignature": "void",
         "risk": "high"
@@ -882,7 +890,7 @@ export const SDK_BUNDLE = {
       {
         "name": "quarantine/list",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<QuarantineRecord>",
         "risk": "medium"
@@ -890,7 +898,7 @@ export const SDK_BUNDLE = {
       {
         "name": "quarantine/purge",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ ids?: Array<string> | undefined; }",
         "resultSignature": "number",
         "risk": "medium"
@@ -898,7 +906,7 @@ export const SDK_BUNDLE = {
       {
         "name": "quarantine/restore",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ ids: Array<string>; }",
         "resultSignature": "{ restored: number; failed: Array<{ id: string; message: string; }>; }",
         "risk": "medium"
@@ -906,7 +914,7 @@ export const SDK_BUNDLE = {
       {
         "name": "quarantine/stats",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "{ count: number; bytes: number; }",
         "risk": "medium"
@@ -914,7 +922,7 @@ export const SDK_BUNDLE = {
       {
         "name": "scan/cancel",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ scanId?: string | undefined; }",
         "resultSignature": "void",
         "risk": "high"
@@ -922,7 +930,7 @@ export const SDK_BUNDLE = {
       {
         "name": "scan/last",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "ScanReport | null",
         "risk": "high"
@@ -930,7 +938,7 @@ export const SDK_BUNDLE = {
       {
         "name": "scan/start",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ taskIds?: Array<string> | undefined; }",
         "resultSignature": "ScanReport",
         "risk": "high"
@@ -938,7 +946,7 @@ export const SDK_BUNDLE = {
       {
         "name": "scheduler/authorize",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ planId?: string | undefined; everyMinutes?: number | undefined; taskIds?: Array<string> | undefined; }",
         "resultSignature": "{ hash: string; }",
         "risk": "high"
@@ -946,7 +954,7 @@ export const SDK_BUNDLE = {
       {
         "name": "scheduler/revoke",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ planId?: string | undefined; }",
         "resultSignature": "{ ok: true; }",
         "risk": "medium"
@@ -954,7 +962,7 @@ export const SDK_BUNDLE = {
       {
         "name": "scheduler/run",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ planId?: string | undefined; }",
         "resultSignature": "{ ok: true; }",
         "risk": "medium"
@@ -962,7 +970,7 @@ export const SDK_BUNDLE = {
       {
         "name": "settings/get",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Settings",
         "risk": "low"
@@ -970,7 +978,7 @@ export const SDK_BUNDLE = {
       {
         "name": "settings/patch",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ patch: Record<string, unknown>; }",
         "resultSignature": "Settings",
         "risk": "low"
@@ -978,7 +986,7 @@ export const SDK_BUNDLE = {
       {
         "name": "settings/set",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ path: string; value: unknown; }",
         "resultSignature": "Settings",
         "risk": "high"
@@ -986,7 +994,7 @@ export const SDK_BUNDLE = {
       {
         "name": "system/hotspots",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<{ label: string; path: string; bytes: number; }>",
         "risk": "low"
@@ -994,7 +1002,7 @@ export const SDK_BUNDLE = {
       {
         "name": "system/info",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "SystemInfo",
         "risk": "low"
@@ -1002,7 +1010,7 @@ export const SDK_BUNDLE = {
       {
         "name": "system/live",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "SystemLiveInfo",
         "risk": "low"
@@ -1010,7 +1018,7 @@ export const SDK_BUNDLE = {
       {
         "name": "tasks/list",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<TaskDescriptor>",
         "risk": "low"
@@ -1018,7 +1026,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ui/command",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ pluginId: string; id: string; params?: Record<string, unknown> | undefined; }",
         "resultSignature": "unknown",
         "risk": "low"
@@ -1026,7 +1034,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ui/contributions",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "void",
         "resultSignature": "Array<UiContributionEntry>",
         "risk": "low"
@@ -1034,7 +1042,7 @@ export const SDK_BUNDLE = {
       {
         "name": "ui/resolve",
         "sourcePath": "packages/shared/src/rpc.ts",
-        "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
+        "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
         "paramsSignature": "{ pluginId: string; id: string; params?: Record<string, unknown> | undefined; }",
         "resultSignature": "unknown",
         "risk": "low"
@@ -1044,112 +1052,133 @@ export const SDK_BUNDLE = {
       {
         "field": "apiVersion",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": true,
         "risk": "high"
       },
       {
         "field": "author",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": false,
         "risk": "high"
       },
       {
         "field": "client",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": false,
         "risk": "high"
       },
       {
         "field": "configSchema",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": false,
         "risk": "high"
       },
       {
         "field": "contributes",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": false,
         "risk": "high"
       },
       {
         "field": "dependencies",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": false,
         "risk": "high"
       },
       {
         "field": "description",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+        "required": false,
+        "risk": "high"
+      },
+      {
+        "field": "detail",
+        "sourcePath": "packages/shared/src/plugin-manifest.ts",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": false,
         "risk": "high"
       },
       {
         "field": "engines",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": true,
         "risk": "high"
       },
       {
         "field": "entry",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": true,
         "risk": "high"
       },
       {
         "field": "homepage",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+        "required": false,
+        "risk": "high"
+      },
+      {
+        "field": "icon",
+        "sourcePath": "packages/shared/src/plugin-manifest.ts",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": false,
         "risk": "high"
       },
       {
         "field": "id",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": true,
         "risk": "high"
       },
       {
         "field": "kind",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": true,
         "risk": "high"
       },
       {
         "field": "license",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+        "required": false,
+        "risk": "high"
+      },
+      {
+        "field": "locale",
+        "sourcePath": "packages/shared/src/plugin-manifest.ts",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": false,
         "risk": "high"
       },
       {
         "field": "name",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": true,
         "risk": "high"
       },
       {
         "field": "permissions",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": true,
         "risk": "high"
       },
       {
         "field": "version",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "required": true,
         "risk": "high"
       }
@@ -1158,28 +1187,28 @@ export const SDK_BUNDLE = {
       {
         "name": "fsRoots",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "effect": "Array<string> | undefined",
         "risk": "high"
       },
       {
         "name": "network",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "effect": "boolean",
         "risk": "high"
       },
       {
         "name": "services",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "effect": "Array<\"quarantine\" | \"system\" | \"ai\" | \"cleaner\" | \"ui\" | \"window\" | \"settings\" | \"pathPolicy\" | \"rules\" | \"evaluator\" | \"history\" | \"compensate\" | \"executor\" | \"recycleBin\" | \"aiContext\" | \"egress\">",
         "risk": "high"
       },
       {
         "name": "subprocess",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
+        "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
         "effect": "boolean",
         "risk": "high"
       }
@@ -1188,21 +1217,21 @@ export const SDK_BUNDLE = {
       {
         "name": "CleanerLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signature": "CleanerLike",
         "risk": "high"
       },
       {
         "name": "CompensateLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signature": "CompensateLike",
         "risk": "high"
       },
       {
         "name": "ExecutorLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
+        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
         "signature": "ExecutorLike",
         "risk": "high"
       },
@@ -1221,8 +1250,8 @@ export const SDK_BUNDLE = {
       "topic": "ai-workshop",
       "symbol": "AiWorkshopEngineeringPlan",
       "sourcePath": "packages/shared/src/ai-workshop.ts",
-      "sourceHash": "8aa82da16864d7ae818d0f3d51b8e665d28319cd730398e43eb90b7ad3983cab",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "65b433821c180385c7531d18d17c888921245c86cf14638307b32a31edfdd976",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "AiWorkshopEngineeringPlan",
       "summary": "AI 工坊工程计划；计划必须经过人工审批，不能作为删除/安装授权。",
@@ -1302,8 +1331,8 @@ export const SDK_BUNDLE = {
       "topic": "clean-item",
       "symbol": "CleanItem",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CleanItem",
       "summary": "扫描得到的可清理项契约；存在 CleanItem 不代表拥有删除授权。",
@@ -1414,8 +1443,8 @@ export const SDK_BUNDLE = {
       "topic": "clean-item",
       "symbol": "CleanItemDraft",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CleanItemDraft",
       "summary": "插件扫描时上报的候选草稿；引擎补全 id/risk 等字段后才成为 CleanItem。",
@@ -1494,8 +1523,8 @@ export const SDK_BUNDLE = {
       "topic": "compensation",
       "symbol": "CleanAuditItem",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CleanAuditItem",
       "summary": "逐项清理审计；恢复/核对只能把审计当证据，不能当自动重放授权。",
@@ -1553,8 +1582,8 @@ export const SDK_BUNDLE = {
       "topic": "compensation",
       "symbol": "CompensateLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CompensateLike",
       "summary": "补偿链接口；issue/consume/recheck 构成删除授权与执行前复核链。",
@@ -1590,8 +1619,8 @@ export const SDK_BUNDLE = {
       "topic": "errors",
       "symbol": "RPC_ERRORS",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "RPC_ERRORS",
       "summary": "宿主 RPC 错误码表；错误处理必须 fail-closed。",
@@ -1604,8 +1633,8 @@ export const SDK_BUNDLE = {
       "topic": "errors",
       "symbol": "RpcError",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "RpcError",
       "summary": "RPC 错误类型；调用方应按错误码处理，不得把失败当成功继续删除。",
@@ -1655,8 +1684,8 @@ export const SDK_BUNDLE = {
       "topic": "errors",
       "symbol": "RpcFailure",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "RpcFailure",
       "summary": "JSON-RPC 失败响应；错误码/消息不能替代宿主授权判断。",
@@ -1690,8 +1719,8 @@ export const SDK_BUNDLE = {
       "topic": "events",
       "symbol": "PluginNotifyEvent",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginNotifyEvent",
       "summary": "插件通知载荷；展示用数据，不能作为权限或路径授权。",
@@ -1735,8 +1764,8 @@ export const SDK_BUNDLE = {
       "topic": "events",
       "symbol": "PluginUiEvent",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginUiEvent",
       "summary": "插件 UI 事件载荷；外部事件数据不可信，必须校验。",
@@ -1774,8 +1803,8 @@ export const SDK_BUNDLE = {
       "topic": "executor",
       "symbol": "CleanItemChildResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CleanItemChildResult",
       "summary": "目录逐子项执行审计；not-attempted/busy/unknown 等状态必须如实呈现。",
@@ -1825,8 +1854,8 @@ export const SDK_BUNDLE = {
       "topic": "executor",
       "symbol": "CleanItemResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CleanItemResult",
       "summary": "单个清理项结果；ok 必须对应真实删除/隔离，不能按意图虚报。",
@@ -1887,8 +1916,8 @@ export const SDK_BUNDLE = {
       "topic": "executor",
       "symbol": "CleanMode",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CleanMode",
       "summary": "清理方式：回收站、隔离区或永久删除；影响可恢复性语义。",
@@ -2245,8 +2274,8 @@ export const SDK_BUNDLE = {
       "topic": "executor",
       "symbol": "CleanOptions",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CleanOptions",
       "summary": "清理请求选项；dryRun/cancel 与显式 items 会改变执行语义，不能被忽略。",
@@ -2309,8 +2338,8 @@ export const SDK_BUNDLE = {
       "topic": "executor",
       "symbol": "CleanReport",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "CleanReport",
       "summary": "一次清理的汇总报告；区分 freed/recycled/quarantined 字节，避免虚报释放量。",
@@ -2469,8 +2498,8 @@ export const SDK_BUNDLE = {
       "topic": "executor",
       "symbol": "ExecutorLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "ExecutorLike",
       "summary": "唯一删除执行器契约；执行票据、取消、内部维护删除都必须走这里。",
@@ -2500,7 +2529,7 @@ export const SDK_BUNDLE = {
       "symbol": "PathPolicyCheck",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PathPolicyCheck",
       "summary": "路径策略检查结果；protected/outside/reparse/name-denied 都不能被解释为允许删除。",
@@ -2533,7 +2562,7 @@ export const SDK_BUNDLE = {
       "symbol": "PathPolicyLike",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PathPolicyLike",
       "summary": "插件可见的只读路径策略接口；插件只能查询，不能自行授予清理辖区。",
@@ -2589,8 +2618,8 @@ export const SDK_BUNDLE = {
       "topic": "manifest",
       "symbol": "PluginManifest",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginManifest",
       "summary": "v2 插件包清单；权限、入口和能力变化必须进入基线差异比较。",
@@ -2640,6 +2669,13 @@ export const SDK_BUNDLE = {
           "readonly": false
         },
         {
+          "name": "detail",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "v0.31.0：语言无关的详细介绍 Markdown 备用路径（.md/.markdown，包内相对路径）。\nlocale 文件的 meta.detail 优先于本字段。"
+        },
+        {
           "name": "engines",
           "type": "PluginEngines",
           "optional": false,
@@ -2659,6 +2695,13 @@ export const SDK_BUNDLE = {
           "readonly": false
         },
         {
+          "name": "icon",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "插件品牌图标（可选，包内相对路径，推荐 36×36 的 icon.svg）。\n仅作展示元数据；读取失败只产生诊断，不影响插件加载。"
+        },
+        {
           "name": "id",
           "type": "string",
           "optional": false,
@@ -2675,6 +2718,13 @@ export const SDK_BUNDLE = {
           "type": "string | undefined",
           "optional": true,
           "readonly": false
+        },
+        {
+          "name": "locale",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "v0.31.0：默认展示语言（BCP 47 风格，如 zh-CN / en-US）。\n实际翻译来自包内 `locale/<lang>.json` 的 meta.title/description/detail。"
         },
         {
           "name": "name",
@@ -2713,8 +2763,8 @@ export const SDK_BUNDLE = {
       "topic": "manifest",
       "symbol": "PluginPermissions",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginPermissions",
       "summary": "插件声明的宿主服务、文件根、网络和子进程权限。",
@@ -2758,8 +2808,8 @@ export const SDK_BUNDLE = {
       "topic": "plugin-install",
       "symbol": "PluginCompatibilityContext",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginCompatibilityContext",
       "summary": "插件兼容检查上下文；宿主版本与 API 版本必须由宿主复核。",
@@ -2787,8 +2837,8 @@ export const SDK_BUNDLE = {
       "topic": "plugin-install",
       "symbol": "PluginManifestIssue",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginManifestIssue",
       "summary": "Manifest 校验问题；权限、入口、兼容性错误必须阻断安装。",
@@ -2814,8 +2864,8 @@ export const SDK_BUNDLE = {
       "topic": "plugin-install",
       "symbol": "PluginPackageIssue",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginPackageIssue",
       "summary": "插件包问题条目；安装/升级前必须保留并展示，不能因模型生成而忽略。",
@@ -2849,8 +2899,8 @@ export const SDK_BUNDLE = {
       "topic": "plugin-install",
       "symbol": "PluginPackageReview",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "3728bddfbb153cc8bc5a427c58b1bfebf68d3bb85da96dfcfe0084b842aef8d6",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "36c8e997100ec70ee06b5cdf7409b1bb13daef52db293b9823dbe948eb28c682",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginPackageReview",
       "summary": "v2 插件包只读审阅结果；有错误或权限变化时不得直接安装。",
@@ -2908,8 +2958,8 @@ export const SDK_BUNDLE = {
       "topic": "plugin-lifecycle",
       "symbol": "PluginInfo",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginInfo",
       "summary": "插件展示与状态摘要；suspended 等状态不能被误判为运行中。",
@@ -2927,6 +2977,13 @@ export const SDK_BUNDLE = {
           "readonly": false
         },
         {
+          "name": "display",
+          "type": "PluginDisplayInfo | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "v0.31.0：本地化标题/描述、locale、detail 展示元信息（见 plugin-display.ts）"
+        },
+        {
           "name": "enabled",
           "type": "boolean",
           "optional": false,
@@ -2938,6 +2995,13 @@ export const SDK_BUNDLE = {
           "type": "string | undefined",
           "optional": true,
           "readonly": false
+        },
+        {
+          "name": "iconDataUrl",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "可选：插件品牌图标（v2 清单 icon 字段读取的 data URL；读不到时不展示，不影响文字元数据）"
         },
         {
           "name": "id",
@@ -2989,6 +3053,7 @@ export const SDK_BUNDLE = {
       ],
       "relatedSymbols": [
         "CategoryId",
+        "PluginDisplayInfo",
         "RiskLevel"
       ],
       "risk": "medium"
@@ -2998,8 +3063,8 @@ export const SDK_BUNDLE = {
       "topic": "plugin-lifecycle",
       "symbol": "PluginManagerLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginManagerLike",
       "summary": "插件启停/安装/卸载能力；任何安装升级都必须经过人工审批与宿主校验。",
@@ -3128,8 +3193,8 @@ export const SDK_BUNDLE = {
       "topic": "plugin-lifecycle",
       "symbol": "PluginRuntimeInfo",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginRuntimeInfo",
       "summary": "插件运行时信息与外部包权限/清单；敏感配置不应直接暴露给模型。",
@@ -3168,6 +3233,13 @@ export const SDK_BUNDLE = {
           "readonly": false
         },
         {
+          "name": "display",
+          "type": "PluginDisplayInfo | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "v0.31.0：本地化标题/描述、locale、detail 展示元信息（见 plugin-display.ts）"
+        },
+        {
           "name": "enabled",
           "type": "boolean",
           "optional": false,
@@ -3186,6 +3258,13 @@ export const SDK_BUNDLE = {
           "optional": true,
           "readonly": false,
           "description": "插件的错误堆栈（若失败）"
+        },
+        {
+          "name": "iconDataUrl",
+          "type": "string | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "可选：插件品牌图标（v2 清单 icon 字段读取的 data URL；读不到时不展示，不影响文字元数据）"
         },
         {
           "name": "id",
@@ -3215,10 +3294,10 @@ export const SDK_BUNDLE = {
         },
         {
           "name": "runtime",
-          "type": "\"in-process\" | \"worker\" | \"legacy-worker\" | undefined",
+          "type": "\"in-process\" | \"worker\" | \"os-sandbox\" | \"legacy-worker\" | undefined",
           "optional": true,
           "readonly": false,
-          "description": "运行时执行位置（v0.19.0）：\n- in-process：内置插件、desktop/integration 外部包、旧式单文件 native 插件（宿主进程内）；\n- worker：外部 v2 cleaner/widget/active 包（worker_threads + RPC façade，非 OS 沙箱）；\n- legacy-worker：旧式 worker cleaner 插件（worker_threads + JS 层能力守卫）。"
+          "description": "运行时执行位置（v0.19.0）：\n- in-process：内置插件、desktop/integration 外部包、旧式单文件 native 插件（宿主进程内）；\n- os-sandbox：外部 v2 cleaner/widget/active 包在 Windows OS 隔离子进程运行（v0.28.0：受限令牌+Low IL+能力 SID ACL 写边界+Job Object；读/网络不隔离）；\n- worker：外部 v2 cleaner/widget/active 包（worker_threads + RPC façade，非 OS 沙箱；helper 不可用或 CORDCLEAN_OS_SANDBOX=off 时）；\n- legacy-worker：旧式 worker cleaner 插件（worker_threads + JS 层能力守卫）。"
         },
         {
           "name": "source",
@@ -3268,8 +3347,8 @@ export const SDK_BUNDLE = {
       "topic": "quarantine",
       "symbol": "QuarantineLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "QuarantineLike",
       "summary": "隔离区能力接口；restore/purge 是恢复与清理入口，不是任意路径删除接口。",
@@ -3334,8 +3413,8 @@ export const SDK_BUNDLE = {
       "topic": "quarantine",
       "symbol": "QuarantineRecord",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "QuarantineRecord",
       "summary": "隔离区记录；storedName/originalPath 来自用户可写清单，恢复前必须校验。",
@@ -3399,8 +3478,8 @@ export const SDK_BUNDLE = {
       "topic": "quarantine",
       "symbol": "QuarantineSessionLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "eb91f15713551ad58412759e48dac30837e22e4e61526ff224f5fac56dc2c7bc",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "QuarantineSessionLike",
       "summary": "一次隔离会话；move 失败时原文件必须保留，失败不能静默吞掉。",
@@ -3452,8 +3531,8 @@ export const SDK_BUNDLE = {
       "topic": "rpc",
       "symbol": "ApiMap",
       "sourcePath": "packages/shared/src/rpc.ts",
-      "sourceHash": "ba469b804afc0d2962c3390ff0fa0e7a2e85fab3125bc35aa8e2211cf23032da",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "ApiMap",
       "summary": "宿主与界面/插件之间的 JSON-RPC 契约；只提取方法名、参数和返回类型。",
@@ -3750,6 +3829,13 @@ export const SDK_BUNDLE = {
           "readonly": false
         },
         {
+          "name": "plugins/bundle",
+          "type": "{ params: { language?: string | undefined; }; result: PluginBundleInfo; }",
+          "optional": false,
+          "readonly": false,
+          "description": "v0.31.0：声明式内置 bundle 的只读展示元信息（icon/locale/detail + 成员清单）"
+        },
+        {
           "name": "plugins/client-url",
           "type": "{ params: { id: string; }; result: { url: string; entry: string; }; }",
           "optional": false,
@@ -3987,6 +4073,7 @@ export const SDK_BUNDLE = {
         "EgressRecord",
         "HistoryEntry",
         "LogEntry",
+        "PluginBundleInfo",
         "PluginInfo",
         "PluginManifest",
         "PluginManifestIssue",
@@ -4009,8 +4096,8 @@ export const SDK_BUNDLE = {
       "topic": "scan",
       "symbol": "ScanCompleteness",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "ScanCompleteness",
       "summary": "内核交叉核验后的扫描完整性结论；complete 不是删除授权。",
@@ -4080,8 +4167,8 @@ export const SDK_BUNDLE = {
       "topic": "scan",
       "symbol": "ScanCoverage",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "ScanCoverage",
       "summary": "扫描覆盖证据：声明根、扫描根、不可访问/排除/不支持/未完成根及样本。",
@@ -4167,8 +4254,8 @@ export const SDK_BUNDLE = {
       "topic": "scan",
       "symbol": "ScanError",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "ScanError",
       "summary": "扫描错误记录；存在错误会阻止扫描被判定为完整。",
@@ -4201,8 +4288,8 @@ export const SDK_BUNDLE = {
       "topic": "scan",
       "symbol": "ScanReport",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "ScanReport",
       "summary": "一次扫描的汇总报告；持久化/其他进程提供的旧报告必须 fail-closed 读取。",
@@ -4290,8 +4377,8 @@ export const SDK_BUNDLE = {
       "topic": "scan",
       "symbol": "ScanRootCoverage",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "ScanRootCoverage",
       "summary": "根目录级覆盖证据，不能只凭插件自报的汇总字段判断完整。",
@@ -4325,8 +4412,8 @@ export const SDK_BUNDLE = {
       "topic": "scan",
       "symbol": "ScanRootStatus",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "ScanRootStatus",
       "summary": "扫描根目录状态；inaccessible/incomplete/unsupported 等缺口必须保留。",
@@ -4684,7 +4771,7 @@ export const SDK_BUNDLE = {
       "symbol": "TaskScanContext",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "TaskScanContext",
       "summary": "清理任务扫描运行时上下文；插件用它上报候选、错误与根目录覆盖状态。",
@@ -4798,8 +4885,8 @@ export const SDK_BUNDLE = {
       "topic": "scan",
       "symbol": "TaskScanResult",
       "sourcePath": "packages/shared/src/index.ts",
-      "sourceHash": "3e7813ad356390d8e070afa783eed99b477c4622cf71634af80c2411720cf2af",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "TaskScanResult",
       "summary": "任务级扫描结果；status 和 errorCount 会与汇总报告交叉核验。",
@@ -4867,7 +4954,7 @@ export const SDK_BUNDLE = {
       "symbol": "TaskDefinition",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "TaskDefinition",
       "summary": "插件向内核注册的清理任务定义；任务声明不等于执行或被安装授权。",
@@ -4985,7 +5072,7 @@ export const SDK_BUNDLE = {
       "symbol": "TaskDescriptor",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "TaskDescriptor",
       "summary": "任务的可序列化展示元数据。",
@@ -5074,8 +5161,8 @@ export const SDK_BUNDLE = {
       "topic": "ui",
       "symbol": "PluginUiContributions",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "PluginUiContributions",
       "summary": "插件声明式 UI 贡献：卡片、页面、状态项和命令。",
@@ -5099,6 +5186,13 @@ export const SDK_BUNDLE = {
           "readonly": false
         },
         {
+          "name": "slots",
+          "type": "Array<UiSlotContribution> | undefined",
+          "optional": true,
+          "readonly": false,
+          "description": "v0.32.0：向宿主具名 list slot 贡献声明式卡片（见 UI_SLOT_DEFINITIONS）"
+        },
+        {
           "name": "statusItems",
           "type": "Array<UiStatusItemContribution> | undefined",
           "optional": true,
@@ -5109,6 +5203,8 @@ export const SDK_BUNDLE = {
         "UiCardContribution",
         "UiCommandContribution",
         "UiPageContribution",
+        "UiSlotContribution",
+        "UiSlotName",
         "UiStatusItemContribution"
       ],
       "risk": "medium"
@@ -5118,8 +5214,8 @@ export const SDK_BUNDLE = {
       "topic": "ui",
       "symbol": "UiContributionApi",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "7fd6c4b769ead7e7e0de3ae9aa05edb205d9ca3fba8d161b5110cf667a4a83ee",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "UiContributionApi",
       "summary": "插件 UI 贡献注册接口；UI 不是权限边界，不能借此绕过宿主校验。",
@@ -5196,6 +5292,8 @@ export const SDK_BUNDLE = {
         "UiContributionEntry",
         "UiPageContribution",
         "UiResolveHandler",
+        "UiSlotContribution",
+        "UiSlotName",
         "UiStatusItemContribution"
       ],
       "risk": "medium"
@@ -5206,7 +5304,7 @@ export const SDK_BUNDLE = {
       "symbol": "NativeDeleteResult",
       "sourcePath": "packages/utils/src/windows-native-fs.ts",
       "sourceHash": "0a0bc601a27c3424e8ff27d5381e553d4b9ead1095db2f6e31278f9807c26999",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "NativeDeleteResult",
       "summary": "Windows 原生句柄删除结果；非 deleted 状态必须保留目标并报告。",
@@ -5233,7 +5331,7 @@ export const SDK_BUNDLE = {
       "symbol": "WindowsNativeFsCapabilities",
       "sourcePath": "packages/utils/src/windows-native-fs.ts",
       "sourceHash": "0a0bc601a27c3424e8ff27d5381e553d4b9ead1095db2f6e31278f9807c26999",
-      "sdkVersion": "sdk-82c4cafa24dd5035",
+      "sdkVersion": "sdk-a91e0c0f7bde2e1f",
       "schemaVersion": 1,
       "title": "WindowsNativeFsCapabilities",
       "summary": "原生能力声明；有能力不等于获得删除授权，缺失 Addon 时必须回退显式状态。",

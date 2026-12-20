@@ -209,7 +209,7 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
       description: '扫描指定范围内最占空间的大文件，只报告不改动，由你确认后再删除',
       category: 'disk',
       risk: 'caution',
-      icon: '🗂️',
+      icon: 'files',
       defaultSelected: false,
       targets: resolveRoots(),
       tips: [

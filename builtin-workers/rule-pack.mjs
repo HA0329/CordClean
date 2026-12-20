@@ -1114,6 +1114,13 @@ var SUPPORTED_RULE_TYPES = [
   "compact_db"
 ];
 
+// packages/shared/src/plugin-display.ts
+var PLUGIN_LOCALE_FILE_MAX_BYTES = 64 * 1024;
+var PLUGIN_DETAIL_FILE_MAX_BYTES = 256 * 1024;
+
+// packages/shared/src/bundle-patch.ts
+var MAX_CONFIG_BYTES = 64 * 1024;
+
 // packages/shared/src/services.ts
 function defineCleanerPlugin(options) {
   const plugin = {
@@ -1146,20 +1153,20 @@ var AI_INTERFACE_LIMITS = {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.27.0",
-  version: "0.27.0",
+  asOf: "v0.34.0",
+  version: "0.34.0",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
-    plugins: 12,
-    defaultEnabledPlugins: 8,
-    activePlugins: 8,
+    plugins: 13,
+    defaultEnabledPlugins: 9,
+    activePlugins: 9,
     tasks: 38,
-    rpcMethods: 83,
+    rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 148,
-    testCases: 1213
+    testFiles: 156,
+    testCases: 1279
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -1168,7 +1175,7 @@ var project_baseline_generated_default = {
   capabilities: {
     pluginApiVersion: 2,
     ruleSchemaVersion: 2,
-    nativeRuntime: "worker-first-external",
+    nativeRuntime: "os-sandbox-external",
     runtimeGuard: {
       scope: "legacy-worker",
       enforced: [
@@ -1179,7 +1186,8 @@ var project_baseline_generated_default = {
       osSandbox: false
     },
     nativeWorker: {
-      transport: "worker_threads",
+      transport: "os-sandbox",
+      fallbackTransport: "worker_threads",
       externalKinds: [
         "cleaner",
         "widget",
@@ -1189,10 +1197,30 @@ var project_baseline_generated_default = {
         "desktop",
         "integration"
       ],
-      builtinInProcess: true,
+      builtinInProcess: false,
       rpcFacade: true,
       hostSoleDeleter: true,
-      osSandbox: false
+      osSandbox: {
+        production: true,
+        scope: "external-v2",
+        enforced: [
+          "write-delete-acl",
+          "low-integrity",
+          "file-delete-child-deny",
+          "job-object",
+          "kill-on-close",
+          "process-memory-limit",
+          "suspended-create-before-job-assign"
+        ],
+        notEnforced: [
+          "read",
+          "network",
+          "node-child-process"
+        ],
+        defaultMode: "auto",
+        requiredMode: "required",
+        disableMode: "off"
+      }
     },
     staticContract: {
       coversAllServerScripts: true,
@@ -6853,14 +6881,14 @@ var Config = import_schemastery.default.object({
   maxEntriesPerDir: import_schemastery.default.number().default(2e5).min(1e3).description("\u7EDF\u8BA1\u76EE\u5F55\u4F53\u79EF\u65F6\u7684\u6700\u5927\u904D\u5386\u6761\u76EE\u6570")
 });
 var ICONS = {
-  system: "\u{1F9F9}",
-  browser: "\u{1F310}",
-  privacy: "\u{1F575}\uFE0F",
-  disk: "\u{1F4BE}",
-  apps: "\u{1F4E6}",
-  startup: "\u{1F680}",
-  dev: "\u{1F9F0}",
-  ai: "\u{1F916}"
+  system: "broom",
+  browser: "globe",
+  privacy: "shield",
+  disk: "disk",
+  apps: "package",
+  startup: "rocket",
+  dev: "code",
+  ai: "robot"
 };
 var sharedWalkIndex = createWalkIndex();
 var CATALOG = {
@@ -7270,7 +7298,7 @@ var index_default = defineCleanerPlugin({
           description: category.note?.slice(0, 120) ?? `\u89C4\u5219\u5305\uFF1A${rules.length} \u6761\u89C4\u5219`,
           category: category.categoryId,
           risk: category.risk,
-          icon: ICONS[category.categoryId] ?? "\u{1F9F9}",
+          icon: ICONS[category.categoryId] ?? "broom",
           defaultSelected: category.risk === "safe" && !adminRequired && !rules.some((rule) => rule.source === "ai"),
           requiresAdmin: adminRequired,
           targets: expandedTargets,

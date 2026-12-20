@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CcButton from './ui/CcButton.vue'
+import CcModal from './ui/CcModal.vue'
 import type { AiWorkshopEngineeringPlan, SdkContextCheckReport } from '@cordclean/shared'
 
 defineProps<{
@@ -18,7 +20,7 @@ defineEmits<{
 </script>
 
 <template>
-  <el-dialog
+  <CcModal
     :model-value="modelValue"
     title="生成前审阅：插件工程计划"
     width="min(980px, 94vw)"
@@ -65,17 +67,17 @@ defineEmits<{
       <p class="cc-hint">需求摘要：{{ requirement }}</p>
     </template>
     <template #footer>
-      <el-button :disabled="busy" @click="$emit('discard')">放弃计划</el-button>
-      <el-button type="primary" :loading="busy" :disabled="!plan" @click="$emit('approve')">批准计划并生成代码</el-button>
+      <CcButton :disabled="busy" @click="$emit('discard')">放弃计划</CcButton>
+      <CcButton type="primary" :loading="busy" :disabled="!plan" @click="$emit('approve')">批准计划并生成代码</CcButton>
     </template>
-  </el-dialog>
+  </CcModal>
 </template>
 
 <style scoped>
 .plan-summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
 .plan-files { margin: 10px 0; }
-.plan-file-row { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.2fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--el-border-color-lighter); font-size: 12px; }
+.plan-file-row { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.2fr); gap: 12px; padding: 7px 0; border-bottom: 0.5px solid var(--cc-border); font-size: 12px; }
 .plan-file-row:last-child { border-bottom: 0; }
 .plan-file-row span { color: var(--el-text-color-secondary); }
 @media (max-width: 680px) { .plan-grid { grid-template-columns: 1fr; } .plan-file-row { grid-template-columns: 1fr; gap: 3px; } }

@@ -17,13 +17,14 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 const B_PLUGINS = ['recycle', 'startup', 'registry', 'leftovers'] as const
 
 describe('可信内置 B 类 privileged worker（C 类迁移见 builtin-c-workers）', () => {
-  it('清单/产物：12 个内置 worker（A4+B4+C4），B 显式 workerCustomClean；无 in-process/trusted-core 残留', () => {
+  it('清单/产物：12 个可信内置 worker（A4+B4+C4）+ 1 个 in-process 电脑信息，B 显式 workerCustomClean；无 trusted-core 残留', () => {
     const manifest = readFileSync(path.join(process.cwd(), 'packages/core/src/manifest.ts'), 'utf8')
     expect((manifest.match(/runtime: 'worker'/g) ?? []).length).toBe(12)
     expect((manifest.match(/workerKind: 'cleaner'/g) ?? []).length).toBe(12)
     expect((manifest.match(/workerCustomClean: true/g) ?? []).length).toBe(4)
     expect((manifest.match(/workerRegistryBroker: true/g) ?? []).length).toBe(3)
-    expect((manifest.match(/runtime: 'in-process'/g) ?? []).length).toBe(0)
+    expect((manifest.match(/runtime: 'in-process'/g) ?? []).length).toBe(1)
+    expect(manifest).toContain("id: 'system-info'")
     expect((manifest.match(/trustTier: 'trusted-core'/g) ?? []).length).toBe(0)
     for (const id of B_PLUGINS) {
       expect(existsSync(path.join(process.cwd(), 'builtin-workers', `${id}.mjs`)), id).toBe(true)

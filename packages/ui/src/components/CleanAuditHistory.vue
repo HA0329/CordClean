@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CcButton from './ui/CcButton.vue'
+import CcModal from './ui/CcModal.vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { formatBytes, formatDuration, formatTime } from '@cordclean/shared'
@@ -37,7 +39,7 @@ onMounted(refresh)
 
 <template>
   <section class="cc-card clean-audit-history" aria-label="清理执行审计">
-    <div class="cc-card-title"><h3>清理执行审计</h3><el-button size="small" :loading="loading" @click="refresh">刷新</el-button></div>
+    <div class="cc-card-title"><h3>清理执行审计</h3><CcButton size="small" :loading="loading" @click="refresh">刷新</CcButton></div>
     <el-table v-loading="loading" :data="rows" size="small" stripe empty-text="尚无已完成清理的审计报告">
       <el-table-column label="时间" min-width="150"><template #default="scope">{{ formatTime(scope.row.startedAt) }}</template></el-table-column>
       <el-table-column label="处理模式" width="105"><template #default="scope">{{ modeName(scope.row.mode) }}</template></el-table-column>
@@ -46,9 +48,9 @@ onMounted(refresh)
       <el-table-column prop="skipped" label="跳过" width="70" />
       <el-table-column label="释放空间" min-width="110"><template #default="scope">{{ formatBytes(scope.row.freedBytes) }}</template></el-table-column>
       <el-table-column label="状态" width="95"><template #default="scope">{{ scope.row.cancelled ? '已取消' : '已完成' }}{{ scope.row.truncated ? '（明细截断）' : '' }}</template></el-table-column>
-      <el-table-column label="操作" width="90" fixed="right"><template #default="scope"><el-button link type="primary" @click="openDetail(scope.row)">逐项详情</el-button></template></el-table-column>
+      <el-table-column label="操作" width="90" fixed="right"><template #default="scope"><CcButton link type="primary" @click="openDetail(scope.row)">逐项详情</CcButton></template></el-table-column>
     </el-table>
-    <el-dialog v-model="detailVisible" title="清理执行审计详情" width="min(1000px, 94vw)" destroy-on-close>
+    <CcModal v-model="detailVisible" title="清理执行审计详情" width="min(1000px, 94vw)" destroy-on-close>
       <div v-loading="detailLoading">
         <template v-if="detail">
           <p class="cc-faint">会话 {{ detail.sessionId }} · 耗时 {{ formatDuration(detail.elapsedMs) }} · 成功 {{ detail.cleaned }} · 失败 {{ detail.failed }} · 跳过 {{ detail.skipped }} · 已不存在 {{ detail.vanished }}</p>
@@ -64,6 +66,6 @@ onMounted(refresh)
           <p class="cc-faint">路径仅保存在本机审计文件中并在此展示。审计报告用于追踪，不是恢复凭据或再次清理授权。</p>
         </template>
       </div>
-    </el-dialog>
+    </CcModal>
   </section>
 </template>

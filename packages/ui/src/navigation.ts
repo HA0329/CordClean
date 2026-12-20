@@ -10,6 +10,7 @@
  *    可以直接在 Node 环境单测。
  */
 import { CORE_SHELL_GROUPS, CORE_SHELL_PAGES } from './shell/core-pages.ts'
+import type { IconName } from './components/icons/artwork.ts'
 
 /** 稳定区（侧边栏常驻） */
 export type NavAreaId = 'overview' | 'clean' | 'plugins' | 'workshop' | 'ai' | 'history' | 'settings'
@@ -20,15 +21,11 @@ export type PageId = NavAreaId | TransientPageId
 
 export type NavGroupId = 'start' | 'cleanup' | 'extend' | 'assist' | 'record' | 'system'
 
-export type AreaIcon =
-  | 'home'
-  | 'broom'
-  | 'puzzle'
-  | 'flask'
-  | 'sparkles'
-  | 'clock'
-  | 'gear'
-  | 'scan'
+/** 导航区域与插件页面入口可用的图标（与 shared PLUGIN_NAV_ICONS 对齐）。 */
+export type AreaIcon = Extract<
+  IconName,
+  'home' | 'broom' | 'puzzle' | 'flask' | 'sparkles' | 'clock' | 'gear' | 'scan'
+>
 
 export interface NavArea {
   id: NavAreaId

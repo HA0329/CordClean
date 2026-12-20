@@ -27,6 +27,15 @@ export const PLUGIN_PACKAGES_DIR = 'plugins'
 export const PLUGIN_STAGING_DIR = '.staging'
 
 const MAX_MANIFEST_BYTES = 256 * 1024
+/** 品牌图标只用于卡片小尺寸展示，限制体积避免安装前只读检查变重。 */
+export const PLUGIN_ICON_MAX_BYTES = 64 * 1024
+export const PLUGIN_ICON_MIME: Readonly<Record<string, string>> = {
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+}
 
 export interface ScannedPluginPackage {
   /** 包目录绝对路径 */
@@ -39,6 +48,8 @@ export interface ScannedPluginPackage {
   clientEntryPath?: string
   /** 配置 schema 绝对路径 */
   configSchemaPath?: string
+  /** 品牌图标绝对路径（manifest.icon 可选，存在且合法时） */
+  iconPath?: string
 }
 
 export interface LegacyPluginCandidate {
@@ -183,6 +194,14 @@ async function inspectPackageDir(
     else configSchemaPath = schema.path
   }
 
+  // 图标是可选展示元数据：读取失败只记 warning，不阻塞插件包加载。
+  let iconPath: string | undefined
+  if (manifest.icon) {
+    const icon = await resolvePackageFile(dir, manifest.icon)
+    if (!icon.path) warnings.push({ code: 'plugin-icon-unavailable', message: icon.error!.message })
+    else iconPath = icon.path
+  }
+
   if (errors.length > 0 || !entry.path) {
     scan.problems.push({ target: dir, errors, warnings })
     return
@@ -196,6 +215,7 @@ async function inspectPackageDir(
     entryPath: entry.path,
     clientEntryPath,
     configSchemaPath,
+    ...(iconPath ? { iconPath } : {}),
   })
   scan.warnings.push(...warnings)
 }
@@ -300,6 +320,25 @@ export const PLUGIN_CLIENT_MIME: Record<string, string> = {
   '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
+}
+
+/** 读取并校验插件品牌图标（data URL）。错误只作为诊断返回，不影响插件文字元数据。 */
+export async function readPluginIconDataUrl(
+  iconPath: string,
+): Promise<{ dataUrl?: string; error?: PluginManifestIssue }> {
+  const mime = PLUGIN_ICON_MIME[path.extname(iconPath).toLowerCase()]
+  if (!mime) return { error: issue('invalid-icon-ext', 'icon 必须是 .svg/.png/.jpg/.jpeg/.webp 文件') }
+  try {
+    const info = await stat(iconPath)
+    if (!info.isFile()) return { error: issue('plugin-icon-unavailable', '插件图标不是文件') }
+    if (info.size > PLUGIN_ICON_MAX_BYTES) {
+      return { error: issue('plugin-icon-too-large', `插件图标超过 ${PLUGIN_ICON_MAX_BYTES} 字节上限`) }
+    }
+    const data = await readFile(iconPath)
+    return { dataUrl: `data:${mime};base64,${data.toString('base64')}` }
+  } catch (error) {
+    return { error: issue('plugin-icon-unavailable', `无法读取插件图标：${(error as Error).message}`) }
+  }
 }
 
 /** client.entry 相对 `client/` 目录的路径（例如 client/index.html → index.html） */

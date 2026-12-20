@@ -14,6 +14,7 @@ export const inject = ['ui']          // 需要用到 ctx.ui 时必须声明
 export const kind = 'widget'          // cleaner | widget | active | desktop | integration
 export const contributes = {
   overviewCards: [{ id: 'hello', title: 'Hello', type: 'text' }],
+  slots: [{ slot: 'plugins.header', id: 'hello-tip', type: 'text', title: '提示', fallback: 'Hello from slot' }],
 }
 
 export function apply(ctx) {
@@ -38,13 +39,16 @@ export function apply(ctx) {
 ```ts
 interface PluginUiContributions {
   overviewCards?: UiCardContribution[]
+  slots?: UiSlotContribution[]
   pages?: UiPageContribution[]
   statusItems?: UiStatusItemContribution[]
   commands?: UiCommandContribution[]
 }
 ```
 
-- `overviewCards`：`metric/text/list/progress` 四种宿主固定组件；
+- `overviewCards`：`metric/text/list/progress/info` 宿主固定组件（`info` 为 v0.34.0 新增键值网格 `{rows:[{label,value,hint?,tone?}]}`）；
+- `slots`（v0.32.0；v0.34.0 扩展）：向宿主声明的具名 list slot（`overview.cards` / `overview.banners` / `overview.system` / `plugins.header`）贡献声明式卡片；字段 `slot/id/type/title/description?/resolve?/fallback?/refreshMs?/unit?/max?/order?`，按 `order` 升序；未知 slot/重复 id/非法 type/order 会抛错；旧 `overviewCards` 继续在 `overview.cards` 渲染；内置 `system-info`（in-process widget，默认启用）通过 `overview.system` 提供概览「电脑信息」；[插件开发规范 §10.3](plugin-authoring.md) 有示例；
+- `manifest.icon` / `locale` / `detail` 与包内 `locale/<lang>.json` 提供本地化展示元数据（v0.31.0），见 [bundle 展示元信息](bundle-manifest.md)；
 - 卡片/状态项通过 `ctx.ui.resolve(pluginName, id, fn)` 提供数据；
 - 宿主只渲染声明式结构，不让插件直接注入 DOM；
 - 贡献与解析器随插件禁用/卸载自动清理。
@@ -68,7 +72,8 @@ interface PluginUiContributions {
 - [x] `ctx.ui` 贡献注册服务（`packages/core/src/domains/kernel/ui.ts`）
 - [x] 原生外部 Cordis 插件加载、持久化、启停/卸载
 - [x] `ui/contributions`、`ui/resolve`、`plugins/install-native` RPC
-- [x] 概览页渲染插件声明式卡片（`packages/ui/src/components/PluginOverviewCards.vue`）
+- [x] 概览页/插件页/概览提示的具名 slots 渲染（`packages/ui/src/components/UiSlotOutlet.vue`；v0.32.0 已替代 `PluginOverviewCards.vue`，旧 `overviewCards` 兼容）
+- [x] 插件品牌图标/本地化标题/描述/详情 Markdown（v0.30.0 icon、v0.31.0 locale/detail）
 - [x] AI 工坊生成原生 Cordis 通用插件（kind/inject/contributes/apply + 依赖）
 - [x] 插件 iframe 页面：sandbox + postMessage resolve 桥（P1.5）
 - [x] 主动事件推送/通知：`ctx.ui.emit()` / `ctx.ui.notify()` → 事件桥 → UI 刷新
@@ -78,9 +83,9 @@ interface PluginUiContributions {
 
 ### 概览卡片渲染
 
-- `OverviewView` 引入 `PluginOverviewCards`，从 `ui/contributions` 拉取卡片，从 `ui/resolve` 拉数据；
+- `OverviewView` 引入 `UiSlotOutlet`（slot=`overview.cards` / `overview.banners` / `overview.system`），`PluginsView` 引入 `UiSlotOutlet`（slot=`plugins.header`），从 `ui/contributions` 拉取 `overviewCards` + `slots` 贡献，从 `ui/resolve` 拉数据（无 resolve 的 slot 使用 fallback）；`overview.system` 由内置 `system-info` 插件提供电脑信息键值网格（`type=info`，≤24 行）；
 - 支持 metric / text / list / progress 四种类型；
-- 每张卡片按 `refreshMs`（最小 1 秒）定时刷新，最多 12 张；
+- 每张带 resolver 的卡片按 `refreshMs`（最小 1 秒）定时刷新，最多 12 张；静态 fallback slot 不请求解析器；
 - 插件禁用/卸载后，贡献与刷新自动停止；
 - 真实 Electron 自检：测试插件声明 `P1 卡片` + resolve 返回 123，概览正确渲染，0 JS 异常。
 

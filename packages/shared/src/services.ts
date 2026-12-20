@@ -270,10 +270,11 @@ export interface PluginRuntimeInfo extends PluginInfo {
   /**
    * 运行时执行位置（v0.19.0）：
    * - in-process：内置插件、desktop/integration 外部包、旧式单文件 native 插件（宿主进程内）；
-   * - worker：外部 v2 cleaner/widget/active 包（worker_threads + RPC façade，非 OS 沙箱）；
+   * - os-sandbox：外部 v2 cleaner/widget/active 包在 Windows OS 隔离子进程运行（v0.28.0：受限令牌+Low IL+能力 SID ACL 写边界+Job Object；读/网络不隔离）；
+   * - worker：外部 v2 cleaner/widget/active 包（worker_threads + RPC façade，非 OS 沙箱；helper 不可用或 CORDCLEAN_OS_SANDBOX=off 时）；
    * - legacy-worker：旧式 worker cleaner 插件（worker_threads + JS 层能力守卫）。
    */
-  runtime?: 'in-process' | 'worker' | 'legacy-worker'
+  runtime?: 'in-process' | 'worker' | 'os-sandbox' | 'legacy-worker'
   /** 外部插件声明的能力（内置插件为空） */
   capabilities?: { fsRoots: string[]; network?: boolean; childProcess?: boolean; customClean?: boolean }
   /** 插件的错误堆栈（若失败） */

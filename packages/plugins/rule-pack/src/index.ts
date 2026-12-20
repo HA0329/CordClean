@@ -54,14 +54,14 @@ const Config = Schema.object({
 
 /** 目录型分类的图标 */
 const ICONS: Record<string, string> = {
-  system: '🧹',
-  browser: '🌐',
-  privacy: '🕵️',
-  disk: '💾',
-  apps: '📦',
-  startup: '🚀',
-  dev: '🧰',
-  ai: '🤖',
+  system: 'broom',
+  browser: 'globe',
+  privacy: 'shield',
+  disk: 'disk',
+  apps: 'package',
+  startup: 'rocket',
+  dev: 'code',
+  ai: 'robot',
 }
 
 interface CatalogRule {
@@ -593,7 +593,7 @@ export default defineCleanerPlugin<RulePackConfig>({
           description: category.note?.slice(0, 120) ?? `规则包：${rules.length} 条规则`,
           category: category.categoryId,
           risk: category.risk,
-          icon: ICONS[category.categoryId] ?? '🧹',
+          icon: ICONS[category.categoryId] ?? 'broom',
           defaultSelected: category.risk === 'safe' && !adminRequired && !rules.some((rule) => rule.source === 'ai'),
           requiresAdmin: adminRequired,
           targets: expandedTargets,

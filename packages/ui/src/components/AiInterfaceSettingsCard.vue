@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import SectionIcon from './SectionIcon.vue'
+import CcButton from './ui/CcButton.vue'
+import CcInput from './ui/CcInput.vue'
+import CcSelect from './ui/CcSelect.vue'
+import AppIcon from './icons/AppIcon.vue'
 import type { AiModelInfo } from '@cordclean/shared'
 import { AI_INTERFACE_LIMITS } from '@cordclean/shared'
 
@@ -28,35 +31,35 @@ defineEmits<{
 <template>
   <div class="cc-card">
     <div class="cc-card-title">
-      <h3><SectionIcon name="gear" /> 接口设置</h3>
+      <h3><AppIcon name="gear" /> 接口设置</h3>
       <div class="cc-actions">
-        <el-button size="small" text @click="$emit('update:showAdvanced', !showAdvanced)">
+        <CcButton size="small" text @click="$emit('update:showAdvanced', !showAdvanced)">
           {{ showAdvanced ? '收起高级参数' : '高级参数（extraBody / extraHeaders）' }}
-        </el-button>
+        </CcButton>
       </div>
     </div>
 
     <el-form label-position="top" class="setting-form">
       <el-form-item label="接口形态">
-        <el-select v-model="form.apiShape" style="width: 100%">
+        <CcSelect v-model="form.apiShape" style="width: 100%">
           <el-option v-for="item in shapes" :key="item.value" :label="item.label" :value="item.value">
             <span>{{ item.label }}</span>
             <span class="option-hint">{{ item.hint }}</span>
           </el-option>
-        </el-select>
+        </CcSelect>
       </el-form-item>
 
       <el-form-item>
         <template #label>
           <span>接口地址 baseUrl</span>
-          <el-button text size="small" class="inline-btn" @click="$emit('applyRecommendedBase')">填入推荐地址</el-button>
+          <CcButton text size="small" class="inline-btn" @click="$emit('applyRecommendedBase')">填入推荐地址</CcButton>
         </template>
-        <el-input v-model="form.baseUrl" placeholder="https://api.deepseek.com" />
+        <CcInput v-model="form.baseUrl" placeholder="https://api.deepseek.com" />
       </el-form-item>
 
       <el-form-item label="模型" id="ai-model">
-        <el-input v-if="manualModel" v-model="form.model" placeholder="直接输入模型名，例如 deepseek-flash" />
-        <el-select
+        <CcInput v-if="manualModel" v-model="form.model" placeholder="直接输入模型名，例如 deepseek-flash" />
+        <CcSelect
           v-else
           v-model="form.model"
           filterable
@@ -78,12 +81,12 @@ defineEmits<{
             :label="form.model"
             :value="form.model"
           />
-        </el-select>
+        </CcSelect>
         <div class="cc-hint">
         候选来自当前接口；「获取模型」失败时可重试或手动输入模型名。默认使用 <code>deepseek-flash</code>（DeepSeek V4.1 Flash，1M 上下文 / 393K 输出，支持文本与图片）；<code>deepseek-v4.1-flash</code> 等常见写法会自动归一化。
-          <el-button text size="small" @click="$emit('update:manualModel', !manualModel)">
+          <CcButton text size="small" @click="$emit('update:manualModel', !manualModel)">
             {{ manualModel ? '从候选列表选择' : '手动输入模型名' }}
-          </el-button>
+          </CcButton>
         </div>
         <div v-if="!manualModel && form.model && modelOptions.length" class="cc-hint">
           <template v-if="currentModel">
@@ -104,15 +107,15 @@ defineEmits<{
       </el-form-item>
 
       <el-form-item label="推理等级">
-        <el-select v-model="form.effort" style="width: 100%">
+        <CcSelect v-model="form.effort" style="width: 100%">
           <el-option v-for="item in efforts" :key="item.value" :label="item.label" :value="item.value" />
-        </el-select>
+        </CcSelect>
       </el-form-item>
 
       <el-form-item label="JSON 输出">
-        <el-select v-model="form.jsonMode" style="width: 100%">
+        <CcSelect v-model="form.jsonMode" style="width: 100%">
           <el-option v-for="item in jsonModes" :key="item.value" :label="item.label" :value="item.value" />
-        </el-select>
+        </CcSelect>
       </el-form-item>
 
       <el-form-item label="最大输入 token 预算" id="ai-max-input-tokens">
@@ -134,11 +137,11 @@ defineEmits<{
         <div class="cc-hint">开启后扫描时用 AI 判断规则风险与默认勾选；AI 漏答的规则不会默认勾选，整体请求失败时回退内置启发式。关闭则始终使用内置启发式</div>
       </el-form-item>
       <el-form-item label="API Key" id="ai-api-key">
-        <el-input v-model="form.apiKey" type="password" show-password placeholder="留空则读取环境变量 DEEPSEEK_API_KEY" />
+        <CcInput v-model="form.apiKey" type="password" show-password placeholder="留空则读取环境变量 DEEPSEEK_API_KEY" />
       </el-form-item>
 
       <el-form-item label="自定义补充提示词（可选）" id="ai-system-prompt">
-        <el-input
+        <CcInput
           v-model="form.systemPrompt"
           type="textarea"
           :rows="4"
@@ -150,26 +153,26 @@ defineEmits<{
         <div class="cc-hint">
           会追加到内置安全基线和 JSON 输出契约之后，只影响关注重点、领域知识和表达偏好；不能覆盖安全规则、授予删除权限或绕过输出契约。修改后点击「保存并热重载」生效。
         </div>
-        <el-button text size="small" :disabled="!form.systemPrompt" @click="form.systemPrompt = ''">清空自定义提示词</el-button>
+        <CcButton text size="small" :disabled="!form.systemPrompt" @click="form.systemPrompt = ''">清空自定义提示词</CcButton>
       </el-form-item>
     </el-form>
 
     <div v-if="showAdvanced" class="advanced">
       <div class="advanced-item">
         <label>额外请求体 extraBody（深合并，优先级最高）</label>
-        <el-input v-model="form.extraBody" type="textarea" :rows="4" spellcheck="false" placeholder='例如 {"top_p": 0.95, "thinking": {"type": "disabled"}}' />
+        <CcInput v-model="form.extraBody" type="textarea" :rows="4" spellcheck="false" placeholder='例如 {"top_p": 0.95, "thinking": {"type": "disabled"}}' />
         <div class="cc-hint">厂商以后新增参数（新的推理字段、工具、缓存策略等）时，直接写在这里即可，不需要升级插件。</div>
       </div>
       <div class="advanced-item">
         <label>额外请求头 extraHeaders</label>
-        <el-input v-model="form.extraHeaders" type="textarea" :rows="3" spellcheck="false" placeholder='例如 {"x-api-key": "...", "anthropic-beta": "..."}' />
+        <CcInput v-model="form.extraHeaders" type="textarea" :rows="3" spellcheck="false" placeholder='例如 {"x-api-key": "...", "anthropic-beta": "..."}' />
       </div>
     </div>
 
     <p v-if="formError" class="error-text">{{ formError }}</p>
 
     <div class="cc-actions">
-      <el-button type="primary" :loading="saving" @click="$emit('save')">保存并热重载</el-button>
+      <CcButton type="primary" :loading="saving" @click="$emit('save')">保存并热重载</CcButton>
       <span class="cc-faint">保存会写入插件配置并调用 Cordis 的 fiber.update 热重载；Key 只存在本机 config.json。</span>
     </div>
   </div>

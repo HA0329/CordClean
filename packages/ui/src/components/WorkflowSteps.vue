@@ -36,8 +36,8 @@ defineProps<{
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border: 1px solid var(--cc-border);
-  border-radius: 999px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: 999px; corner-shape: round;
   background: var(--cc-panel-solid);
 }
 
@@ -47,7 +47,7 @@ defineProps<{
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 50%;
+  border-radius: 50%; corner-shape: round;
   background: var(--cc-hover-bg);
   font-size: 11px;
 }
@@ -58,13 +58,13 @@ defineProps<{
 }
 
 .step.active b {
-  color: #fff;
+  color: var(--cc-on-primary);
   background: var(--cc-primary);
 }
 
 .step.done {
-  color: var(--cc-success, #2e9b62);
-  border-color: var(--cc-success, #2e9b62);
+  color: var(--cc-success);
+  border-color: var(--cc-success);
 }
 
 .arrow {

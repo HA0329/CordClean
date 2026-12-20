@@ -116,6 +116,35 @@ export interface NativeWorkerProxyOptions {
   resourceLimitsMb?: number
 }
 
+/** worker_threads 或 OS 沙箱子进程传输的公共接口（v0.28.0）。 */
+export interface NativeWorkerTransport {
+  /** 是否 OS 级隔离子进程（供 runtime 信息/诊断；worker_threads 为 false/undefined）。 */
+  readonly sandboxed?: boolean
+  on(event: 'message', listener: (message: Record<string, any>) => void): unknown
+  on(event: 'error', listener: (error: Error) => void): unknown
+  on(event: 'exit', listener: (code: number) => void): unknown
+  postMessage(message: unknown): void
+  terminate(): Promise<unknown>
+  unref(): void
+}
+
+/** 生成 workerData（worker_threads 与 OS 沙箱子进程共用，保持两条运行时语义一致）。 */
+export function buildNativeWorkerData(options: NativeWorkerProxyOptions): Record<string, unknown> {
+  return {
+    pluginId: options.pluginId,
+    manifestKind: options.manifestKind,
+    modulePath: options.modulePath,
+    env: options.env,
+    settings: options.settings,
+    supportedServices: options.allowCBridge === true
+      ? ['cleaner', 'ui', 'system', 'pathPolicy', 'settings', 'rules', 'evaluator', 'egress', 'aiContext']
+      : ['cleaner', 'ui', 'system', 'pathPolicy', 'settings'],
+    allowCustomClean: options.allowCustomClean === true,
+    allowRegistryBroker: options.allowRegistryBroker === true,
+    allowCBridge: options.allowCBridge === true,
+  }
+}
+
 interface PendingRequest {
   resolve: (value: unknown) => void
   reject: (error: Error) => void
@@ -126,8 +155,10 @@ interface ActiveScan {
   scanCtx: TaskScanContext
 }
 
-const WORKER_SCRIPT = String.raw`
-const { parentPort, workerData } = require('node:worker_threads')
+export const NATIVE_WORKER_RUNTIME_SCRIPT = String.raw`
+// v0.28.0：同一份运行时既用于 worker_threads（默认），也用于 OS 沙箱子进程（由 os-sandbox 注入 bootstrap）。
+const __ccSandboxBootstrap = globalThis.__CORDCLEAN_SANDBOX_BOOTSTRAP__
+const { parentPort, workerData } = __ccSandboxBootstrap || require('node:worker_threads')
 const { pathToFileURL } = require('node:url')
 
 const SUPPORTED_SERVICES = Array.isArray(workerData.supportedServices) ? workerData.supportedServices : []
@@ -835,7 +866,7 @@ type OneWayMessage = Record<string, any>
 
 /** worker 线程进程代理：管理协议、扫描事件、UI/任务注册的宿主侧生命周期。 */
 export class NativeWorkerProxy {
-  readonly worker: Worker
+  readonly worker: NativeWorkerTransport
   private readonly options: NativeWorkerProxyOptions
   private readonly callbacks: NativeWorkerHostCallbacks
   private readonly pending = new Map<number, PendingRequest>()
@@ -852,7 +883,7 @@ export class NativeWorkerProxy {
   private disposePromise?: Promise<void>
   private _meta?: NativeWorkerMeta
 
-  private constructor(worker: Worker, options: NativeWorkerProxyOptions) {
+  private constructor(worker: NativeWorkerTransport, options: NativeWorkerProxyOptions) {
     this.worker = worker
     this.options = options
     this.callbacks = options.callbacks
@@ -866,26 +897,20 @@ export class NativeWorkerProxy {
 
   /** 启动 worker、加载插件、执行 apply 并完成宿主侧注册。 */
   static async create(options: NativeWorkerProxyOptions): Promise<{ proxy: NativeWorkerProxy; meta: NativeWorkerMeta }> {
-    const workerData = {
-      pluginId: options.pluginId,
-      manifestKind: options.manifestKind,
-      modulePath: options.modulePath,
-      env: options.env,
-      settings: options.settings,
-      supportedServices: options.allowCBridge === true
-        ? ['cleaner', 'ui', 'system', 'pathPolicy', 'settings', 'rules', 'evaluator', 'egress', 'aiContext']
-        : ['cleaner', 'ui', 'system', 'pathPolicy', 'settings'],
-      allowCustomClean: options.allowCustomClean === true,
-      allowRegistryBroker: options.allowRegistryBroker === true,
-      allowCBridge: options.allowCBridge === true,
-    }
-    const worker = new Worker(WORKER_SCRIPT, {
+    const workerData = buildNativeWorkerData(options)
+    const worker = new Worker(NATIVE_WORKER_RUNTIME_SCRIPT, {
       eval: true,
       workerData,
       resourceLimits: { maxOldGenerationSizeMb: options.resourceLimitsMb ?? 192 },
     })
     worker.unref()
-    const proxy = new NativeWorkerProxy(worker, options)
+    return NativeWorkerProxy.createOnTransport(worker as unknown as NativeWorkerTransport, options)
+  }
+
+  /** v0.28.0：在任意 NativeWorkerTransport（worker_threads / OS 沙箱子进程）上启动运行时并完成 init。 */
+  static async createOnTransport(transport: NativeWorkerTransport, options: NativeWorkerProxyOptions): Promise<{ proxy: NativeWorkerProxy; meta: NativeWorkerMeta }> {
+    const proxy = new NativeWorkerProxy(transport, options)
+    try { transport.unref?.() } catch { /* 与 worker.unref 对齐：不阻止宿主退出 */ }
     try {
       const meta = (await proxy.request({ type: 'init', config: options.config ?? {} }, options.initTimeoutMs ?? 20_000)) as NativeWorkerMeta
       if (proxy.hostErrors.length > 0) {

@@ -1,4 +1,4 @@
-import type { SectionIconName } from '../components/section-icons.ts'
+import type { IconName } from '../components/icons/artwork.ts'
 
 /**
  * 设置页展示模型（纯函数，可单测）。
@@ -173,7 +173,7 @@ const FIELD_KEY_SET = new Set<string>(SETTINGS_FIELDS.map((field) => field.key))
 interface SettingsGroupSeed {
   id: SettingsGroupId
   title: string
-  icon: SectionIconName
+  icon: IconName
   /** 组内非表单字段的可搜索标签（按钮、说明等） */
   extras: readonly string[]
   /** 仅参与匹配、不在命中列表里展示的同义词 */
@@ -270,7 +270,7 @@ const GROUP_SEEDS: readonly SettingsGroupSeed[] = [
 export interface SettingsGroupMeta {
   id: SettingsGroupId
   title: string
-  icon: SectionIconName
+  icon: IconName
   /** 搜索命中时展示的标签（表单字段 label + 组内动作） */
   entries: readonly string[]
   keywords: readonly string[]

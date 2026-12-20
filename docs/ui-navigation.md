@@ -82,12 +82,12 @@
 
 ## 7. 新增一个功能区域（未来改造步骤）
 
-1. `packages/ui/src/navigation.ts`：在 `NavAreaId` 加 id，`NAV_AREAS` 加一条（标签/分组/图标/关键词/说明）。
-2. `packages/ui/src/components/AreaIcon.vue`：若用新图标，补一个 `<template v-else-if>` 分支。
+1. `packages/ui/src/shell/core-pages.ts`：加核心页面元数据（id/title/icon/分组/order/关键词/说明）；`navigation.ts` 的 `NAV_AREAS` 由 core-pages 派生（v0.10.0 起，不再在 `App.vue` 维护 `views` 静态表）。
+2. `packages/ui/src/components/icons/artwork.ts`：若用新图标，在 `ICON_ARTWORK` 加一条路径数组；`AppIcon` 与 sprite 自动生成 regular/medium 两个 symbol。若只是扩展插件页面入口可用图标，还需同步 `packages/shared/src/plugin-manifest.ts` 的 `PLUGIN_NAV_ICONS` 白名单。
 
-> **图标规范（2026-11-23 统一）**：页面级卡片标题的图标统一用内联 SVG 组件 `components/SectionIcon.vue`（数据在 `components/section-icons.ts`，24×24、`currentColor`、`stroke-width=1.9`，与 `AreaIcon` 同一视觉规范）；**所有页面（含 AI 顾问/工坊）的 h1-h4 标题、顶栏状态/主题/退出按钮都不要再使用 emoji 当图标**；原生 ``<button>`` 必须显式 ``type="button"``（``el-form`` 内否则可能触发原生 submit）；体积展示统一用 ``@cordclean/shared`` 的 ``formatBytes``、时间统一 ``formatTime``。新增图标：在 `SectionIconName` 联合类型 + `SECTION_ICON_PATHS` 加一条路径；`tests/ui-template-integrity.test.ts` 会校验「设置分组图标存在」「常规页标题无 emoji」「模板引用的图标名都有定义」。
+> **图标规范（v0.30.0 统一）**：所有宿主界面图标统一通过 `components/icons/AppIcon.vue` 渲染；16×16 网格、`currentColor`、Regular 1px / Medium 1.3px（`non-scaling-stroke`）、默认 16px，详细契约见 [界面设计系统](ui-design-system.md)。**所有页面（含 AI 顾问/工坊）的 h1-h4 标题、顶栏状态/主题/退出按钮都不要再使用 emoji 当图标**；原生 ``<button>`` 必须显式 ``type="button"``（``el-form`` 内否则可能触发原生 submit）；体积展示统一用 ``@cordclean/shared`` 的 ``formatBytes``、时间统一 ``formatTime``。新增图标只在 `components/icons/artwork.ts` 的 `ICON_ARTWORK` 加路径；`tests/ui-icons.test.ts` 与 `tests/ui-template-integrity.test.ts` 会校验「图标定义存在」「无内联 SVG / 旧组件 / 散落 emoji」「模板引用的图标名都有定义」。
 3. 新建 `views/XxxView.vue`，页面顶部统一使用 `cc-page-title > h1` 结构（e2e 依赖）。
-4. `App.vue` 的 `views` 映射加一行。
+4. `packages/ui/src/shell/core-shell.ts`：在 `CORE_SHELL_VIEWS` 绑定视图组件（`App.vue` 只通过 `resolveCoreShellView()` 解析，不维护静态 `views` 表）。
 5. `scripts/e2e-ui.mjs` 的 `expected` 加 `{ page: 'xxx', title: '...' }`；`tests/ui-navigation.test.ts` 的覆盖数量会自动校验。
 6. 运行：`pnpm typecheck:ui`、`pnpm exec vitest run tests/ui-navigation.test.ts`、`pnpm build:ui`、`node scripts/e2e-ui.mjs`。
 
@@ -98,13 +98,15 @@
 
 | 区域 | 本轮状态 | 待独立完成 |
 | --- | --- | --- |
-| 概览 | ✅ 已升级（2026-11-23） | 卡片标题图标统一为 SectionIcon 内联 SVG；完成：骨架屏/错误重试/有缓存时失败不白屏；快捷动作统一（刷新/复制摘要/一键扫描，不可用给原因）；磁盘 ≥90% 主动提醒并直达清理；最近清理摘要 + 空状态引导（一键扫描/去清理页）；自动采样只在窗口可见时进行、切回立即补采；系统摘要可一键复制 |
-| 扫描与清理 | ✅ 已升级（2026-11-23） | 卡片标题图标统一为 SectionIcon；完成：同一次扫描结果下离开再回来恢复筛选/选择/推荐策略（新扫描才重置，24h 过期）；空结果分型（无内容/仅受保护/被筛选藏掉）各有引导；清理确认补充预演说明与「取消不丢选择」；扫描中/清理中横幅与进度页入口保留 |
-| 插件 | ✅ 已升级（2026-11-23） | 公共壳：搜索/状态筛选/批量启用停用重载/异常堆栈与重试/外部插件能力风险提示；12 个内置插件**逐个独立验证**（真实扫描审计 + 独立契约测试 + 单独提交，见 [plugin-audits.md](plugin-audits.md)）；``--clean`` 模式在审计沙箱内做**真实清理**（强制隔离区、不污染回收站、清理后复核消失） |
+| 概览 | ✅ 已升级（2026-11-23） | 卡片标题图标统一为 AppIcon；完成：骨架屏/错误重试/有缓存时失败不白屏；快捷动作统一（刷新/复制摘要/一键扫描，不可用给原因）；磁盘 ≥90% 主动提醒并直达清理；最近清理摘要 + 空状态引导（一键扫描/去清理页）；自动采样只在窗口可见时进行、切回立即补采；系统摘要可一键复制 |
+| 扫描与清理 | ✅ 已升级（2026-11-23） | 卡片标题图标统一为 AppIcon；完成：同一次扫描结果下离开再回来恢复筛选/选择/推荐策略（新扫描才重置，24h 过期）；空结果分型（无内容/仅受保护/被筛选藏掉）各有引导；清理确认补充预演说明与「取消不丢选择」；扫描中/清理中横幅与进度页入口保留 |
+| 插件 | ✅ 已升级（2026-11-23） | 公共壳：搜索/状态筛选/批量启用停用重载/异常堆栈与重试/外部插件能力风险提示；12 个 worker 内置插件**逐个独立验证**（真实扫描审计 + 独立契约测试 + 单独提交，见 [plugin-audits.md](plugin-audits.md)）；v0.34.0 新增 in-process 电脑信息插件 `system-info`（`system-info-plugin` 测试 + 概览 e2e 截图）；``--clean`` 模式在审计沙箱内做**真实清理**（强制隔离区、不污染回收站、清理后复核消失） |
 | AI 插件工坊 | ✅ 已升级（2026-11-23） | 准备状态引导（未启用/缺 Key/无模型/状态失败各有出口）；阶段化进度 + 结构化失败（截断/JSON/校验/凭据/超时/网络，稳定错误码优先、文案兜底）与可重试；本地草稿历史（容错、去重、上限）；安装前校验摘要按闸门归类 + 危险 API 命中；生成/安装/保存按钮禁用给原因，错误文本脱敏；「放弃生成」通过新增 ``ai/workshop/cancel`` 真正中断宿主 HTTP（SSE/JSON 均可取消），取消失败才退回「丢弃迟到结果」 |
 | AI 清理顾问 | ✅ 已升级（2026-11-23） | 未配置/未启用/隐私关闭/缺模型/探测失败的引导态与一键出口；分析失败结构化分类（鉴权/超时/截断/JSON/视觉不支持/限流等）+ 重试 + 技术详情折叠；错误分类改为**稳定错误码优先**（`data.aiCode` / IPC `[CODE]` 前缀，文案仅兜底，厂商改文案不再漂移）；错误文本脱敏；流式输出在取消/失败时保留；按钮禁用给原因 |
-| 历史与隔离区 | ✅ 已升级（2026-11-23） | 卡片标题图标统一为 SectionIcon；历史筛选（任务/时间/结果类型/搜索）+ 排序 + 摘要；加载/空/筛选空三态；批量恢复/彻底删除/清空隔离区全部二次确认并写明可恢复边界；恢复逐条失败原因；历史↔隔离区关联与中断会话提示；修复旧实现把 API 失败当取消吞掉的问题；撤销上次清理的失败从「只报数量」升级为**逐条「原始路径 — 失败原因」**（宿主 clean/undo 返回 failures，界面列表展示） |
-| 设置 | ✅ 已升级（2026-11-23） | 12 个分组标题图标改用 SectionIcon 内联 SVG（替换 emoji，与侧边栏同一规范）；分组/设置项搜索（多关键词 AND、只看未保存分组、命中跳转、Esc 清空）；未保存修改提示（逐项旧值→新值、放弃修改二次确认）；保存失败结构化原因 + 重试；危险项内联风险说明（仅提示不放松限制）；**字段来源角标**（默认/已自定义/未保存，来自模型层）、**恢复默认预览**（明确会改哪些项、哪些不动）、**危险变更保存前二次确认**已接入模板 |
+| 历史与隔离区 | ✅ 已升级（2026-11-23） | 卡片标题图标统一为 AppIcon；历史筛选（任务/时间/结果类型/搜索）+ 排序 + 摘要；加载/空/筛选空三态；批量恢复/彻底删除/清空隔离区全部二次确认并写明可恢复边界；恢复逐条失败原因；历史↔隔离区关联与中断会话提示；修复旧实现把 API 失败当取消吞掉的问题；撤销上次清理的失败从「只报数量」升级为**逐条「原始路径 — 失败原因」**（宿主 clean/undo 返回 failures，界面列表展示） |
+| 设置 | ✅ 已升级（2026-11-23） | 12 个分组标题图标改用 AppIcon 统一图标（替换 emoji，与侧边栏同一规范）；分组/设置项搜索（多关键词 AND、只看未保存分组、命中跳转、Esc 清空）；未保存修改提示（逐项旧值→新值、放弃修改二次确认）；保存失败结构化原因 + 重试；危险项内联风险说明（仅提示不放松限制）；**字段来源角标**（默认/已自定义/未保存，来自模型层）、**恢复默认预览**（明确会改哪些项、哪些不动）、**危险变更保存前二次确认**已接入模板 |
+
+> 2026-12-20 补充（v0.31–v0.32）：所有业务模板统一使用 `components/ui/Cc*` 包装器（Button/Input/Select/Menu/Modal/Tooltip）；插件页顶部新增官方 bundle 只读概览（本地化标题、icon、locale、声明插件数、详情 R28 弹窗），插件卡使用 `display.title/description/iconDataUrl` 并可打开详情；具名 slots 输出见 §10。页面的 960/600px 是布局审计的 CDP Web viewport 模拟（桌面壳原生 `minWidth:1080`），不应当作原生窗口尺寸。
 
 ## 9. 验证命令
 
@@ -115,5 +117,11 @@ pnpm build:ui                                       # 生产构建
 node scripts/e2e-ui.mjs                             # Electron 真机点 7 个区域 + 真实扫描
 pnpm exec tsx scripts/audit-plugin.ts <plugin-id>   # 单个内置插件真实扫描审计（只读）
 pnpm exec tsx scripts/audit-plugin.ts <plugin-id> --clean  # 追加审计沙箱内真实清理验证（不碰用户数据）
-pnpm exec vitest run tests/plugin-<id>-contract.test.ts  # 单个插件契约测试（12 个插件各自独立）
+pnpm exec vitest run tests/plugin-<id>-contract.test.ts  # 单个 worker 内置插件契约测试（12 个插件各自独立；system-info 另有 system-info-plugin 测试）
 ```
+
+## 10. 插件展示与具名 slots（v0.31–v0.32）
+
+- `packages/ui/src/components/UiSlotOutlet.vue` 是 `overview.cards`、`overview.banners`、`overview.system`、`plugins.header` 四个宿主 slot 的唯一渲染出口（替代旧 `PluginOverviewCards.vue`）；消费 `ui/contributions`，合并旧 `overviewCards` 与新 `contributes.slots`，按 `order` 升序、按需 `resolve`、fallback、定时刷新。`overview.cards` 渲染在概览页插件卡片区；`overview.banners` 在概览统计卡上方；`overview.system` 在概览统计卡下方、与磁盘卡并列，由内置插件 `system-info` 提供「电脑信息」键值网格（`type=info`，≤24 行）；`plugins.header` 在插件页标题/操作区下方（e2e 截图 `docs/screenshots/ui-plugin-slot.png`）。概览顺序：统计卡 → 磁盘/电脑信息（`overview.system`）→ 系统体检维护 → 插件卡片 → 最近清理。
+- 插件页顶部 bundle 概览：`bundles/official/bundle.json`（`plugins/bundle` RPC）提供官方 bundle 的本地化标题/描述/icon/locale/detail；插件卡显示本地化标题、描述、品牌图标、locale、诊断徽标与“详情”按钮；详情使用 `DetailMarkdown` 在 R28 `CcModal` 中安全渲染。
+- 边界：slots 只承载受控声明式卡片（`metric/text/list/progress/info`），不注入任意 Vue/React 组件；详见 [插件组织评估](plugin-organization-evaluation.md)、[bundle 展示元信息](bundle-manifest.md)、[界面设计系统](ui-design-system.md)。内置 `system-info` 是可信 in-process widget（不清理/不联网/不写文件），在插件页可独立启停；它不改变 12 个可信内置 worker 的运行时边界。

@@ -1,14 +1,21 @@
 # 已知问题（环境/工具链）
 
-## 当前能力边界（v0.16.0，非环境问题）
+## 当前能力边界（v0.34.0，非环境问题）
 
-在下一阶段 native Cordis Worker-first + OS 级隔离之前，以下边界是已知且明确未完成的（详见 [current-baseline.md](current-baseline.md) 与 [threat-model.md](threat-model.md)）：
+v0.28.0 已完成外部 v2 cleaner/widget/active 的 OS 级隔离生产接入；v0.29.0 参照 DeepSeek Harness 的 `dsh-sandbox-windows-acl` / `dsh-win32-process` 加固：world `FILE_DELETE_CHILD` 环境性删除拒绝、先挂起创建后入 Job、ACL 幂等。Windows 默认 os-sandbox 仍**只强制写/删 + Job 边界；读、网络、Node 子进程未隔离，不是完整 OS 沙箱**；helper 缺失/off 回退 worker_threads。v0.30–v0.32 落地 UI 包装器/布局验收、bundle 展示元信息、声明式 list slots 与 JSON bundle patch；v0.33.0 同步 AI 提示词/知识与当前文档；v0.34.0 新增 in-process 电脑信息插件 `system-info`（13 个内置插件 = 12 worker + 1 in-process，默认启用 9），扩展 `overview.system` + `info` 键值渲染（4 个 slot 锚点、5 种渲染类型）。以下为仍然已知且未完成的边界（详见 [current-baseline.md](current-baseline.md)、[os-isolation-runtime.md](os-isolation-runtime.md) 与 [threat-model.md](threat-model.md)）：
 
 - v2 `plugin.json` 的 native Cordis 包插件仍在宿主进程内运行，拥有宿主用户权限；v0.14 全包静态契约、v0.13 testkit 不是运行时沙箱；
 - v0.15 Worker 运行时能力守卫（fs/network/subprocess JS 层实际拦截）只覆盖 legacy worker 插件，不能防原生扩展、Node 内部漏洞、CPU/内存耗尽或绕过 JS 层的攻击；
 - 增量目录索引仅在 rule-pack 生命周期内存中，依赖文件系统更新目录 mtime/ctime，不缓存清理结果或安全授权；
 - 签名包、发布者信任、插件市场未实现且近期不做；
+- os-sandbox 读/网络未隔离；Node 子进程仍可创建（继承 Job；受限孙进程 NAMED pipe stdio 可能 EPERM）；硬链接文件对象别名、Everyone/ACL 可写路径等残余未穷尽验收；helper 未签名；父进程死亡 watch 已实现但 v0.29.0 未单独验收；
 - 规则 schema v2 版本化不等于规则安全审查；删除仍必须经路径策略、补偿链、执行器复核与用户确认。
+- **声明式 slots（v0.32.0；v0.34.0 扩展）只是受控 list slots**：仅 `overview.cards` / `overview.banners` / `overview.system` / `plugins.header` 四个宿主锚点、`metric/text/list/progress/info` 渲染器（info 为最多 24 行键值网格）；不支持任意 Vue/React 组件、`single/keyed/chain/hoc`、Component Factory、store 席位或动态客户端模块；未知 slot/重复 id/非法字段会使插件启用失败。
+- **JSON bundle patch（v0.32.0）**：只作用于受信任内置插件行，无 YAML、`!!js`/表达式、`delete`、多 profile、HMR 重组合/回滚或 `bundle.patch.json` 编辑器；外部 v2 插件包不能通过 patch 自动安装/授权/替换模块；用户 overlay 只支持按 id 更新已有受信行。
+- **bundle 展示元信息（v0.31.0）**：icon/locale/detail 仅用于展示，不是签名/来源证明；读取失败只产生 diagnostics、不阻止加载；`plugins/bundle` 当前 UI 固定请求 `zh-CN`，`availableLocales` 已返回但尚无语言切换 UI；详情 Markdown 只支持基础语法（无图片/链接）。
+- **UI 包装器/布局验收（v0.30–v0.31）**：只为六类高频控件提供包装器，表单/el-option/数字输入/开关/复选框/单选/表格/警告/抽屉等仍直用 Element（全局 token 统一外观）；960/600px 是布局审计 CDP viewport 模拟，不是 Electron 原生窗口尺寸（原生 `minWidth:1080`）；不做像素基线回归/高对比度；审计可见性修正见 [v0.31.1 发布说明](release-notes-v0.31.1.md)。
+- **AI 侧（v0.33.0）**：提示词/知识已覆盖 slots/icon-locale-detail/bundle patch 边界，但真实模型对复杂 slots/本地化生成的遵循度尚未重新跑线上深度测试；AI 工坊仍只生成外部 v2 插件包，不生成官方 bundle patch 或内置插件；顾问分析契约仍 v5、工坊上下文 schema 常量仍 6（内容更新）。
+- **电脑信息插件（v0.34.0）**：`system-info` 是可信 in-process widget（不是 worker/OS 沙箱），只读 `ctx.system` 与 Node `os`；CPU 使用率首轮为开机以来均值、后续 15 秒间隔差分（非硬件传感器/逐核数据）；物理核心数/主板/GPU/温度/网络等未采集；磁盘容量来自 `statfs`（不扫描目录占用）；信息每 15 秒刷新，系统启动时间由 uptime 推算；独立启停，无配置 UI；禁用后 `overview.system` 为空、磁盘卡自动占满整行。
 
 ## 2026-11-24：PAT HTTPS 推送偶发挂死（本机 GitHub 加速环境）
 

@@ -22,20 +22,30 @@ export interface ProjectBaselineFacts {
 export interface ProjectBaselineCapabilities {
   pluginApiVersion: number
   ruleSchemaVersion: number
-  nativeRuntime: 'worker-first-external'
+  nativeRuntime: 'os-sandbox-external'
   runtimeGuard: {
     scope: 'legacy-worker'
     enforced: string[]
     osSandbox: boolean
   }
   nativeWorker: {
-    transport: 'worker_threads'
+    transport: 'os-sandbox'
+    fallbackTransport: 'worker_threads'
     externalKinds: string[]
     inProcessKinds: string[]
     builtinInProcess: boolean
     rpcFacade: boolean
     hostSoleDeleter: boolean
-    osSandbox: boolean
+    /** v0.29.0：Windows 外部 v2 写/删 + Job 边界；参照 DSH 增加 FILE_DELETE_CHILD 删除拒绝与挂起创建后入 Job；读/网络/子进程未隔离，不是完整 OS 沙箱。 */
+    osSandbox: {
+      production: boolean
+      scope: 'external-v2'
+      enforced: string[]
+      notEnforced: string[]
+      defaultMode: 'auto'
+      requiredMode: 'required'
+      disableMode: 'off'
+    }
   }
   staticContract: { coversAllServerScripts: boolean; isSandbox: boolean }
   testkit: { command: string; executesPluginCode: boolean; installsDependencies: boolean; isSandbox: boolean }
@@ -78,4 +88,20 @@ export function formatProjectBaselineSummary(): string {
     `${f.ruleCategories} 类 / ${f.rules} 条规则（规则 schema v${c.ruleSchemaVersion}）`,
     `${f.testFiles} 个测试文件 / ${f.testCases} 个自动化用例（以当前 docs/project-facts.md 为准）`,
   ].join('；')
+}
+
+/**
+ * v0.29.0：运行时边界的单一来源摘要（供 AI 提示词/工坊上下文/文档引用，避免手写旧口径）。
+ * 必须如实包含残余边界：os-sandbox 只隔离写/删 + Job；读/网络/Node 子进程未隔离；不是完整 OS 沙箱。
+ */
+export function formatRuntimeBoundarySummary(): string {
+  const c = PROJECT_BASELINE.capabilities
+  return [
+    '外部 v2 cleaner/widget/active 在 Windows 默认使用 os-sandbox（独立受限子进程：WRITE_RESTRICTED 受限令牌 + Low IL + 每插件能力 SID ACL 只允许写/删自己的沙箱工作目录；参照 DSH 增加 world FILE_DELETE_CHILD 环境性删除拒绝、先挂起创建后入 Job；Job Object kill-on-close/内存上限）',
+    '读、网络、Node 子进程未隔离：不是完整 OS 沙箱，也不是签名/来源信任的替代',
+    'helper 不可用或 CORDCLEAN_OS_SANDBOX=off 时回退 worker_threads（非 OS 沙箱）；CORDCLEAN_OS_SANDBOX=required 时 fail-closed',
+    '12 个可信内置 worker（A4+B4+C4）仍在 worker_threads 中运行（非 OS 沙箱）',
+    'desktop/integration 与旧式单文件 native 插件仍在宿主进程内',
+    '宿主始终是唯一删除入口；静态契约、testkit 与运行时测试不等于安全认证',
+  ].join('；') + '。'
 }
