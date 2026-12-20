@@ -118,7 +118,8 @@ export function apply(ctx) {
     try {
       const plugin = app.ctx.plugins.list().find((item) => item.id === 'external:worker-cleaner')
       expect(plugin?.status).toBe('active')
-      expect(plugin?.runtime).toBe('worker')
+      // v0.28.0：Windows 上 helper 可用时走 os-sandbox；helper 缺失/CI 无构建时回退 worker_threads
+      expect(['worker', 'os-sandbox']).toContain(plugin?.runtime)
       expect(plugin?.taskCount).toBe(1)
       const task = app.ctx.cleaner.list().find((item) => item.id === 'worker-cleaner-task')
       expect(task?.pluginId).toBe('external:worker-cleaner')
@@ -177,7 +178,7 @@ export function apply(ctx) {
     try {
       const plugin = app.ctx.plugins.list().find((item) => item.id === 'external:worker-widget')
       expect(plugin?.status).toBe('active')
-      expect(plugin?.runtime).toBe('worker')
+      expect(['worker', 'os-sandbox']).toContain(plugin?.runtime)
       const entry = app.ctx.ui.list().find((item) => item.pluginId === 'external:worker-widget')
       expect(entry?.contributions.overviewCards).toHaveLength(1)
       expect(entry?.contributions.overviewCards?.[0]?.title).toBe('Worker 卡片')
@@ -299,7 +300,7 @@ export function apply(ctx) {
       expect(desktop?.status).toBe('active')
       expect(desktop?.runtime).toBe('in-process')
       expect(active?.status).toBe('active')
-      expect(active?.runtime).toBe('worker')
+      expect(['worker', 'os-sandbox']).toContain(active?.runtime)
       await expect(app.ctx.ui.runCommand('external:worker-active', 'alive')).resolves.toEqual({ alive: true })
       // 自定义 clean 会绕过宿主唯一删除入口，worker 运行时在 define 阶段拒绝；
       // 启用失败被隔离为该插件 error，不影响宿主与其它插件。
@@ -388,7 +389,7 @@ export function apply(ctx) {
         return plugin && plugin.status === 'error' ? plugin : undefined
       })
       expect(failed.error ?? '').toContain('worker')
-      expect(failed.runtime).toBe('worker')
+      expect(['worker', 'os-sandbox']).toContain(failed.runtime)
       // 宿主仍可正常响应
       const info = await app.ctx.system.info()
       expect(info.platform).toBeTruthy()

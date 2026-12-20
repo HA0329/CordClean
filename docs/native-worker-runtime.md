@@ -1,8 +1,8 @@
 # 插件 Worker-first 运行时（v0.19.0 外部；v0.22.0 A 类；v0.23.0 B 类；v0.24.0 broker；v0.25.0–v0.26.0 C 类全部）
 
 > 本文说明 v0.19.0 引入的外部 native 插件 Worker-first 架构、RPC façade、宿主唯一删除入口与**明确边界**。
-> 截至 v0.26.0：**12 个可信内置插件全部在 worker_threads 中运行**（A 类纯扫描 4 个 + B 类 privileged 4 个 + C 类 rule-pack/scheduler/ai/ai-workshop 4 个）；0 个 in-process 内置插件；旧“C 类保持进程内”决策已彻底推翻。
-> 核心结论：**这是 worker_threads 级的故障/生命周期/消息边界，不是 OS 沙箱，也不是完整 Worker-first 迁移**。
+> 截至 v0.26.0：**12 个可信内置 worker 全部在 worker_threads 中运行**（A 类纯扫描 4 个 + B 类 privileged 4 个 + C 类 rule-pack/scheduler/ai/ai-workshop 4 个）；旧“C 类保持进程内”决策已彻底推翻。**v0.34.0 补充**：另有 1 个可信内置 **in-process widget** `system-info`（只读电脑信息，经 `overview.system` slot 展示，不清理/不联网/不写文件）；worker 仍为 12 个，`CORDCLEAN_BUILTIN_WORKER=0` 只回退这 12 个 worker。
+> 核心结论（v0.28.0 起；v0.29.0 参照 DSH 加固）：**Windows 上外部 v2 cleaner/widget/active 默认运行在 os-sandbox 独立受限子进程（写/删 + Job 边界；v0.29.0 加 world `FILE_DELETE_CHILD` 拒绝与先挂起后入 Job；读/网络/Node 子进程未隔离，不是完整 OS 沙箱）；helper 不可用/off 时回退 worker_threads**。12 个可信内置 worker（A4+B4+C4）仍在 worker_threads；desktop/integration 与旧式 native 仍进程内。本页 NativeWorkerProxy 协议/任务/UI/RPC 语义对两条传输一致；os-sandbox 详见 [os-isolation-runtime.md](os-isolation-runtime.md)。
 
 ## 1. 覆盖范围
 
@@ -75,7 +75,7 @@ worker 内的 `ctx` 由运行时构造（不是完整 Cordis Context）：
 
 ## 5. 明确边界（禁止夸大）
 
-- **不是 OS 沙箱**：`worker_threads` 共享宿主进程与 Node 运行时；没有 Job Object、受限令牌、Low IL、ACL 或独立子进程；无法阻止原生扩展、Node 内部漏洞、资源耗尽或绕过 JS 层的攻击；
+- **不是 OS 沙箱**：`worker_threads`（回退/可信内置）共享宿主进程与 Node 运行时；无 Job Object（内置）、受限令牌、Low IL、ACL 或独立子进程；无法阻止原生扩展、Node 内部漏洞、资源耗尽或绕过 JS 层的攻击。Windows 外部 v2 默认走 os-sandbox（独立子进程 + 写/删边界 + Job），但读/网络/子进程未隔离，见 §11；
 - worker 插件源码仍可 `import node:fs` 等 Node 能力；静态契约禁止直接删除/网络/子进程/`eval`，但**静态契约不是运行时强制**；真正的文件/网络/进程隔离属于下一阶段 OS 级隔离评估；
 - `worker_threads` 提供的是崩溃/超时/资源上限（192 MB）与生命周期隔离，以及“清理能力只回传候选、宿主执行删除”的架构边界；
 - `desktop`/`integration` 与旧式单文件 native 插件仍在宿主进程内并拥有完整权限；A/B/C 类共 12 个可信内置 worker 在 worker_threads 中运行（仍不是 OS 沙箱；可信内置 worker 包不经过外部安装审批；A 类只注册 scan 候选；B 类 custom clean、deleteInternal 与注册表/备份经宿主受控桥/broker，但计划任务/PowerShell 非注册表子进程等仍由可信插件代码在 worker 中执行）；
@@ -83,7 +83,7 @@ worker 内的 `ctx` 由运行时构造（不是完整 Cordis Context）：
 - 配置更新会重启 worker 重新 `apply`；非法配置在重启前被 `validate-config` 拒绝，旧 worker 保持运行；
 - 签名包、发布者信任、插件市场仍不做；`CORDCLEAN_NATIVE_WORKER=0` 仅作诊断回退。
 
-v0.20.0 已完成 Windows OS 级隔离**可行性 spike**（`spike/os-isolation/`：独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界原型，写/删拒绝与 Job kill-on-close 实测通过；读/网络/子进程/工具兼容性残余见 [os-isolation-spike.md](os-isolation-spike.md)）；**未接入生产**，生产运行时仍是本页描述的 worker_threads + RPC façade。生产化（独立子进程替换 worker_threads、IPC、ACL 生命周期等）尚未开始。
+v0.28.0 已把 v0.20.0 spike 生产化为 os-sandbox：Windows 外部 v2 cleaner/widget/active 默认在独立受限子进程运行（`os-sandbox-launcher.exe` + WRITE_RESTRICTED/Low IL/能力 SID ACL 写/删边界 + Job kill-on-close/256MB）；`CORDCLEAN_OS_SANDBOX=auto|required|off` 策略，helper 缺失/off 回退 worker_threads；读/网络/Node 子进程未隔离，不是完整 OS 沙箱。详见 [os-isolation-runtime.md](os-isolation-runtime.md)。
 
 ## 6. v0.22.0：可信内置 A 类插件迁移
 
@@ -121,3 +121,14 @@ v0.20.0 已完成 Windows OS 级隔离**可行性 spike**（`spike/os-isolation/
 - **ai-workshop worker**：Service 代理 `ctx.aiWorkshop`；`ctx.cleaner.list`/`ctx.plugins.list` 经桥并 await；进度事件经 `c.event.emit` 转发宿主；宿主 API 状态/取消/工作流 await 服务代理。
 - **审计**：`[worker-audit] <plugin> <method>` 覆盖 c.* / broker.* / executor.deleteInternal；含方法名与计数/脚本字符数，不记录规则/密钥正文。
 - **测试**：`tests/builtin-c-workers.test.ts` 4 用例；AI 相关 8 文件 70 用例；scheduler 43 用例；全量 vitest / E2E / 12 worker 构建见 [verification/c-workers-complete-2026-12-19.md](verification/c-workers-complete-2026-12-19.md)。
+
+
+## 11. v0.28.0 起：OS 级隔离生产运行时（os-sandbox；v0.29.0 参照 DSH 加固）
+
+- 范围：仅 **Windows 外部 v2 cleaner/widget/active**；默认 auto 启用，helper 缺失/off 回退 worker_threads，required fail-closed；可信内置 12 worker、desktop/integration、旧式 native 保持原运行时。
+- 架构：`scripts/os-sandbox/OsSandboxLauncher.cs` 编译为 `os-sandbox-launcher.exe`（`pnpm os-sandbox:build` / build:desktop）；受限令牌子进程通过 stdio 换行 v8 行协议运行同一份 NativeWorker 运行时（`NativeWorkerProxy.createOnTransport`）；所有任务/UI/scan/cancel/timeout/config 语义与 worker_threads 一致。
+- ACL：每插件 `dataDir/os-sandbox/<safe-id>-<hash>/work` 唯一授权（能力 SID Modify + Low 标签）；**v0.29.0 参照 DSH 同步写入 world（Everyone）`FILE_DELETE_CHILD` 仅 `ContainerInherit` 拒绝，撤销时同时移除 SID 与 deny；无文件级 DELETE 授权时不能借父目录权限删除 work 内文件**；runtime 只读；禁用/退出/崩溃撤销；授权幂等；ACL 只作用于我们自己的沙箱工作目录（读不需要 ACL，网络/子进程未隔离）。
+- Job/回收：KILL_ON_JOB_CLOSE + 进程内存上限 256MB；**v0.29.0：先以 `CREATE_SUSPENDED` 创建子进程、入 Job 后才 `ResumeThread`（DSH 顺序）；派生的分离后代继承 Job，禁用后被回收**；父进程死亡 helper 终止 Job（实现，未单独验收）；禁用后延迟写入被回收（测试）；dispose 超时后 terminate helper/Job。
+- 环境：最小白名单 env（不含 API Key/Token/NODE_OPTIONS）；TEMP/TMP=work/temp；Electron-as-Node 带 ELECTRON_RUN_AS_NODE=1。
+- 残余：读允许、网络未限制、Node 子进程允许（继承 Job；受限孙进程 NAMED pipe stdio 可能 EPERM）、cmd.exe 兼容性残差、硬链接/Everyone/ACL 可写路径未穷尽、无 CPU/IO/句柄配额、helper 未签名、完整攻击验收未穷尽；**不是完整 OS 沙箱**。
+- 测试：`tests/os-isolation-runtime.test.ts` 7 用例（v0.29.0 新增 DSH deny 与分离后代用例）+ Electron E2E 外部 widget runtime=os-sandbox；详见 [os-isolation-runtime.md](os-isolation-runtime.md) 与 [v0.29 验证记录](verification/os-isolation-dsh-hardening-2026-12-20.md)。

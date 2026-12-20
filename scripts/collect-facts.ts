@@ -172,18 +172,36 @@ const projectBaseline = {
   capabilities: {
     pluginApiVersion: PLUGIN_API_VERSION,
     ruleSchemaVersion: CURRENT_RULE_SCHEMA_VERSION,
-    // v0.19.0：外部 v2 cleaner/widget/active 包在 worker_threads 中运行（RPC façade，非 OS 沙箱）；
-    // 内置插件、desktop/integration 与旧式单文件 native 插件仍在宿主进程内。
-    nativeRuntime: 'worker-first-external',
+    // v0.29.0：外部 v2 cleaner/widget/active 在 Windows 默认走 os-sandbox（独立受限子进程，
+    // 参照 DSH 加固写/删边界 + Job 回收；读/网络/子进程未隔离，不是完整 OS 沙箱）；helper 不可用/回退为 worker_threads。
+    // 内置 12 插件全部为可信内置 worker；desktop/integration 与旧式单文件 native 仍为 in-process。
+    nativeRuntime: 'os-sandbox-external',
     runtimeGuard: { scope: 'legacy-worker', enforced: ['fs', 'network', 'subprocess'], osSandbox: false },
     nativeWorker: {
-      transport: 'worker_threads',
+      transport: 'os-sandbox',
+      fallbackTransport: 'worker_threads',
       externalKinds: ['cleaner', 'widget', 'active'],
       inProcessKinds: ['desktop', 'integration'],
-      builtinInProcess: true,
+      builtinInProcess: false,
       rpcFacade: true,
       hostSoleDeleter: true,
-      osSandbox: false,
+      osSandbox: {
+        production: true,
+        scope: 'external-v2',
+        enforced: [
+          'write-delete-acl',
+          'low-integrity',
+          'file-delete-child-deny',
+          'job-object',
+          'kill-on-close',
+          'process-memory-limit',
+          'suspended-create-before-job-assign',
+        ],
+        notEnforced: ['read', 'network', 'node-child-process'],
+        defaultMode: 'auto',
+        requiredMode: 'required',
+        disableMode: 'off',
+      },
     },
     staticContract: { coversAllServerScripts: true, isSandbox: false },
     testkit: { command: 'pnpm plugin:test', executesPluginCode: false, installsDependencies: false, isSandbox: false },

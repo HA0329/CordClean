@@ -59,10 +59,10 @@
         <tbody>
           <tr><td><b>第 1 章 绪论</b></td><td>选题背景、研究问题、创新点</td><td>本页 01；<code>docs/thesis-outline.md</code> 的「创新点表述」</td></tr>
           <tr><td><b>第 2 章 相关技术</b></td><td>Cordis、Vue 3、Electron、JSON-RPC</td><td><code>docs/architecture.md</code> §2–3、§6；插件机制对照表</td></tr>
-          <tr><td><b>第 3 章 需求分析</b></td><td>功能需求、非功能需求、用例</td><td><!--cc:plugins-->12<!--/cc:plugins--> 个插件 / <!--cc:tasks-->38<!--/cc:tasks--> 个任务清单；安全性与性能指标</td></tr>
+          <tr><td><b>第 3 章 需求分析</b></td><td>功能需求、非功能需求、用例</td><td><!--cc:plugins-->13<!--/cc:plugins--> 个插件 / <!--cc:tasks-->38<!--/cc:tasks--> 个任务清单；安全性与性能指标</td></tr>
           <tr><td><b>第 4 章 系统设计</b></td><td>分层架构、插件机制、引擎、安全模型</td><td>本页 02–05；<code>architecture.md</code> §5、§12（补偿链七步）</td></tr>
           <tr><td><b>第 5 章 系统实现</b></td><td>内核、引擎、插件、界面、外壳</td><td>源码 <code>packages/core</code>、<code>packages/plugins/*</code>、<code>packages/ui</code>；插件开发规范</td></tr>
-          <tr><td><b>第 6 章 系统测试</b></td><td>功能 / 安全 / 设计属性 / 缺陷改进</td><td><!--cc:testCases-->1213<!--/cc:testCases--> 个测试、E7 卸载残留与 E8 依赖响应实验、AI 双插件 V4.1 Flash 真实深度测试、<code>docs/defect-log.md</code>（76 个缺陷）、<code>docs/benchmark.md</code></td></tr>
+          <tr><td><b>第 6 章 系统测试</b></td><td>功能 / 安全 / 设计属性 / 缺陷改进</td><td><!--cc:testCases-->1274<!--/cc:testCases--> 个测试、E7 卸载残留与 E8 依赖响应实验、AI 双插件 V4.1 Flash 真实深度测试、<code>docs/defect-log.md</code>（76 个缺陷）、<code>docs/benchmark.md</code></td></tr>
           <tr><td><b>第 7 章 总结与展望</b></td><td>局限、后续工作</td><td>本页「局限与后续」；<code>architecture.md</code> §13 工程折中</td></tr>
         </tbody>
       </table>
@@ -74,7 +74,7 @@
         <div class="card-kicker">创新点 1</div>
         <h3>插件化清理域</h3>
         <p>把「清理域」而非「清理条目」作为插件粒度：用 Cordis fiber 管理生命周期、配置、启停与故障隔离，插件只依赖契约层。</p>
-        <div class="tags"><span class="tag tag-brand"><!--cc:plugins-->12<!--/cc:plugins--> 个插件</span><span class="tag tag-brand">新增域零内核改动</span><span class="tag tag-brand">热重载</span></div>
+        <div class="tags"><span class="tag tag-brand"><!--cc:plugins-->13<!--/cc:plugins--> 个插件</span><span class="tag tag-brand">新增域零内核改动</span><span class="tag tag-brand">热重载</span></div>
       </div>
       <div class="card">
         <div class="card-kicker">创新点 2</div>
@@ -102,7 +102,7 @@
         <thead><tr><th style="width:34%">当前局限</th><th>后续可做</th></tr></thead>
         <tbody>
           <tr><td>仅支持 Windows（路径策略、回收站、注册表均针对 Windows）</td><td>抽象平台层，评估 Linux / macOS 适配成本</td></tr>
-          <tr><td>外部 v2 cleaner/widget/active 为 worker_threads Worker-first（RPC façade、宿主唯一删除入口），但 worker 不是 OS 沙箱/OS 级隔离；v0.20.0 仅完成 OS 隔离可行性 spike（写/删边界 + Job 回收原型，未接入生产；读/网络/子进程/工具兼容性残余）；AI 生成质量受模型波动影响、富插件生成耗时 40–110 s、`cmd.exe` 在受限令牌下失败；desktop/integration、内置与旧式单文件 native 插件仍在宿主进程；legacy worker 仅 JS 层能力守卫</td><td>后续：OS 级隔离生产化评审（独立子进程 IPC、ACL 生命周期、策略/部署/CI、残余边界）；AI 生成速度/成本优化；签名包/发布者信任/市场按用户要求不做</td></tr>
+          <tr><td>外部 v2 cleaner/widget/active Windows 默认 os-sandbox（独立受限子进程：写/删 + Job 边界；读/网络/Node 子进程未隔离，不是完整 OS 沙箱；helper 缺失/off 回退 worker_threads）；12 个可信内置 worker 仍 worker_threads；desktop/integration 与旧式 native 在宿主进程内；legacy worker 仅 JS 层能力守卫；AI 生成质量受模型波动影响、富插件生成耗时 40–110 s</td><td>后续：读/网络隔离（AppContainer/WFP/代理）、签名/发布者信任、完整攻击验收与 ACL 诊断；AI 生成速度/成本优化；签名包/市场暂不做</td></tr>
           <tr><td>逐项删除失败时返回部分结果并如实计量（不再静默跳过）</td><td>更细粒度的临时快照 / 文件级日志</td></tr>
           <tr><td>AI 依赖外网 API，离线不可用</td><td>本地小模型或离线规则建议作为兜底</td></tr>
           <tr><td>无代码签名与安装包；计划任务型启动项只报告</td><td>electron-builder 打包、签名、自动更新</td></tr>
@@ -141,7 +141,7 @@
           <div class="tl-item">
             <div class="tl-time">0:00 – 0:30</div>
             <div class="tl-title">概览：先给结论</div>
-            <div class="tl-desc"><!--cc:plugins-->12<!--/cc:plugins--> 个插件、<!--cc:tasks-->38<!--/cc:tasks--> 个清理任务、启动耗时；强调「插件化清理」而不是功能数量。</div>
+            <div class="tl-desc"><!--cc:plugins-->13<!--/cc:plugins--> 个插件、<!--cc:tasks-->38<!--/cc:tasks--> 个清理任务、启动耗时；强调「插件化清理」而不是功能数量。</div>
           </div>
           <div class="tl-item">
             <div class="tl-time">0:30 – 1:30</div>
@@ -166,7 +166,7 @@
           <div class="tl-item">
             <div class="tl-time">4:15 – 5:00</div>
             <div class="tl-title">安全链与测试：证明而不是宣称</div>
-            <div class="tl-desc">七步链动画 + <!--cc:testCases-->1213<!--/cc:testCases--> 个测试 + 76 个缺陷（尤其 D-01 越界删除）收尾。</div>
+            <div class="tl-desc">七步链动画 + <!--cc:testCases-->1274<!--/cc:testCases--> 个测试 + 76 个缺陷（尤其 D-01 越界删除）收尾。</div>
           </div>
         </div>
       </div>
@@ -188,7 +188,7 @@
           <details>
             <summary><span class="q">Q2</span>插件化是不是过度设计？<span class="plus">+</span></summary>
             <div class="qa-body">
-              <p>清理软件恰恰需要：规则增长快、删除高危、不同用户想裁剪不同功能。成本主要是插件管理器与生命周期（1 个服务 + 12 个包），完整启动 167.6 ms（含 <!--cc:plugins-->12<!--/cc:plugins--> 个插件与 <!--cc:tasks-->38<!--/cc:tasks--> 个任务）；收益是扩展零内核改动、故障隔离、热重载。规则规模小时也可以只用规则库——项目里两层都有：插件负责「域」，规则库负责「条目」。</p>
+              <p>清理软件恰恰需要：规则增长快、删除高危、不同用户想裁剪不同功能。成本主要是插件管理器与生命周期（1 个服务 + 12 个包），完整启动 167.6 ms（含 <!--cc:plugins-->13<!--/cc:plugins--> 个插件与 <!--cc:tasks-->38<!--/cc:tasks--> 个任务）；收益是扩展零内核改动、故障隔离、热重载。规则规模小时也可以只用规则库——项目里两层都有：插件负责「域」，规则库负责「条目」。</p>
             </div>
           </details>
           <details>
@@ -206,7 +206,7 @@
           <details>
             <summary><span class="q">Q5</span>这个题的工作量够吗？<span class="plus">+</span></summary>
             <div class="qa-body">
-              <p>可量化：约 400 次提交；<!--cc:plugins-->12<!--/cc:plugins--> 个插件、<!--cc:tasks-->38<!--/cc:tasks--> 个任务、<!--cc:rules-->395<!--/cc:rules--> 条规则；docs 专题文档与 76 条缺陷记录；<!--cc:testCases-->1213<!--/cc:testCases--> 个自动化测试 + 端到端 + 性能基准 + OS 隔离 spike + AI V4.1 Flash 深度测试。核心贡献集中在「插件化 + 安全链 + 规则库 + AI 边界 + 安装闸门 + 外部 native Worker-first + OS 隔离可行性验证 + 真实模型接口适配 + 内置插件迁移分级」，不是 CRUD 堆量。</p>
+              <p>可量化：约 400 次提交；<!--cc:plugins-->13<!--/cc:plugins--> 个插件、<!--cc:tasks-->38<!--/cc:tasks--> 个任务、<!--cc:rules-->395<!--/cc:rules--> 条规则；docs 专题文档与 76 条缺陷记录；<!--cc:testCases-->1274<!--/cc:testCases--> 个自动化测试 + 端到端 + 性能基准 + OS 隔离 spike + AI V4.1 Flash 深度测试。核心贡献集中在「插件化 + 安全链 + 规则库 + AI 边界 + 安装闸门 + 外部 native Worker-first + OS 隔离可行性验证 + 真实模型接口适配 + 内置插件迁移分级」，不是 CRUD 堆量。</p>
             </div>
           </details>
           <details>
@@ -224,7 +224,7 @@
           <details>
             <summary><span class="q">Q8</span>有哪些没做完的？下一步做什么？<span class="plus">+</span></summary>
             <div class="qa-body">
-              <p>仅 Windows；外部 v2 cleaner/widget/active 已迁到 worker_threads（RPC façade、宿主唯一删除入口、只支持 scan 候选），但 worker 线程不是 OS 沙箱/OS 级隔离；v0.20.0 的 OS 隔离可行性 spike 验证了独立子进程 + Job Object + 受限令牌/Low IL/ACL 写边界（允许目录写/删、非允许目录拒绝、Job kill-on-close），但读/网络/Node 子进程仍开放、<code>cmd.exe</code> 等工具兼容性有风险，且未接入生产。AI 双插件已按真实 V4.1 Flash 修复接口并完成深度验证，但生成质量仍受模型波动影响、富插件生成 40–110 s，且无法保证一次生成满足任意复杂需求。desktop/integration、内置与旧式单文件 native 插件仍在宿主进程；legacy worker 只有 JS 层能力守卫。后续：OS 级隔离生产化评审（独立子进程 IPC、ACL 生命周期、策略/部署/CI）、AI 速度/成本优化、插件签名/市场（暂不做）、多计划调度、句柄占用主动探测；永久删除下目录仍可能部分完成；AI 离线不可用；计划任务型启动项只报告。</p>
+              <p>仅 Windows；外部 v2 cleaner/widget/active 自 v0.28.0 在 Windows 默认 os-sandbox 独立受限子进程运行（WRITE_RESTRICTED + Low IL + 能力 SID ACL 写/删边界 + Job kill-on-close/256MB；helper 缺失/off 回退 worker_threads；只支持 scan 候选、宿主唯一删除入口）。它只强制写/删 + Job 边界：读、网络、Node 子进程未隔离，<code>cmd.exe</code> 等工具兼容性有残差，不是完整 OS 沙箱；desktop/integration 与旧式 native 仍在宿主进程内；12 个可信内置 worker 仍 worker_threads；legacy worker 只有 JS 层能力守卫。AI 双插件已完成真实 V4.1 Flash 深度验证，但生成质量仍受模型波动影响、富插件生成 40–110 s。后续：读/网络隔离（AppContainer/WFP/代理）、签名/发布者信任、完整攻击验收/ACL 诊断修复、AI 速度/成本优化、多计划调度、句柄占用主动探测；插件市场暂不做。</p>
             </div>
           </details>
         </div>
@@ -244,7 +244,7 @@
     <div>
       <h4>CordClean · Windows 安全清理工具</h4>
       <p>本科毕业设计项目说明（导师版） · 基于 Cordis 插件框架 · MIT License</p>
-  <p class="footer-tag">版本 <b><!--cc:releaseTag-->v0.27.0<!--/cc:releaseTag--></b> · 页面生成于 2026-12 · 单文件离线 HTML</p>
+  <p class="footer-tag">版本 <b><!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag--></b> · 页面生成于 2026-12 · 单文件离线 HTML</p>
     </div>
     <div style="text-align:right">
       <p class="footer-tag">数据来源：<b>docs/benchmark.md</b> · <b>docs/rules-report.md</b> · 自动化测试实测</p>

@@ -16,7 +16,7 @@ import { openDataDir, state } from '../api/store.ts'
 import { buildPluginNavEntries, parsePluginPageRoute } from '../plugin-nav.ts'
 import { CORE_SHELL_GROUPS, CORE_SHELL_PAGES } from '../shell/core-pages.ts'
 import { composeShellNavigation, filterShellGroups, flattenShellAreas, type ShellAreaView } from '../shell/compose-shell.ts'
-import AreaIcon from './AreaIcon.vue'
+import AppIcon from './icons/AppIcon.vue'
 import {
   NAV_STORAGE_KEYS,
   TRANSIENT_PAGES,
@@ -205,7 +205,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
       </button>
 
       <div v-if="!collapsed" class="nav-search" :class="{ focused: searchFocused }">
-        <AreaIcon name="scan" :size="15" class="nav-search-icon" />
+        <AppIcon name="scan" :size="15" class="nav-search-icon" />
         <input
           ref="searchInput"
           v-model="query"
@@ -233,7 +233,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             @click="toggleGroup(entry.id)"
           >
             <span>{{ entry.label }}</span>
-            <span class="nav-group-caret" aria-hidden="true">{{ isGroupCollapsed(entry.id) ? '▸' : '▾' }}</span>
+            <span class="nav-group-caret" aria-hidden="true">
+              <AppIcon :name="isGroupCollapsed(entry.id) ? 'chevron-right' : 'chevron-down'" :size="12" />
+            </span>
           </button>
           <div v-else-if="!collapsed && !entry.collapsible" class="nav-group-label nav-section-label">{{ entry.label }}</div>
           <template v-if="collapsed || !entry.collapsible || !isGroupCollapsed(entry.id)">
@@ -250,13 +252,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
               type="button"
               @click="navigate(area.route)"
             >
-              <AreaIcon :name="area.icon" />
+              <AppIcon :name="area.icon" />
               <span v-if="!collapsed" class="nav-label">{{ area.label }}</span>
               <span v-if="!collapsed && badgeOfArea(area)" class="nav-badge" :class="`tone-${badgeOfArea(area)?.tone}`">
                 {{ badgeOfArea(area)?.text }}
               </span>
               <kbd v-if="!collapsed && area.source === 'core' && shortcutLabel(area.id) && !badgeOfArea(area)" class="nav-kbd" aria-hidden="true">
-                {{ shortcutLabel(area.id)?.replace('Alt+', '⌥') }}
+                {{ shortcutLabel(area.id)?.replace('Alt+', '') }}
               </kbd>
             </button>
           </template>
@@ -277,7 +279,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             @click="navigate(entry.id)"
           >
             <span class="nav-pulse" aria-hidden="true" />
-            <AreaIcon :name="entry.id === 'cleaning' ? 'broom' : 'scan'" />
+            <AppIcon :name="entry.id === 'cleaning' ? 'broom' : 'scan'" />
             <span v-if="!collapsed" class="nav-label">{{ entry.label }}</span>
             <span v-if="!collapsed" class="nav-badge tone-warn">进行中</span>
           </button>
@@ -323,7 +325,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   flex: 0 0 var(--sidebar-width);
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--cc-border);
+  border-right: 0.5px solid var(--cc-border);
   background: var(--cc-sidebar-bg);
   transition: width 0.18s ease, flex-basis 0.18s ease;
   overflow: hidden;
@@ -336,9 +338,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 .sidebar-inner {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   height: 100%;
-  padding: 18px 12px;
+  padding: 16px 12px;
   min-height: 0;
 }
 
@@ -347,12 +349,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 6px;
+  padding: 4px;
   border: none;
   background: transparent;
   cursor: pointer;
   text-align: left;
-  border-radius: 12px;
+  border-radius: var(--cc-radius-md);
   color: inherit;
 }
 .brand:hover {
@@ -364,17 +366,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 }
 
 .brand-mark {
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  border-radius: 12px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: var(--cc-radius-sm);
   display: grid;
   place-items: center;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  background: linear-gradient(135deg, #4f8cff, #29c196);
-  color: #06101c;
-  box-shadow: 0 6px 16px rgba(47, 107, 255, 0.28);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  background: var(--cc-primary-fill);
+  color: var(--cc-on-primary);
 }
 
 .brand-text {
@@ -384,8 +386,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   min-width: 0;
 }
 .brand-text strong {
-  font-size: 15px;
-  letter-spacing: 0.6px;
+  font-size: 14.5px;
+  letter-spacing: 0.2px;
 }
 .brand-text span {
   font-size: 11.5px;
@@ -398,16 +400,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 9px;
-  border-radius: 10px;
-  border: 1px solid var(--cc-border);
-  background: var(--cc-panel);
+  height: 34px;
+  padding: 6px 9px;
+  border-radius: var(--cc-radius-md);
+  border: 0;
+  background: var(--cc-bg-soft);
+  box-shadow: 0 0 0 0.5px var(--cc-border) inset;
   color: var(--cc-text-faint);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .nav-search.focused {
-  border-color: var(--cc-primary);
-  box-shadow: 0 0 0 3px var(--cc-primary-soft);
+  box-shadow: 0 0 0 1px var(--cc-primary) inset, 0 0 0 3px var(--cc-focus-ring);
 }
 .nav-search-icon {
   flex: 0 0 auto;
@@ -458,16 +461,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 10px 4px 4px;
+  margin: 10px 6px 4px;
   padding: 0;
   border: none;
   background: transparent;
   color: var(--cc-text-faint);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 1.1px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
   cursor: pointer;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .nav-group-label:hover {
   color: var(--cc-text-dim);
@@ -476,7 +479,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   display: block;
   margin-top: 2px;
   cursor: default;
-  letter-spacing: 0.9px;
+  letter-spacing: 0.3px;
 }
 .plugin-nav-item .nav-label {
   overflow: hidden;
@@ -490,8 +493,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   opacity: .85;
 }
 .nav-group-caret {
-  font-size: 10px;
-  opacity: 0.7;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--cc-text-faint);
 }
 
 .nav-item {
@@ -500,9 +506,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 9px 10px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: var(--cc-radius-md);
+  border: 0.5px solid transparent;
   background: transparent;
   color: var(--cc-text-dim);
   font-size: 13.5px;
@@ -520,20 +527,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 }
 .nav-item.active {
   background: var(--cc-primary-soft);
-  border-color: var(--cc-primary);
+  border-color: transparent;
   color: var(--cc-primary);
-  font-weight: 600;
+  font-weight: 500;
 }
 .nav-item.active::before {
-  content: '';
-  position: absolute;
-  left: -12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 18px;
-  border-radius: 0 3px 3px 0;
-  background: var(--cc-primary);
+  display: none;
 }
 
 .nav-label {
@@ -549,8 +548,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 10px;
   color: var(--cc-text-faint);
-  border: 1px solid var(--cc-border);
-  border-radius: 5px;
+  border: 0.5px solid var(--cc-border);
+  border-radius: var(--cc-radius-xs);
   padding: 1px 4px;
   opacity: 0.75;
 }
@@ -560,9 +559,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   font-size: 10.5px;
   line-height: 1.5;
   border-radius: 999px;
+  corner-shape: round;
   padding: 0 7px;
   border: 1px solid transparent;
-  font-weight: 600;
+  font-weight: 500;
 }
 .nav-badge.tone-info {
   color: var(--cc-primary);
@@ -581,7 +581,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 }
 
 .nav-divider {
-  height: 1px;
+  height: 0.5px;
   margin: 8px 4px;
   background: var(--cc-border);
 }
@@ -591,8 +591,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--cc-warning);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cc-warning) 22%, transparent);
   animation: nav-pulse 1.6s ease-in-out infinite;
 }
 
@@ -614,10 +614,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 }
 .nav-empty button {
   align-self: flex-start;
-  border: 1px solid var(--cc-border);
-  background: var(--cc-panel);
+  border: 0.5px solid var(--cc-border);
+  background: var(--cc-bg-soft);
   color: var(--cc-primary);
-  border-radius: 8px;
+  border-radius: var(--cc-radius-sm);
   padding: 4px 10px;
   cursor: pointer;
   font-size: 12px;
@@ -629,7 +629,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   flex-direction: column;
   gap: 10px;
   padding: 12px 6px 0;
-  border-top: 1px solid var(--cc-border);
+  border-top: 0.5px solid var(--cc-border);
   margin-top: auto;
 }
 .engine {
@@ -643,11 +643,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   height: 8px;
   flex: 0 0 8px;
   border-radius: 50%;
-  background: #55617a;
+  corner-shape: round;
+  background: var(--cc-text-faint);
 }
 .dot.on {
   background: var(--cc-success);
-  box-shadow: 0 0 10px rgba(41, 193, 150, 0.8);
 }
 .engine-text {
   min-width: 0;
@@ -662,7 +662,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 .link-btn {
   background: transparent;
   border: none;
-  color: var(--cc-primary);
+  color: var(--cc-link);
   font-size: 12px;
   cursor: pointer;
   padding: 0;
@@ -681,10 +681,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--cc-border);
-  background: var(--cc-panel);
+  border: 0.5px solid var(--cc-border);
+  background: transparent;
   color: var(--cc-text-dim);
-  border-radius: 8px;
+  border-radius: var(--cc-radius-sm);
   padding: 4px 8px;
   font-size: 12px;
   cursor: pointer;

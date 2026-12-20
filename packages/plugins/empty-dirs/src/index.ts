@@ -404,7 +404,7 @@ export async function setupEmptyDirsPlugin(ctx: any, config: EmptyDirsConfig): P
       description: '清理没有任何文件（也没有含文件的子目录）的空文件夹，删除不影响数据',
       category: 'disk',
       risk: 'safe',
-      icon: '📁',
+      icon: 'folder',
       defaultSelected: true,
       estimatedMs: 4000,
       targets: scanRoots(),

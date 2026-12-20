@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CcButton from '../components/ui/CcButton.vue'
+import CcTooltip from '../components/ui/CcTooltip.vue'
 /**
  * 概览页（已按「独立完成」标准升级）。
  *
@@ -13,10 +15,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { formatBytes, formatDuration, formatTime } from '@cordclean/shared'
-import PluginOverviewCards from '../components/PluginOverviewCards.vue'
+import UiSlotOutlet from '../components/UiSlotOutlet.vue'
 import HealthWorkflowCenter from '../components/HealthWorkflowCenter.vue'
 import { openDataDir, refreshAppInfo, refreshSystem, refreshSystemLive, startScan, state } from '../api/store.ts'
-import SectionIcon from '../components/SectionIcon.vue'
+import AppIcon from '../components/icons/AppIcon.vue'
 import {
   buildSystemSummary,
   diskUsagePercent,
@@ -228,15 +230,15 @@ onUnmounted(() => {
         <p>基于 Cordis 插件框架构建，清理能力以插件形式动态装载；所有数据来自本机真实采样。</p>
       </div>
       <div class="cc-actions">
-        <el-button :loading="refreshing" :disabled="!state.ready" @click="refresh">刷新</el-button>
-        <el-button :disabled="!system" @click="copySummary">复制摘要</el-button>
-        <el-tooltip :content="scanAvailability.reason ?? '扫描可清理项并进入选择流程'" placement="bottom">
+        <CcButton :loading="refreshing" :disabled="!state.ready" @click="refresh">刷新</CcButton>
+        <CcButton :disabled="!system" @click="copySummary">复制摘要</CcButton>
+        <CcTooltip :content="scanAvailability.reason ?? '扫描可清理项并进入选择流程'" placement="bottom">
           <span>
-            <el-button type="primary" :disabled="!scanAvailability.ok" @click="quickScan">
+            <CcButton type="primary" :disabled="!scanAvailability.ok" @click="quickScan">
               {{ state.scanning ? '扫描中…' : '一键扫描' }}
-            </el-button>
+            </CcButton>
           </span>
-        </el-tooltip>
+        </CcTooltip>
       </div>
     </div>
 
@@ -257,12 +259,12 @@ onUnmounted(() => {
 
     <!-- 错误态：没有缓存且采集失败 -->
     <div v-else-if="phase === 'error'" class="cc-card overview-error">
-      <div class="overview-error-icon" aria-hidden="true">⚠️</div>
+      <div class="overview-error-icon" aria-hidden="true"><AppIcon name="alert" :size="34" :weight="'medium'" /></div>
       <h3>暂时拿不到系统信息</h3>
       <p class="cc-muted">{{ loadError || '内核没有返回系统数据' }}</p>
       <div class="cc-actions">
-        <el-button type="primary" :loading="refreshing" @click="refresh">重试</el-button>
-        <el-button @click="openDataDirectory">打开数据目录</el-button>
+        <CcButton type="primary" :loading="refreshing" @click="refresh">重试</CcButton>
+        <CcButton @click="openDataDirectory">打开数据目录</CcButton>
       </div>
     </div>
 
@@ -288,9 +290,11 @@ onUnmounted(() => {
         :title="diskSummary.warning"
       >
         <div class="alert-actions">
-          <el-button size="small" type="primary" @click="goClean">去清理</el-button>
+          <CcButton size="small" type="primary" @click="goClean">去清理</CcButton>
         </div>
       </el-alert>
+
+      <UiSlotOutlet slot="overview.banners" />
 
       <div class="cc-grid cc-grid-4">
         <div class="cc-card cc-stat">
@@ -324,14 +328,10 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <HealthWorkflowCenter />
-
-      <PluginOverviewCards />
-
-      <div class="cc-grid cc-grid-2">
+      <div class="cc-grid cc-grid-2 overview-main-grid">
         <div class="cc-card">
           <div class="cc-card-title">
-            <h3><SectionIcon name="disk" /> 磁盘使用情况</h3>
+            <h3><AppIcon name="disk" /> 磁盘使用情况</h3>
             <span class="cc-faint">每 60 秒自动采样 · 更新于 {{ formatTime(system?.collectedAt ?? 0) }}</span>
           </div>
           <div v-if="disks.length" class="disk-list">
@@ -357,53 +357,25 @@ onUnmounted(() => {
           </div>
           <div v-else class="cc-empty">
             <p>未获取到磁盘信息</p>
-            <el-button size="small" :loading="refreshing" @click="refresh">重新采样</el-button>
+            <CcButton size="small" :loading="refreshing" @click="refresh">重新采样</CcButton>
           </div>
         </div>
 
-        <div class="cc-card">
-          <div class="cc-card-title">
-            <h3><SectionIcon name="monitor" /> 系统信息</h3>
-            <div class="cc-actions">
-              <span
-                v-if="system"
-                class="cc-faint"
-                title="运行时长每秒本地走时；内存每 5 秒自动刷新；磁盘/系统信息每 60 秒自动刷新；窗口隐藏时暂停"
-              >采样于 {{ formatTime(system.collectedAt) }}</span>
-              <span class="cc-pill" :class="{ 'status-active': system?.elevated }">
-                {{ system?.elevated ? '管理员权限' : '普通用户' }}
-              </span>
-            </div>
-          </div>
-          <div class="info-grid">
-            <div class="info-row"><span>操作系统</span><b>{{ appInfo?.platformLabel ?? 'Windows' }} <span class="cc-faint">({{ system?.release }})</span></b></div>
-            <div class="info-row"><span>处理器</span><b :title="system?.cpuModel">{{ system?.cpuModel }}</b></div>
-            <div class="info-row"><span>核心数</span><b>{{ system?.cpuCores }}</b></div>
-            <div class="info-row"><span>主机名</span><b :title="system?.hostname">{{ system?.hostname }}</b></div>
-            <div class="info-row"><span>当前用户</span><b>{{ system?.username }}</b></div>
-            <div class="info-row"><span>运行时长</span><b>{{ formatDuration(uptimeSeconds * 1000) }}</b></div>
-            <div class="info-row">
-              <span>Node 版本</span>
-              <b :title="appInfo?.systemNode && appInfo.systemNode !== appInfo.node ? `Electron 内置 Node：${appInfo.node}` : ''">
-                {{ appInfo?.systemNode ?? appInfo?.node ?? system?.nodeVersion }}<span v-if="appInfo?.systemNode" class="cc-faint">（系统 Node）</span>
-              </b>
-            </div>
-            <div v-if="state.app?.shell === 'desktop' && appInfo?.node && appInfo.node !== appInfo.systemNode" class="info-row">
-              <span>Electron Node</span><b>{{ appInfo.node }}</b>
-            </div>
-            <div class="info-row"><span>数据目录</span><button type="button" class="link" :title="state.app?.dataDir" @click="openDataDirectory">{{ state.app?.dataDir }}</button></div>
-          </div>
-        </div>
+        <UiSlotOutlet slot="overview.system" />
       </div>
+
+      <HealthWorkflowCenter />
+
+      <UiSlotOutlet slot="overview.cards" />
 
       <div class="cc-card">
         <div class="cc-card-title">
-          <h3><SectionIcon name="clock" /> 最近清理</h3>
+          <h3><AppIcon name="clock" /> 最近清理</h3>
           <div class="cc-actions">
             <span v-if="historySummary.hasHistory" class="cc-faint">
               上次 {{ formatTime(historySummary.lastAt ?? 0) }} · 释放 {{ formatBytes(historySummary.lastFreedBytes) }} · {{ historySummary.lastCleaned }} 项
             </span>
-            <el-button v-if="historySummary.hasHistory" size="small" text @click="goHistory">查看全部</el-button>
+            <CcButton v-if="historySummary.hasHistory" size="small" text @click="goHistory">查看全部</CcButton>
           </div>
         </div>
         <el-table v-if="historySummary.hasHistory" :data="state.history.slice(0, 6)" size="small">
@@ -425,14 +397,14 @@ onUnmounted(() => {
           </el-table-column>
         </el-table>
         <div v-else class="overview-empty">
-          <div class="overview-empty-icon" aria-hidden="true">🧹</div>
+          <div class="overview-empty-icon" aria-hidden="true"><AppIcon name="broom" :size="26" :weight="'medium'" /></div>
           <div>
             <h4>还没有清理记录</h4>
             <p class="cc-muted">先扫描一次，看看本机能清出多少空间；清理与隔离区都支持撤销/恢复。</p>
           </div>
           <div class="cc-actions">
-            <el-button type="primary" :disabled="!scanAvailability.ok" @click="quickScan">一键扫描</el-button>
-            <el-button @click="goClean">去清理页</el-button>
+            <CcButton type="primary" :disabled="!scanAvailability.ok" @click="quickScan">一键扫描</CcButton>
+            <CcButton @click="goClean">去清理页</CcButton>
           </div>
         </div>
       </div>
@@ -442,10 +414,7 @@ onUnmounted(() => {
 
 <style scoped>
 .gradient {
-  background: linear-gradient(120deg, #7fb0ff, #4fe0b8);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--cc-primary);
 }
 
 .overview-alert {
@@ -468,13 +437,13 @@ onUnmounted(() => {
 
 /* 进度条色调：覆盖全局 .cc-bar > span 的默认渐变 */
 .tone-ok {
-  background: linear-gradient(90deg, #4f8cff, #29c196);
+  background: var(--cc-primary);
 }
 .tone-warn {
-  background: linear-gradient(90deg, #f6c35a, #f0a33a);
+  background: var(--cc-warning-strong);
 }
 .tone-danger {
-  background: linear-gradient(90deg, #ff8a6a, #f0506e);
+  background: var(--cc-danger-strong);
 }
 .cc-bar.mini {
   height: 5px;
@@ -493,10 +462,10 @@ onUnmounted(() => {
 .disk-tag {
   margin-left: 6px;
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--cc-warning);
   border: 1px solid color-mix(in srgb, var(--cc-warning) 35%, transparent);
-  border-radius: 999px;
+  border-radius: 999px; corner-shape: round;
   padding: 0 6px;
 }
 
@@ -511,35 +480,8 @@ onUnmounted(() => {
   color: var(--cc-danger);
 }
 
-.info-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 18px;
-}
-
-.info-row {
-  min-width: 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 12.5px;
-  padding-bottom: 8px;
-  border-bottom: 1px dashed var(--cc-border);
-}
-
-.info-row span {
-  color: var(--cc-text-faint);
-  white-space: nowrap;
-}
-
-.info-row b {
-  min-width: 0;
-  font-weight: 500;
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 60%;
+.overview-main-grid > :only-child {
+  grid-column: 1 / -1;
 }
 
 .link {
@@ -568,9 +510,9 @@ onUnmounted(() => {
   flex: 0 0 52px;
   display: grid;
   place-items: center;
-  font-size: 24px;
-  border-radius: 16px;
+  border-radius: var(--cc-radius-lg);
   background: var(--cc-primary-soft);
+  color: var(--cc-primary);
 }
 .overview-empty h4 {
   margin: 0 0 4px;
@@ -599,7 +541,7 @@ onUnmounted(() => {
   max-width: 520px;
 }
 .overview-error-icon {
-  font-size: 34px;
+  color: var(--cc-danger);
 }
 
 /* 骨架屏 */
@@ -621,15 +563,14 @@ onUnmounted(() => {
 .sk {
   display: block;
   height: 12px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--cc-hover-bg), color-mix(in srgb, var(--cc-primary) 12%, transparent), var(--cc-hover-bg));
-  background-size: 200% 100%;
-  animation: sk-shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--cc-radius-sm);
+  background: var(--cc-bg-skeleton);
+  animation: sk-pulse 1.4s ease-in-out infinite;
 }
 .sk-value {
   height: 26px;
   width: 60%;
-  border-radius: 8px;
+  border-radius: var(--cc-radius-sm);
 }
 .sk-line + .sk-line {
   margin-top: 0;
@@ -643,15 +584,12 @@ onUnmounted(() => {
 .sk-w90 { width: 90%; }
 .sk-w95 { width: 95%; }
 
-@keyframes sk-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+@keyframes sk-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 @media (max-width: 980px) {
-  .info-grid {
-    grid-template-columns: 1fr;
-  }
   .overview-empty .cc-actions {
     margin-left: 0;
   }
@@ -670,9 +608,7 @@ onUnmounted(() => {
 .disk-head, .disk-foot { min-width: 0; flex-wrap: wrap; }
 .disk-head > *, .disk-foot > * { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
-  .info-grid { grid-template-columns: minmax(0, 1fr); }
-  .info-row { align-items: flex-start; }
-  .info-row b, .info-row .link { max-width: 68%; }
+  .overview-main-grid > :only-child { grid-column: auto; }
   .overview-empty { align-items: flex-start; }
   .overview-empty .cc-actions { width: 100%; }
 }

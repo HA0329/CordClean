@@ -350,7 +350,7 @@ export async function setupDuplicatesPlugin(ctx: any, config: DuplicatesConfig):
       description: '用三级哈希策略找出内容完全相同的文件，每组保留修改时间最早的一个',
       category: 'disk',
       risk: 'caution',
-      icon: '🧬',
+      icon: 'duplicates',
       defaultSelected: false,
       targets: resolveRoots(),
       tips: [

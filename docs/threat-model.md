@@ -12,7 +12,7 @@
 | 注册表 | `startup` / `registry` / `leftovers` 会删除 Run/RunOnce、卸载项；删除前导出 `.reg` 备份 |
 | AI API Key | 保存在数据目录 `config.json` 或环境变量 |
 | 本机服务端口 | Web 外壳的 HTTP/WebSocket（默认 7801，仅回环） |
-| 插件执行权限 | 内置 / desktop / integration / 旧式单文件 native 在宿主进程；v2 cleaner/widget/active 在 worker_threads（RPC façade）；legacy worker 在线程内（均**非 OS 沙箱**）；v0.20.0 的 OS 隔离原型未接入生产 |
+| 插件执行权限 | 内置 12 插件 = 可信内置 worker（`worker_threads`）；外部 v2 cleaner/widget/active 在 Windows 默认 os-sandbox 独立受限子进程（写/删 + Job 边界；读/网络/子进程未隔离），helper 不可用/off 回退 `worker_threads`；desktop/integration/旧式 native 宿主进程内；legacy worker 为线程内 JS 守卫；**均非完整 OS 沙箱** |
 
 威胁来源按优先级：
 
@@ -46,29 +46,29 @@
 
 ### 3.1 内置插件 = 可信代码
 
-内置插件（`packages/plugins/*`）通过 `packages/core/src/manifest.ts` 的 `import()` 懒加载，**与内核运行在同一 Node 进程**，拥有完整 `require`/`process.env`/文件系统能力。它们与内核一样属于「受信任代码」，安全依靠：
+内置插件（`packages/plugins/*`）自 v0.26.0 起全部为可信内置 worker（`worker_threads`，`packages/core/src/manifest.ts` + `NativeWorkerProxy`）；仍是**可信代码**，与内核同用户/同 Node 进程，非 OS 沙箱。B/C 类特权操作经宿主受控桥/broker/Service 代理与宿主审计。它们的安全依靠：
 
 - 路径策略的辖区（`addRoot`）与保护根：插件只能清理自己声明过的目录；
 - 清空白名单（`addClearRoot`）限制：只允许清空内容、不允许删目录；批次1 起拒绝盘符根、保护根及其祖先；
 - 补偿链 + 执行器复核：删除必须经七步补偿链与令牌，执行器逐项再校验；
 - 单元测试与审计脚本（`scripts/audit-plugins.ts`、`scripts/audit-rules.ts`）。
 
-**这不是沙箱**：恶意内置插件代码可以绕过全部约定直接 `fs.rm`。因此"插件安全"的前提是**插件代码可信**。
+**这不是沙箱**：内置插件仍是可信代码；worker_threads 只提供崩溃/生命周期/消息边界，恶意内置代码仍可能以同用户权限绕过约定——信任前提是内置源码可信。
 
-### 3.2 外部插件：v2 cleaner/widget/active 为 worker-first（**非 OS 沙箱**）；desktop/integration 与 legacy worker 边界不同
+### 3.2 外部插件：v2 cleaner/widget/active 默认 os-sandbox（Windows；写/删+Job 边界，非完整 OS 沙箱）；desktop/integration 与 legacy worker 边界不同
 
 外部插件有不同加载路径，**边界不同，不能混为一谈**。完整基线见 [current-baseline.md](current-baseline.md) 与 [native-worker-runtime.md](native-worker-runtime.md)。
 
-#### A. v2 `plugin.json`：`kind=cleaner/widget/active`（v0.19.0 Worker-first）
+#### A. v2 `plugin.json`：`kind=cleaner/widget/active`（v0.28.0 起 Windows 默认 os-sandbox；v0.29.0 参照 DSH 加固；helper 缺失/off 回退 worker_threads）
 
-- 由 `PluginManager` 通过 `worker_threads` 运行插件代码（`NativeWorkerProxy`，192 MB 资源上限；非独立进程、非 OS 沙箱）；通过 RPC façade 代理 `cleaner`（仅 `define`+`scan`）、`ui`（resolve/command/emit/notify）、`system`（env 快照 + 异步查询）、`pathPolicy`（`addRoot`；**不代理 `addClearRoot`**）与只读 `settings`；
+- Windows 默认：`PluginManager` → `os-sandbox-launcher.exe` → 独立受限子进程（`WRITE_RESTRICTED` 受限令牌 + Low IL + 每插件能力 SID 的 `work` 目录 ACL 写/删边界 + **v0.29.0：world `FILE_DELETE_CHILD` 仅目录继承拒绝、先挂起创建后入 Job 再恢复** + Job kill-on-close/256MB 上限；父进程死亡终止 Job）；插件代码不在宿主线程。helper 不可用/启动失败/`CORDCLEAN_OS_SANDBOX=off` 回退 `worker_threads`（`NativeWorkerProxy`，192MB 资源上限/超时/崩溃隔离，非 OS 沙箱）；`required` 模式 fail-closed。两条传输复用同一 RPC façade 协议：`cleaner`（仅 `define`+`scan`）、`ui`（resolve/command/emit/notify）、`system`（env 快照 + 异步查询）、`pathPolicy`（`addRoot`；**不代理 `addClearRoot`**）与只读 `settings`；
 - **宿主保持唯一删除入口**：worker 任务只支持 `scan` 候选，传入 `clean` 回调会在 `define` 阶段被拒绝；文件/目录删除只能走宿主 `clean/start → 补偿链七步 → 执行器复核 → 隔离区/回收站/永久删除`；`scan` 的路径策略、去重、截断与覆盖完整性由宿主引擎执行与交叉核验；
 - 现有防线：
   - 安装检查 / 暂存 / 启用前对包内**全部服务端 `.mjs/.js`**（排除 `client/`）执行静态契约与相对导入复核（v0.14.0，`auditPluginPackageSources`）；
   - v0.18.0：`plugins/install-package` / `ai/plugin/install` RPC 强制 `acknowledgePermissions: true`（UI 审阅勾选）；工坊本地静态报告 `blocked` 时安装按钮禁用；`eval` / `new Function` 纳入静态契约禁止项；
   - manifest 的 `permissions` 用于审阅/展示，`engines`/`apiVersion` 用于兼容校验；
   - 插件页面 iframe / 独立 BrowserWindow 只是 UI 隔离，不改变 worker 插件主代码权限；
-- **边界**：worker_threads 共享宿主进程与 Node 运行时；无 Job Object、受限令牌、Low IL、ACL 或独立子进程；worker 插件仍可 `import node:fs` 等 Node 能力；静态契约禁止直接删除/网络/子进程/`eval`，但**非运行时强制**；`worker_threads.Worker` 未在 native worker 内禁用（JS 层仍可绕）；资源限制只有 192 MB、超时与崩溃隔离；不要宣传为 OS 沙箱或安全认证；
+- **边界（v0.28.0 起；v0.29.0 参照 DSH 加固）**：os-sandbox 只强制**写/删边界 + Job 回收**：仅 `dataDir/os-sandbox/<plugin>/work` 可写/删；v0.29.0 加 world `FILE_DELETE_CHILD` 拒绝（让文件自身 DELETE 成为授权来源；已测无文件级授权时不能借父目录权限删除）与先挂起创建后入 Job；**读、网络、Node 子进程未隔离**；`cmd.exe` 工具兼容性残差、受限孙进程 NAMED pipe stdio 可能 EPERM；硬链接/Everyone/ACL 可写路径/Job breakaway/ACL 篡改/CPU/IO/句柄配额/内存上限压力未穷尽验收；helper 未签名；**不是完整 OS 沙箱**，不替代签名/来源信任。`worker_threads` 回退与可信内置 worker 仍共享宿主进程/Node 运行时，非 OS 沙箱；静态契约不是运行时强制。详见 [os-isolation-runtime.md](os-isolation-runtime.md)。
 - **持久化外部插件会随启动自动加载**：路径记录在 `settings.plugins[id].externalPath`，应用启动时会重新执行其 `apply()`；只应安装可信插件，不用时请卸载。
 
 #### B. v2 `plugin.json`：`kind=desktop/integration` 与旧式单文件 native 插件
@@ -89,7 +89,7 @@
   - 仍**不是 OS 沙箱**：无法防御原生扩展、Node 内部实现漏洞、CPU/内存耗尽或绕过 JS 层的攻击；不能宣传为 native 插件隔离；
 - 即使有守卫，外部插件**不会**获得 `addClearRoot`（清空白名单），只能登记普通清理辖区（`addRoot`）；worker 内没有删除能力，只能回传候选，删除由主进程补偿链 + 执行器完成；
 - v0.18.0：`plugins/install`（旧式 worker 单文件）与 `plugins/install-native`（原生 Cordis 单文件）RPC 在 `import()` 前执行与工坊同源的静态校验，并要求 `acknowledgePermissions: true`；但通过校验的代码仍在宿主进程/worker 内以完整权限运行；
-- worker 守卫只覆盖 legacy 插件；v2 cleaner/widget/active 走 A 路径（worker_threads + RPC façade，无 JS 能力守卫）；desktop/integration 与旧式单文件 native 走 B 路径。
+- worker 守卫只覆盖 legacy 插件；v2 cleaner/widget/active 走 A 路径（Windows 默认 os-sandbox；helper 不可用/off 回退 worker_threads + RPC façade；无 JS 层能力守卫）；desktop/integration 与旧式单文件 native 走 B 路径。
 
 #### 共同风险与供应链
 
@@ -97,15 +97,14 @@
 - **AI 工坊第三方依赖**：允许插件声明 npm 依赖，用户确认后由宿主在插件目录执行 `npm install --ignore-scripts`（失败回落 pnpm），再加载插件。依赖包本身仍以完整 Node 权限运行（worker 插件在 worker 内 import 依赖，仍可访问 Node/文件系统）；禁用 lifecycle scripts 只能阻止安装期脚本，不能阻止包代码在 import 时执行。恶意依赖与恶意插件代码等价；
 - **签名包 / 发布者信任 / 插件市场尚未实现**。
 
-**残余风险**：v2 cleaner/widget/active 虽在 worker_threads 中运行并经 RPC façade 访问宿主，但仍共享宿主进程/Node 运行时，可读取文件、发起网络请求、直接调用 fs 绕过补偿链，worker 崩溃/资源耗尽也不是 OS 级边界；desktop/integration、内置与旧式单文件 native 插件仍拥有完整宿主权限；legacy worker 插件虽有 v0.15 JS 守卫，也不是 OS 级隔离。v0.18.0 的安装确认/静态闸门与 v0.19.0 的 worker-first 分别提高「误装」门槛与提供崩溃/生命周期/宿主唯一删除入口的架构边界，**均不是 OS 沙箱**。CordClean 当前目标是「删除链唯一入口 + 静态契约 + legacy worker JS 层收窄 + 外部 cleaner/widget/active worker-first + 故障隔离 + 风险提示 + 安装入口闸门」，**不是**「不可信插件 OS 沙箱」。生产使用只应安装可信来源插件；下一阶段 Windows OS 级隔离 spike 见 [current-baseline.md](current-baseline.md) 与 [native-worker-runtime.md](native-worker-runtime.md)。
+**残余风险（v0.28.0 起；v0.29.0 参照 DSH 加固）**：v2 cleaner/widget/active 在 Windows 默认 os-sandbox；它强制写/删边界与 Job 回收，但**读、网络、Node 子进程未隔离**，无法防止读取用户文件（ cleaners 本就需要读扫描根）、外联或子进程软硬件风险；Everyone/硬链接/ACL 可写路径等仍是已知残余（见 [os-isolation-runtime.md](os-isolation-runtime.md)）。desktop/integration、旧式单文件 native 仍以完整宿主权限运行；可信内置 worker 与回退的 worker_threads 也非 OS 沙箱；legacy worker 的 JS 守卫不是 OS 级隔离。签名/发布者信任/插件市场未实现，安装不可信插件仍等同允许其在当前用户权限下执行；v0.18.0 安装确认/静态闸门、v0.19.0 worker-first、v0.28.0 os-sandbox、v0.29.0 DSH 式删除拒绝/挂起入 Job 依次提高门槛与加固写/删边界，但均不是“完整 OS 沙箱”。生产使用只应安装可信来源插件。
 
-### 3.3 Windows OS 级隔离可行性 spike（v0.20.0，仅原型、未接入生产）
+### 3.3 Windows OS 级隔离生产运行时（v0.28.0 起；v0.29.0 参照 DSH 加固，有限边界）
 
-- **位置**：`spike/os-isolation/`；报告 [os-isolation-spike.md](os-isolation-spike.md)；测试 `tests/os-isolation-spike.test.ts`；
-- **已实测（Windows 11 10.0.26100、标准用户）**：`allowed` 目录写/读/删允许；`outside`（Medium、无能力 ACE）写/删 `EPERM` 且 sentinel 保留；`lowonly`（Low 标签、无能力 ACE）写 `EPERM`；Job kill-on-close 生效；临时目录清理成功；
-- **已实测残余**：`outside` 读允许（读未隔离）；回环 TCP 允许（网络未隔离）；Node 子进程可创建（进程创建未禁止）；`cmd.exe` 子进程失败（工具兼容性风险）；Job 内存上限已配置 192 MB 但未压力验证；无 CPU/IO/句柄配额；
-- **尚未覆盖/生产化缺口**：Everyone 广泛授权对象、硬链接、ACL 可写路径、`FILE_DELETE_CHILD` Deny、per-session temp SID/撤销、ACL 持久化/修复/诊断、IPC、Job breakaway、部署/CI；`PluginManager`/worker 运行时未切换到独立子进程；
-- **结论**：局部可行；不得把该 spike 描述为“插件已 OS 沙箱化”。生产接入另行评审。
+- **位置**：`packages/core/src/domains/kernel/os-sandbox.ts`、`scripts/os-sandbox/OsSandboxLauncher.cs`、`scripts/build-os-sandbox.mjs`；说明 [os-isolation-runtime.md](os-isolation-runtime.md)；测试 `tests/os-isolation-runtime.test.ts`；历史 spike 见 [os-isolation-spike.md](os-isolation-spike.md)。
+- **已实测（本机自动化验收）**：仅 `work` 可写/删；outside 写/删 EPERM/EACCES 且 sentinel 保留；Low/受限令牌+能力 SID ACL 生效；ACL 授权/撤销幂等（v0.29.0 含 world `(CI)(DENY)(DC)` 规则与撤销后清除）；无文件级 `DELETE` 授权文件不能借父目录权限删除；先挂起后入 Job 的分离后代在禁用后被回收；Job 回收使禁用后延迟写入不生效；API Key 不出现在子进程 env；Electron E2E 外部 widget 实测 `runtime=os-sandbox`；`required` helper 缺失 fail-closed，`auto` 回退 worker；v2 cleaner/os-sandbox 的 scan+宿主清理回归通过。
+- **残余**：读允许（未隔离）；网络未限制；Node 子进程可创建（继承 Job；受限孙进程 NAMED pipe stdio 可能 EPERM）；`cmd.exe` 等工具兼容性残差；硬链接/Everyone/ACL 可写路径、Job breakaway、CPU/IO/句柄配额、内存上限压力和父进程死亡 watch 未穷尽验收；helper 未签名；**不是完整 OS 沙箱**。
+- **边界结论**：os-sandbox 只覆盖 Windows 外部 v2 cleaner/widget/active 的写/删 + Job 边界；可信内置 12 worker、回退 worker_threads、desktop/integration、旧式 native 不在其内；不替代签名/来源信任。
 
 ### 3.4 插件页面与宿主外壳（v0.9.0 起）
 

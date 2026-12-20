@@ -8,13 +8,29 @@
  *   新增内置插件必须显式登记，CI 不会自动把任意目录变成内置插件。
  * - `--check` 只比较，不写文件。
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { PLUGIN_SERVICES } from '@cordclean/shared'
+import {
+  PLUGIN_DETAIL_FILE_MAX_BYTES,
+  PLUGIN_DISPLAY_DEFAULT_LOCALE,
+  PLUGIN_LOCALE_FILES_MAX,
+  PLUGIN_LOCALE_FILE_MAX_BYTES,
+  PLUGIN_SERVICES,
+  normalizeLanguageTag,
+  parseBundlePatchDocument,
+  resolveBundlePatchLayers,
+  validatePluginBundleManifest,
+  validatePluginLocaleMeta,
+  type BundlePatchDocument,
+  type BundlePatchEntry,
+  type PluginBundleLocaleSource,
+  type PluginBundleSource,
+} from '@cordclean/shared'
 
 export const BUILTIN_CONFIG_FILE = 'scripts/plugins/builtin-plugins.json'
 export const BUILTIN_MANIFEST_FILE = 'packages/core/src/manifest.ts'
+export const BUILTIN_BUNDLE_FILE = 'bundles/official/bundle.json'
 const ALLOWED_CATEGORIES = new Set(['system', 'apps', 'startup', 'disk', 'ai'])
 
 interface BuiltinPluginSource {
@@ -58,6 +74,8 @@ export interface BuiltinManifestBuild {
   ok: boolean
   errors: string[]
   plugins: BuiltinManifestPlugin[]
+  bundle?: PluginBundleSource
+  bundlePatch?: BundlePatchDocument
   content: string
 }
 
@@ -81,7 +99,185 @@ function runtimeVersion(file: string): string | undefined {
   const text = readFileSync(file, 'utf8')
   // 插件入口在 defineCleanerPlugin({ name, version, ... }) 中声明运行时版本。
   // 与 check-product-baseline 使用同一约定；找不到时由生成/检查失败，不静默忽略。
-  return text.match(/\bversion:\s*'([^']+)'/)?.[1]
+  return text.match(/\bversion:\s*'([^']+)'/)?.[1] ?? text.match(/export\s+const\s+version\s*=\s*'([^']+)'/)?.[1]
+}
+
+const BUNDLE_ICON_MIME: Record<string, string> = {
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+}
+
+function bundleFile(bundleDir: string, relative: string): string | undefined {
+  const root = path.resolve(bundleDir)
+  const candidate = path.resolve(root, relative)
+  return candidate === root || !candidate.startsWith(root + path.sep) ? undefined : candidate
+}
+
+/**
+ * 读取声明式 bundle：bundle.json 提供成员/默认语言/图标/详情回退，
+ * locale/*.json 提供本地化 meta。错误汇总到构建错误，缺省不写生成物。
+ */
+function buildBuiltinBundle(root: string, plugins: BuiltinManifestPlugin[]): { bundle?: PluginBundleSource; patch?: BundlePatchDocument; errors: string[] } {
+  const errors: string[] = []
+  const manifestPath = path.join(root, BUILTIN_BUNDLE_FILE)
+  if (!existsSync(manifestPath)) {
+    return { errors: [`缺少声明式 bundle 清单：${BUILTIN_BUNDLE_FILE}`] }
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  } catch (error) {
+    return { errors: [`声明式 bundle 清单不是合法 JSON：${(error as Error).message}`] }
+  }
+  const validation = validatePluginBundleManifest(parsed)
+  for (const error of validation.errors) errors.push(`${BUILTIN_BUNDLE_FILE}: ${error}`)
+  const manifest = validation.manifest
+  if (!manifest) return { errors }
+  const bundleDir = path.dirname(manifestPath)
+  const pluginIds = new Set(plugins.map((plugin) => plugin.id))
+  for (const id of manifest.plugins) {
+    if (!pluginIds.has(id)) errors.push(`${BUILTIN_BUNDLE_FILE}: 引用了未登记的内置插件 ${id}`)
+  }
+  if (manifest.id === 'official') {
+    for (const id of pluginIds) {
+      if (!manifest.plugins.includes(id)) errors.push(`${BUILTIN_BUNDLE_FILE}: 官方 bundle 缺少内置插件 ${id}`)
+    }
+  }
+
+  let iconDataUrl: string | undefined
+  if (manifest.icon) {
+    const iconFile = bundleFile(bundleDir, manifest.icon)
+    if (!iconFile) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: icon 路径越出 bundle 目录`)
+    } else if (!existsSync(iconFile)) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: 找不到 icon 文件 ${manifest.icon}`)
+    } else if (statSync(iconFile).size > 64 * 1024) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: icon 超过 64 KiB`)
+    } else {
+      const mime = BUNDLE_ICON_MIME[path.extname(iconFile).toLowerCase()]
+      if (!mime) errors.push(`${BUILTIN_BUNDLE_FILE}: 不支持的 icon 类型 ${manifest.icon}`)
+      else iconDataUrl = `data:${mime};base64,${readFileSync(iconFile).toString('base64')}`
+    }
+  }
+
+  const defaultLocale = manifest.locale ?? PLUGIN_DISPLAY_DEFAULT_LOCALE
+  const localeDir = path.join(bundleDir, 'locale')
+  let localeFiles: string[] = []
+  try {
+    localeFiles = readdirSync(localeDir).filter((name) => /\.json$/i.test(name)).sort()
+  } catch {
+    errors.push(`${BUILTIN_BUNDLE_FILE}: 缺少 locale 目录（${path.relative(root, localeDir)}）`)
+  }
+  if (localeFiles.length > PLUGIN_LOCALE_FILES_MAX) {
+    errors.push(`${BUILTIN_BUNDLE_FILE}: locale 文件超过 ${PLUGIN_LOCALE_FILES_MAX} 个`)
+  }
+  const locales: Record<string, PluginBundleLocaleSource> = {}
+
+  const readDetail = (language: string, relative: string | undefined): PluginBundleLocaleSource['detail'] => {
+    if (!relative) return undefined
+    const file = bundleFile(bundleDir, relative)
+    if (!file || !/\.(md|markdown)$/i.test(relative)) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: ${language} 的 detail 路径无效：${relative}`)
+      return undefined
+    }
+    if (!existsSync(file)) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: 找不到 ${language} 的 detail 文件 ${relative}`)
+      return undefined
+    }
+    const size = statSync(file).size
+    if (size > PLUGIN_DETAIL_FILE_MAX_BYTES) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: ${language} 的 detail 文件超过 ${PLUGIN_DETAIL_FILE_MAX_BYTES} 字节`)
+      return undefined
+    }
+    return { source: relative, content: readFileSync(file, 'utf8') }
+  }
+
+  for (const name of localeFiles.slice(0, PLUGIN_LOCALE_FILES_MAX)) {
+    const tag = normalizeLanguageTag(name.replace(/\.json$/i, ''))
+    if (!tag) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: locale 文件名不是合法语言标签：${name}`)
+      continue
+    }
+    if (Object.prototype.hasOwnProperty.call(locales, tag)) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: locale 语言重复：${tag}`)
+      continue
+    }
+    const file = path.join(localeDir, name)
+    if (statSync(file).size > PLUGIN_LOCALE_FILE_MAX_BYTES) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: locale/${name} 超过 ${PLUGIN_LOCALE_FILE_MAX_BYTES} 字节`)
+      continue
+    }
+    let localeJson: unknown
+    try {
+      localeJson = JSON.parse(readFileSync(file, 'utf8'))
+    } catch (error) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: locale/${name} 不是合法 JSON：${(error as Error).message}`)
+      continue
+    }
+    if (localeJson === null || typeof localeJson !== 'object' || Array.isArray(localeJson) || !('meta' in localeJson)) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: locale/${name} 缺少 meta 对象`)
+      continue
+    }
+    const metaValidation = validatePluginLocaleMeta((localeJson as { meta?: unknown }).meta)
+    for (const issue of metaValidation.issues) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: locale/${name}: ${issue.message}`)
+    }
+    const meta = metaValidation.meta
+    const title = meta.title ?? manifest.name ?? manifest.id
+    const description = meta.description ?? manifest.description ?? ''
+    if (!title) errors.push(`${BUILTIN_BUNDLE_FILE}: locale/${name} 缺少 title 且 bundle 未提供 name`)
+    const detailPath = meta.detail ?? (tag === defaultLocale ? manifest.detail : undefined)
+    const detail = readDetail(tag, detailPath)
+    locales[tag] = {
+      title,
+      description,
+      ...(detail ? { detail } : {}),
+    }
+  }
+  if (Object.keys(locales).length === 0) errors.push(`${BUILTIN_BUNDLE_FILE}: 至少需要一个有效的 locale/<lang>.json`)
+
+  let patch: BundlePatchDocument | undefined
+  if (manifest.patch) {
+    const patchFile = bundleFile(bundleDir, manifest.patch)
+    if (!patchFile || !existsSync(patchFile)) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: 找不到 patch 文件 ${manifest.patch}`)
+    } else if (statSync(patchFile).size > 128 * 1024) {
+      errors.push(`${BUILTIN_BUNDLE_FILE}: patch 文件超过 128 KiB`)
+    } else {
+      const parsedPatch = parseBundlePatchDocument(readFileSync(patchFile, 'utf8'))
+      if (!parsedPatch.ok || !parsedPatch.entries) {
+        for (const issue of parsedPatch.errors) errors.push(`${BUILTIN_BUNDLE_FILE}/${manifest.patch}: ${issue}`)
+      } else {
+        const resolution = resolveBundlePatchLayers(
+          plugins.map((plugin) => ({ id: plugin.id, packageName: plugin.packageName })),
+          [parsedPatch.entries],
+        )
+        for (const issue of resolution.errors) errors.push(`${BUILTIN_BUNDLE_FILE}/${manifest.patch}: ${issue}`)
+        const rowIds = resolution.rows.map((row) => row.id)
+        for (const id of manifest.plugins) {
+          if (!rowIds.includes(id)) errors.push(`${BUILTIN_BUNDLE_FILE}: patch 缺少 bundle.plugins 声明的行 ${id}`)
+        }
+        for (const id of rowIds) {
+          if (!manifest.plugins.includes(id)) errors.push(`${BUILTIN_BUNDLE_FILE}: patch 行 ${id} 不在 bundle.plugins 声明中`)
+        }
+        patch = parsedPatch.entries
+      }
+    }
+  }
+
+  const bundle: PluginBundleSource = {
+    schemaVersion: 1,
+    id: manifest.id,
+    locale: defaultLocale,
+    ...(iconDataUrl ? { iconDataUrl } : {}),
+    pluginIds: [...manifest.plugins],
+    locales,
+    diagnostics: [],
+  }
+  return { bundle, ...(patch ? { patch } : {}), errors }
 }
 
 /** 构建并校验；不写文件。 */
@@ -216,12 +412,21 @@ export function buildBuiltinManifest(root = process.cwd()): BuiltinManifestBuild
     if (!pluginDirs.includes(id)) errors.push(`信任清单中的插件没有目录：packages/plugins/${id}`)
   }
 
-  const content = renderBuiltinManifest(plugins)
-  return { ok: errors.length === 0, errors, plugins, content }
+  const bundleBuild = buildBuiltinBundle(root, plugins)
+  errors.push(...bundleBuild.errors)
+  const content = renderBuiltinManifest(plugins, bundleBuild.bundle, bundleBuild.patch)
+  return {
+    ok: errors.length === 0,
+    errors,
+    plugins,
+    ...(bundleBuild.bundle ? { bundle: bundleBuild.bundle } : {}),
+    ...(bundleBuild.patch ? { bundlePatch: bundleBuild.patch } : {}),
+    content,
+  }
 }
 
 /** 生成 manifest.ts 的确定性内容（LF，无时间戳）。 */
-export function renderBuiltinManifest(plugins: BuiltinManifestPlugin[]): string {
+export function renderBuiltinManifest(plugins: BuiltinManifestPlugin[], bundle?: PluginBundleSource, bundlePatch?: BundlePatchDocument): string {
   const lines = [
     '/**',
     ' * 内置插件清单（自动生成，请勿手改）。',
@@ -231,6 +436,8 @@ export function renderBuiltinManifest(plugins: BuiltinManifestPlugin[]): string 
     ' * 检查：pnpm plugins:check',
     ' */',
     "import type { PluginManifestEntry } from './domains/kernel/plugins.ts'",
+    ...(bundle ? ["import type { PluginBundleSource } from '@cordclean/shared'"] : []),
+    ...(bundlePatch ? ["import type { BundlePatchEntry } from '@cordclean/shared'"] : []),
     '',
     'export const BUILTIN_MANIFEST: PluginManifestEntry[] = [',
   ]
@@ -255,6 +462,14 @@ export function renderBuiltinManifest(plugins: BuiltinManifestPlugin[]): string 
     lines.push('  },')
   }
   lines.push(']')
+  if (bundle) {
+    lines.push('')
+    lines.push(`export const BUILTIN_BUNDLE: PluginBundleSource = ${JSON.stringify(bundle, null, 2)}`)
+  }
+  if (bundlePatch) {
+    lines.push('')
+    lines.push(`export const BUILTIN_BUNDLE_PATCH: BundlePatchEntry[] = ${JSON.stringify(bundlePatch, null, 2)}`)
+  }
   lines.push('')
   return lines.join('\n')
 }
