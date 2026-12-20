@@ -1106,7 +1106,7 @@ var project_baseline_generated_default = {
     ruleCategories: 37,
     rules: 395,
     testFiles: 156,
-    testCases: 1274
+    testCases: 1279
   },
   promptContracts: {
     aiAdvisor: 5,
