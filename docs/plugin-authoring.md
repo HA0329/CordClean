@@ -232,7 +232,7 @@ await app.dispose()
 
 ## 9. 另一种扩展方式：加一条规则（不用写代码）
 
-从规则库（`rule-pack`）引入起，清理能力有两种扩展粒度（当前规则库含 catalog 28 类 / 265 条 + extra 9 类 / 130 条，合计 37 类 / 395 条；`includeDeep` 默认关闭时装载 35 类 / 344 条）：
+从规则库（`rule-pack`）引入起，清理能力有两种扩展粒度（当前规则库含 catalog <!--cc:catalogCategories-->28<!--/cc:catalogCategories--> 类 / <!--cc:catalogRules-->265<!--/cc:catalogRules--> 条 + extra <!--cc:extraCategories-->9<!--/cc:extraCategories--> 类 / <!--cc:extraRules-->130<!--/cc:extraRules--> 条，合计 <!--cc:ruleCategories-->37<!--/cc:ruleCategories--> 类 / <!--cc:rules-->395<!--/cc:rules--> 条；`includeDeep` 默认关闭时装载 35 类 / 344 条）：
 
 | 方式 | 适用场景 | 成本 |
 | --- | --- | --- |
