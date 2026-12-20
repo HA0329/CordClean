@@ -1,0 +1,19 @@
+[
+  {
+    "insert": [
+      { "id": "rule-pack", "name": "@cordclean/plugin-rule-pack" },
+      { "id": "scheduler", "name": "@cordclean/plugin-scheduler", "disabled": true },
+      { "id": "shortcuts", "name": "@cordclean/plugin-shortcuts", "disabled": true },
+      { "id": "recycle", "name": "@cordclean/plugin-recycle" },
+      { "id": "large-files", "name": "@cordclean/plugin-large-files" },
+      { "id": "duplicates", "name": "@cordclean/plugin-duplicates" },
+      { "id": "empty-dirs", "name": "@cordclean/plugin-empty-dirs" },
+      { "id": "leftovers", "name": "@cordclean/plugin-leftovers" },
+      { "id": "startup", "name": "@cordclean/plugin-startup" },
+      { "id": "registry", "name": "@cordclean/plugin-registry" },
+      { "id": "ai-workshop", "name": "@cordclean/plugin-ai-workshop", "disabled": true },
+      { "id": "ai", "name": "@cordclean/plugin-ai", "disabled": true },
+      { "id": "system-info", "name": "@cordclean/plugin-system-info" }
+    ]
+  }
+]

@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import SectionIcon from '../SectionIcon.vue'
+import CcSelect from '../ui/CcSelect.vue'
+import AppIcon from '../icons/AppIcon.vue'
 
 defineProps<{ form: Record<string, any> }>()
 </script>
 
 <template>
   <div class="cc-card">
-    <div class="cc-card-title"><h3><SectionIcon name="broom" /> 清理行为</h3><span class="cc-faint">删除方式与安全边界</span></div>
+    <div class="cc-card-title"><h3><AppIcon name="broom" /> 清理行为</h3><span class="cc-faint">删除方式与安全边界</span></div>
     <el-form label-position="left" label-width="170px" size="small">
       <el-form-item label="默认删除方式">
-        <el-select v-model="form.cleanMode" style="width: 220px">
+        <CcSelect v-model="form.cleanMode" style="width: 220px">
           <el-option label="回收站（可还原）" value="recycle" />
           <el-option label="隔离区（可恢复）" value="quarantine" />
           <el-option label="永久删除" value="delete" />
-        </el-select>
+        </CcSelect>
       </el-form-item>
       <el-form-item label="高风险项进隔离区"><el-switch v-model="form.highRiskQuarantine" /></el-form-item>
       <el-form-item label="回收站不可用时回落隔离区"><el-switch v-model="form.quarantineFallback" /></el-form-item>

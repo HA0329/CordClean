@@ -20,4 +20,14 @@ describe('AI 工坊 Cordis 生成蓝图', () => {
     expect(prompt).toContain('ctx.effect')
     expect(prompt).toContain('clear 函数')
   })
+
+  it('界面蓝图包含具名 slots 与展示元数据契约', () => {
+    const prompt = buildWorkshopProfilePrompt('widget')
+    expect(prompt).toContain('contributes.slots')
+    expect(prompt).toContain('overview.cards/overview.banners/overview.system/plugins.header')
+    expect(prompt).toContain('metric/text/list/progress/info')
+    expect(prompt).toContain('fallback')
+    expect(prompt).toContain('manifest.icon')
+    expect(prompt).toContain('locale/<lang>.json')
+  })
 })
