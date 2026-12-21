@@ -280,7 +280,7 @@ const WORKSHOP_KNOWLEDGE: WorkshopKnowledgeChunk[] = [
     id: 'plugin-ui-slots', source: 'packages/shared/src/plugin-api.ts',
     symbols: ['UI_SLOT_NAMES', 'UI_SLOT_DEFINITIONS', 'UiSlotContribution', 'normalizeUiSlotContributions'],
     trust: 'shared-contract',
-    summary: `宿主声明 ${UI_SLOT_NAMES.length} 个具名 list slots：${UI_SLOT_NAMES.join('、')}。插件可在模块 export const contributes.slots 或 ctx.ui.register({slots}) 提交数组，项字段：slot、id、type（metric|text|list|progress|info）、title、description?、resolve?、fallback?、refreshMs?、unit?、max?、order?（-1000..1000 整数，越小越靠前）。info 的 resolver 数据为 { rows: [{ label, value, hint?, tone?: default|good|warn|danger }] } 键值网格（最多 24 行），适合电脑信息等只读快照。带 resolve 时通过 ctx.ui.resolve(pluginId, resolve ?? id) 取数；省略 resolve 则使用 fallback、不请求解析器。未知 slot、同插件同 slot 重复 id、非法 id/type/order 或空 title 会使插件启用失败。旧 overviewCards 兼容渲染在 overview.cards；slots 仅是受控声明式卡片，不注入 Vue/React 组件或 HTML。`,
+    summary: `宿主声明 ${UI_SLOT_NAMES.length} 个具名 list slots：${UI_SLOT_NAMES.join('、')}。插件可在模块导出 export const contributes = { slots: [...] }（即 contributes.slots）或 ctx.ui.register({slots}) 提交数组，项字段：slot、id、type（metric|text|list|progress|info）、title、description?、resolve?、fallback?、refreshMs?、unit?、max?、order?（-1000..1000 整数，越小越靠前）。info 的 resolver 数据为 { rows: [{ label, value, hint?, tone?: default|good|warn|danger }] } 键值网格（最多 24 行），适合电脑信息等只读快照；还可附带可选的受控 dashboard：{ uptime:{ seconds, collectedAt, bootAt? }, metrics:[{ id,label,value,hint?,percent?,tone?,trend? }], disks?:[{ mount,total,used,free,percent,system? }], groups?:[{ title,rows }], note? }，宿主按 uptime 锚点本地每秒走时，绘制进度条/趋势（非法结构回退 rows）。带 resolve 时通过 ctx.ui.resolve(name, 同一个 resolve 值, fn) 取数；省略 resolve 则使用 fallback、不请求解析器。未知 slot、同插件同 slot 重复 id、非法 id/type/order 或空 title 会使插件启用失败。旧 overviewCards 兼容渲染在 overview.cards（省略 resolve 时按 id 取数）；slots 仅是受控声明式卡片，不注入 Vue/React 组件或 HTML。cleaner 也可贡献只读摘要 slots（参考内置 large-files 2.0：扫描后内存聚合、metric/list 概览卡片，不承担删除操作）。`,
     keywords: ['slots', 'slot', 'overview.cards', 'overview.banners', 'overview.system', 'plugins.header', 'order', 'fallback', 'resolve', 'info', 'UiSlotContribution', 'UI_SLOT_NAMES', '插槽', '具名', '声明式 UI'],
   },
   {
@@ -315,7 +315,7 @@ const WORKSHOP_KNOWLEDGE: WorkshopKnowledgeChunk[] = [
     id: 'settings-system-services', source: 'packages/shared/src/services.ts',
     symbols: ['SettingsLike', 'SystemLike'],
     trust: 'shared-contract',
-    summary: 'SettingsLike 提供 get、set、patch、onChange 与 file；SystemLike 提供 env、info、live、disks、hotspots。只应使用明确注入的服务，且 Manifest permissions.services 与 export inject 保持一致。',
+    summary: 'SettingsLike 提供 get、set、patch、onChange 与 file；SystemLike 提供 env、info、live、disks、hotspots。info() 返回 { platform, release, arch, hostname, cpuModel, cpuCores, memoryTotal, memoryFree, uptimeSeconds, nodeVersion, elevated, username, disks:[{mount,label?,filesystem?,total,free,used}], hotspots:[{label,path,bytes}], collectedAt }；live() 返回 { memoryTotal, memoryFree, uptimeSeconds, disks:[DiskInfo], collectedAt }；disks() 返回 DiskInfo[]；hotspots(signal?) 返回 [{label,path,bytes}]。容量均为字节；内存占用率需用 (memoryTotal-memoryFree)/memoryTotal 自行计算；info/live 不提供 cpuUsagePercent 或 live.memory/live.mem 嵌套对象。只应使用明确注入的服务，且 Manifest permissions.services 与 export inject 保持一致。',
     keywords: ['settings', 'system', 'get', 'set', 'patch', 'onChange', 'info', 'live', 'disks', 'hotspots', '设置', '系统信息'],
   },
   {
@@ -399,7 +399,7 @@ export function buildWorkshopContextSnapshot(input: {
       manifestRequired: ['id', 'name', 'version', 'apiVersion', 'engines.cordclean', 'kind', 'entry', 'permissions.services', 'permissions.network', 'permissions.subprocess'],
       lifecycle: [
         '入口模块导出 name、kind、inject、apply(ctx)，按需导出 contributes。',
-        '可按需在模块 export const contributes.slots 中向宿主声明的 list slots（overview.cards/overview.banners/overview.system/plugins.header）贡献声明式卡片；带 resolve 用 ctx.ui.resolve 取数，省略 resolve 用 fallback；未知 slot/重复 id/非法字段会使启用失败。',
+        '可按需通过 export const contributes = { slots: [...] }（contributes.slots）向宿主声明的 list slots（overview.cards/overview.banners/overview.system/plugins.header）贡献声明式卡片；带 resolve 用 ctx.ui.resolve(name, 同一个 resolve 值, fn) 取数，省略 resolve 用 fallback；未知 slot/重复 id/非法字段会使启用失败。',
         'apply(ctx) 注册能力；监听器、resolver、command 和定时器等副作用必须通过 ctx.effect 管理，并提供 dispose。',
         '清理插件通过 ctx.cleaner.define 注册任务；scan 只枚举并 emit 候选，不执行删除或移动。',
         'inject 与 manifest.permissions.services 必须一致，且只声明实际使用的服务。',
@@ -430,7 +430,8 @@ export function buildWorkshopContextSnapshot(input: {
       completed: [
         `事实基线（自动派生）：${PROJECT_BASELINE.facts.plugins} 个内置插件（默认启用 ${PROJECT_BASELINE.facts.defaultEnabledPlugins} 个）、${PROJECT_BASELINE.facts.tasks} 个默认清理任务、${PROJECT_BASELINE.facts.rpcMethods} 个 RPC、${PROJECT_BASELINE.facts.ruleCategories} 类 / ${PROJECT_BASELINE.facts.rules} 条规则、${PROJECT_BASELINE.facts.testFiles} 个测试文件 / ${PROJECT_BASELINE.facts.testCases} 个自动化用例（以当前 docs/project-facts.md 为准）。`,
         '插件包 v2 清单/安装事务/客户端页面与侧边栏入口元数据 client.nav（label/icon/order）。',
-        'v0.30–v0.32 及后续演进：DSH 风格 Vue 组件包装器与安全 DetailMarkdown；插件包 icon/locale/detail 展示元信息 + locale/<lang>.json + 详情 Markdown；宿主声明式 list slots（overview.cards/overview.banners/overview.system/plugins.header，旧 overviewCards 兼容；后续新增 overview.system 与 info 键值渲染）；官方 cordis.patch.json JSON bundle patch + 可选 dataDir/bundle.patch.json 用户层（只作用于受信内置行；无 YAML/!!js/HMR）；内置电脑信息插件 system-info（in-process widget，默认启用）向 overview.system 贡献只读电脑快照。',
+        'v0.30–v0.32 及后续演进：DSH 风格 Vue 组件包装器与安全 DetailMarkdown；插件包 icon/locale/detail 展示元信息 + locale/<lang>.json + 详情 Markdown；宿主声明式 list slots（overview.cards/overview.banners/overview.system/plugins.header，旧 overviewCards 兼容；后续新增 overview.system 与 info 键值渲染）；官方 cordis.patch.json JSON bundle patch + 可选 dataDir/bundle.patch.json 用户层（只作用于受信内置行；无 YAML/!!js/HMR）；内置电脑信息插件 system-info（in-process widget，默认启用）向 overview.system 贡献只读仪表盘：实时运行时长每秒走时、CPU/内存/磁盘每 2 秒采样、近期趋势、磁盘容量与系统/硬件/网络/运行时分组（硬件档案 5 分钟缓存），并兼容 rows 回退。',
+        '近期演进：电脑信息仪表盘继续通栏（移除重复的独立磁盘卡），概览 4 张统计卡在宽屏一行展示；大文件扫描升级 2.0（内置 worker cleaner 通过 defineCleanerPlugin contributes + ctx.ui.resolve 贡献概览摘要卡：候选数量/总体积、最大目录、主要扩展名、最大文件、较早文件与扫描状态；进程内回退也统一登记 contributes）；AI 工坊仍是单次生成/重试流程，微型 Agent 演进仅在设计文档中评估，尚未实现。',
         '包内全部服务端脚本的静态契约与相对导入在检查、暂存、启用前统一复核；plugin testkit 做静态自检与临时暂存演练（不执行代码、不安装依赖）。',
         'legacy worker 插件有 JS 层运行时能力守卫：默认拒绝 fs/network/subprocess，按 capabilities 在 setup 前更新；fsRoots 做 realpath/fd 校验。',
         '外部 v2 cleaner/widget/active 在 Windows 默认运行于 os-sandbox 独立受限子进程（写/删 + Job 边界；读/网络/子进程未隔离，不是完整 OS 沙箱；helper 缺失/off 回退 worker_threads）；12 个可信内置 worker（A4+B4+C4）在 worker_threads 中运行（B/C 类通过宿主受控桥/服务桥与审计；desktop/integration 进程内）。',
@@ -489,7 +490,8 @@ export const WORKSHOP_PACKAGE_CONTRACT = [
   '8.3 complete/partial/limited/cancelled 由宿主 getScanCompleteness 根据任务状态、错误、取消、截断和覆盖统计交叉计算；插件不能自行设置 complete，也不能把“已扫描声明根”表述为“全盘穷尽”。覆盖证据是插件自报，不是安全沙箱或宿主独立证明。',
   '8.4 外部 cleaner 任务不得提供自定义 clean 回调（worker 运行时会拒绝）；文件/目录删除只能由宿主清理引擎执行。',
   '8.5 除非用户明确要求最小示例，不要生成空壳：按需求提供 Config、多文件 helper、多种 UI 贡献（overviewCards/slots/statusItems/commands 或独立页面）、空态/错误/取消/覆盖处理，并在 notes 说明测试建议与未验证事项。',
-  '8.6 声明式 list slots（v0.32.0；后续增加 overview.system 与 info）：export const contributes.slots = [{slot,id,type,title,description?,resolve?,fallback?,refreshMs?,unit?,max?,order?}]；slot 仅限 overview.cards / overview.banners / overview.system / plugins.header，type 仅限 metric/text/list/progress/info，order 为 -1000..1000 整数（越小越靠前）；同一插件同一 slot 的 id 不得重复；未知 slot、重复 id、非法 type/order 或空 title 会使插件启用失败。带 resolve 的项用 ctx.ui.resolve(name, resolveId, fn) 取数；省略 resolve 时直接使用 fallback，不请求解析器。info 的 data 为 { rows: [{ label, value, hint?, tone? }] }（最多 24 行键值网格，适合电脑信息等只读快照）。overview.cards 兼容旧 overviewCards；slots 只是受控声明式卡片，不是任意 Vue/React 组件入口。',
+  '8.6 声明式 list slots（v0.32.0；后续增加 overview.system 与 info）：通过 export const contributes = { slots: [{slot,id,type,title,description?,resolve?,fallback?,refreshMs?,unit?,max?,order?}] }（contributes.slots）声明；slot 仅限 overview.cards / overview.banners / overview.system / plugins.header，type 仅限 metric/text/list/progress/info，order 为 -1000..1000 整数（越小越靠前）；同一插件同一 slot 的 id 不得重复；未知 slot、重复 id、非法 type/order 或空 title 会使插件启用失败。带 resolve 的项用 ctx.ui.resolve(name, resolveId, fn) 取数；省略 resolve 时直接使用 fallback，不请求解析器；旧 overviewCards 省略 resolve 时仍按 id 取数。info 的 data 为 { rows: [{ label, value, hint?, tone? }] }（最多 24 行键值网格，适合电脑信息等只读快照）；可附带可选 dashboard:{ uptime:{seconds,collectedAt,bootAt?}, metrics:[{id,label,value,hint?,percent?,tone?,trend?}], disks?, groups?, note? }，其中运行时长由宿主按锚点每秒走时、指标百分比/趋势由宿主绘制，非法结构自动回退 rows。cleaner 也可贡献只读 summary slots（内置 large-files 2.0 为参考：worker 内聚合扫描结果后返回 metric/list 概览卡片），所有 resolver 注册必须经 ctx.effect 登记并在停用时清理。overview.cards 兼容旧 overviewCards；slots 只是受控声明式卡片，不是任意 Vue/React 组件入口。',
+  '8.7 只读系统服务数据形状：ctx.system.info() → { platform,release,arch,hostname,cpuModel,cpuCores,memoryTotal,memoryFree,uptimeSeconds,nodeVersion,elevated,username,disks:[{mount,label?,filesystem?,total,free,used}],hotspots:[{label,path,bytes}],collectedAt }；ctx.system.live() → { memoryTotal,memoryFree,uptimeSeconds,disks:[DiskInfo],collectedAt }；ctx.system.disks() → DiskInfo[]；ctx.system.hotspots(signal?) → [{label,path,bytes}]。内存/磁盘容量均为字节，内存占用率需用 (memoryTotal-memoryFree)/memoryTotal 自行计算。info/live 不提供 cpuUsagePercent，也不存在 live.memory/live.mem 对象；CPU 使用率只能由宿主/系统信息插件读取，外部 worker 插件不要臆造该字段。所有涉及内存/磁盘指标的计算都要先校验这些扁平字段存在，缺失时优雅降级。',
   '9. 需要独立页面时必须输出 client/index.html，并写 manifest.client = {"mode":"page","entry":"client/index.html"}；页面只能通过 {type:"cordclean/plugin-page",method:"resolve",id,resolverId,params} 取数、监听 cordclean/plugin-page-result 回包，禁止自定义字段；不需要页面时 client 写 {"mode":"declarative"}。宿主左侧边栏支持插件页面入口：启用含 client.mode=page 的 v2 包后，宿主自动把 manifest.name 加入「插件页面」分组并在主内容区以 sandbox iframe 打开 client/index.html；核心导航（概览/清理/插件/工坊/AI/历史/设置）不可被插件修改或替换。禁止 import SidebarNav 或访问宿主 DOM；如页面还需多 section 导航，可在 client/index.html 内自建页面级左侧导航（自包含、响应式）。插件禁用/卸载时入口由宿主自动移除。可选 manifest.client.nav = {"label":"入口名","icon":"sparkles","order":10} 控制入口展示（label ≤24 字符、icon 仅限 puzzle/home/broom/flask/sparkles/clock/gear/scan、order 为 -1000..1000 整数）；默认 manifest.name / puzzle / 0，仅影响「插件页面」分组，不能修改核心导航。',
   '10. 所有 .mjs/.js 文件都会分别执行语法检查；所有相对 import 都必须能解析到包内文件（必须写出完整扩展名并与文件路径精确一致），禁止悬空引用。入口、helper、client 资源按职责拆分，避免循环依赖与重复实现。',
   '10.1 生成后可用 pnpm plugin:test <插件包目录> 做静态自检与暂存演练（不执行插件代码、不安装依赖）；安装检查/暂存/启用前宿主会复核包内全部服务端脚本静态契约。testkit 与静态契约不代替运行时沙箱、安全认证或安装授权；Windows 上外部 cleaner/widget/active 默认在 os-sandbox 独立受限子进程运行（写/删 + Job 边界；读/网络/Node 子进程未隔离，不是完整 OS 沙箱），helper 缺失/off 回退 worker_threads；desktop/integration 仍暂留宿主进程；12 个可信内置 worker 在 worker_threads 中运行；legacy worker 插件另有 JS 层能力守卫（非 OS 沙箱）。',
@@ -1095,6 +1097,25 @@ export function prepareWorkshopDraft(input: WorkshopDraftInput): WorkshopDraftPr
       errors.push(...bridge.errors)
       for (const message of bridge.warnings) pushUnique(warnings, message)
     }
+  }
+
+  // 9.5) 声明了 UI 数据/命令但没有任何注册调用：仅 export contributes 只声明“有哪些卡片/按钮”，
+  // 真正取数和执行仍依赖 apply 里的 ctx.ui.resolve / ctx.ui.command。真实模型曾生成过
+  // “有 slots/commands 声明、零注册”的草稿：运行时测试才会失败，生成阶段应尽早回喂重试。
+  const serverCode = files
+    .filter((file) => !file.path.startsWith('client/') && /\.(?:mjs|js)$/i.test(file.path))
+    .map((file) => file.content)
+    .join('\n')
+  const declaresContributesObject = /export\s+const\s+contributes\s*=/.test(entryContent)
+  const declaresResolvers = declaresContributesObject && /\bresolve\s*:\s*['"][^'"]+['"]/.test(serverCode)
+  const declaresCommands =
+    (declaresContributesObject && /\bcommands\s*:\s*\[/.test(serverCode)) ||
+    (Array.isArray(manifest.contributes?.commands) && manifest.contributes!.commands!.length > 0)
+  if (declaresResolvers && !/ctx\.ui\.resolve\s*\(/.test(serverCode)) {
+    errors.push('export const contributes 声明了带 resolve 的 UI 卡片/状态项，但服务端代码中未发现 ctx.ui.resolve(...) 注册；请在 apply 中注册对应的数据解析器')
+  }
+  if (declaresCommands && !/ctx\.ui\.command\s*\(/.test(serverCode)) {
+    errors.push('export const contributes 声明了 commands，但服务端代码中未发现 ctx.ui.command(...) 注册；请在 apply 中为每个命令注册处理函数')
   }
 
   // 10) 声明了但用不到的依赖只提示（不阻断安装，宿主的 worker 同样如此）

@@ -264,7 +264,10 @@ function pagesFor(plugin: PluginRuntime): UiPageContribution[] {
 }
 
 function cardsFor(plugin: PluginRuntime): number {
-  return uiEntries.value.find((entry) => entry.pluginId === plugin.id)?.contributions.overviewCards?.length ?? 0
+  const contributions = uiEntries.value.find((entry) => entry.pluginId === plugin.id)?.contributions
+  const legacy = contributions?.overviewCards?.length ?? 0
+  const slotCards = (contributions?.slots ?? []).filter((item) => item.slot.startsWith('overview.')).length
+  return legacy + slotCards
 }
 
 function commandsFor(plugin: PluginRuntime): UiCommandContribution[] {
