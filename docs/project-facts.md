@@ -1,12 +1,12 @@
 # CordClean 项目事实表
 
 > 本文件由 `pnpm facts` 从源码、`vitest list` 与规则 JSON 自动生成，**请勿手改**。
-> 生成时间：2026-12-20T12:36:57.959Z；commit：`931e887`；版本：`0.34.0`。
+> 生成时间：2026-12-20T13:36:43.989Z；commit：`35bd12d`；版本：`0.34.1`。
 > 论文、README、答辩材料引用数量时以本表为准；性能数字以 [benchmark.md](benchmark.md) 为唯一来源；历史发布说明保留发布时口径。
 
 | 项目 | 值 | 来源 |
 | --- | --- | --- |
-| 当前版本 | 0.34.0 | `package.json` |
+| 当前版本 | 0.34.1 | `package.json` |
 | 内置插件 | 13 个（默认启用 9 个，运行时 active 9 个） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` |
 | 默认清理任务 | 38 个 | 运行时 `ctx.cleaner.list()`（全部内置插件加载后） |
 | RPC 方法 | 84 个 | `packages/shared/src/rpc.ts` 的 `ApiMap` |
