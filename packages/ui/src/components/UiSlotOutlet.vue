@@ -11,11 +11,14 @@ import {
   UI_SLOT_DEFINITIONS,
   type UiCardContribution,
   type UiContributionEntry,
+  type UiInfoDashboard,
   type UiInfoRow,
   type UiSlotName,
 } from '@cordclean/shared'
 import { fetchUiContributions, resolvePluginUi, state } from '../api/store.ts'
 import AppIcon from './icons/AppIcon.vue'
+import UiInfoDashboardView from './UiInfoDashboard.vue'
+import { parseInfoCardValue, type UiInfoCardView } from './ui-info-model.ts'
 
 const props = defineProps<{ slot: UiSlotName }>()
 
@@ -35,6 +38,10 @@ const entries = ref<UiContributionEntry[]>([])
 const values = reactive<Record<string, unknown>>({})
 const errors = reactive<Record<string, boolean>>({})
 const timers = new Map<string, ReturnType<typeof setInterval>>()
+const inflight = new Set<string>()
+const nowTick = ref(Date.now())
+let clockTimer: ReturnType<typeof setInterval> | null = null
+let reloadSeq = 0
 let disposed = false
 
 const slotDefinition = computed(() => UI_SLOT_DEFINITIONS.find((definition) => definition.name === props.slot))
@@ -77,6 +84,15 @@ const cards = computed<SlotItemView[]>(() => {
   return list.sort((a, b) => a.order - b.order || a.seq - b.seq)
 })
 
+const infoViews = computed<Record<string, UiInfoCardView>>(() => {
+  const views: Record<string, UiInfoCardView> = {}
+  for (const item of cards.value) {
+    if (item.card.type !== 'info') continue
+    views[item.key] = parseInfoCardValue(displayValue(item))
+  }
+  return views
+})
+
 function resolverId(item: SlotItemView): string {
   return item.card.resolve ?? item.card.id
 }
@@ -87,11 +103,15 @@ async function refreshCard(item: SlotItemView): Promise<void> {
     errors[item.key] = false
     return
   }
+  if (inflight.has(item.key)) return
+  inflight.add(item.key)
   try {
     values[item.key] = await resolvePluginUi(item.pluginId, resolverId(item))
     errors[item.key] = false
   } catch {
     errors[item.key] = true
+  } finally {
+    inflight.delete(item.key)
   }
 }
 
@@ -102,27 +122,45 @@ function stopTimers(): void {
 
 function scheduleTimers(): void {
   stopTimers()
+  if (disposed || document.visibilityState === 'hidden') return
   for (const item of cards.value.slice(0, 12)) {
     if (item.origin === 'slot' && !item.card.resolve) continue
-    const interval = Math.max(1000, Number(item.card.refreshMs ?? 5000))
-    timers.set(item.key, setInterval(() => void refreshCard(item), interval))
+    const configured = Number(item.card.refreshMs ?? 5000)
+    const interval = Math.max(1000, Number.isFinite(configured) ? configured : 5000)
+    timers.set(item.key, setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshCard(item)
+    }, interval))
   }
 }
 
 async function reload(): Promise<void> {
+  const seq = ++reloadSeq
+  stopTimers()
   try {
     const next = await fetchUiContributions()
-    if (disposed) return
+    if (disposed || seq !== reloadSeq) return
     entries.value = next
     await Promise.all(cards.value.map((item) => refreshCard(item)))
-    if (disposed) return
+    if (disposed || seq !== reloadSeq) return
     scheduleTimers()
   } catch {
-    if (!disposed) {
+    if (!disposed && seq === reloadSeq) {
       entries.value = []
       stopTimers()
     }
   }
+}
+
+/** 窗口从后台切回时立即补采，避免展示几分钟前的旧数据；隐藏期间不轮询。 */
+function onVisibilityChange(): void {
+  if (disposed) return
+  nowTick.value = Date.now()
+  if (document.visibilityState === 'hidden') {
+    reloadSeq++
+    stopTimers()
+    return
+  }
+  void reload()
 }
 
 function displayValue(item: SlotItemView): unknown {
@@ -162,27 +200,23 @@ function asList(value: unknown): string[] {
   return []
 }
 
-const INFO_TONES = new Set(['default', 'good', 'warn', 'danger'])
+const EMPTY_DASHBOARD: UiInfoDashboard = { uptime: { seconds: 0, collectedAt: 0 }, metrics: [] }
 
-/** 把 type=info 的 resolver 结果归一化为键值行；异常结构安全跳过。 */
-function asInfoRows(value: unknown): UiInfoRow[] {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return []
-  const rawRows = (value as Record<string, unknown>).rows
-  if (!Array.isArray(rawRows)) return []
-  const rows: UiInfoRow[] = []
-  for (const raw of rawRows.slice(0, 24)) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue
-    const item = raw as Record<string, unknown>
-    if (typeof item.label !== 'string' || !item.label.trim()) continue
-    if (typeof item.value !== 'string' && typeof item.value !== 'number') continue
-    rows.push({
-      label: item.label.trim(),
-      value: item.value,
-      ...(typeof item.hint === 'string' && item.hint.trim() ? { hint: item.hint.trim() } : {}),
-      ...(typeof item.tone === 'string' && INFO_TONES.has(item.tone) ? { tone: item.tone as UiInfoRow['tone'] } : {}),
-    })
-  }
-  return rows
+function hasInfoDashboard(item: SlotItemView): boolean {
+  return Boolean(infoViews.value[item.key]?.dashboard)
+}
+
+/** 仅在 hasInfoDashboard() 为真时调用；空占位只用于模板类型收窄。 */
+function infoDashboard(item: SlotItemView): UiInfoDashboard {
+  return infoViews.value[item.key]?.dashboard ?? EMPTY_DASHBOARD
+}
+
+function infoRows(item: SlotItemView): UiInfoRow[] {
+  return infoViews.value[item.key]?.rows ?? []
+}
+
+function infoUpdatedAt(item: SlotItemView): number | undefined {
+  return infoViews.value[item.key]?.updatedAt
 }
 
 /** progress 卡片兼容 { value, max } 形式，而不是只认 card.max */
@@ -207,11 +241,20 @@ watch(
 )
 
 onMounted(() => {
+  nowTick.value = Date.now()
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  clockTimer = setInterval(() => {
+    if (document.visibilityState !== 'hidden') nowTick.value = Date.now()
+  }, 1_000)
   void reload()
 })
 onUnmounted(() => {
   disposed = true
+  reloadSeq++
   stopTimers()
+  if (clockTimer) clearInterval(clockTimer)
+  clockTimer = null
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 
@@ -231,9 +274,17 @@ onUnmounted(() => {
         :data-plugin-id="item.pluginId"
       >
         <template v-if="item.card.type === 'info'">
-          <dl v-if="asInfoRows(displayValue(item)).length" class="ui-slot-info-grid">
+          <UiInfoDashboardView
+            v-if="hasInfoDashboard(item)"
+            :dashboard="infoDashboard(item)"
+            :now="nowTick"
+            :updated-at="infoUpdatedAt(item)"
+            :refresh-ms="item.card.refreshMs"
+            :stale="Boolean(errors[item.key])"
+          />
+          <dl v-else-if="infoRows(item).length" class="ui-slot-info-grid">
             <div
-              v-for="(row, rowIndex) in asInfoRows(displayValue(item))"
+              v-for="(row, rowIndex) in infoRows(item)"
               :key="rowIndex"
               class="ui-slot-info-row"
               :class="`tone-${row.tone ?? 'default'}`"
@@ -246,7 +297,7 @@ onUnmounted(() => {
             </div>
           </dl>
           <p v-else class="ui-slot-text cc-faint">正在读取电脑信息…</p>
-          <div v-if="errors[item.key]" class="cc-faint">读取失败，将在下次刷新重试</div>
+          <div v-if="errors[item.key]" class="ui-slot-info-error">读取失败，保留上次数据并在下次刷新时重试</div>
         </template>
         <template v-else>
           <div class="ui-slot-head">
@@ -298,6 +349,13 @@ onUnmounted(() => {
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+.ui-slot-info-error {
+  margin-top: 8px;
+  color: var(--cc-warning);
+  font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .ui-slot-info-grid {

@@ -172,10 +172,11 @@ export async function validateAiPluginPackage(
   let rawManifest = draft.manifest ?? synthesizePluginManifest(draft, appVersion, files)
   if (draft.manifest) {
     // AI 生成包面向当前应用，且模型清单字段经常不完整：
-    // 统一补齐 id/name/version/entry/kind/permissions，修正 engines，丢弃不可信的 contributes。
+    // 统一补齐 id/name/version/entry/kind/permissions，修正 engines；contributes 预览交给共享清单校验器过滤/校验。
     const expectedEngine = `^${appVersion}`
     const originalEngine = (draft.manifest as any)?.engines?.cordclean
-    const repaired: Record<string, any> = { ...draft.manifest }
+    // 深拷贝：规范化只作用于返回的清单，不能悄悄改写调用方的草稿（运行时测试/审阅会复用原草稿）。
+    const repaired: Record<string, any> = JSON.parse(JSON.stringify(draft.manifest))
     repaired.id = typeof repaired.id === 'string' && repaired.id.trim() ? repaired.id.trim() : normalizePluginId(draft.name)
     repaired.name = typeof repaired.name === 'string' && repaired.name.trim() ? repaired.name.trim() : String(draft.name || repaired.id)
     repaired.version = typeof repaired.version === 'string' && repaired.version.trim() ? repaired.version.trim() : '1.0.0'
@@ -227,7 +228,6 @@ export async function validateAiPluginPackage(
       repaired.client = { mode: 'page', entry: 'client/index.html' }
     }
     if (Object.keys(draft.dependencies ?? {}).length) repaired.dependencies = draft.dependencies
-    delete repaired.contributes
     rawManifest = repaired as typeof rawManifest
     warnings.push(`已自动补齐 AI 清单必需字段（id/name/version/entry/engines 等）`)
   }

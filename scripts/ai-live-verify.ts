@@ -220,10 +220,12 @@ try {
     const taskIds = (plugin?.tasks ?? []).map((t: any) => t.id)
     if (taskIds.length) {
       const run = await ctx.cleaner.scan({ taskIds })
-      record('生成插件真实运行扫描', true, {
+      const taskErrors = (run.tasks ?? []).filter((task: any) => task.status === 'error')
+      record('生成插件真实运行扫描', run.errors.length === 0 && taskErrors.length === 0, {
         taskIds,
         items: run.items.length,
         errors: run.errors.length,
+        taskErrors: taskErrors.length,
         elapsedMs: run.elapsedMs,
       })
     } else {
@@ -275,6 +277,7 @@ const summary = {
   failed: results.filter((r) => !r.ok).map((r) => r.name),
   results,
 }
+mkdirSync(path.join(process.cwd(), '.run'), { recursive: true })
 writeFileSync(path.join(process.cwd(), '.run', 'ai-real-result.json'), JSON.stringify(summary, null, 2), 'utf8')
 console.log(`\n===== 真实模型验证汇总：${summary.passed}/${summary.total} 通过 =====`)
 if (summary.failed.length) console.log('FAILED:', summary.failed.join(' | '))

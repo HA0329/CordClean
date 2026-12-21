@@ -17,8 +17,15 @@
  */
 import Schema from 'schemastery'
 import { basename, defineCleanerPlugin, formatBytes, formatTime } from '@cordclean/shared'
+import type { PluginUiContributions } from '@cordclean/shared'
 import { errorMessage, exists, isSubPath, normalizePath, parentPath, pathKey, walk } from '@cordclean/utils'
 import { shouldExcludeLargeFile } from './exclude.ts'
+import {
+  buildLargeFilesCountView,
+  buildLargeFilesFocusView,
+  createLargeFilesInsightBuilder,
+  type LargeFilesInsight,
+} from './insights.ts'
 
 export interface LargeFilesConfig {
   /** 阈值（MB），0 表示跟随全局设置 scan.largeFileThreshold */
@@ -45,6 +52,38 @@ const Config = Schema.object({
 const PROGRESS_EVERY = 5000
 /** 缺省大文件阈值（全局设置异常时的兜底） */
 const FALLBACK_THRESHOLD = 100 * 1024 ** 2
+
+/**
+ * v0.36.0：清理插件也可通过声明式 slots 贡献 UI。
+ * 概览「插件卡片」展示本次运行中最近一次大文件扫描的候选数量与占用焦点；
+ * 数据来自 worker 内即时聚合的只读洞察，重载/重启后回到“尚未扫描”，不写盘、不联网。
+ */
+export const contributes: PluginUiContributions = {
+  slots: [
+    {
+      slot: 'overview.cards',
+      id: 'large-files-insight-count',
+      type: 'metric',
+      title: '大文件候选',
+      description: '最近一次大文件扫描的候选数量与总体积（按当前阈值）',
+      resolve: 'large-files-insight-count',
+      refreshMs: 5_000,
+      order: 40,
+      fallback: { value: 0, text: '尚未扫描' },
+    },
+    {
+      slot: 'overview.cards',
+      id: 'large-files-insight-focus',
+      type: 'list',
+      title: '大文件占用焦点',
+      description: '最大目录、文件类型、最大文件与扫描状态（本次运行有效）',
+      resolve: 'large-files-insight-focus',
+      refreshMs: 5_000,
+      order: 41,
+      fallback: { items: ['尚未运行大文件扫描', '在「扫描与清理」中勾选「大文件」开始分析'] },
+    },
+  ],
+}
 
 /** 候选文件（只保留必要字段，避免把整个 WalkEntry 留在堆里） */
 interface Candidate {
@@ -143,6 +182,8 @@ function containsSegments(haystack: string, fragment: unknown): boolean {
 /** 可复用的插件注册逻辑（进程内 setup 与 worker-entry 共用，v0.22.0）。 */
 export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig): Promise<void> {
   const env = ctx.system.env
+  /** 本次 worker 生命周期内最近一次完整扫描的只读摘要；重载/重启/禁用后自动消失。 */
+  let lastInsight: LargeFilesInsight | undefined
 
   /**
    * 当前生效的扫描根：优先使用全局设置里的自定义分析范围，
@@ -201,7 +242,11 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
     }
   })
 
-  // ② 注册清理任务（ctx.effect 保证插件卸载/热重载时自动注销）
+  // ② 声明式概览卡片取数：worker 与进程内回退都通过 ctx.ui.resolve 注册，ctx.effect 负责撤回。
+  ctx.effect(() => ctx.ui.resolve('large-files', 'large-files-insight-count', () => buildLargeFilesCountView(lastInsight)))
+  ctx.effect(() => ctx.ui.resolve('large-files', 'large-files-insight-focus', () => buildLargeFilesFocusView(lastInsight)))
+
+  // ③ 注册清理任务（ctx.effect 保证插件卸载/热重载时自动注销）
   ctx.effect(() =>
     ctx.cleaner.define({
       id: 'large-files',
@@ -219,6 +264,7 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
         '位于受保护目录（文档、桌面、下载等）的文件只能手动删除',
         '只读分析范围（例如 AI 建议新增的根）只参与扫描，不授权清理；需在设置中手动加入扫描根后才可清理',
         '删除会经过内核隔离区，可在隔离区中恢复',
+        '扫描完成后，概览「插件卡片」会显示本次运行中的候选数量、最大目录/类型与最早文件（重载后重置）',
       ],
       estimatedMs: 8000,
       async scan(scan: any) {
@@ -260,6 +306,8 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
         let hits = 0
         let excluded = 0
         let truncated = false
+        let scannerErrors = 0
+        const insights = createLargeFilesInsightBuilder(roots, startedAt)
 
         for (const root of roots) {
           scan.throwIfAborted()
@@ -273,6 +321,7 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
           }
           if (!(await exists(root))) {
             scan.reportRoot(root, 'inaccessible', '扫描根不存在或无法访问')
+            scannerErrors++
             scan.addError({ path: root, message: '扫描根不存在或无法访问' })
             continue
           }
@@ -284,6 +333,7 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
             shouldEnter,
             onError: (target, error) => {
               const message = errorMessage(error)
+              scannerErrors++
               scan.addError({ path: target, message })
               scan.markIncomplete(`目录或文件无法读取：${message}`, target)
             },
@@ -313,6 +363,7 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
               seen.add(key)
             }
             hits++
+            insights.add({ path: entry.path, size: entry.size, mtimeMs: entry.mtimeMs })
             heap.push({ path: entry.path, size: entry.size, mtimeMs: entry.mtimeMs })
           }
         }
@@ -335,11 +386,23 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
         }
 
         const elapsed = Date.now() - startedAt
+        const incomplete = truncated || remaining <= 0
+        lastInsight = insights.finish({
+          scannedAt: Date.now(),
+          threshold,
+          traversed,
+          reported: top.length,
+          excluded,
+          elapsedMs: elapsed,
+          truncated: incomplete,
+          errors: scannerErrors,
+        })
         scan.logger.info(
           `大文件扫描统计：根 ${roots.length} 个，遍历 ${traversed} 个条目，` +
-            `${formatBytes(threshold)} 以上 ${hits} 个文件，上报 ${top.length} 个，用时 ${elapsed} ms`,
+            `${formatBytes(threshold)} 以上 ${hits} 个文件，上报 ${top.length} 个，用时 ${elapsed} ms，` +
+            `最大目录 ${lastInsight.topDirectories[0]?.label ?? '无'}`,
         )
-        if (truncated || remaining <= 0) {
+        if (incomplete) {
           scan.addError({
             path: roots.join(', '),
             message: `遍历条目数达到上限（${maxEntries}），大文件结果可能不完整`,
@@ -352,10 +415,11 @@ export async function setupLargeFilesPlugin(ctx: any, config: LargeFilesConfig):
 
 export default defineCleanerPlugin<LargeFilesConfig>({
   name: 'large-files',
-  version: '1.0.0',
-  description: '在指定范围内找出最占空间的大文件（只报告，选中后由用户确认删除）',
+  version: '2.0.0',
+  description: '在指定范围内找出最占空间的大文件，并汇总候选、目录/类型分布与较早文件（只报告，不主动删除）',
   tasks: ['large-files'],
-  inject: ['cleaner', 'pathPolicy', 'system', 'settings'],
+  inject: ['cleaner', 'pathPolicy', 'system', 'settings', 'ui'],
+  contributes,
   Config,
   async setup(ctx, config) {
     await setupLargeFilesPlugin(ctx, config)

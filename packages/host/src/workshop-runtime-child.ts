@@ -289,16 +289,27 @@ export async function runRuntimeChild(inputPath: string, outputPath: string): Pr
       const uiEntry: any = app!.ctx.ui.list().find((entry) => entry.pluginId === installedId)
       const contributions: any = uiEntry?.contributions ?? {}
       const resolverIds: string[] = []
+      const infoResolverIds = new Set<string>()
+      const addResolver = (entry: any, isInfo = false): void => {
+        const resolverId = typeof entry?.resolve === 'string' ? entry.resolve.trim() : ''
+        if (!resolverId) return
+        if (!resolverIds.includes(resolverId)) resolverIds.push(resolverId)
+        if (isInfo) infoResolverIds.add(resolverId)
+      }
       for (const card of Array.isArray(contributions.overviewCards) ? contributions.overviewCards : []) {
-        if (card?.resolve && !resolverIds.includes(String(card.resolve))) resolverIds.push(String(card.resolve))
+        addResolver(card, card?.type === 'info')
+      }
+      // v0.32.0+ 声明式 slots 与旧 overviewCards 是两份贡献；新插件通常只声明 contributes.slots。
+      for (const slot of Array.isArray(contributions.slots) ? contributions.slots : []) {
+        addResolver(slot, slot?.type === 'info')
       }
       for (const status of Array.isArray(contributions.statusItems) ? contributions.statusItems : []) {
-        if (status?.resolve && !resolverIds.includes(String(status.resolve))) resolverIds.push(String(status.resolve))
+        addResolver(status)
       }
 
       t = Date.now()
       if (!resolverIds.length) {
-        pushStep('ui', 'UI 解析器（resolve）', 'skipped', t, '未声明带 resolve 的 overviewCards / statusItems')
+        pushStep('ui', 'UI 解析器（resolve）', 'skipped', t, '未声明带 resolve 的 overviewCards / slots / statusItems')
       } else {
         let failures = 0
         const okIds: string[] = []
@@ -306,6 +317,14 @@ export async function runRuntimeChild(inputPath: string, outputPath: string): Pr
           try {
             const value = await withTimeout(app!.ctx.ui.resolveValue(installedId, id), 5_000, `UI resolve ${id}`)
             if (value === undefined) throw new Error(`resolver ${id} 返回 undefined`)
+            if (infoResolverIds.has(id)) {
+              const rawRows = value && typeof value === 'object' && !Array.isArray(value) ? (value as any).rows : undefined
+              if (!Array.isArray(rawRows)) throw new Error(`info resolver ${id} 的返回值缺少 rows 数组`)
+              const validRows = rawRows.filter(
+                (row: any) => row && typeof row === 'object' && !Array.isArray(row) && typeof row.label === 'string' && row.label.trim() && (typeof row.value === 'string' || typeof row.value === 'number'),
+              )
+              if (!validRows.length) throw new Error(`info resolver ${id} 的 rows 中没有合法的键值行`)
+            }
             okIds.push(id)
           } catch (error) {
             failures += 1

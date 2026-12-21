@@ -9,8 +9,10 @@ import CcTooltip from '../components/ui/CcTooltip.vue'
  * - 快捷动作统一：刷新 / 复制摘要 / 一键扫描，不可用一律给原因（disabled + tooltip）；
  * - 空状态有引导：没清理记录时给「一键扫描」和「去清理页」两个出口；
  * - 空间紧张主动提醒：任一磁盘 ≥90% 时置顶提示并直达清理页；
- * - 自动采样只在窗口可见时进行：内存 5s、磁盘/系统 60s，隐藏暂停、切回立即补采；
- * - 运行时长本地走秒，不为「秒级刷新」请求宿主。
+ * - 自动采样只在窗口可见时进行：内存/磁盘 1s、完整系统信息 60s，隐藏暂停、切回立即补采；
+ * - 运行时长本地走秒，不为「秒级刷新」请求宿主；
+ * - 4 张关键指标卡在桌面宽屏一行展示；磁盘明细统一由 system-info 仪表盘承载，
+ *   概览不再重复渲染第二张磁盘卡（插件禁用时仍保留磁盘总量与空间紧张告警）。
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -21,7 +23,6 @@ import { openDataDir, refreshAppInfo, refreshSystem, refreshSystemLive, startSca
 import AppIcon from '../components/icons/AppIcon.vue'
 import {
   buildSystemSummary,
-  diskUsagePercent,
   liveUptimeSeconds as computeLiveUptime,
   memoryPercent,
   overviewPhase,
@@ -204,7 +205,7 @@ onMounted(() => {
   }, 1_000)
   liveTimer = setInterval(() => {
     if (document.visibilityState !== 'hidden') void refreshLiveSilently()
-  }, 5_000)
+  }, 1_000)
   fullTimer = setInterval(() => {
     if (document.visibilityState !== 'hidden') void refreshFullSilently()
   }, 60_000)
@@ -296,7 +297,7 @@ onUnmounted(() => {
 
       <UiSlotOutlet slot="overview.banners" />
 
-      <div class="cc-grid cc-grid-4">
+      <div class="cc-grid cc-grid-4 overview-stats">
         <div class="cc-card cc-stat">
           <div class="cc-stat-label">累计释放空间</div>
           <div class="cc-stat-value gradient">{{ formatBytes(state.totals.freedBytes) }}</div>
@@ -328,41 +329,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="cc-grid cc-grid-2 overview-main-grid">
-        <div class="cc-card">
-          <div class="cc-card-title">
-            <h3><AppIcon name="disk" /> 磁盘使用情况</h3>
-            <span class="cc-faint">每 60 秒自动采样 · 更新于 {{ formatTime(system?.collectedAt ?? 0) }}</span>
-          </div>
-          <div v-if="disks.length" class="disk-list">
-            <div v-for="disk in disks" :key="disk.mount" class="disk-row">
-              <div class="disk-head">
-                <strong>
-                  {{ disk.mount }}
-                  <span v-if="diskUsagePercent(disk) >= 90" class="disk-tag">空间紧张</span>
-                </strong>
-                <span class="cc-faint">{{ formatBytes(Math.max(0, disk.free)) }} 可用 / 共 {{ formatBytes(disk.total) }}</span>
-              </div>
-              <div class="cc-bar">
-                <span
-                  :class="'tone-' + usageTone(diskUsagePercent(disk))"
-                  :style="{ width: diskUsagePercent(disk) + '%' }"
-                />
-              </div>
-              <div class="disk-foot cc-faint">
-                <span>已用 {{ diskUsagePercent(disk) }}%</span>
-                <span v-if="diskUsagePercent(disk) >= 90" class="disk-warn">剩余空间不足 10%</span>
-              </div>
-            </div>
-          </div>
-          <div v-else class="cc-empty">
-            <p>未获取到磁盘信息</p>
-            <CcButton size="small" :loading="refreshing" @click="refresh">重新采样</CcButton>
-          </div>
-        </div>
-
-        <UiSlotOutlet slot="overview.system" />
-      </div>
+      <UiSlotOutlet slot="overview.system" />
 
       <HealthWorkflowCenter />
 
@@ -429,10 +396,15 @@ onUnmounted(() => {
   color: var(--cc-warning);
 }
 
-.disk-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+/* 概览统计卡：宽屏 4 列一行，中屏 2 列，窄屏 1 列；避免 1304 桌面首屏被 2×2 大卡占满。 */
+.overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+@media (max-width: 1200px) {
+  .overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 820px) {
+  .overview-stats { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* 进度条色调：覆盖全局 .cc-bar > span 的默认渐变 */
@@ -448,52 +420,6 @@ onUnmounted(() => {
 .cc-bar.mini {
   height: 5px;
   margin-top: 6px;
-}
-
-.disk-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 6px;
-  font-size: 13px;
-}
-
-.disk-tag {
-  margin-left: 6px;
-  font-size: 10.5px;
-  font-weight: 500;
-  color: var(--cc-warning);
-  border: 1px solid color-mix(in srgb, var(--cc-warning) 35%, transparent);
-  border-radius: 999px; corner-shape: round;
-  padding: 0 6px;
-}
-
-.disk-foot {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 5px;
-  font-size: 11.5px;
-}
-
-.disk-warn {
-  color: var(--cc-danger);
-}
-
-.overview-main-grid > :only-child {
-  grid-column: 1 / -1;
-}
-
-.link {
-  background: transparent;
-  border: none;
-  color: var(--cc-primary);
-  font-size: 12px;
-  cursor: pointer;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* 空状态 */
@@ -604,11 +530,8 @@ onUnmounted(() => {
 
 
 <style scoped>
-/* 概览统计和磁盘信息在紧凑窗口下提高可读性 */
-.disk-head, .disk-foot { min-width: 0; flex-wrap: wrap; }
-.disk-head > *, .disk-foot > * { min-width: 0; overflow-wrap: anywhere; }
+/* 概览空状态在紧凑窗口下提高可读性 */
 @media (max-width: 560px) {
-  .overview-main-grid > :only-child { grid-column: auto; }
   .overview-empty { align-items: flex-start; }
   .overview-empty .cc-actions { width: 100%; }
 }

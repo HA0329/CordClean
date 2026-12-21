@@ -159,11 +159,7 @@ function buildBuiltinBundle(root: string, plugins: BuiltinManifestPlugin[]): { b
     } else {
       const mime = BUNDLE_ICON_MIME[path.extname(iconFile).toLowerCase()]
       if (!mime) errors.push(`${BUILTIN_BUNDLE_FILE}: 不支持的 icon 类型 ${manifest.icon}`)
-      else {
-        const iconData = readFileSync(iconFile)
-        const normalizedIcon = mime === 'image/svg+xml' ? Buffer.from(normalizeNewlines(iconData.toString('utf8')), 'utf8') : iconData
-        iconDataUrl = `data:${mime};base64,${normalizedIcon.toString('base64')}`
-      }
+      else iconDataUrl = `data:${mime};base64,${readFileSync(iconFile).toString('base64')}`
     }
   }
 
@@ -196,7 +192,7 @@ function buildBuiltinBundle(root: string, plugins: BuiltinManifestPlugin[]): { b
       errors.push(`${BUILTIN_BUNDLE_FILE}: ${language} 的 detail 文件超过 ${PLUGIN_DETAIL_FILE_MAX_BYTES} 字节`)
       return undefined
     }
-    return { source: relative, content: normalizeNewlines(readFileSync(file, 'utf8')) }
+    return { source: relative, content: readFileSync(file, 'utf8') }
   }
 
   for (const name of localeFiles.slice(0, PLUGIN_LOCALE_FILES_MAX)) {

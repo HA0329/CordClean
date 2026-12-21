@@ -7,7 +7,7 @@ import { createHandlers, runWorkshopRuntimeTest } from '@cordclean/host'
 import { validateParams } from '../packages/host/src/validation.ts'
 import { createSandbox, manifestOf } from './helpers.ts'
 
-const VERSION = '0.34.0'
+const VERSION = '0.36.0'
 const sandbox = createSandbox()
 afterAll(() => rmSync(sandbox.root, { recursive: true, force: true }))
 
@@ -68,6 +68,29 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.ui.resolve(name, 'runtime-status', () => ({ text: 'ready:' + config.prefix })))
   ctx.effect(() => ctx.ui.command(name, 'refresh', () => ({ refreshed: true, prefix: config.prefix })))
   ctx.effect(() => ctx.ui.command(name, 'show-summary', () => ({ summary: config.prefix })))
+}
+`
+
+const SLOT_WIDGET_CODE = `export const name = 'runtime-slots-demo'
+export const kind = 'widget'
+export const inject = ['ui']
+export const contributes = {
+  slots: [
+    { slot: 'overview.system', id: 'slot-snapshot', type: 'info', title: '电脑快照', resolve: 'slot-snapshot' },
+    { slot: 'overview.cards', id: 'slot-score', type: 'metric', title: '健康分', resolve: 'slot-score' },
+    { slot: 'overview.banners', id: 'slot-banner', type: 'text', title: '提示', resolve: 'slot-banner' },
+    { slot: 'plugins.header', id: 'slot-note', type: 'text', title: '只读说明', fallback: '静止说明' },
+  ],
+  statusItems: [{ id: 'slot-status', label: '运行状态', resolve: 'slot-status' }],
+  commands: [{ id: 'refresh', title: '刷新' }],
+}
+
+export function apply(ctx) {
+  ctx.effect(() => ctx.ui.resolve(name, 'slot-snapshot', () => ({ rows: [{ label: '可用内存', value: '8 GB', tone: 'good' }] })))
+  ctx.effect(() => ctx.ui.resolve(name, 'slot-score', () => ({ value: 92, unit: '分' })))
+  ctx.effect(() => ctx.ui.resolve(name, 'slot-banner', () => ({ text: '状态平稳' })))
+  ctx.effect(() => ctx.ui.resolve(name, 'slot-status', () => ({ text: '已就绪' })))
+  ctx.effect(() => ctx.ui.command(name, 'refresh', () => ({ refreshed: true })))
 }
 `
 
@@ -177,6 +200,20 @@ describe('AI 工坊运行时测试器（MVP）', () => {
     expect(commands.detail).toContain('2/2')
     expect(report.steps.find((item) => item.id === 'tasks')?.status).toBe('skipped')
     expect(report.steps.find((item) => item.id === 'uninstall')?.status).toBe('passed')
+  }, 40_000)
+
+  it('slots/info widget：运行时测试器同样解析声明式 slots 并校验 info 键值数据', async () => {
+    const draft = draftOf({ name: 'runtime-slots-demo', kind: 'widget', code: SLOT_WIDGET_CODE })
+    const report = await runWorkshopRuntimeTest(draft, { appVersion: VERSION })
+    expect(report.status, JSON.stringify(report)).toBe('passed')
+    expect(report.ok).toBe(true)
+    const ui = report.steps.find((item) => item.id === 'ui')!
+    expect(ui.status, JSON.stringify(report.issues)).toBe('passed')
+    expect(ui.detail).toContain('4/4')
+    const commands = report.steps.find((item) => item.id === 'commands')!
+    expect(commands.status, JSON.stringify(report.issues)).toBe('passed')
+    expect(commands.detail).toContain('1/1')
+    expect(report.issues).toEqual([])
   }, 40_000)
 
   it('扫描抛错的 cleaner：生成失败报告、失败步骤带日志并尽量定位到文件', async () => {
