@@ -887,7 +887,7 @@ export interface PluginCompatibilityContext {
 export interface PluginContributions {
     tasks?: string[];
     overviewCards?: string[];
-    /** v0.32.0 起：声明式 list slots 的贡献 id（运行时在 export const contributes.slots 里给完整对象） */
+    /** v0.32.0 起：声明式 list slots 的贡献 id（运行时在 export const contributes = { slots: [...] } 里给完整对象） */
     slots?: string[];
     pages?: string[];
     statusItems?: string[];

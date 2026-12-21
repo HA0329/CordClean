@@ -236,14 +236,68 @@ try {
       return text === item.title ? text : undefined
     }, 10_000)
     if (item.page === 'overview') {
-      const infoText = await waitFor('概览电脑信息（system-info 插件）', async () => evaluate(`(() => {
+      const infoText = await waitFor('概览电脑信息 2.0（system-info 插件）', async () => evaluate(`(() => {
         const el = document.querySelector('[data-ui-slot="overview.system"]')
         const text = el?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''
-        return text.includes('操作系统') && text.includes('物理内存') && text.includes('CPU 使用率') && text.includes('系统启动') && text.includes('磁盘')
+        return text.includes('实时运行时长') && text.includes('CPU 使用率') && text.includes('内存使用率')
+          && text.includes('系统盘 C:') && text.includes('硬件档案') && text.includes('显卡')
+          && text.includes('网络连接') && text.includes('主机运行时')
           ? text
           : undefined
       })()`), 20_000)
-      console.log('✓ 概览电脑信息插件：', infoText.slice(0, 130))
+      const before = await evaluate(`(() => {
+        const el = document.querySelector('[data-ui-slot="overview.system"]')
+        return {
+          uptime: el?.querySelector('.sys-uptime')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+          meta: el?.querySelector('.sys-sampling')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        }
+      })()`)
+      await new Promise((resolve) => setTimeout(resolve, 1_150))
+      let after = await evaluate(`(() => {
+        const el = document.querySelector('[data-ui-slot="overview.system"]')
+        return {
+          uptime: el?.querySelector('.sys-uptime')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+          meta: el?.querySelector('.sys-sampling')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        }
+      })()`)
+      if (before.meta === after.meta) {
+        await new Promise((resolve) => setTimeout(resolve, 1_050))
+        after = await evaluate(`(() => {
+          const el = document.querySelector('[data-ui-slot="overview.system"]')
+          return {
+            uptime: el?.querySelector('.sys-uptime')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+            meta: el?.querySelector('.sys-sampling')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+          }
+        })()`)
+      }
+      if (!before.uptime || !after.uptime || before.uptime === after.uptime) {
+        throw new Error(`运行时长未实时走时：${before.uptime} → ${after.uptime}`)
+      }
+      if (!before.meta || !after.meta || before.meta === after.meta) {
+        throw new Error(`电脑信息采样未自动更新：${before.meta} → ${after.meta}`)
+      }
+      console.log('✓ 概览电脑信息插件 2.0：实时走时', before.uptime, '→', after.uptime, '·', after.meta)
+      console.log('  电脑信息内容：', infoText.slice(0, 130))
+      const overviewLayout = await evaluate(`(() => {
+        const grid = document.querySelector('.overview-stats')
+        const cards = [...(grid?.children ?? [])]
+        const tops = cards.map((card) => Math.round(card.getBoundingClientRect().top))
+        const firstRow = tops.filter((top) => Math.abs(top - (tops[0] ?? 0)) <= 2).length
+        const headings = [...document.querySelectorAll('.cc-card-title h3')].map((h) => h.textContent?.trim() ?? '')
+        return {
+          width: window.innerWidth,
+          count: cards.length,
+          columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
+          firstRow,
+          duplicateDiskCard: headings.some((text) => text.includes('磁盘使用情况')),
+        }
+      })()`)
+      const expectedColumns = overviewLayout.width > 1200 ? 4 : overviewLayout.width > 820 ? 2 : 1
+      if (overviewLayout.count !== 4 || overviewLayout.columns !== expectedColumns || overviewLayout.firstRow !== expectedColumns) {
+        throw new Error(`概览统计卡排版异常：${JSON.stringify(overviewLayout)}，期望 ${expectedColumns} 列一行`)
+      }
+      if (overviewLayout.duplicateDiskCard) throw new Error('概览仍存在重复的独立磁盘使用情况卡')
+      console.log('✓ 概览排版：', overviewLayout.count, '张统计卡', overviewLayout.firstRow, '张/行 · 无重复磁盘卡')
     }
     const file = await capture(item.page)
     console.log(`✓ ${item.title.padEnd(8)} hash=${await evaluate('location.hash')}  截图=${path.relative(root, file)}`)
@@ -477,6 +531,13 @@ try {
   await evaluate(`document.querySelectorAll('.nav-item')[2].click()`)
   const pluginCount = await waitFor('插件卡片', async () => evaluate('document.querySelectorAll(".plugin-card").length'), 15_000)
   console.log(`✓ 插件卡片数量：${pluginCount}`)
+  const largeFilesEntry = await waitFor('large-files 概览卡片入口', async () => evaluate(`(() => {
+    const card = document.querySelector('.plugin-card[data-plugin-id="large-files"]')
+    if (!card) return undefined
+    const button = [...card.querySelectorAll('button')].find((item) => item.textContent?.includes('查看概览卡片'))
+    return button ? button.textContent?.trim() : undefined
+  })()`), 10_000)
+  console.log('✓ large-files 2.0 声明式卡片入口：', largeFilesEntry)
 
   await new Promise((resolve) => setTimeout(resolve, 600))
 

@@ -122,9 +122,11 @@ describe('输出契约（提示词）', () => {
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('export function Config')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('不得提供自定义 clean 回调')
     expect(WORKSHOP_PACKAGE_CONTRACT).toContain('只支持 cleaner/ui/system/pathPolicy/只读 settings')
-    for (const keyword of ['contributes.slots', 'overview.cards / overview.banners / overview.system / plugins.header', 'info', 'locale/<lang>.json', 'manifest.icon', '256 KiB', '不是任意 Vue/React 组件入口']) {
+    for (const keyword of ['contributes.slots', 'overview.cards / overview.banners / overview.system / plugins.header', 'info', 'locale/<lang>.json', 'manifest.icon', '256 KiB', '不是任意 Vue/React 组件入口', '8.7 只读系统服务数据形状', 'memoryTotal-memoryFree']) {
       expect(WORKSHOP_PACKAGE_CONTRACT).toContain(keyword)
     }
+    expect(WORKSHOP_PACKAGE_CONTRACT).toContain('export const contributes = { slots:')
+    expect(WORKSHOP_PACKAGE_CONTRACT).not.toContain('export const contributes.slots')
   })
 
   it('工程上下文快照只包含白名单服务与脱敏任务事实，并显式标记未知能力', () => {
@@ -400,6 +402,23 @@ export function apply(ctx) {
     expect(prep.draft.manifest?.kind).toBe('active')
     expect(prep.draft.manifest?.contributes?.commands).toEqual(['run-selfcheck'])
     assertInstallable(prep.draft)
+  })
+
+  it('声明了带 resolve 的 slots / commands 却未在代码注册处理函数时给出可读错误', () => {
+    const code = [
+      "export const name = 'ui-binding-demo'",
+      "export const kind = 'widget'",
+      "export const inject = ['ui']",
+      'export const contributes = {',
+      "  slots: [{ slot: 'overview.cards', id: 'ui-metric', type: 'metric', title: '指标', resolve: 'ui-metric' }],",
+      "  commands: [{ id: 'refresh', title: '刷新' }],",
+      '}',
+      'export function apply() {}',
+      '',
+    ].join('\n')
+    const prep = prepareWorkshopDraft({ name: 'ui-binding-demo', code })
+    expect(prep.errors.join(' ')).toContain('未发现 ctx.ui.resolve(...) 注册')
+    expect(prep.errors.join(' ')).toContain('未发现 ctx.ui.command(...) 注册')
   })
 
   it('保留 contributes.slots 预览 id 与 icon/locale/detail 展示元数据', () => {
