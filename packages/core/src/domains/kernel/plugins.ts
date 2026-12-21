@@ -651,17 +651,17 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       record.status = (fiber.state as unknown as number) === FIBER_STATE_ACTIVE ? 'active' : 'stopped'
       const registered = new Set(this.ctx.cleaner.list().map((task) => task.id))
       record.taskIds = [...registered].filter((taskId) => !before.has(taskId))
-      // 原生通用插件（含 v2 插件包）可在模块上声明 UI 贡献；每次启用都重新登记，禁用时由 disable 清理
-      if (
-        ((record as any).externalType === 'native' || (record as any).externalType === 'package') &&
-        (plugin as any).contributes &&
-        this.ctx.ui
-      ) {
-        ;(record as any).uiDispose = this.ctx.ui.register(
-          id,
-          (plugin as any).contributes,
-          (plugin as any).kind,
-        )
+      // v0.36.0：任意进程内插件模块（含可信内置 cleaner 的 CORDCLEAN_BUILTIN_WORKER=0 回退）声明的
+      // contributes 都统一登记；若插件已在 apply 里自行 ctx.ui.register（如 system-info），则不重复登记。
+      if ((plugin as any).contributes && this.ctx.ui) {
+        const ownsUiEntry = this.ctx.ui.list().some((entry) => entry.pluginId === id)
+        if (!ownsUiEntry) {
+          ;(record as any).uiDispose = this.ctx.ui.register(
+            id,
+            (plugin as any).contributes,
+            ((plugin as any).kind || (record as any).module?.kind || 'cleaner') as any,
+          )
+        }
       }
     } catch (error) {
       record.status = 'error'
