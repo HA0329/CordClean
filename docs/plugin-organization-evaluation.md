@@ -15,14 +15,15 @@
 - 共享定义 `UI_SLOT_NAMES` / `UI_SLOT_DEFINITIONS`：当前宿主声明 4 个 list slot（v0.32.0 为 3 个；v0.34.0 增加 `overview.system`）：
   - `overview.cards`：概览页插件卡片区（兼容旧 `overviewCards` 贡献）；
   - `overview.banners`：概览统计卡上方的扩展提示区；
-  - `overview.system`：概览统计卡下方、与磁盘卡并列的电脑信息区（内置 `system-info` in-process widget 插件通过 `type=info` 键值网格提供只读快照）；
+  - `overview.system`：概览统计卡下方通栏的电脑信息区（内置 `system-info` in-process widget 插件通过 `type=info` 的受控仪表盘提供实时运行时长、CPU/内存/磁盘、趋势、硬件档案；`rows` 键值网格继续兼容；独立重复磁盘卡已由该设备区统一承载）；
   - `plugins.header`：插件页标题/操作区下方的扩展提示区。
-- 插件（含外部 v2 worker 包）通过既有 `contributes.slots` / `ctx.ui.register({ slots })` 提交数组，字段：`slot`、`id`、`type`（`metric | text | list | progress | info`；v0.34.0 增加 `info` 键值网格）、`title`、`description?`、`resolve?`、`fallback?`、`refreshMs?`、`unit?`、`max?`、`order?`。
+- 插件（含外部 v2 worker 包）通过既有 `contributes.slots` / `ctx.ui.register({ slots })` 提交数组，字段：`slot`、`id`、`type`（`metric | text | list | progress | info`；v0.34.0 增加 `info` 键值网格，v0.35.0 起 info 数据可带可选的受控 `dashboard` 实时仪表盘结构）、`title`、`description?`、`resolve?`、`fallback?`、`refreshMs?`、`unit?`、`max?`、`order?`。
 - `normalizeUiSlotContributions()` 实施“声明即认领”：
   - 只能提交宿主已声明的 slot；未知 slot 直接抛出并导致该插件启用失败；
   - 同一插件的同一 slot 内 `slot:id` 不可重复；非法 id、渲染类型、`order`（必须是 -1000..1000 整数）、空标题直接拒绝；
   - `order` 升序，同 order 按注册顺序；宿主 `UiSlotOutlet.vue` 统一通过现有 `ui/contributions` RPC 拉取、按需 `resolve`、fallback 与定时刷新。
 - 旧 `overviewCards` 不需要迁移：`overview.cards` 出口同时渲染旧 `overviewCards` 与新 `slots` 贡献。
+- v0.36.0：`defineCleanerPlugin({ contributes })` 保留并转发 `PluginUiContributions`，可信内置 worker cleaner（`large-files` 2.0）与进程内回退均可贡献只读概览摘要（metric/list）；`PluginManager` 对进程内模块的 contributes 统一登记，`PluginsView` 的“查看概览卡片”也统计 slots。清理职责与展示职责仍分离：摘要只读内存聚合，不参与删除授权，也不成为任意组件入口。
 - 外部 worker 包：`export const contributes = { slots: [...] }` 经既有 worker 元数据桥传递；带静态 `fallback` 的 slot 不需要解析器，带 `resolve` 的按既有 `ctx.ui.resolve` 取数。e2e 的沙箱 widget 已验证贡献/渲染/禁用后移除。
 
 ### 2.2 与 DSH slots 的差异（有意不照搬）

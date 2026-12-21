@@ -46,7 +46,7 @@ interface PluginUiContributions {
 }
 ```
 
-- `overviewCards`：`metric/text/list/progress/info` 宿主固定组件（`info` 为 v0.34.0 新增键值网格 `{rows:[{label,value,hint?,tone?}]}`）；
+- `overviewCards`：`metric/text/list/progress/info` 宿主固定组件（`info` 为 v0.34.0 新增键值网格 `{rows:[{label,value,hint?,tone?}]}`；v0.35.0 起可附加可选的受控 `dashboard` 实时仪表盘数据，非法时回退 rows）；v0.36.0 起清理插件也可通过 `defineCleanerPlugin({ contributes })` 或模块导出 `contributes` 贡献只读摘要，进程内回退同样自动登记；
 - `slots`（v0.32.0；v0.34.0 扩展）：向宿主声明的具名 list slot（`overview.cards` / `overview.banners` / `overview.system` / `plugins.header`）贡献声明式卡片；字段 `slot/id/type/title/description?/resolve?/fallback?/refreshMs?/unit?/max?/order?`，按 `order` 升序；未知 slot/重复 id/非法 type/order 会抛错；旧 `overviewCards` 继续在 `overview.cards` 渲染；内置 `system-info`（in-process widget，默认启用）通过 `overview.system` 提供概览「电脑信息」；[插件开发规范 §10.3](plugin-authoring.md) 有示例；
 - `manifest.icon` / `locale` / `detail` 与包内 `locale/<lang>.json` 提供本地化展示元数据（v0.31.0），见 [bundle 展示元信息](bundle-manifest.md)；
 - 卡片/状态项通过 `ctx.ui.resolve(pluginName, id, fn)` 提供数据；
@@ -83,9 +83,9 @@ interface PluginUiContributions {
 
 ### 概览卡片渲染
 
-- `OverviewView` 引入 `UiSlotOutlet`（slot=`overview.cards` / `overview.banners` / `overview.system`），`PluginsView` 引入 `UiSlotOutlet`（slot=`plugins.header`），从 `ui/contributions` 拉取 `overviewCards` + `slots` 贡献，从 `ui/resolve` 拉数据（无 resolve 的 slot 使用 fallback）；`overview.system` 由内置 `system-info` 插件提供电脑信息键值网格（`type=info`，≤24 行）；
-- 支持 metric / text / list / progress 四种类型；
-- 每张带 resolver 的卡片按 `refreshMs`（最小 1 秒）定时刷新，最多 12 张；静态 fallback slot 不请求解析器；
+- `OverviewView` 引入 `UiSlotOutlet`（slot=`overview.cards` / `overview.banners` / `overview.system`），`PluginsView` 引入 `UiSlotOutlet`（slot=`plugins.header`），从 `ui/contributions` 拉取 `overviewCards` + `slots` 贡献，从 `ui/resolve` 拉数据（无 resolve 的 slot 使用 fallback）；`overview.system` 由内置 `system-info` 插件 2.0 提供实时电脑仪表盘（`type=info` 的 `dashboard`：运行时长本地每秒走时、CPU/内存/磁盘每秒采样、趋势/进度条/分组档案；旧式 `rows` 键值网格仍兼容）；概览总体为 4 统计卡宽屏一行 → 通栏电脑信息仪表盘 → 健康维护 → 插件卡片（含 `large-files` 2.0 的大文件摘要）→ 最近清理，独立的重复磁盘卡已移除；
+- 支持 metric / text / list / progress / info 五种类型；info 有合法 dashboard 时渲染仪表盘，否则渲染 rows 键值网格；
+- 每张带 resolver 的卡片按 `refreshMs`（最小 1 秒）定时刷新，最多 12 张；静态 fallback slot 不请求解析器；窗口隐藏暂停轮询，切回立即补采，同卡请求不叠加，读取失败保留上次数据并按周期重试；
 - 插件禁用/卸载后，贡献与刷新自动停止；
 - 真实 Electron 自检：测试插件声明 `P1 卡片` + resolve 返回 123，概览正确渲染，0 JS 异常。
 
