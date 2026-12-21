@@ -1,6 +1,6 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：<!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag-->。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：<!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag-->。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
 > 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 > 当前 AI 双插件总览（职责/配置/知识/能力边界/最新验证）见 [ai-plugins-overview.md](ai-plugins-overview.md)；本文专注提示词分层、修改方式与逐版本变化。
 
@@ -67,6 +67,7 @@
   - 工程上下文 `sdkContract.lifecycle`、`projectBaseline.focus/completed/knownLimits` 同步 v0.30–v0.32 事实与边界（slots 不是任意组件、bundle patch 只作用于受信内置行）。
   - 清单预览 `PluginContributions.slots?: string[]` 与 `validatePluginManifest` / `sanitizeContributions` 同步；`prepareWorkshopDraft()` 保留合法 `icon/locale/detail`（非法/文件缺失会 repair 移除），保留 `contributes.slots` 预览 id；`WORKSHOP_CONTEXT_SCHEMA_VERSION` 仍 **6**（仅内容更新，不改 JSON 形状）；AI 清理顾问 `DEFAULT_SYSTEM_PROMPT` 仍为 v5。
 - **v0.34.0 电脑信息独立插件与 slots 扩展**：新增可信 in-process widget `system-info`（默认启用，13 个内置插件=12 worker+1 in-process，默认启用 9 个），通过 `overview.system` slot 与 `type:"info"` 键值网格（`{rows:[{label,value,hint?,tone?}]}`，≤24 行）展示系统/处理器/CPU 使用率/内存/启动/时区/运行时/数据目录/磁盘；`PLUGIN_SYSTEM_PROMPT` 的 slots 类型扩为 `metric|text|list|progress|info` 并列出 `overview.system`；`WORKSHOP_PACKAGE_CONTRACT` 8.6/生命周期/知识 `plugin-ui-slots` 同步 4 个锚点与 info 形状；profile/规划 prompt、`buildPluginProjectBrief`、`WORKSHOP_KNOWLEDGE` 完成事实同步。顾问分析契约仍 v5、工坊上下文 schema 常量仍 6；RPC 仍 84。
+- **v0.34.1 实机深度复验后的提示词修正**：`buildWorkshopProfilePrompt()` 改用 `formatRuntimeBoundarySummary()`，不再称外部 cleaner/widget/active 只在 worker_threads 中运行；`WORKSHOP_PACKAGE_CONTRACT` 8.6/知识片段改为合法对象字面量 `export const contributes = { slots: [...] }`，明确 slots 显式 resolve 才取数、旧 overviewCards 省略 resolve 按 id 取；`PLUGIN_SYSTEM_PROMPT`、profile prompt、`WORKSHOP_PACKAGE_CONTRACT` 8.7、`WORKSHOP_KNOWLEDGE.settings-system-services` 与 `buildPluginProjectBrief` 补上 `ctx.system.info()/live()` 的扁平数据形状（`memoryTotal/memoryFree/uptimeSeconds/disks` 等，需自行算占用率；无 `cpuUsagePercent`/`live.memory`）；`buildPluginProjectBrief` 补 `info` 数据形状。`prepareWorkshopDraft()` 新增“声明带 resolve 的 UI/commands 却无 `ctx.ui.resolve`/`ctx.ui.command` 注册”的生成前错误回喂；`validateAiPluginPackage()` 保留经校验的 contributes 预览且不改写原草稿。顾问分析契约仍 v5、工坊上下文常量仍 6。
 
 ### 1.3 当前壳层实现位置（v0.10.0 起）
 

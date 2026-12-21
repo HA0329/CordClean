@@ -97,6 +97,34 @@ describe('AI 工坊 → v2 插件包', () => {
     expect(result.warnings.join(' ')).toContain('engines.cordclean')
   })
 
+  it('保留合法的 contributes 预览，且校验规范化不改写传入草稿', async () => {
+    const raw = draft({
+      manifest: {
+        id: 'ai-pkg-demo',
+        name: 'AI 包示例',
+        version: '1.0.0',
+        apiVersion: 2,
+        engines: { cordclean: '>=0.5.0' },
+        kind: 'cleaner',
+        entry: 'index.mjs',
+        permissions: {
+          services: ['cleaner', 'system', 'not-a-real-service'],
+          fsRoots: ['../outside'],
+          network: 'yes',
+          subprocess: 0,
+        },
+        contributes: { slots: ['demo-slot'], commands: ['refresh'], unknown: ['x'] },
+      } as any,
+      files: [{ path: 'index.mjs', content: CODE }],
+    })
+    const before = JSON.stringify(raw)
+    const result = await validateAiPluginPackage(raw, '0.5.18')
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true)
+    expect(result.manifest?.contributes).toEqual({ slots: ['demo-slot'], commands: ['refresh'] })
+    expect(result.manifest?.permissions).toMatchObject({ services: ['cleaner', 'system'], fsRoots: [], network: false, subprocess: false })
+    expect(JSON.stringify(raw)).toBe(before)
+  })
+
   it('安装前会检查所有 helper 模块语法，而不只检查入口', async () => {
     const result = await validateAiPluginPackage(
       draft({
