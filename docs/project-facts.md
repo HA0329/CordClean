@@ -1,17 +1,17 @@
 # CordClean 项目事实表
 
 > 本文件由 `pnpm facts` 从源码、`vitest list` 与规则 JSON 自动生成，**请勿手改**。
-> 生成时间：2026-12-20T12:36:57.959Z；commit：`931e887`；版本：`0.34.0`。
+> 生成时间：2026-12-21T16:18:11.771Z；commit：`6c2ceaa`；版本：`0.36.0`。
 > 论文、README、答辩材料引用数量时以本表为准；性能数字以 [benchmark.md](benchmark.md) 为唯一来源；历史发布说明保留发布时口径。
 
 | 项目 | 值 | 来源 |
 | --- | --- | --- |
-| 当前版本 | 0.34.0 | `package.json` |
+| 当前版本 | 0.36.0 | `package.json` |
 | 内置插件 | 13 个（默认启用 9 个，运行时 active 9 个） | `packages/core/src/manifest.ts` + 运行时 `ctx.plugins.list()` |
 | 默认清理任务 | 38 个 | 运行时 `ctx.cleaner.list()`（全部内置插件加载后） |
 | RPC 方法 | 84 个 | `packages/shared/src/rpc.ts` 的 `ApiMap` |
-| 测试文件 | 156 个 | `tests/*.test.ts` |
-| 测试用例 | 1279 个 | `pnpm exec vitest list --json` |
+| 测试文件 | 159 个 | `tests/*.test.ts` |
+| 测试用例 | 1297 个 | `pnpm exec vitest list --json` |
 | 规则库 | 37 类 / 395 条（catalog 28 类/265 条 + extra 9 类/130 条） | `packages/plugins/rule-pack/rules/*.json` |
 | 性能快照 | 2026/11/23 16:58:41 · win32 10.0.26100 · 12 核 · Node 24.22.1 | [benchmark.md](benchmark.md)（`pnpm bench` 生成） |
 

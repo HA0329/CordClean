@@ -81,7 +81,7 @@ function openRecovery(): void {
 </template>
 
 <style scoped>
-.workflow-center { margin: 14px 0; }
+.workflow-center { margin: 0; }
 .workflow-heading { align-items: flex-start; }
 .workflow-heading h3 { margin: 0 0 5px; }
 .workflow-heading p { margin: 0; }

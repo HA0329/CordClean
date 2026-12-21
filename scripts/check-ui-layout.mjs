@@ -13,7 +13,7 @@ const required = [
   ['packages/ui/src/views/SettingsView.vue', ['.schedule-form { grid-template-columns: minmax(0, 1fr)', '@media (max-width: 900px)']],
   ['packages/ui/src/views/CleanView.vue', ['.result-actions :deep(.el-input)', '@media (max-width: 560px)']],
   ['packages/ui/src/views/HistoryView.vue', ['.history-toolbar { flex-direction: column', '@media (max-width: 560px)']],
-  ['packages/ui/src/views/OverviewView.vue', ['@media (max-width: 560px)', '.overview-main-grid > :only-child']],
+  ['packages/ui/src/views/OverviewView.vue', ['@media (max-width: 1200px)', '.overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }', '.overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }', '@media (max-width: 560px)']],
   ['packages/ui/src/components/UiSlotOutlet.vue', ['@media (max-width: 980px)', '.ui-slot-info-grid { grid-template-columns: minmax(0, 1fr)']],
   ['packages/ui/src/views/ScanningView.vue', ['.scan-stats { grid-template-columns: repeat(2', '@media (max-width: 560px)']],
 ]

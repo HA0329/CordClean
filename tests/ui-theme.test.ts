@@ -6,7 +6,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const UI_SRC = path.resolve('packages/ui/src')
-const styles = readFileSync(path.join(UI_SRC, 'styles.css'), 'utf8').replace(/\r\n/g, '\n')
+const styles = readFileSync(path.join(UI_SRC, 'styles.css'), 'utf8')
 
 function walk(dir: string): string[] {
   const entries = readdirSync(dir, { withFileTypes: true })
