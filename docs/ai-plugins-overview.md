@@ -1,4 +1,4 @@
-# 两个 AI 插件的现状总览（v0.33.0）
+# 两个 AI 插件的现状总览（v0.34.1）
 
 > 本文是 **当前可直接引用的 AI 插件入口**：覆盖 AI 清理顾问与 AI 插件工坊的职责、独立配置、提示词/知识契约、v0.30–v0.33 新能力、安全边界和验证入口。历史 `ai-*round*.md`、`ai-workshop-*round*.md` 是当时的迭代记录，不应作为当前状态引用；最新版本计数以 [项目事实表](project-facts.md) / `pnpm facts` 为准，整体状态见 [当前基线](current-baseline.md)。
 
@@ -31,7 +31,7 @@
 1. **需求与工程计划**：`plan`/`draft` 先要求结构化计划（schemaVersion 1：kind/services/权限/依赖/文件树/扫描范围/ui/风险/测试）；计划只是生成约束，不是安装或执行授权；校验失败会把具体错误回喂重试。
 2. **上下文**：`context-check` 强制确认 SDK 上下文新鲜（基线/知识/源代码哈希）；`buildWorkshopContextSnapshot()` 包含 `pluginApiVersion`、服务白名单、`sdkContract`、脱敏的 task/plugin facts、`scanContract`、`projectBaseline`、检索到的 knowledge 分块与边界。快照不含密钥、绝对路径、配置、权限细节或错误堆栈。
 3. **生成与自检**：`draft` 输出 `{name,kind,manifest,files,dependencies,notes}`；`prepareWorkshopDraft()` 自动归一化/补全 manifest、inject、contributes.commands 等并记录 repair；静态检查、相对 import 检查与安装端同源；审阅工作区展示本地静态检查报告（不是安全认证）。
-4. **运行时测试器（v0.21+ / v0.28+）**：在临时数据目录与夹具中经真实 worker/os-sandbox 执行 install/enable/config/tasks/scan/ui/commands/disable/uninstall，不执行 clean、不安装依赖；失败可按问题文件经 `repair-file`（Diff 预览确认）重测。
+4. **运行时测试器（v0.21+ / v0.28+；v0.34.1 扩展）**：在临时数据目录与夹具中经真实 worker/os-sandbox 执行 install/enable/config/tasks/scan/ui/commands/disable/uninstall，不执行 clean、不安装依赖；v0.34.1 起 UI 步骤同时收集 `overviewCards`、`contributes.slots`（含 `overview.system` info）与 `statusItems` 的 resolver，并校验 info rows 至少一条合法键值；失败可按问题文件经 `repair-file`（Diff 预览确认）重测。
 5. **审阅/安装**：可编辑文件/manifest 与增删文件；安装走 staging→校验→原子落盘/回滚；`blocked` 静态报告禁用安装；RPC 强制 `acknowledgePermissions`。`ai/workshop/modify` 可基于已安装插件修改后重新生成。
 6. **提示词/知识（v0.33.0）**：明确生成 `contributes.slots`、可选 `icon/locale/detail`/`locale/<lang>.json`/详情 Markdown，保留 manifest `contributes.slots` 预览 id，显示路径缺失/非法会被修复移除。详见 §4。
 
@@ -58,6 +58,7 @@
   - 顾问分析提示词契约 **v5 不变**；工坊上下文 schema 常量 **6 不变**（内容更新，非结构变更）。
 - **自动派生**：`pnpm facts` 生成 `PROJECT_BASELINE`；`pnpm sdk:generate` 生成 5 个内容产物/45 个知识分块/84 个 RPC；`pnpm version:bump` 同步版本、facts、SDK、worker、docs 标记；`pnpm docs:check` 校验提示词契约版本/基线/禁止旧轮次数字。
 - **v0.34.0**：`overview.system` 与 `info` 类型进入 slots 契约；AI 提示词/知识/工坊测试同步 4 个锚点与 5 种类型（`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`、profile/planning prompt、knowledge `plugin-ui-slots`、完成事实）。新增内置 `system-info`（in-process widget）使内置插件为 13 个（12 worker + 1 in-process）、默认启用 9 个；AI 分析契约仍 v5、工坊上下文常量仍 6。
+- **v0.34.1（实机复验后修复）**：两个 AI 插件以真实 DeepSeek API 完整实跑（`scripts/ai-deep-test.ts` 57/57）；生成并运行 cleaner/widget+独立页面/active 三类实用插件，全部 `runtime=os-sandbox`。修复运行时测试器漏读 `contributes.slots`/info rows、生成前漏检“有声明无 `ctx.ui.resolve`/`ctx.ui.command` 注册”、提示词旧 worker 边界与非法 `contributes.slots` 语法、缺失 `ctx.system.info()/live()` 扁平数据形状、宿主 AI 包校验丢 contributes 预览并污染草稿等问题。详见 [v0.34.1 发布说明](release-notes-v0.34.1.md) 与 [验证记录](verification/ai-deep-test-2026-12-20.md)。
 
 ## 5. 安全与边界（必须保留）
 
@@ -77,5 +78,5 @@
 
 - 提示词/契约测试：`tests/ai-workshop-contract.test.ts`（26 例，含 slots/展示/知识检索）、`tests/ai-hardening.test.ts`（33 例，含 PLUGIN_SYSTEM_PROMPT 新契约）、`tests/ai-workshop-profile.test.ts`（4 例）、`tests/ai-workshop-context-check.test.ts`、`tests/plugin-ai-contract.test.ts` / `plugin-ai-workshop-contract.test.ts`、`tests/workshop-runtime-test.test.ts`。
 - UI/E2E：`node scripts/e2e-ui.mjs` 验证外部沙箱 widget 的本地化展示、详情 R28、`plugins.header` slot 贡献/禁用移除与工程上下文检查；`scripts/e2e-layout-audit.mjs` 验证 35 页面状态 + 弹窗（窄屏为 Web viewport 模拟，审计窗口隐藏）。
-- 当前文档：[ai-prompts.md](ai-prompts.md)（提示词分层/修改方式）、[ai-model-compatibility.md](ai-model-compatibility.md)、[plugin-authoring.md](plugin-authoring.md)、[plugin-package-v2.md](plugin-package-v2.md)、[bundle-manifest.md](bundle-manifest.md)、[ui-design-system.md](ui-design-system.md)、[current-baseline.md](current-baseline.md)、[v0.33.0 发布说明](release-notes-v0.33.0.md)、[验证记录](verification/ai-docs-sync-2026-12-20.md)。
+- 当前文档：[ai-prompts.md](ai-prompts.md)（提示词分层/修改方式）、[ai-model-compatibility.md](ai-model-compatibility.md)、[plugin-authoring.md](plugin-authoring.md)、[plugin-package-v2.md](plugin-package-v2.md)、[bundle-manifest.md](bundle-manifest.md)、[ui-design-system.md](ui-design-system.md)、[current-baseline.md](current-baseline.md)、[v0.34.1 发布说明](release-notes-v0.34.1.md)、[验证记录（2026-12-20 实机深度测试）](verification/ai-deep-test-2026-12-20.md)、[v0.34.0 发布说明](release-notes-v0.34.0.md)、[v0.33.0 验证记录](verification/ai-docs-sync-2026-12-20.md)。
 - 历史记录（仅作当时证据）：`ai-workshop-project-context-round47.md`、`ai-workshop-sdk-knowledge-round34.md`、`ai-workshop-sdk-contract-round33.md`、`ai-workshop-engineering-pipeline-round35.md`、`ai-workshop-review-workspace-round36.md`、`ai-workshop-ide-workspace-round37.md`、`ai-workshop-static-security-report-round38.md`、`ai-two-plugin-boundaries-and-fail-closed-round39.md`、`ai-dual-track-hardening-round40.md`、`ai-dual-track-hardening-round41.md`、`ai-engineering-context-and-evidence-contract-round32.md`、`verification/ai-deep-test-2026-12-19.md` 等。这些快照里的“当前数值/旧 schema/旧 UI 组件名”不是 v0.33.0 现状。

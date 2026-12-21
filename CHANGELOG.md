@@ -1,3 +1,17 @@
+## v0.34.1 — 2026-12-20
+
+> 发布说明：[docs/release-notes-v0.34.1.md](docs/release-notes-v0.34.1.md) · 验证记录：[docs/verification/ai-deep-test-2026-12-20.md](docs/verification/ai-deep-test-2026-12-20.md) · AI 总览：[docs/ai-plugins-overview.md](docs/ai-plugins-overview.md)
+
+主题：**两个 AI 插件实机深度复验与生成链路修复**（真实 DeepSeek API；无新 RPC/权限，RPC 仍 84、内置 13 插件/9 默认启用、任务 38、规则 395；顾问契约 v5、工坊上下文 schema 6 不变）。
+
+- **实机结果**：重写的 `scripts/ai-deep-test.ts` **57/57 通过**（v0.34.1；顾问/规则 15 项全部 PASS）；真实生成并安装运行三类当前架构插件：cleaner `dev-cache-radar`（3 文件/19,101 字符/91.5 s；真实夹具 3 项/5,557,452 B/complete；resolver 4/4、commands 2/2）、widget `device-checkup`（7 文件/39,921 字符/169.6 s；独立页面 + icon/locale/detail + `overview.system` info，5/5、2/2）、active `resource-watch`（3 文件/12,214 字符/48.0 s；1 秒定时器真实事件+“资源压力提醒”通知、check-now 强制第二次、禁用停止）；全部实际 `runtime=os-sandbox`；modify/repairFile/危险需求安全替代均通过。
+- **运行时测试器修复**：`workshop-runtime-child.ts` 现同时收集 `overviewCards` + **`contributes.slots`** + `statusItems` 的 resolver，并校验 `info` 的 `rows` 结构；新增 slots/info 回归用例（`workshop-runtime-test` 10/10）。
+- **生成前校验**：`prepareWorkshopDraft` 识别“声明了带 resolve 的 slot/状态项却没有 `ctx.ui.resolve(...)`”或“声明 commands 却没有 `ctx.ui.command(...)`”并给出可读错误回喂重试；新增契约用例（`ai-workshop-contract` 27/27）。
+- **AI 提示词/知识同步**：profile prompt 改用 `formatRuntimeBoundarySummary()`（os-sandbox 默认，不再说只在 worker_threads）；修正三处非法 `export const contributes.slots =` 语法；显式 resolve 语义；在 `PLUGIN_SYSTEM_PROMPT`、profile prompt、`WORKSHOP_PACKAGE_CONTRACT` 8.7、`WORKSHOP_KNOWLEDGE.settings-system-services`、`buildPluginProjectBrief` 补齐 `ctx.system.info()/live()` 的扁平数据形状（`memoryTotal/memoryFree/...`）并明确无 `cpuUsagePercent`/`live.memory`；profile/brief 回归扩为 6/6。
+- **宿主包校验**：`validateAiPluginPackage` 深拷贝 manifest（不再改写调用方草稿），保留经过校验的 `manifest.contributes` 预览；新增回归（`ai-plugin-package` 13/13）。
+- **脚本与门禁**：`ai-live-verify` 修复 `.run` 缺失 ENOENT 与扫描条件恒为 true 的假通过；新增/更新 `ai-workshop-profile`/`ai-workshop-contract`/`ai-hardening`/`ai-plugin-package`/`workshop-runtime-test` 测试；facts **156 文件 / 1279 用例**，全量 Vitest **155 文件 / 1270 passed / 5 skipped（1275）**；typecheck/typecheck:ui 通过；verify/build/e2e 最终结果见验证记录。
+- **发布**：`pnpm version:bump 0.34.1`（facts/SDK/12 worker/docs 标记）；`docs/release-notes-v0.34.1.md` 与 `docs/verification/ai-deep-test-2026-12-20.md` 新增；未改变清理/沙箱/UI 产品代码。
+
 ## v0.34.0 — 2026-12-20
 
 > 发布说明：[docs/release-notes-v0.34.0.md](docs/release-notes-v0.34.0.md) · 验证记录：[docs/verification/system-info-overview-2026-12-20.md](docs/verification/system-info-overview-2026-12-20.md) · 作者指南：[docs/plugin-authoring.md](docs/plugin-authoring.md)

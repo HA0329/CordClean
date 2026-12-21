@@ -26,7 +26,7 @@
 3. 实现结果：系统包含 <!--cc:plugins-->13<!--/cc:plugins--> 个内置插件（8 个默认启用）、默认 <!--cc:tasks-->38<!--/cc:tasks--> 个清理任务、<!--cc:rpc-->84<!--/cc:rpc--> 个 RPC 方法，覆盖系统垃圾、
    浏览器缓存、开发者缓存、磁盘分析、应用残留与启动项等场景；并实现基于 DeepSeek 的 AI 清理顾问与
    插件工坊。
-4. 测试结论：<!--cc:testFiles-->156<!--/cc:testFiles--> 个测试文件 / <!--cc:testCases-->1279<!--/cc:testCases--> 个自动化用例全部通过（含 Windows OS 隔离生产运行时 5 用例 + 历史 spike 1 用例；非 Windows 跳过）；性能数字引自 Windows 11 实跑快照（2026-11-23、代码版本 **v0.6.10**、commit `08507de`），**尚未在 <!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag--> 上重测**，引用时必须同时标注代码版本与快照日期，不得写成"最近一次重测"：
+4. 测试结论：<!--cc:testFiles-->156<!--/cc:testFiles--> 个测试文件 / <!--cc:testCases-->1279<!--/cc:testCases--> 个自动化用例全部通过（含 Windows OS 隔离生产运行时 5 用例 + 历史 spike 1 用例；非 Windows 跳过）；性能数字引自 Windows 11 实跑快照（2026-11-23、代码版本 **v0.6.10**、commit `08507de`），**尚未在 <!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag--> 上重测**，引用时必须同时标注代码版本与快照日期，不得写成"最近一次重测"：
    内核冷启动 6.5 ms、完整启动（<!--cc:tasks-->38<!--/cc:tasks--> 个任务）167.6 ms、扫描吞吐 25 786 文件/秒、删除吞吐 2 031 文件/秒；
    4 000 个文件扫描 0.16 s、删除 1.97 s。
 

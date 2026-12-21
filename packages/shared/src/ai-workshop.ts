@@ -1,4 +1,5 @@
 import type { PluginKind } from './plugin-api.ts'
+import { formatRuntimeBoundarySummary } from './project-baseline.ts'
 
 /** AI 插件工坊的生成目标；auto 允许模型根据需求选择插件类型。 */
 export type AiWorkshopProfile = 'auto' | PluginKind
@@ -37,9 +38,10 @@ export function buildWorkshopProfilePrompt(profile: AiWorkshopProfile): string {
     PROFILE_GUIDANCE[selected],
     '输出必须遵循 Cordis 原生插件生命周期：export const name/kind/inject/contributes + export function apply(ctx)；注册、监听、定时器等副作用使用 ctx.effect 管理；不得使用旧式 defineCleanerPlugin/setup worker 契约。',
     '展示元数据可选：manifest.icon（包内图片，≤64 KiB）、locale（BCP 47 默认语言）、detail（包内 .md/.markdown 备用详情）；可提供 locale/<lang>.json（meta.title/description/detail，最多 16 个、每个 ≤64 KiB）与详情 Markdown（≤256 KiB）。缺省回退 manifest.name/description；无效字段只产生 diagnostics、不阻止加载；这些只用于展示，不是签名/可信证明。',
+    '只读系统服务数据形状（worker 外部插件可用 ctx.system）：info() → { platform, release, arch, hostname, cpuModel, cpuCores, memoryTotal, memoryFree, uptimeSeconds, nodeVersion, elevated, username, disks:[{mount,label?,filesystem?,total,free,used}], hotspots:[{label,path,bytes}], collectedAt }；live() → { memoryTotal, memoryFree, uptimeSeconds, disks:[...], collectedAt }；disks() → DiskInfo[]；hotspots(signal?) → [{label,path,bytes}]。内存/磁盘容量均为字节；内存占用率需用 (memoryTotal-memoryFree)/memoryTotal 自行计算。info/live 不提供 cpuUsagePercent 或 live.memory/live.mem 对象，不要臆造这些字段。',
     '模型可以采用更强推理或多模态能力，但必须以当前宿主实际声明的服务、插件清单和 bridge 契约为准；不要臆造未来 API。遇到版本/能力不明时，将假设写入 notes，并避免调用未知接口。',
-    '生成代码默认按不可信代码处理：静态检查与 testkit（pnpm plugin:test <目录>，只做静态检查/暂存演练，不执行代码、不安装依赖）不等于运行时沙箱；外部 cleaner/widget/active 包在 worker_threads 中运行（经 RPC façade 代理宿主服务，宿主是唯一删除入口，只支持 scan 候选），外部 cleaner/widget/active 与可信内置 12 个 worker（A 类纯扫描 shortcuts/large-files/duplicates/empty-dirs；B 类 privileged recycle/startup/registry/leftovers；C 类 rule-pack/scheduler/ai/ai-workshop 均为可信内置 C worker，经显式 C 服务桥/宿主服务与事件代理，宿主审计）在 worker_threads 中运行：B 类 custom clean 经宿主受控桥，deleteInternal 由宿主执行器代理，注册表读取/导出备份/删除与备份目录创建经宿主受控 broker（broker.reg/broker.powershell/broker.backup.ensureDir）；worker 仍非 OS 沙箱。C 类已完成迁出宿主进程（推翻“保持进程内”旧决策）：rule-pack/scheduler/ai/ai-workshop 均为可信内置 worker，经显式 C 服务桥（rules/evaluator/cleaner/plugins/settings/egress/aiContext）、宿主 async 事件桥与 Service 代理（ctx.ai/ctx.aiWorkshop）运行并由宿主审计；desktop/integration 保持宿主进程内；legacy worker 另有 JS 层能力守卫。worker 线程不是 OS 沙箱，不得声称已被 OS 沙箱隔离或“绝对安全”。所有异步工作必须有取消/超时/并发上限，所有订阅、计时器、窗口和资源必须在 dispose 时释放。',
-    '生成结果应能通过工坊的「临时环境运行时测试器」（MVP：cleaner/widget/active；真实 worker + 临时数据目录/夹具，执行安装、启用、Config、只读扫描、UI resolver/command、禁用与卸载；不执行 clean、不自动安装第三方依赖）：优先零依赖、不联网/不启动子进程；cleaner 至少注册一个清理任务，widget/active 的 resolver 与 command 在无参数调用时也应返回可用结果。运行时测试通过不等于安全认证或 OS 沙箱。',
+    `生成代码默认按不可信代码处理：静态检查与 testkit（pnpm plugin:test <目录>，只做静态检查/暂存演练，不执行代码、不安装依赖）不等于运行时沙箱；宿主是唯一删除入口，外部 cleaner 只支持 scan 候选。${formatRuntimeBoundarySummary()} 所有异步工作必须有取消/超时/并发上限，所有订阅、计时器、窗口和资源必须在 dispose 时释放。`,
+    '生成结果应能通过工坊的「临时环境运行时测试器」（MVP：cleaner/widget/active；在临时数据目录/夹具中以真实 os-sandbox 或 worker_threads 回退运行，执行安装、启用、Config、只读扫描、UI resolver/command、禁用与卸载；不执行 clean、不自动安装第三方依赖）：优先零依赖、不联网/不启动子进程；cleaner 至少注册一个清理任务，widget/active 的 resolver 与 command 在无参数调用时也应返回可用结果。运行时测试通过不等于安全认证或完整 OS 沙箱。',
   ].join('\n')
 }
 
