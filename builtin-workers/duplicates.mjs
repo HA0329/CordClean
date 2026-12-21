@@ -1076,24 +1076,11 @@ function defineCleanerPlugin(options) {
   return plugin;
 }
 
-// packages/shared/src/ai-limits.ts
-var AI_INTERFACE_LIMITS = {
-  maxInputTokens: { min: 131072, default: 262144, max: 4194304 },
-  maxTokens: { min: 131072, default: 131072, max: 1048576 },
-  timeoutMs: { min: 1e4, default: 3e5, workshopDefault: 6e5, max: 18e5 },
-  retries: { min: 0, default: 2, max: 10 },
-  temperature: { min: -1, default: -1, max: 2 },
-  /** 未知模型（/models 未声明且不在内置目录）的保守回退能力（对齐 V4.1 Flash）。 */
-  modelFallback: { contextWindow: 1048576, maxOutputTokens: 393216 },
-  streamMaxBytes: { min: 16 * 1024 * 1024, max: 256 * 1024 * 1024, perToken: 256, base: 1024 * 1024 },
-  jsonMaxBytes: { min: 4 * 1024 * 1024, max: 64 * 1024 * 1024, perToken: 16, base: 1024 * 1024 }
-};
-
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.34.0",
-  version: "0.34.0",
+  asOf: "v0.34.1",
+  version: "0.34.1",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
@@ -1186,6 +1173,19 @@ var project_baseline_generated_default = {
 var parsed = project_baseline_generated_default;
 var PROJECT_BASELINE = Object.freeze(parsed);
 var PROJECT_BASELINE_AS_OF = PROJECT_BASELINE.asOf;
+
+// packages/shared/src/ai-limits.ts
+var AI_INTERFACE_LIMITS = {
+  maxInputTokens: { min: 131072, default: 262144, max: 4194304 },
+  maxTokens: { min: 131072, default: 131072, max: 1048576 },
+  timeoutMs: { min: 1e4, default: 3e5, workshopDefault: 6e5, max: 18e5 },
+  retries: { min: 0, default: 2, max: 10 },
+  temperature: { min: -1, default: -1, max: 2 },
+  /** 未知模型（/models 未声明且不在内置目录）的保守回退能力（对齐 V4.1 Flash）。 */
+  modelFallback: { contextWindow: 1048576, maxOutputTokens: 393216 },
+  streamMaxBytes: { min: 16 * 1024 * 1024, max: 256 * 1024 * 1024, perToken: 256, base: 1024 * 1024 },
+  jsonMaxBytes: { min: 4 * 1024 * 1024, max: 64 * 1024 * 1024, perToken: 16, base: 1024 * 1024 }
+};
 
 // packages/shared/src/index.ts
 var UNITS = ["B", "KB", "MB", "GB", "TB"];
