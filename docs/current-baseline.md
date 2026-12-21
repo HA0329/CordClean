@@ -1,19 +1,19 @@
-# CordClean 当前基线（<!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag-->）
+# CordClean 当前基线（<!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag-->）
 
-> 本文是 **12 个可信内置 worker（A4+B4+C4）+ 1 个 in-process 电脑信息 widget（v0.34.0）、外部 v2 OS 隔离生产运行时（v0.28.0 起；v0.29.0 参照 DSH 加固写/删边界）、v0.30–v0.33 UI/插件组织收口与 AI 文档同步之后、完整读/网络隔离与签名生态之前**的统一现状说明，最后同步于 <!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag-->（2026-12-20）。
+> 本文是 **12 个可信内置 worker（A4+B4+C4）+ 1 个 in-process 电脑信息 widget（v0.34.0）、外部 v2 OS 隔离生产运行时（v0.28.0 起；v0.29.0 参照 DSH 加固写/删边界）、v0.30–v0.33 UI/插件组织收口与 AI 文档同步之后、完整读/网络隔离与签名生态之前**的统一现状说明，最后同步于 <!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag-->（2026-12-20）。
 > 口径优先级：可执行代码与测试 > `docs/project-facts.md/json` 事实表（`pnpm facts` 重新生成）> 本文与专题文档 > 历史发布说明/验收记录。
 > 历史 release notes、verification、defect-log 保留当时快照，不应当作当前状态引用。
 
 ## 0. 版本与发布状态
 
-- 当前版本：**<!--cc:version-->0.34.0<!--/cc:version-->**（package.json、内核 `APP_VERSION`、SDK 基线、自动派生 `PROJECT_BASELINE` 一致）；v0.29.0：**参照 DeepSeek Harness（`dsh-sandbox-windows-acl` / `dsh-win32-process`）加固 Windows os-sandbox**——world `FILE_DELETE_CHILD` 环境性删除拒绝（仅目录继承，能力 ACE 的 DELETE 位成为 work 内删除唯一来源）、先 `CREATE_SUSPENDED` 创建、挂入 Job 后再 `ResumeThread`、ACL 授权/撤销幂等；v0.28.0：Windows 外部 v2 `cleaner/widget/active` 默认进入 os-sandbox 独立受限子进程（`WRITE_RESTRICTED` 受限令牌 + Low IL + 每插件能力 SID ACL 写/删边界 + Job Object kill-on-close/内存上限；读/网络/Node 子进程未隔离；`required` fail-closed，`off`/helper 缺失回退 `worker_threads`）；12 个可信内置 worker 仍是 `worker_threads`，desktop/integration 与旧式 native 仍进程内；**worker_threads 与 os-sandbox 均不是完整 OS 沙箱，宿主仍是唯一删除入口**；
+- 当前版本：**<!--cc:version-->0.34.1<!--/cc:version-->**（package.json、内核 `APP_VERSION`、SDK 基线、自动派生 `PROJECT_BASELINE` 一致）；v0.29.0：**参照 DeepSeek Harness（`dsh-sandbox-windows-acl` / `dsh-win32-process`）加固 Windows os-sandbox**——world `FILE_DELETE_CHILD` 环境性删除拒绝（仅目录继承，能力 ACE 的 DELETE 位成为 work 内删除唯一来源）、先 `CREATE_SUSPENDED` 创建、挂入 Job 后再 `ResumeThread`、ACL 授权/撤销幂等；v0.28.0：Windows 外部 v2 `cleaner/widget/active` 默认进入 os-sandbox 独立受限子进程（`WRITE_RESTRICTED` 受限令牌 + Low IL + 每插件能力 SID ACL 写/删边界 + Job Object kill-on-close/内存上限；读/网络/Node 子进程未隔离；`required` fail-closed，`off`/helper 缺失回退 `worker_threads`）；12 个可信内置 worker 仍是 `worker_threads`，desktop/integration 与旧式 native 仍进程内；**worker_threads 与 os-sandbox 均不是完整 OS 沙箱，宿主仍是唯一删除入口**；
 - v0.30.0–v0.32.0 已落地：DSH 风格图标/主题与 Vue 组件包装器（CcButton/CcInput/CcSelect/CcMenu/CcModal/CcTooltip）、安全 DetailMarkdown、设置卡片 R20/模式弹窗 R28/0.5px 发丝线与 35 状态布局审计（960/600 为 CDP viewport 模拟，桌面壳 minWidth 1080；v0.31.1 修正审计窗口隐藏/清理 override）；bundle icon/locale/detail 展示元信息 + 只读 `plugins/bundle` RPC（RPC 84）；声明式 list slots（3 个宿主锚点）与 JSON bundle patch（官方 `cordis.patch.json` + 可选用户层 `bundle.patch.json`，仅受信内置行、无 YAML/`!!js`/HMR）；v0.33.0 同步 AI 提示词/知识/工坊上下文与此处全部当前文档。
 - v0.34.0：新增可信 **in-process widget 插件 `system-info`**（13 个内置插件 = 12 worker + 1 in-process，默认启用 9 个）；概览原内嵌「系统信息」拆出为独立插件，通过新增 `overview.system` slot 与 `type:"info"` 键值网格（≤24 行）在统计卡下方、与磁盘卡并列展示系统/处理器/CPU 使用率/内存/启动时间/时区/运行时/数据目录/每磁盘容量；可独立启停。AI 提示词/知识/工坊同步 4 个锚点与 5 种渲染类型；无新 RPC（仍 84）。
 - 为什么仍是 0.x：既有 v2 插件包普遍声明 `engines.cordclean` 为 `>=0.x <1.0.0` 一类范围；直接升 1.0.0 会让既有插件因 semver 上限被拒绝加载。进入 1.x 前需要先准备插件 engines 迁移策略；
 - 最新提交/标签/源码包以每轮最终说明与 `git tag` 为准；不推送远端（除非用户明确要求）；
 - 签名包、发布者信任、插件市场**未实现**，近期不做。
 
-## 1. 当前能力矩阵（截至 <!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag-->）
+## 1. 当前能力矩阵（截至 <!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag-->）
 
 | 方向 | 状态 | 关键位置 / 证据 |
 | --- | --- | --- |
@@ -75,12 +75,12 @@
 - ❌ 持久化增量索引与跨进程失效策略（当前只在 rule-pack 生命周期内存中）；
 - ❌ 签名包、发布者信任、插件市场。
 
-## 3. 当前提示词与文档口径（<!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag-->）
+## 3. 当前提示词与文档口径（<!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag-->）
 
 - **AI 清理顾问** `DEFAULT_SYSTEM_PROMPT`：`提示词契约版本：5`（`AI_ADVISOR_PROMPT_CONTRACT_VERSION`，v0.33.0 未改分析输出契约）；项目版本/规则 schema 通过 `PROJECT_BASELINE.asOf` / `CURRENT_RULE_SCHEMA_VERSION` 自动派生。规则契约：新规则建议只是候选数据，采纳前必须经 `validateRules` / `normalizeRuleSchema` 与用户确认，不得声称已导入/已生效；
 - **AI 插件工坊** `PLUGIN_SYSTEM_PROMPT`（与顾问插件生成共用，`ai/src/draft.ts`）+ `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt` + 工程规划 prompt：由 `formatRuntimeBoundarySummary()` 从自动派生基线统一注入运行时边界：外部 v2 cleaner/widget/active 在 Windows 默认 os-sandbox（写/删 + Job；读/网络/Node 子进程未隔离，不是完整 OS 沙箱；helper 缺失/off 回退 worker_threads）；12 个可信内置 worker 在 worker_threads；desktop/integration 进程内；宿主唯一删除入口；其余 client.nav、pnpm plugin:test、全包静态契约、legacy worker 守卫与 B/C 类 broker/服务桥说明保持；`PLUGIN_SYSTEM_PROMPT` 项目基线从 `PROJECT_BASELINE` 动态生成；
 - **v0.33.0 AI 新契约同步（v0.34.0 增补）**：上述提示词/规划/上下文现包含 `contributes.slots`（`overview.cards`/`overview.banners`/`overview.system`/`plugins.header`；order -1000..1000；resolve/fallback；类型 `metric/text/list/progress/info`，info 为 `{rows:[{label,value,hint?,tone?}]}` ≤24 行；未知/重复/非法字段启用失败；不是任意组件注入）、可选展示元数据（manifest.icon/locale/detail、locale/<lang>.json、详情 Markdown、限制与诊断不阻塞）以及 JSON bundle patch 的边界（只作用于受信内置行，外部 v2 包不能通过 patch 自动安装/授权；无 YAML/`!!js`/HMR）。`WORKSHOP_KNOWLEDGE` 新增 `plugin-ui-slots`、`plugin-display-metadata`、`bundle-patch` 片段；`PluginContributions.slots` 清单预览、`prepareWorkshopDraft()` 保留 icon/locale/detail 与 slots 预览 id；v0.34.0 的 `system-info`（in-process widget，默认启用，13 个内置插件）通过 `overview.system` + `info` 提供电脑信息；详见 [ai-plugins-overview.md](ai-plugins-overview.md)；
-- 工坊工程事实快照：`projectBaseline.asOf = PROJECT_BASELINE.asOf`（当前 <!--cc:releaseTag-->v0.34.0<!--/cc:releaseTag-->）、`projectBaseline.facts = PROJECT_BASELINE.facts`；`WORKSHOP_CONTEXT_SCHEMA_VERSION = 6`（v0.33.0 仅内容更新，未改结构）；计数以当前 `docs/project-facts.md` 为准；
+- 工坊工程事实快照：`projectBaseline.asOf = PROJECT_BASELINE.asOf`（当前 <!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag-->）、`projectBaseline.facts = PROJECT_BASELINE.facts`；`WORKSHOP_CONTEXT_SCHEMA_VERSION = 6`（v0.33.0 仅内容更新，未改结构）；计数以当前 `docs/project-facts.md` 为准；
 - 安装闸门口径：`docs/plugin-package-v2.md` / `docs/plugin-usage.md` / `docs/threat-model.md` 已写明 RPC 强制 `acknowledgePermissions`、单文件 import 前静态校验、UI 审阅勾选、工坊静态报告 `blocked` 闸门与 `eval`/`new Function` 禁止；同时明确这些都**不是运行时沙箱**；
 - 可手动编辑的补充提示词入口不变：AI 顾问与工坊各自 `config.systemPrompt`（最多 20,000 字符），只追加为不可信偏好，不覆盖安全基线；详见 [docs/ai-prompts.md](ai-prompts.md)；
 - AI 顾问/工坊配置独立，互不共用；模型仍只给建议/草稿，不能执行删除、安装或授权。
@@ -324,3 +324,11 @@ v0.20.0 的 spike 已被 v0.28.0 生产化（有限边界）取代：Windows 上
 - **AI/契约同步**：`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT`（8.6 等）、profile/规划 prompt、`buildPluginProjectBrief`、`WORKSHOP_KNOWLEDGE`（`plugin-ui-slots` 动态 4 个 slot、5 种类型与 info 形状）、工坊上下文 lifecycle/completed/knownLimits 加入 `overview.system`、`info`、`system-info` 事实（v0.34.0）；顾问契约仍 v5、工坊 schema 常量仍 6；RPC 仍 84。
 - **bundle/清单**：`scripts/plugins/builtin-plugins.json` 末尾新增 `system-info`；`bundles/official/bundle.json` 与 `cordis.patch.json` 13 个成员（`system-info` 无 disabled=默认启用）；locale 描述改为 13 个插件；`plugins:generate`/`plugin:test` 等接受 `export const version = '...'` 元数据（`generate-builtin-manifest.ts` 与 `check-product-baseline.mjs` 同时支持旧 `version:` 写法）。
 - **验证**：新增 `tests/system-info-plugin.test.ts`（2 用例：默认启用/`overview.system`+`info` 贡献；resolver 内容丰富且禁用撤回/重启用恢复）；`ui-slots` 6、`ui-components` 7、相关 builtin/plugin/AI 测试更新；全量与 e2e/布局审计结果见 [v0.34.0 发布说明](release-notes-v0.34.0.md) 与 [验证记录](verification/system-info-overview-2026-12-20.md)。
+
+## 29. v0.34.1：两个 AI 插件实机深度复验与生成链路修复
+
+- **实机结论**：真实 DeepSeek API（`deepseek-flash`）下重写后的 `scripts/ai-deep-test.ts` **57/57 通过**；15 项顾问/规则断言全通过（模型元数据、流式 usage、候选/任务约束、新规则 dry-run→临时 apply、直答、真实双色图视觉、取消、别名/模型错误、egress 不含 Key/夹具/数据目录）。工坊真实生成并走完整生产路径的三类插件全部在 **os-sandbox** 实跑通过：cleaner `dev-cache-radar`（3 文件 574 行；夹具 3 项/5,557,452 B/complete；slots metric/list/info/header；resolver 4/4）、widget `device-checkup`（7 文件 1,138 行；独立页面 + icon/locale/detail + `overview.system` info，resolver 5/5、commands 2/2、`display.diagnostics=[]`）、active `resource-watch`（3 文件 382 行；1 秒定时真实 alert+通知、check-now 忽略冷却、reset、禁用停止）；modify（maxItems 50 + preview-policy + 运行时 4/4、3/3）、repairFile（node --check 0）、危险需求安全替代（只读、os-sandbox 通过）。
+- **运行时测试器修复**：`workshop-runtime-child.ts` 同时收集 `overviewCards` + `contributes.slots` + `statusItems` 的 resolver；对 info 校验 rows 合法行；`workshop-runtime-test` 新增 slots/info 用例（10/10）。限制仍如实：不是完整 UI 数据形状/页面 JS 运行时/安全认证。
+- **生成链路修复**：`prepareWorkshopDraft` 对“声明带 resolve 的 slot/状态项却无 `ctx.ui.resolve`”或“声明 commands 却无 `ctx.ui.command`”给出可读错误进入重试；提示词/知识补齐 `ctx.system.info()/live()` 扁平数据形状（memoryTotal/memoryFree/disks/uptimeSeconds）与无 `cpuUsagePercent`/`live.memory` 边界，修正 `export const contributes = { slots: [...] }` 语法、显式 resolve 语义、profile prompt 的 os-sandbox 运行时边界；`buildPluginProjectBrief` 补 info。验证中曾暴露“无 UI 注册”“误读 live.memory.total”两种真实模型缺陷，修复后重生成通过。
+- **宿主校验与脚本**：`validateAiPluginPackage` 深拷贝草稿并保留经校验的 `manifest.contributes` 预览；`ai-live-verify` 修复 `.run` 不存在 ENOENT 与扫描恒 true 假通过；`ai-deep-test` 改用当前 v0.34 架构真实生产路径/RPC/运行时测试器。
+- **验证**：`workshop-runtime-test` 10、`ai-workshop-profile` 6、`ai-workshop-contract` 27、`ai-hardening` 33、`ai-plugin-package` 13 均通过；全量 Vitest **155 文件 / 1270 passed / 5 skipped（1275 executed）**；facts **156 文件 / 1279 用例 / 13 插件 / 38 任务 / 84 RPC / 395 规则**；`ai-deep-test` **57/57**；`ai-live-test`/`ai-live-verify`/`verify:checks`/`build`/`e2e-ui` 最终回填见 [验证记录](verification/ai-deep-test-2026-12-20.md)。无新增 RPC/权限；顾问契约 v5、工坊 schema 6 不变。
