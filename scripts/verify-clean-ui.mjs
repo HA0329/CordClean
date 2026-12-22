@@ -925,8 +925,15 @@ async function runFinalAssertions(client) {
   logStep('7. 清理确认对话框')
   const beforeDialog = await readSelectedCount(client)
   const cleanButtonClicked = await client.evaluate(`(() => {
-    const buttons = [...document.querySelectorAll('button')].filter((button) => !button.disabled)
-    const target = buttons.find((button) => /开始清理|立即清理|^清理$|清理选中/.test((button.textContent ?? '').trim())) ?? buttons.find((button) => button.classList.contains('clean-btn'))
+    const visible = (button) => { const r = button.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+    const buttons = [...document.querySelectorAll('button')].filter((button) => !button.disabled && visible(button))
+    // 注意：侧边栏分组标题也是 <button> 且文字可能正好是「清理」，必须限定在结果页底部操作栏，
+    // 不能按全页第一个匹配项点击（否则会点到侧边栏分组折叠，而不是开始清理）。
+    const footer = document.querySelector('.footer-bar')
+    const footerButtons = footer ? [...footer.querySelectorAll('button')].filter((button) => !button.disabled && visible(button)) : []
+    const target = footerButtons.find((button) => /开始清理|立即清理|^清理$|清理选中|预演清理/.test((button.textContent ?? '').trim()))
+      ?? buttons.find((button) => button.classList.contains('el-button--primary') && !button.closest('.sidebar') && /开始清理|立即清理|^清理$|清理选中|预演清理/.test((button.textContent ?? '').trim()))
+      ?? buttons.find((button) => button.classList.contains('clean-btn'))
     if (!target) return false
     target.click()
     return true
@@ -945,6 +952,22 @@ async function runFinalAssertions(client) {
     }, 6_000)
   } catch {
     dialog = { visible: false, text: '' }
+  }
+  if (!dialog.visible) {
+    try {
+      const debug = await client.evaluate(`(() => {
+        const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+        return {
+          messages: [...document.querySelectorAll('.el-message')].filter(visible).map((el) => el.textContent.replace(/\\s+/g, ' ').trim()),
+          dialogs: [...document.querySelectorAll('.el-dialog')].filter(visible).map((el) => el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 160)),
+          overlays: [...document.querySelectorAll('.el-overlay')].filter(visible).length,
+          matchingButtons: [...document.querySelectorAll('button')].filter((b) => /开始清理|立即清理|^清理$|清理选中/.test((b.textContent || '').trim())).map((b) => ({ text: b.textContent.replace(/\\s+/g, ' ').trim(), disabled: b.disabled, visible: visible(b), cls: String(b.className).slice(0, 120) })),
+          footer: document.querySelector('.footer-bar')?.innerText?.replace(/\\s+/g, ' ').trim().slice(0, 200) ?? null,
+          selected: document.querySelector('.selected-count')?.innerText?.replace(/\\s+/g, ' ').trim() ?? null,
+        }
+      })()`)
+      logWarn('确认对话框未出现，调试：' + JSON.stringify(debug).slice(0, 1800))
+    } catch {}
   }
   const dialogCount = Number(/(\d[\d,]*)\s*项/.exec(dialog.text)?.[1]?.replace(/,/g, '') ?? NaN)
   const dialogSize = /\d+(?:\.\d+)?\s*(?:B|KB|MB|GB|TB)/.test(dialog.text)
