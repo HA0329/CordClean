@@ -72,8 +72,28 @@ async function check(id, title, fn) {
     console.log('PASS', title)
   } catch (error) {
     const msg = String(error?.message ?? error).slice(0, 500)
-    checks.push({ id, title, ok: false, error: msg })
+    let debug
+    try {
+      debug = await evaluate(`(() => {
+        const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+        return {
+          hash: location.hash,
+          messageBoxes: [...document.querySelectorAll('.el-message-box')].filter(visible).map((box) => ({
+            title: box.querySelector('.el-message-box__title')?.textContent?.trim() ?? '',
+            buttons: [...box.querySelectorAll('button')].map((b) => ({ text: b.textContent?.replace(/\\s+/g, ' ').trim() ?? '', disabled: b.disabled, cls: String(b.className).slice(0, 160) })),
+          })),
+          dialogs: [...document.querySelectorAll('.el-dialog')].filter(visible).map((d) => ({
+            title: d.querySelector('.el-dialog__title, .el-dialog__header')?.textContent?.trim() ?? '',
+            buttons: [...d.querySelectorAll('button')].map((b) => ({ text: (b.getAttribute('aria-label') || b.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60), disabled: b.disabled })),
+          })),
+          overlays: [...document.querySelectorAll('.el-overlay')].filter(visible).length,
+          active: document.activeElement ? { tag: document.activeElement.tagName, cls: String(document.activeElement.className).slice(0, 120), text: (document.activeElement.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80) } : null,
+        }
+      })()`)
+    } catch {}
+    checks.push({ id, title, ok: false, error: msg, ...(debug ? { debug } : {}) })
     console.log('FAIL', title, '::', msg)
+    if (debug) console.log('  DEBUG', JSON.stringify(debug).slice(0, 1200))
   }
 }
 function assert(condition, message) { if (!condition) throw new Error(message || '断言失败') }

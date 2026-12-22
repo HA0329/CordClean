@@ -552,6 +552,10 @@ function addRoot() {
     ElMessage.warning('请输入绝对路径，例如 D:\\Videos')
     return
   }
+  if (/^[a-zA-Z]:[\\/]?$/.test(value)) {
+    ElMessage.warning('不能把整个磁盘根目录添加为分析范围，请选择具体文件夹')
+    return
+  }
   if (!form.roots.includes(value)) form.roots.push(value)
   newRoot.value = ''
 }
