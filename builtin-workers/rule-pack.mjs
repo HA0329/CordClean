@@ -1128,6 +1128,7 @@ function defineCleanerPlugin(options) {
     version: options.version ?? "1.0.0",
     description: options.description,
     tasks: options.tasks,
+    ...options.contributes ? { contributes: options.contributes } : {},
     Config: options.Config,
     inject: options.inject ?? ["cleaner"],
     apply(ctx, config) {
@@ -1140,8 +1141,8 @@ function defineCleanerPlugin(options) {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.34.1",
-  version: "0.34.1",
+  asOf: "v0.36.2.4",
+  version: "0.36.2.4",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
@@ -1152,8 +1153,8 @@ var project_baseline_generated_default = {
     rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 156,
-    testCases: 1279
+    testFiles: 164,
+    testCases: 1314
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -7055,6 +7056,10 @@ async function scanRule(rule, scan, options) {
     scan.markIncomplete(`\u89C4\u5219\u300C${rule.id}\u300D\u6CA1\u6709\u53EF\u5C55\u5F00\u7684\u626B\u63CF\u6839\u76EE\u5F55\uFF0C\u53EF\u80FD\u5B58\u5728\u672A\u89E3\u6790\u7684\u73AF\u5883\u53D8\u91CF\u6216\u7A7A\u8DEF\u5F84`);
     return drafts;
   }
+  if (target.action === "report") {
+    for (const root of roots) scan.reportRoot(root, "excluded", "\u8BE5\u89C4\u5219\u4EC5\u7528\u4E8E\u62A5\u544A\uFF0C\u4E0D\u751F\u6210\u6E05\u7406\u9879");
+    return drafts;
+  }
   const push = (draft) => {
     if (drafts.length >= options.maxItems) {
       scan.markIncomplete(`\u5355\u6761\u89C4\u5219\u5019\u9009\u8FBE\u5230\u4E0A\u9650\uFF08${options.maxItems}\uFF09\uFF0C\u540E\u7EED\u547D\u4E2D\u672A\u4E0A\u62A5`);
@@ -7068,10 +7073,6 @@ async function scanRule(rule, scan, options) {
       scan.throwIfAborted();
       if (!await checkRuleScanRoot(root, scan)) continue;
       const action = target.type === "delete_dir" ? "delete" : target.action ?? "clear";
-      if (action === "report") {
-        scan.reportRoot(root, "excluded", "\u8BE5\u89C4\u5219\u4EC5\u7528\u4E8E\u62A5\u544A\uFF0C\u4E0D\u751F\u6210\u6E05\u7406\u9879");
-        continue;
-      }
       if (action === "delete") {
         push({ path: root, kind: "directory", size: 0, meta: { ruleId: rule.id, action: "delete" } });
         scan.reportRoot(root, "scanned");
@@ -7123,10 +7124,6 @@ async function scanRule(rule, scan, options) {
     const patternSegments = (target.pattern ?? "*").split(/[\\/]+/).filter(Boolean);
     const wantDirectory = target.type === "glob_dirs";
     const action = target.action ?? (wantDirectory ? "delete" : "clear");
-    if (action === "report") {
-      for (const root of roots) scan.reportRoot(root, "excluded", "\u8BE5\u89C4\u5219\u4EC5\u7528\u4E8E\u62A5\u544A\uFF0C\u4E0D\u751F\u6210\u6E05\u7406\u9879");
-      return drafts;
-    }
     for (const root of roots) {
       scan.throwIfAborted();
       if (!await checkRuleScanRoot(root, scan)) continue;
@@ -7280,30 +7277,32 @@ var index_default = defineCleanerPlugin({
       }));
       if (!rules.length) continue;
       const env = ctx.system.env;
-      const adminRequired = rules.some((rule) => needsAdmin(rule, env));
-      const expandedTargets = [...new Set(rules.flatMap((rule) => ruleRoots(rule, env)))].slice(0, 8);
       const imported = await ctx.rules.importRules(ctx, rules, (rule) => ruleRoots(rule, env));
       for (const item of imported.rejected) ctx.logger.debug("\u89C4\u5219\u88AB\u62D2\u7EDD\uFF08%s\uFF09\uFF1A%s", item.ruleId, item.reason);
       if (imported.rejected.length) {
         ctx.logger.info("\u89C4\u5219\u5305 %s\uFF1A%d \u6761\u89C4\u5219\u56E0\u5B89\u5168\u7B56\u7565\u8DF3\u8FC7\uFF08\u8BE6\u89C1 debug \u65E5\u5FD7\uFF09", category.key, imported.rejected.length);
       }
+      const accepted = imported.accepted;
+      if (!accepted.length) continue;
+      const adminRequired = accepted.some((rule) => needsAdmin(rule, env));
+      const expandedTargets = [...new Set(accepted.flatMap((rule) => ruleRoots(rule, env)))].slice(0, 8);
       ctx.effect(() => {
-        const disposers = rules.flatMap((rule) => ruleRoots(rule, env)).map((root) => ctx.pathPolicy.addRoot(root, `rule-pack:${category.key}`));
+        const disposers = accepted.flatMap((rule) => ruleRoots(rule, env)).map((root) => ctx.pathPolicy.addRoot(root, `rule-pack:${category.key}`));
         return () => disposers.forEach((dispose) => dispose());
       });
       ctx.effect(
         () => ctx.cleaner.define({
           id: `rule:${category.key}`,
           name: category.label,
-          description: category.note?.slice(0, 120) ?? `\u89C4\u5219\u5305\uFF1A${rules.length} \u6761\u89C4\u5219`,
+          description: category.note?.slice(0, 120) ?? `\u89C4\u5219\u5305\uFF1A${accepted.length} \u6761\u89C4\u5219`,
           category: category.categoryId,
           risk: category.risk,
           icon: ICONS[category.categoryId] ?? "broom",
-          defaultSelected: category.risk === "safe" && !adminRequired && !rules.some((rule) => rule.source === "ai"),
+          defaultSelected: category.risk === "safe" && !adminRequired && !accepted.some((rule) => rule.source === "ai"),
           requiresAdmin: adminRequired,
           targets: expandedTargets,
           tips: [
-            `\u5171 ${rules.length} \u6761\u89C4\u5219\uFF0C\u6765\u81EA\u89C4\u5219\u5E93`,
+            `\u5171 ${accepted.length} \u6761\u89C4\u5219\uFF0C\u6765\u81EA\u89C4\u5219\u5E93`,
             "\u89C4\u5219\u547D\u4E2D\u540E\u4ECD\u4F1A\u7ECF\u8FC7\u8DEF\u5F84\u7B56\u7565\u3001\u8BC4\u4F30\u5668\u4E0E\u8865\u507F\u94FE"
           ],
           async scan(scan) {
@@ -7341,7 +7340,7 @@ var index_default = defineCleanerPlugin({
       );
       async function scanCategory(scan) {
         suppressedWalkErrors = 0;
-        const perRule = await mapLimit(rules, Math.max(1, settings.scan.concurrency), async (rule) => {
+        const perRule = await mapLimit(accepted, Math.max(1, settings.scan.concurrency), async (rule) => {
           scan.throwIfAborted();
           return scanRule(rule, scan, {
             maxItems: config.maxItemsPerCategory,
