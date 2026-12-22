@@ -130,7 +130,9 @@ export function createWebSocketTransport(info: BootInfo): ApiTransport {
 
 export function createElectronTransport(bridge: NonNullable<Window['cordclean']>): ApiTransport {
   const listeners = new Map<string, Set<(payload: any) => void>>()
-  bridge.onEvent((event, payload) => {
+  // preload 的 onEvent 返回取消订阅函数；保留它，重试 init() 关闭旧传输时才能真正摘掉监听，
+  // 避免旧+新传输同时收到 ai/stream、plugin/notify 等事件造成双写/双弹。
+  const offBridge = bridge.onEvent((event, payload) => {
     for (const listener of listeners.get(event) ?? []) {
       try {
         listener(payload)
@@ -154,7 +156,7 @@ export function createElectronTransport(bridge: NonNullable<Window['cordclean']>
       return () => listeners.get(event)?.delete(listener as (payload: any) => void)
     },
     close() {
-      /* IPC 无需关闭 */
+      try { offBridge?.() } catch {}
     },
   }
 }

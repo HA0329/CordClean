@@ -4,6 +4,10 @@
  * 把「磁盘占用/内存/运行时长/历史摘要/可操作性判断」从模板里抽出来，
  * 让页面只负责渲染，逻辑可以脱离 DOM 单测（也方便后续换 UI/加图表）。
  */
+import { liveUptimeSeconds } from '../utils/live-time.ts'
+
+// 保留原有导出路径：概览页测试与调用方从 overview-model 引入该纯函数。
+export { liveUptimeSeconds }
 
 export interface DiskLike {
   mount: string
@@ -68,16 +72,6 @@ export function memoryPercent(total: number, free: number): number {
   if (!Number.isFinite(total) || total <= 0) return 0
   const used = Math.max(0, Math.min(total, total - free))
   return Math.max(0, Math.min(100, Math.round((used / total) * 100)))
-}
-
-/**
- * 运行时长 = 采集时的 uptime + 本地走时，避免每秒请求宿主。
- * 采集时间在未来（时钟回拨）时按 0 处理，不显示负数。
- */
-export function liveUptimeSeconds(uptimeSeconds: number, collectedAt: number, now: number): number {
-  const base = Number.isFinite(uptimeSeconds) ? Math.max(0, uptimeSeconds) : 0
-  const elapsed = Number.isFinite(collectedAt) && Number.isFinite(now) ? Math.max(0, Math.floor((now - collectedAt) / 1000)) : 0
-  return base + elapsed
 }
 
 export type OverviewPhase = 'loading' | 'error' | 'ready'

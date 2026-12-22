@@ -28,6 +28,8 @@
 
 清理任务只负责 emit 候选；真正删除始终由内核补偿链 + 回收站/隔离区执行。
 
+**只读扫描摘要（v0.36.0 起）**：内置 `large-files` 2.0 在扫描结束后会把本次运行内的候选数量/总占用、最大目录、主要扩展名、最大文件、较早文件与扫描状态聚合为只读摘要，并在概览「插件卡片」显示「大文件候选」和「大文件占用焦点」两张卡片（未扫描时显示引导）。摘要只用于展示，不增加任何清理授权；重载/重启/禁用后回到“尚未扫描”。其他清理插件也可以声明 `contributes.slots`，但同样只能贡献只读摘要。
+
 ## 3. active：启用即运行
 
 active 插件在 `apply(ctx)` 里注册后台逻辑：
@@ -56,7 +58,7 @@ export function apply(ctx) {
 
 启用后自动出现：
 
-- `contributes.overviewCards` / `contributes.slots` → 概览页卡片（metric/text/list/progress/info）；具名 slot 见 [插件开发规范 §10.3](plugin-authoring.md)（v0.34 起含 `overview.system`，内置 `system-info` 电脑信息插件使用）；
+- `contributes.overviewCards` / `contributes.slots` → 概览页卡片（metric/text/list/progress/info；v0.35 起 `info` 可带受控 `dashboard`）；具名 slot 见 [插件开发规范 §10.3](plugin-authoring.md)（v0.34 起含 `overview.system`，内置 `system-info` 电脑信息插件 2.0 使用；v0.36 起内置 cleaner `large-files` 2.0 也通过 worker 的 `contributes.slots` + `ctx.ui.resolve` 贡献只读摘要）；
 - `contributes.statusItems` → 顶栏状态；
 - `contributes.commands` → 插件页命令按钮；
 - `contributes.pages` → 插件页「插件页面」按钮，打开 sandbox iframe；
