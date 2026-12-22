@@ -98,7 +98,6 @@ export function apply(ctx) {
     description: 'worker scan',
     category: 'system',
     risk: 'safe',
-    defaultSelected: true,
     targets: [root],
     async scan(scan) {
       scan.reportRoot(root, 'scanned')
@@ -123,11 +122,13 @@ export function apply(ctx) {
       expect(plugin?.taskCount).toBe(1)
       const task = app.ctx.cleaner.list().find((item) => item.id === 'worker-cleaner-task')
       expect(task?.pluginId).toBe('external:worker-cleaner')
+      expect(task?.defaultSelected).toBe(true)
 
       const scan = await app.ctx.cleaner.scan({ taskIds: ['worker-cleaner-task'] })
       expect(scan.items).toHaveLength(1)
       expect(scan.items[0]?.path.toLowerCase()).toBe(path.resolve(targetFile).toLowerCase())
       expect(scan.items[0]?.protected).toBe(false)
+      expect(scan.items[0]?.defaultSelected).toBe(true)
       expect(scan.items[0]?.size).toBe(5)
       expect(scan.stats.bytes).toBe(5)
       expect(scan.tasks[0]?.coverage?.scannedRoots).toBe(1)
@@ -139,6 +140,46 @@ export function apply(ctx) {
       expect(clean.freedBytes).toBe(0)
       expect(existsSync(targetFile)).toBe(false)
       expect((await app.ctx.quarantine.list()).some((record) => record.originalPath.toLowerCase() === path.resolve(targetFile).toLowerCase())).toBe(true)
+    } finally {
+      await app.dispose()
+    }
+  })
+
+  it('已中止的 AbortSignal 不派发 worker 扫描：任务标记 cancelled 且不产出候选', async () => {
+    const targetDir = path.join(root, 'preabort-target')
+    mkdirSync(targetDir, { recursive: true })
+    const targetFile = path.join(targetDir, 'preabort.tmp')
+    writeFileSync(targetFile, 'x', 'utf8')
+    const code = `export const name = 'worker-preabort'
+export const kind = 'cleaner'
+export const inject = ['cleaner', 'pathPolicy']
+export function apply(ctx) {
+  const root = ${JSON.stringify(targetDir)}
+  ctx.effect(() => ctx.pathPolicy.addRoot(root))
+  ctx.cleaner.define({
+    id: 'worker-preabort-task', name: 'PreAbort', category: 'system', risk: 'safe',
+    async scan(scan) {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      scan.throwIfAborted()
+      scan.reportRoot(root, 'scanned')
+      scan.emit({ path: ${JSON.stringify(targetFile)}, kind: 'file', size: 1 })
+    },
+  })
+}
+`
+    const { app } = await boot('preabort', (dataDir) => {
+      writePackage(dataDir, {
+        id: 'worker-preabort',
+        kind: 'cleaner',
+        code,
+        permissions: { services: ['cleaner', 'pathPolicy'], fsRoots: [targetDir] },
+      })
+    })
+    try {
+      const report = await app.ctx.cleaner.scan({ taskIds: ['worker-preabort-task'], signal: AbortSignal.abort() })
+      expect(report.cancelled).toBe(true)
+      expect(report.items).toEqual([])
+      expect(report.tasks.find((task) => task.taskId === 'worker-preabort-task')?.status).toBe('cancelled')
     } finally {
       await app.dispose()
     }
@@ -394,6 +435,37 @@ export function apply(ctx) {
       const info = await app.ctx.system.info()
       expect(info.platform).toBeTruthy()
     } finally {
+      await app.dispose()
+    }
+  })
+
+  it('已停用的 v2 worker 包调用 defaults/updateConfig 不会在宿主进程 import 入口', async () => {
+    const code = `globalThis.__ccHostImportCount = (globalThis.__ccHostImportCount ?? 0) + 1
+export const name = 'worker-host-import'
+export const kind = 'widget'
+export const inject = ['ui']
+export const contributes = { commands: [{ id: 'noop', title: '无操作', rpc: 'noop' }] }
+export function apply(ctx) {
+  ctx.effect(() => ctx.ui.command('worker-host-import', 'noop', () => ({ ok: true })))
+}
+`
+    const { app } = await boot('host-import-guard', (dataDir) => {
+      writePackage(dataDir, { id: 'worker-host-import', kind: 'widget', code, permissions: { services: ['ui'] } })
+    })
+    ;(globalThis as any).__ccHostImportCount = 0
+    try {
+      const pluginId = 'external:worker-host-import'
+      expect(app.ctx.plugins.list().find((item) => item.id === pluginId)?.status).toBe('active')
+      expect((globalThis as any).__ccHostImportCount).toBe(0)
+
+      await app.ctx.plugins.disable(pluginId)
+      expect(app.ctx.plugins.list().find((item) => item.id === pluginId)?.status).toBe('stopped')
+      await expect(app.ctx.plugins.defaults(pluginId)).resolves.toEqual({})
+      await app.ctx.plugins.updateConfig(pluginId, { label: 'stopped-config' })
+      expect((globalThis as any).__ccHostImportCount).toBe(0)
+      expect(app.ctx.plugins.list().find((item) => item.id === pluginId)?.status).toBe('stopped')
+    } finally {
+      delete (globalThis as any).__ccHostImportCount
       await app.dispose()
     }
   })

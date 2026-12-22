@@ -320,6 +320,13 @@ async function scanRule(
     scan.markIncomplete(`规则「${rule.id}」没有可展开的扫描根目录，可能存在未解析的环境变量或空路径`)
     return drafts
   }
+  // report 是“只报告、不生成清理项”的动作，必须在所有目标类型上统一生效。
+  // 此前仅 clear_dir / glob_* 检查了 report，find_dirs / files_by_rule / compact_db 仍会产出
+  // delete/compact 草稿并进入默认勾选，导致“只看不删”的规则实际删除文件或压缩数据库。
+  if (target.action === 'report') {
+    for (const root of roots) scan.reportRoot(root, 'excluded', '该规则仅用于报告，不生成清理项')
+    return drafts
+  }
   const push = (draft: CleanItemDraft) => {
     if (drafts.length >= options.maxItems) { scan.markIncomplete(`单条规则候选达到上限（${options.maxItems}），后续命中未上报`); return }
     // 把规则级 skipIfInUse 透传到清理项 meta，供补偿链在删除前做进程占用检查
@@ -334,7 +341,6 @@ async function scanRule(
       scan.throwIfAborted()
       if (!(await checkRuleScanRoot(root, scan))) continue
       const action = target.type === 'delete_dir' ? 'delete' : target.action ?? 'clear'
-      if (action === 'report') { scan.reportRoot(root, 'excluded', '该规则仅用于报告，不生成清理项'); continue }
       if (action === 'delete') {
         push({ path: root, kind: 'directory', size: 0, meta: { ruleId: rule.id, action: 'delete' } })
         scan.reportRoot(root, 'scanned')
@@ -395,10 +401,6 @@ async function scanRule(
     const patternSegments = (target.pattern ?? '*').split(/[\\/]+/).filter(Boolean)
     const wantDirectory = target.type === 'glob_dirs'
     const action = target.action ?? (wantDirectory ? 'delete' : 'clear')
-    if (action === 'report') {
-      for (const root of roots) scan.reportRoot(root, 'excluded', '该规则仅用于报告，不生成清理项')
-      return drafts
-    }
     for (const root of roots) {
       scan.throwIfAborted()
       if (!(await checkRuleScanRoot(root, scan))) continue
@@ -566,20 +568,22 @@ export default defineCleanerPlugin<RulePackConfig>({
         }))
       if (!rules.length) continue
 
-      const env = ctx.system.env
-      const adminRequired = rules.some((rule) => needsAdmin(rule, env))
-      const expandedTargets = [...new Set(rules.flatMap((rule) => ruleRoots(rule, env)))].slice(0, 8)
-
       // 0) 登记规则：归属本插件 fiber，卸载即注销（论文 6.2.1）
-    const imported = await ctx.rules.importRules(ctx, rules, (rule) => ruleRoots(rule, env))
+      const env = ctx.system.env
+      const imported = await ctx.rules.importRules(ctx, rules, (rule) => ruleRoots(rule, env))
       for (const item of imported.rejected) ctx.logger.debug('规则被拒绝（%s）：%s', item.ruleId, item.reason)
       if (imported.rejected.length) {
         ctx.logger.info('规则包 %s：%d 条规则因安全策略跳过（详见 debug 日志）', category.key, imported.rejected.length)
       }
+      // importRules 是唯一入库安全管线；被拒绝的规则不得继续登记辖区、注册任务或参与扫描。
+      const accepted = imported.accepted
+      if (!accepted.length) continue
+      const adminRequired = accepted.some((rule) => needsAdmin(rule, env))
+      const expandedTargets = [...new Set(accepted.flatMap((rule) => ruleRoots(rule, env)))].slice(0, 8)
 
       // 1) 声明辖区：每条规则的根目录都必须在路径策略里登记，否则内核拒绝删除
       ctx.effect(() => {
-        const disposers = rules
+        const disposers = accepted
           .flatMap((rule) => ruleRoots(rule, env))
           .map((root) => ctx.pathPolicy.addRoot(root, `rule-pack:${category.key}`))
         return () => disposers.forEach((dispose) => dispose())
@@ -590,15 +594,15 @@ export default defineCleanerPlugin<RulePackConfig>({
         ctx.cleaner.define({
           id: `rule:${category.key}`,
           name: category.label,
-          description: category.note?.slice(0, 120) ?? `规则包：${rules.length} 条规则`,
+          description: category.note?.slice(0, 120) ?? `规则包：${accepted.length} 条规则`,
           category: category.categoryId,
           risk: category.risk,
           icon: ICONS[category.categoryId] ?? 'broom',
-          defaultSelected: category.risk === 'safe' && !adminRequired && !rules.some((rule) => rule.source === 'ai'),
+          defaultSelected: category.risk === 'safe' && !adminRequired && !accepted.some((rule) => rule.source === 'ai'),
           requiresAdmin: adminRequired,
           targets: expandedTargets,
           tips: [
-            `共 ${rules.length} 条规则，来自规则库`,
+            `共 ${accepted.length} 条规则，来自规则库`,
             '规则命中后仍会经过路径策略、评估器与补偿链',
           ],
           async scan(scan) {
@@ -638,7 +642,7 @@ export default defineCleanerPlugin<RulePackConfig>({
       async function scanCategory(scan: TaskScanContext): Promise<DraftWithRule[]> {
   suppressedWalkErrors = 0
         // 规则之间互不依赖：并发扫描，让体积统计的 I/O 重叠起来
-        const perRule = await mapLimit(rules, Math.max(1, settings.scan.concurrency), async (rule) => {
+        const perRule = await mapLimit(accepted, Math.max(1, settings.scan.concurrency), async (rule) => {
           scan.throwIfAborted()
           return scanRule(rule, scan, {
             maxItems: config.maxItemsPerCategory,

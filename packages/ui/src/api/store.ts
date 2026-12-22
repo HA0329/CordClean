@@ -123,6 +123,13 @@ function requireTransport(): ApiTransport {
 }
 
 export async function init(): Promise<void> {
+  // 重试时先关闭旧传输并摘掉其监听（WebSocket/Electron 都通过 close 清理），
+  // 否则旧+新两套 on(...) 会同时处理事件，导致 ai/stream 双写、通知双弹。
+  if (state.transport) {
+    try { state.transport.close() } catch {}
+    state.transport = undefined
+  }
+  state.error = undefined
   try {
     state.transport = createTransport()
     state.transport.on('ai/workshop/progress', (event) => {
@@ -350,6 +357,7 @@ export async function startClean(itemIds: string[], options: { dryRun?: boolean;
   state.cleaning = true
   state.error = undefined
   // 关键：先清掉上一次结果，避免切到进度页时旧「清理完成」闪一下
+  const previousClean = state.lastClean
   state.lastClean = undefined
   state.cleanProgress = undefined
   try {
@@ -360,6 +368,10 @@ export async function startClean(itemIds: string[], options: { dryRun?: boolean;
     })
     state.lastClean = report
     return report
+  } catch (error) {
+    // 启动失败时保留上一次清理报告，避免旧结果从界面消失
+    state.lastClean = previousClean
+    throw error
   } finally {
     state.cleaning = false
   }

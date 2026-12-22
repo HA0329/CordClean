@@ -328,7 +328,7 @@ docs/DETAIL.zh-CN.md / docs/DETAIL.en-US.md
 - 插件卡会使用本地化标题、描述与品牌图标；有详情时出现“详情”按钮，以无 `v-html` 的 `DetailMarkdown` 在 R28 弹窗内展示；有诊断时显示提示徽标。
 - 契约细节与 RPC `plugins/bundle` 见 [bundle 展示元信息](bundle-manifest.md)。
 
-### 10.3 声明式 slots 贡献（v0.32.0；v0.34.0 扩展 overview.system 与 info）
+### 10.3 声明式 slots 贡献（v0.32.0；v0.34.0 扩展 overview.system 与 info；v0.35.0 info dashboard；v0.36.0 cleaner 摘要）
 
 宿主声明固定的 `list` slots，插件通过 `contributes.slots`（包模块导出，或原生插件 `ctx.ui.register`）向它们贡献声明式卡片；宿主用 `UiSlotOutlet.vue` 统一渲染：
 
@@ -336,7 +336,7 @@ docs/DETAIL.zh-CN.md / docs/DETAIL.en-US.md
 |---|---|---|
 | `overview.cards` | 概览页插件卡片区（兼容旧 `overviewCards`） | `metric` / `text` / `list` / `progress` / `info` |
 | `overview.banners` | 概览统计卡上方的扩展提示区 | 同上 |
-| `overview.system` | 概览统计卡下方、与磁盘卡并列的「电脑信息」区；内置 `system-info` 插件（in-process widget，默认启用，独立启停）在此贡献只读电脑快照 | 同上；`info` 为键值网格（≤24 行） |
+| `overview.system` | 概览统计卡下方通栏的「电脑信息」区；内置 `system-info` 插件（in-process widget，默认启用，独立启停）在此贡献实时仪表盘（v0.36 起独立的重复磁盘卡已移除，磁盘明细由该仪表盘统一承载） | 同上；`info` 为键值网格（≤24 行）或可选 dashboard |
 | `plugins.header` | 插件页标题/操作区下方的扩展提示区 | 同上 |
 
 ```js
@@ -350,7 +350,10 @@ export const contributes = {
 ```
 
 - `order` 越小越靠前（-1000..1000 整数）；同 order 按注册顺序。带 `resolve` 的项通过既有 `ctx.ui.resolve(pluginId, id)` 取数；省略 `resolve` 时使用 `fallback`，不请求解析器。
-- `type='info'` 的 resolver/fallback 数据：`{ rows: [{ label, value, hint?, tone?: 'default'|'good'|'warn'|'danger' }] }`；宿主渲染为两列键值网格（≤24 行），适合电脑信息、环境摘要等只读快照。
+- `type='info'` 的 resolver/fallback 数据：`{ rows: [{ label, value, hint?, tone?: 'default'|'good'|'warn'|'danger' }], updatedAt?, dashboard? }`。`rows` 继续渲染为两列键值网格（≤24 行），适合电脑信息、环境摘要等只读快照。可选 `dashboard` 结构为 `{ uptime: { seconds, collectedAt, bootAt? }, metrics: [{ id, label, value, hint?, percent?, tone?, trend? }], disks?: [{ mount, total, used, free, percent, system? }], groups?: [{ title, rows }], note? }`：宿主按 uptime 锚点用本地时钟每秒走时、为 metrics/disks 绘制进度条、用 `trend` 画趋势柱、并展示分组档案与说明；`ui-info-model.ts` 会重新校验数量（≤4 指标、≤24 趋势点、≤8 磁盘、≤4 分组×8 行）、长度/tone/百分比范围，缺失或非法时安全回退 `rows`。
+- 刷新建议：`refreshMs` 控制 resolver 轮询（最小 1 秒）；运行时长等可本地推演的数据用 `uptime` 锚点交宿主走时，不要为每秒走秒额外发 RPC。`UiSlotOutlet` 在页面隐藏时暂停轮询，切回前台立即补采，同一卡片不会叠加并发请求；失败保留上次成功数据并按周期重试。
+- **清理插件也可贡献只读摘要（v0.36.0）**：内部插件使用 `defineCleanerPlugin({ name, setup, contributes, ... })`（或直接导出 `contributes`），在 `setup` 中用 `ctx.effect(() => ctx.ui.resolve(name, '同一个 resolve 值', fn))` 注册解析器；`inject` 需包含 `'ui'`。内置 `large-files` 2.0 是 worker cleaner 参考：扫描结束时在内存聚合候选数量、最大目录、文件类型、最大文件、较早文件与扫描状态，提供 `metric` + `list` 两个概览摘要卡片；禁用/重载自动撤回，worker 与 `CORDCLEAN_BUILTIN_WORKER=0` 进程内回退都登记同一 `contributes`。摘要不得成为绕过内核删除授权的入口；外部 AI 生成的 cleaner 同样可 `export const contributes`，但仅做只读摘要。
+- 插件页“查看概览卡片”同时统计旧 `overviewCards` 与 `overview.*` 的 slots 贡献；未扫描/无数据时请返回可读占位文案或 fallback，不要返回空列表造成空白卡。
 - 每个贡献必须有 `slot`、`id`、`type`、`title`；同一插件同一 slot 的 id 不可重复；未知 slot/非法字段会使该插件启用失败（宿主报错），不会静默渲染。
 - 生命周期沿用 Cordis/PluginManager：禁用/卸载即移除该插件的所有 slot 贡献。旧 `overviewCards`/`statusItems` 不变。
 - 这是受控数据契约，不是任意 Vue/React 组件注入；自定义复杂 UI 仍使用沙箱 iframe 页面（§10）。

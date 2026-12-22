@@ -187,11 +187,13 @@ export interface ParsedVersion {
   major: number
   minor: number
   patch: number
+  /** 可选第四段修订号；CordClean 宿主版本采用 0.x.y.z 发布格式，缺省为 0。 */
+  revision: number
   prerelease: string[]
 }
 
 const VERSION_RE =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
 
 export function parseVersion(input: string): ParsedVersion | null {
   const match = VERSION_RE.exec(String(input ?? '').trim())
@@ -200,7 +202,8 @@ export function parseVersion(input: string): ParsedVersion | null {
     major: Number(match[1]),
     minor: Number(match[2]),
     patch: Number(match[3]),
-    prerelease: match[4] ? match[4].split('.') : [],
+    revision: match[4] === undefined ? 0 : Number(match[4]),
+    prerelease: match[5] ? match[5].split('.') : [],
   }
 }
 
@@ -231,7 +234,7 @@ export function compareVersions(a: string, b: string): number {
   const va = parseVersion(a)
   const vb = parseVersion(b)
   if (!va || !vb) return Number.NaN
-  const core = va.major - vb.major || va.minor - vb.minor || va.patch - vb.patch
+  const core = va.major - vb.major || va.minor - vb.minor || va.patch - vb.patch || va.revision - vb.revision
   return core !== 0 ? core : comparePrerelease(va.prerelease, vb.prerelease)
 }
 
@@ -263,7 +266,7 @@ function parseRangeExpression(expression: string): Comparator[][] | null {
     const comparators: Comparator[] = []
     for (const token of tokens) {
       if (token === '*' || token === 'x' || token === 'X') continue
-      const match = /^(>=|<=|>|<|=|\^|~)?(\d+\.\d+\.\d+)$/.exec(token)
+      const match = /^(>=|<=|>|<|=|\^|~)?(\d+\.\d+\.\d+(?:\.\d+)?)$/.exec(token)
       if (!match) return null
       const base = parseVersion(match[2])
       if (!base) return null
@@ -271,17 +274,17 @@ function parseRangeExpression(expression: string): Comparator[][] | null {
       if (prefix === '^') {
         if (base.major > 0) {
           comparators.push(makeComparator('>=', base))
-          comparators.push(makeComparator('<', { major: base.major + 1, minor: 0, patch: 0, prerelease: [] }))
+          comparators.push(makeComparator('<', { major: base.major + 1, minor: 0, patch: 0, revision: 0, prerelease: [] }))
         } else if (base.minor > 0) {
           comparators.push(makeComparator('>=', base))
-          comparators.push(makeComparator('<', { major: 0, minor: base.minor + 1, patch: 0, prerelease: [] }))
+          comparators.push(makeComparator('<', { major: 0, minor: base.minor + 1, patch: 0, revision: 0, prerelease: [] }))
         } else {
           comparators.push(makeComparator('>=', base))
-          comparators.push(makeComparator('<', { major: 0, minor: 0, patch: base.patch + 1, prerelease: [] }))
+          comparators.push(makeComparator('<', { major: 0, minor: 0, patch: base.patch + 1, revision: 0, prerelease: [] }))
         }
       } else if (prefix === '~') {
         comparators.push(makeComparator('>=', base))
-        comparators.push(makeComparator('<', { major: base.major, minor: base.minor + 1, patch: 0, prerelease: [] }))
+        comparators.push(makeComparator('<', { major: base.major, minor: base.minor + 1, patch: 0, revision: 0, prerelease: [] }))
       } else {
         comparators.push(makeComparator(prefix as ComparatorOp, base))
       }
@@ -297,7 +300,7 @@ export function isValidVersionRange(expression: string): boolean {
 }
 
 function compareParsed(version: ParsedVersion, bound: ParsedVersion, op: ComparatorOp): boolean {
-  const core = version.major - bound.major || version.minor - bound.minor || version.patch - bound.patch
+  const core = version.major - bound.major || version.minor - bound.minor || version.patch - bound.patch || version.revision - bound.revision
   const result = core !== 0 ? core : comparePrerelease(version.prerelease, bound.prerelease)
   switch (op) {
     case '>=':
