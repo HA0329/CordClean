@@ -196,6 +196,8 @@ interface RuntimeRecord {
   /** v0.19.0：外部 v2 cleaner/widget/active 的 worker 运行时（非 OS 沙箱） */
   workerRuntime?: NativeWorkerProxy
   workerMeta?: NativeWorkerMeta
+  /** v0.36.2：停用后保留上次 worker 元数据里的默认值，避免 defaults() 回落到宿主进程 import */
+  workerDefaults?: Record<string, any>
   /** v0.28.0：外部 v2 插件当前是否运行在 OS 沙箱子进程中（仅外部 cleaner/widget/active） */
   workerSandbox?: boolean
   /** v0.22.0：可信内置 worker 入口（随应用发布、不可通过 settings 篡改；可用 CORDCLEAN_BUILTIN_WORKER=0 回退进程内） */
@@ -559,6 +561,9 @@ export class PluginManagerService extends Service implements PluginManagerLike {
 
   /** 加载插件模块（带缓存） */
   private async loadModule(record: RuntimeRecord): Promise<CleanerPluginModule> {
+    if (this.shouldUseNativeWorker(record)) {
+      throw new Error(`插件 ${record.entry.id} 必须通过 worker 运行，拒绝在宿主进程加载入口`)
+    }
     if (record.module) return record.module
     const manifest = (record as any).manifest as PluginManifest | undefined
     if (manifest) {
@@ -651,17 +656,17 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       record.status = (fiber.state as unknown as number) === FIBER_STATE_ACTIVE ? 'active' : 'stopped'
       const registered = new Set(this.ctx.cleaner.list().map((task) => task.id))
       record.taskIds = [...registered].filter((taskId) => !before.has(taskId))
-      // 原生通用插件（含 v2 插件包）可在模块上声明 UI 贡献；每次启用都重新登记，禁用时由 disable 清理
-      if (
-        ((record as any).externalType === 'native' || (record as any).externalType === 'package') &&
-        (plugin as any).contributes &&
-        this.ctx.ui
-      ) {
-        ;(record as any).uiDispose = this.ctx.ui.register(
-          id,
-          (plugin as any).contributes,
-          (plugin as any).kind,
-        )
+      // v0.36.0：任意进程内插件模块（含可信内置 cleaner 的 CORDCLEAN_BUILTIN_WORKER=0 回退）声明的
+      // contributes 都统一登记；若插件已在 apply 里自行 ctx.ui.register（如 system-info），则不重复登记。
+      if ((plugin as any).contributes && this.ctx.ui) {
+        const ownsUiEntry = this.ctx.ui.list().some((entry) => entry.pluginId === id)
+        if (!ownsUiEntry) {
+          ;(record as any).uiDispose = this.ctx.ui.register(
+            id,
+            (plugin as any).contributes,
+            ((plugin as any).kind || (record as any).module?.kind || 'cleaner') as any,
+          )
+        }
       }
     } catch (error) {
       record.status = 'error'
@@ -1079,6 +1084,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       record.workerRuntime = runtime
       record.workerSandbox = usedSandbox
       record.workerMeta = created.meta
+      record.workerDefaults = created.meta.defaults ?? {}
       record.module = {
         name: created.meta.name,
         version: created.meta.version,
@@ -1405,7 +1411,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         )
       }
     }
-    this.records.set(id, { entry, module: synthetic, status: 'stopped', config: storedConfig ?? {}, taskIds: [], externalPath: abs, capabilities, externalProxy: proxyRef } as any)
+    this.records.set(id, { entry, module: synthetic, status: 'stopped', config: storedConfig ?? {}, taskIds: [], externalPath: abs, externalType: 'worker', capabilities, externalProxy: proxyRef } as any)
     await this.enable(id)
     this.emitChanged()
   }
@@ -1619,6 +1625,14 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       this.emitChanged()
       return
     }
+    // 已停用/出错的 worker 插件当前没有运行时：不得为了让宿主校验配置而 import 插件入口。
+    // 先保存配置，下次启用时由 worker 重新校验（失败会进入 error 状态，不会静默绕过隔离）。
+    if (this.shouldUseNativeWorker(record)) {
+      record.config = config ?? {}
+      this.ctx.settings.patch({ plugins: { [id]: { config: record.config } } })
+      this.emitChanged()
+      return
+    }
     // 先校验再落地：非法配置直接抛给调用方，运行中的插件保持原状
     const plugin = await this.loadModule(record)
     const validated = this.validateConfig(plugin, config ?? {})
@@ -1659,6 +1673,10 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     if ((record as any).workerMeta) {
       return { ...((record as any).workerMeta.defaults ?? {}) }
     }
+    const cachedDefaults = (record as any).workerDefaults as Record<string, any> | undefined
+    if (cachedDefaults) return { ...cachedDefaults }
+    // worker 入口存在但当前未运行（已停用/出错）时返回空默认值，绝不在宿主进程 import 插件入口。
+    if (this.shouldUseNativeWorker(record)) return {}
     try {
       const plugin = await this.loadModule(record)
       return defaultConfigOf(plugin)

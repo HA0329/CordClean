@@ -1066,6 +1066,7 @@ function defineCleanerPlugin(options) {
     version: options.version ?? "1.0.0",
     description: options.description,
     tasks: options.tasks,
+    ...options.contributes ? { contributes: options.contributes } : {},
     Config: options.Config,
     inject: options.inject ?? ["cleaner"],
     apply(ctx, config) {
@@ -1078,8 +1079,8 @@ function defineCleanerPlugin(options) {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.34.1",
-  version: "0.34.1",
+  asOf: "v0.36.2.4",
+  version: "0.36.2.4",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
@@ -1090,8 +1091,8 @@ var project_baseline_generated_default = {
     rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 156,
-    testCases: 1279
+    testFiles: 164,
+    testCases: 1314
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -1204,8 +1205,8 @@ function formatTime(timestamp) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-function basename(path2) {
-  const normalized = path2.replace(/[\\/]+$/, "");
+function basename(path3) {
+  const normalized = path3.replace(/[\\/]+$/, "");
   const index = Math.max(normalized.lastIndexOf("\\"), normalized.lastIndexOf("/"));
   return index >= 0 ? normalized.slice(index + 1) : normalized;
 }
@@ -1253,20 +1254,20 @@ function isSubPath(parent, child) {
   return c.startsWith(prefix);
 }
 function toLongPath(input) {
-  const path2 = normalizePath(input);
-  if (!path2) return path2;
-  if (path2.startsWith("\\\\?\\") || path2.startsWith("\\\\.\\")) return path2;
-  if (path2.startsWith("\\\\")) {
-    if (path2.slice(2).split("\\").filter(Boolean).length < 2) return path2;
-    return "\\\\?\\UNC\\" + path2.slice(2);
+  const path3 = normalizePath(input);
+  if (!path3) return path3;
+  if (path3.startsWith("\\\\?\\") || path3.startsWith("\\\\.\\")) return path3;
+  if (path3.startsWith("\\\\")) {
+    if (path3.slice(2).split("\\").filter(Boolean).length < 2) return path3;
+    return "\\\\?\\UNC\\" + path3.slice(2);
   }
-  if (/^[a-zA-Z]:\\/.test(path2)) return "\\\\?\\" + path2;
-  return path2;
+  if (/^[a-zA-Z]:\\/.test(path3)) return "\\\\?\\" + path3;
+  return path3;
 }
 function parentPath(input) {
-  const path2 = normalizePath(input);
-  const dir = win32.dirname(path2);
-  return dir === path2 ? path2 : dir;
+  const path3 = normalizePath(input);
+  const dir = win32.dirname(path3);
+  return dir === path3 ? path3 : dir;
 }
 
 // packages/utils/src/walk.ts
@@ -1431,9 +1432,9 @@ async function* walk(root, options = {}) {
     }
   }
 }
-async function exists(path2) {
+async function exists(path3) {
   try {
-    await fs.lstat(toLongPath(path2));
+    await fs.lstat(toLongPath(path3));
     return true;
   } catch {
     return false;
@@ -1543,6 +1544,133 @@ function shouldExcludeLargeFile(target, env) {
   return appPathPrefixes(env).some((prefix) => lower === prefix || lower.startsWith(prefix + path.sep));
 }
 
+// packages/plugins/large-files/src/insights.ts
+import path2 from "node:path";
+var DAY_MS = 864e5;
+var RECENT_DAYS = 30;
+var OLD_DAYS = 365;
+function directoryLabel(roots, directory) {
+  let matchedRoot = "";
+  for (const root of roots) {
+    if (isSubPath(root, directory) && root.length > matchedRoot.length) matchedRoot = root;
+  }
+  if (!matchedRoot) return path2.basename(directory) || directory;
+  const relative = path2.relative(matchedRoot, directory).replace(/\//g, "\\");
+  if (!relative || relative === ".") return path2.basename(matchedRoot) || matchedRoot;
+  return relative.split("\\").filter(Boolean).slice(-2).join("\\");
+}
+function extensionLabel(filePath) {
+  const extension = path2.extname(filePath).toLowerCase();
+  return extension && extension.length <= 20 ? extension : "\u65E0\u6269\u5C55\u540D";
+}
+function addBucket(map, key, label, size) {
+  const current = map.get(key);
+  if (current) {
+    current.bytes += size;
+    current.count++;
+  } else {
+    map.set(key, { label, bytes: size, count: 1 });
+  }
+}
+function sortedBuckets(map, limit) {
+  return [...map.entries()].map(([key, bucket]) => ({ ...bucket, key })).sort((a, b) => b.bytes - a.bytes || b.count - a.count || a.key.localeCompare(b.key)).slice(0, limit).map(({ key: _key, ...bucket }) => bucket);
+}
+function createLargeFilesInsightBuilder(roots, now = Date.now()) {
+  const directoryBuckets = /* @__PURE__ */ new Map();
+  const extensionBuckets = /* @__PURE__ */ new Map();
+  let hits = 0;
+  let totalBytes = 0;
+  let topFile;
+  let oldCount = 0;
+  let oldBytes = 0;
+  let recentCount = 0;
+  let recentBytes = 0;
+  return {
+    add(file) {
+      const size = Number.isFinite(file.size) && file.size > 0 ? file.size : 0;
+      hits++;
+      totalBytes += size;
+      const directory = path2.dirname(file.path);
+      const directoryKey = directory.toLowerCase();
+      addBucket(directoryBuckets, directoryKey, directoryLabel(roots, directory), size);
+      const extension = extensionLabel(file.path);
+      addBucket(extensionBuckets, extension, extension, size);
+      if (!topFile || size > topFile.size) {
+        topFile = {
+          name: path2.basename(file.path),
+          size,
+          directory: directoryLabel(roots, directory)
+        };
+      }
+      const mtimeMs = Number(file.mtimeMs);
+      if (Number.isFinite(mtimeMs) && mtimeMs > 0) {
+        const age = now - mtimeMs;
+        if (age >= OLD_DAYS * DAY_MS) {
+          oldCount++;
+          oldBytes += size;
+        } else if (age <= RECENT_DAYS * DAY_MS) {
+          recentCount++;
+          recentBytes += size;
+        }
+      }
+    },
+    finish(meta) {
+      return {
+        scannedAt: meta.scannedAt,
+        roots: [...roots],
+        threshold: meta.threshold,
+        traversed: meta.traversed,
+        hits,
+        reported: meta.reported,
+        totalBytes,
+        excluded: meta.excluded,
+        elapsedMs: meta.elapsedMs,
+        truncated: meta.truncated,
+        errors: meta.errors,
+        topDirectories: sortedBuckets(directoryBuckets, 3),
+        topExtensions: sortedBuckets(extensionBuckets, 3),
+        ...topFile ? { topFile } : {},
+        oldCount,
+        oldBytes,
+        recentCount,
+        recentBytes
+      };
+    }
+  };
+}
+function buildLargeFilesCountView(insight) {
+  if (!insight) return { value: 0, text: "\u5C1A\u672A\u626B\u63CF" };
+  return { value: insight.hits, text: `${insight.hits} \u4E2A \xB7 ${formatBytes(insight.totalBytes)}` };
+}
+function buildLargeFilesFocusView(insight) {
+  if (!insight) {
+    return { items: ["\u5C1A\u672A\u8FD0\u884C\u5927\u6587\u4EF6\u626B\u63CF", "\u5728\u300C\u626B\u63CF\u4E0E\u6E05\u7406\u300D\u4E2D\u52FE\u9009\u300C\u5927\u6587\u4EF6\u300D\u5F00\u59CB\u5206\u6790"] };
+  }
+  const items = [];
+  if (insight.hits === 0) {
+    items.push(`\u672A\u53D1\u73B0 \u2265 ${formatBytes(insight.threshold)} \u7684\u5927\u6587\u4EF6`);
+  } else {
+    for (const bucket of insight.topDirectories.slice(0, 2)) {
+      items.push(`\u76EE\u5F55\uFF1A${bucket.label} \xB7 ${formatBytes(bucket.bytes)}\uFF08${bucket.count} \u4E2A\uFF09`);
+    }
+    const extension = insight.topExtensions[0];
+    if (extension) items.push(`\u7C7B\u578B\uFF1A${extension.label} \xB7 ${formatBytes(extension.bytes)}\uFF08${extension.count} \u4E2A\uFF09`);
+    if (insight.topFile) {
+      items.push(`\u6700\u5927\uFF1A${insight.topFile.name} \xB7 ${formatBytes(insight.topFile.size)}\uFF08${insight.topFile.directory}\uFF09`);
+    }
+    if (insight.oldCount > 0) {
+      items.push(`\u8F83\u65E9\uFF1A\u8D85\u8FC7 1 \u5E74 \xB7 ${insight.oldCount} \u4E2A / ${formatBytes(insight.oldBytes)}`);
+    } else if (insight.recentCount > 0) {
+      items.push(`\u8FD1\u671F\uFF1A30 \u5929\u5185 \xB7 ${insight.recentCount} \u4E2A / ${formatBytes(insight.recentBytes)}`);
+    }
+  }
+  const status = insight.truncated ? "\u8FBE\u5230\u6761\u76EE\u4E0A\u9650" : insight.errors > 0 ? `${insight.errors} \u4E2A\u626B\u63CF\u63D0\u793A` : "\u5B8C\u6574";
+  items.push(`\u626B\u63CF\uFF1A${formatTime(insight.scannedAt)} \xB7 \u904D\u5386 ${insight.traversed} \u9879 \xB7 ${status}`);
+  const scope = insight.roots.map((root) => path2.basename(root) || root).slice(0, 3).join("\u3001");
+  items.push(`\u8303\u56F4\uFF1A${scope}${insight.roots.length > 3 ? " \u7B49" : ""} \xB7 \u9608\u503C ${formatBytes(insight.threshold)}`);
+  return { items: items.slice(0, 8) };
+}
+
 // packages/plugins/large-files/src/index.ts
 var Config = import_schemastery.default.object({
   thresholdMb: import_schemastery.default.number().default(0).description("\u5927\u6587\u4EF6\u9608\u503C\uFF08MB\uFF09\u30020 \u8868\u793A\u8DDF\u968F\u5168\u5C40\u8BBE\u7F6E\u300C\u5927\u6587\u4EF6\u9608\u503C\u300D\uFF0C\u5927\u4E8E 0 \u65F6\u8986\u76D6\u5168\u5C40\u8BBE\u7F6E"),
@@ -1551,6 +1679,32 @@ var Config = import_schemastery.default.object({
 });
 var PROGRESS_EVERY = 5e3;
 var FALLBACK_THRESHOLD = 100 * 1024 ** 2;
+var contributes = {
+  slots: [
+    {
+      slot: "overview.cards",
+      id: "large-files-insight-count",
+      type: "metric",
+      title: "\u5927\u6587\u4EF6\u5019\u9009",
+      description: "\u6700\u8FD1\u4E00\u6B21\u5927\u6587\u4EF6\u626B\u63CF\u7684\u5019\u9009\u6570\u91CF\u4E0E\u603B\u4F53\u79EF\uFF08\u6309\u5F53\u524D\u9608\u503C\uFF09",
+      resolve: "large-files-insight-count",
+      refreshMs: 5e3,
+      order: 40,
+      fallback: { value: 0, text: "\u5C1A\u672A\u626B\u63CF" }
+    },
+    {
+      slot: "overview.cards",
+      id: "large-files-insight-focus",
+      type: "list",
+      title: "\u5927\u6587\u4EF6\u5360\u7528\u7126\u70B9",
+      description: "\u6700\u5927\u76EE\u5F55\u3001\u6587\u4EF6\u7C7B\u578B\u3001\u6700\u5927\u6587\u4EF6\u4E0E\u626B\u63CF\u72B6\u6001\uFF08\u672C\u6B21\u8FD0\u884C\u6709\u6548\uFF09",
+      resolve: "large-files-insight-focus",
+      refreshMs: 5e3,
+      order: 41,
+      fallback: { items: ["\u5C1A\u672A\u8FD0\u884C\u5927\u6587\u4EF6\u626B\u63CF", "\u5728\u300C\u626B\u63CF\u4E0E\u6E05\u7406\u300D\u4E2D\u52FE\u9009\u300C\u5927\u6587\u4EF6\u300D\u5F00\u59CB\u5206\u6790"] }
+    }
+  ]
+};
 var TopFiles = class {
   constructor(capacity, compare) {
     this.capacity = capacity;
@@ -1617,6 +1771,7 @@ function containsSegments(haystack, fragment) {
 }
 async function setupLargeFilesPlugin(ctx, config) {
   const env = ctx.system.env;
+  let lastInsight;
   const resolveRoots = () => {
     const analysis = ctx.settings.get().analysis;
     const configured = [...analysis.roots, ...analysis.readOnlyRoots ?? []].filter((root) => typeof root === "string" && root.trim().length > 0).map((root) => normalizePath(String(root)));
@@ -1651,6 +1806,8 @@ async function setupLargeFilesPlugin(ctx, config) {
       disposers = [];
     };
   });
+  ctx.effect(() => ctx.ui.resolve("large-files", "large-files-insight-count", () => buildLargeFilesCountView(lastInsight)));
+  ctx.effect(() => ctx.ui.resolve("large-files", "large-files-insight-focus", () => buildLargeFilesFocusView(lastInsight)));
   ctx.effect(
     () => ctx.cleaner.define({
       id: "large-files",
@@ -1667,7 +1824,8 @@ async function setupLargeFilesPlugin(ctx, config) {
         "\u6392\u9664\u5E94\u7528/\u7CFB\u7EDF\u76EE\u5F55\u4E0E\u8FD0\u884C\u5E93\uFF08.dll/.exe/.sys \u7B49\uFF09\uFF0C\u907F\u514D\u628A\u7A0B\u5E8F\u6587\u4EF6\u5F53\u5783\u573E",
         "\u4F4D\u4E8E\u53D7\u4FDD\u62A4\u76EE\u5F55\uFF08\u6587\u6863\u3001\u684C\u9762\u3001\u4E0B\u8F7D\u7B49\uFF09\u7684\u6587\u4EF6\u53EA\u80FD\u624B\u52A8\u5220\u9664",
         "\u53EA\u8BFB\u5206\u6790\u8303\u56F4\uFF08\u4F8B\u5982 AI \u5EFA\u8BAE\u65B0\u589E\u7684\u6839\uFF09\u53EA\u53C2\u4E0E\u626B\u63CF\uFF0C\u4E0D\u6388\u6743\u6E05\u7406\uFF1B\u9700\u5728\u8BBE\u7F6E\u4E2D\u624B\u52A8\u52A0\u5165\u626B\u63CF\u6839\u540E\u624D\u53EF\u6E05\u7406",
-        "\u5220\u9664\u4F1A\u7ECF\u8FC7\u5185\u6838\u9694\u79BB\u533A\uFF0C\u53EF\u5728\u9694\u79BB\u533A\u4E2D\u6062\u590D"
+        "\u5220\u9664\u4F1A\u7ECF\u8FC7\u5185\u6838\u9694\u79BB\u533A\uFF0C\u53EF\u5728\u9694\u79BB\u533A\u4E2D\u6062\u590D",
+        "\u626B\u63CF\u5B8C\u6210\u540E\uFF0C\u6982\u89C8\u300C\u63D2\u4EF6\u5361\u7247\u300D\u4F1A\u663E\u793A\u672C\u6B21\u8FD0\u884C\u4E2D\u7684\u5019\u9009\u6570\u91CF\u3001\u6700\u5927\u76EE\u5F55/\u7C7B\u578B\u4E0E\u6700\u65E9\u6587\u4EF6\uFF08\u91CD\u8F7D\u540E\u91CD\u7F6E\uFF09"
       ],
       estimatedMs: 8e3,
       async scan(scan) {
@@ -1711,6 +1869,8 @@ async function setupLargeFilesPlugin(ctx, config) {
         let hits = 0;
         let excluded = 0;
         let truncated = false;
+        let scannerErrors = 0;
+        const insights = createLargeFilesInsightBuilder(roots, startedAt);
         for (const root of roots) {
           scan.throwIfAborted();
           if (remaining <= 0) {
@@ -1723,6 +1883,7 @@ async function setupLargeFilesPlugin(ctx, config) {
           }
           if (!await exists(root)) {
             scan.reportRoot(root, "inaccessible", "\u626B\u63CF\u6839\u4E0D\u5B58\u5728\u6216\u65E0\u6CD5\u8BBF\u95EE");
+            scannerErrors++;
             scan.addError({ path: root, message: "\u626B\u63CF\u6839\u4E0D\u5B58\u5728\u6216\u65E0\u6CD5\u8BBF\u95EE" });
             continue;
           }
@@ -1734,6 +1895,7 @@ async function setupLargeFilesPlugin(ctx, config) {
             shouldEnter,
             onError: (target, error) => {
               const message = errorMessage(error);
+              scannerErrors++;
               scan.addError({ path: target, message });
               scan.markIncomplete(`\u76EE\u5F55\u6216\u6587\u4EF6\u65E0\u6CD5\u8BFB\u53D6\uFF1A${message}`, target);
             },
@@ -1762,6 +1924,7 @@ async function setupLargeFilesPlugin(ctx, config) {
               seen.add(key);
             }
             hits++;
+            insights.add({ path: entry.path, size: entry.size, mtimeMs: entry.mtimeMs });
             heap.push({ path: entry.path, size: entry.size, mtimeMs: entry.mtimeMs });
           }
         }
@@ -1779,10 +1942,21 @@ async function setupLargeFilesPlugin(ctx, config) {
           });
         }
         const elapsed = Date.now() - startedAt;
+        const incomplete = truncated || remaining <= 0;
+        lastInsight = insights.finish({
+          scannedAt: Date.now(),
+          threshold,
+          traversed,
+          reported: top.length,
+          excluded,
+          elapsedMs: elapsed,
+          truncated: incomplete,
+          errors: scannerErrors
+        });
         scan.logger.info(
-          `\u5927\u6587\u4EF6\u626B\u63CF\u7EDF\u8BA1\uFF1A\u6839 ${roots.length} \u4E2A\uFF0C\u904D\u5386 ${traversed} \u4E2A\u6761\u76EE\uFF0C${formatBytes(threshold)} \u4EE5\u4E0A ${hits} \u4E2A\u6587\u4EF6\uFF0C\u4E0A\u62A5 ${top.length} \u4E2A\uFF0C\u7528\u65F6 ${elapsed} ms`
+          `\u5927\u6587\u4EF6\u626B\u63CF\u7EDF\u8BA1\uFF1A\u6839 ${roots.length} \u4E2A\uFF0C\u904D\u5386 ${traversed} \u4E2A\u6761\u76EE\uFF0C${formatBytes(threshold)} \u4EE5\u4E0A ${hits} \u4E2A\u6587\u4EF6\uFF0C\u4E0A\u62A5 ${top.length} \u4E2A\uFF0C\u7528\u65F6 ${elapsed} ms\uFF0C\u6700\u5927\u76EE\u5F55 ${lastInsight.topDirectories[0]?.label ?? "\u65E0"}`
         );
-        if (truncated || remaining <= 0) {
+        if (incomplete) {
           scan.addError({
             path: roots.join(", "),
             message: `\u904D\u5386\u6761\u76EE\u6570\u8FBE\u5230\u4E0A\u9650\uFF08${maxEntries}\uFF09\uFF0C\u5927\u6587\u4EF6\u7ED3\u679C\u53EF\u80FD\u4E0D\u5B8C\u6574`
@@ -1794,10 +1968,11 @@ async function setupLargeFilesPlugin(ctx, config) {
 }
 var index_default = defineCleanerPlugin({
   name: "large-files",
-  version: "1.0.0",
-  description: "\u5728\u6307\u5B9A\u8303\u56F4\u5185\u627E\u51FA\u6700\u5360\u7A7A\u95F4\u7684\u5927\u6587\u4EF6\uFF08\u53EA\u62A5\u544A\uFF0C\u9009\u4E2D\u540E\u7531\u7528\u6237\u786E\u8BA4\u5220\u9664\uFF09",
+  version: "2.0.0",
+  description: "\u5728\u6307\u5B9A\u8303\u56F4\u5185\u627E\u51FA\u6700\u5360\u7A7A\u95F4\u7684\u5927\u6587\u4EF6\uFF0C\u5E76\u6C47\u603B\u5019\u9009\u3001\u76EE\u5F55/\u7C7B\u578B\u5206\u5E03\u4E0E\u8F83\u65E9\u6587\u4EF6\uFF08\u53EA\u62A5\u544A\uFF0C\u4E0D\u4E3B\u52A8\u5220\u9664\uFF09",
   tasks: ["large-files"],
-  inject: ["cleaner", "pathPolicy", "system", "settings"],
+  inject: ["cleaner", "pathPolicy", "system", "settings", "ui"],
+  contributes,
   Config,
   async setup(ctx, config) {
     await setupLargeFilesPlugin(ctx, config);
@@ -1806,10 +1981,10 @@ var index_default = defineCleanerPlugin({
 
 // packages/plugins/large-files/src/worker-entry.ts
 var name = "large-files";
-var version = "1.0.0";
+var version = "2.0.0";
 var kind = "cleaner";
-var inject = ["cleaner", "pathPolicy", "system", "settings"];
-var description = "\u5728\u6307\u5B9A\u8303\u56F4\u5185\u627E\u51FA\u6700\u5360\u7A7A\u95F4\u7684\u5927\u6587\u4EF6\uFF08\u53EA\u62A5\u544A\uFF0C\u9009\u4E2D\u540E\u7531\u7528\u6237\u786E\u8BA4\u5220\u9664\uFF09";
+var inject = ["cleaner", "pathPolicy", "system", "settings", "ui"];
+var description = "\u5728\u6307\u5B9A\u8303\u56F4\u5185\u627E\u51FA\u6700\u5360\u7A7A\u95F4\u7684\u5927\u6587\u4EF6\uFF0C\u5E76\u6C47\u603B\u5019\u9009\u3001\u76EE\u5F55/\u7C7B\u578B\u5206\u5E03\u4E0E\u8F83\u65E9\u6587\u4EF6\uFF08\u53EA\u62A5\u544A\uFF0C\u4E0D\u4E3B\u52A8\u5220\u9664\uFF09";
 function Config2(raw) {
   const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const threshold = Number(input.thresholdMb);
@@ -1826,6 +2001,7 @@ async function apply(ctx, rawConfig) {
 export {
   Config2 as Config,
   apply,
+  contributes,
   description,
   inject,
   kind,
