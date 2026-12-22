@@ -3053,7 +3053,7 @@ var PLUGIN_SERVICES = [
 ];
 var PLUGIN_CLIENT_MODES = ["none", "declarative", "page"];
 var PLUGIN_NAV_ICONS = ["puzzle", "home", "broom", "flask", "sparkles", "clock", "gear", "scan"];
-var VERSION_RE2 = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+var VERSION_RE2 = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 function parseVersion(input) {
   const match = VERSION_RE2.exec(String(input ?? "").trim());
   if (!match) return null;
@@ -3061,7 +3061,8 @@ function parseVersion(input) {
     major: Number(match[1]),
     minor: Number(match[2]),
     patch: Number(match[3]),
-    prerelease: match[4] ? match[4].split(".") : []
+    revision: match[4] === void 0 ? 0 : Number(match[4]),
+    prerelease: match[5] ? match[5].split(".") : []
   };
 }
 function makeComparator(op, version2) {
@@ -3080,7 +3081,7 @@ function parseRangeExpression(expression) {
     const comparators = [];
     for (const token of tokens) {
       if (token === "*" || token === "x" || token === "X") continue;
-      const match = /^(>=|<=|>|<|=|\^|~)?(\d+\.\d+\.\d+)$/.exec(token);
+      const match = /^(>=|<=|>|<|=|\^|~)?(\d+\.\d+\.\d+(?:\.\d+)?)$/.exec(token);
       if (!match) return null;
       const base = parseVersion(match[2]);
       if (!base) return null;
@@ -3088,17 +3089,17 @@ function parseRangeExpression(expression) {
       if (prefix === "^") {
         if (base.major > 0) {
           comparators.push(makeComparator(">=", base));
-          comparators.push(makeComparator("<", { major: base.major + 1, minor: 0, patch: 0, prerelease: [] }));
+          comparators.push(makeComparator("<", { major: base.major + 1, minor: 0, patch: 0, revision: 0, prerelease: [] }));
         } else if (base.minor > 0) {
           comparators.push(makeComparator(">=", base));
-          comparators.push(makeComparator("<", { major: 0, minor: base.minor + 1, patch: 0, prerelease: [] }));
+          comparators.push(makeComparator("<", { major: 0, minor: base.minor + 1, patch: 0, revision: 0, prerelease: [] }));
         } else {
           comparators.push(makeComparator(">=", base));
-          comparators.push(makeComparator("<", { major: 0, minor: 0, patch: base.patch + 1, prerelease: [] }));
+          comparators.push(makeComparator("<", { major: 0, minor: 0, patch: base.patch + 1, revision: 0, prerelease: [] }));
         }
       } else if (prefix === "~") {
         comparators.push(makeComparator(">=", base));
-        comparators.push(makeComparator("<", { major: base.major, minor: base.minor + 1, patch: 0, prerelease: [] }));
+        comparators.push(makeComparator("<", { major: base.major, minor: base.minor + 1, patch: 0, revision: 0, prerelease: [] }));
       } else {
         comparators.push(makeComparator(prefix, base));
       }
@@ -3518,6 +3519,7 @@ function defineCleanerPlugin(options) {
     version: options.version ?? "1.0.0",
     description: options.description,
     tasks: options.tasks,
+    ...options.contributes ? { contributes: options.contributes } : {},
     Config: options.Config,
     inject: options.inject ?? ["cleaner"],
     apply(ctx, config) {
@@ -3530,8 +3532,8 @@ function defineCleanerPlugin(options) {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.34.1",
-  version: "0.34.1",
+  asOf: "v0.36.2.4",
+  version: "0.36.2.4",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
@@ -3542,8 +3544,8 @@ var project_baseline_generated_default = {
     rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 156,
-    testCases: 1279
+    testFiles: 164,
+    testCases: 1314
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -3647,8 +3649,8 @@ var AI_WORKSHOP_PROFILES = [
 ];
 var PROFILE_GUIDANCE = {
   auto: "\u6839\u636E\u7528\u6237\u9700\u6C42\u9009\u62E9\u552F\u4E00\u6700\u5408\u9002\u7684 kind\uFF1B\u4E0D\u8981\u4E3A\u4E86\u5C55\u793A\u80FD\u529B\u800C\u6DF7\u5408\u591A\u4E2A\u63D2\u4EF6\u7C7B\u578B\u3002",
-  cleaner: "\u672C\u6B21 kind \u56FA\u5B9A\u4E3A cleaner\u3002\u53EA\u901A\u8FC7 ctx.cleaner.define \u6CE8\u518C\u4EFB\u52A1\uFF1B\u626B\u63CF\u53EA\u8BFB\u5E76 scan.emit \u5019\u9009\uFF0C\u7EDD\u4E0D\u76F4\u63A5\u5220\u9664\u3001\u79FB\u52A8\u6216\u4FEE\u6539\u6587\u4EF6\u3002\u98CE\u9669\u9ED8\u8BA4 caution\uFF0C\u9ED8\u8BA4\u4E0D\u52FE\u9009\uFF1Btargets \u4E0E pathPolicy \u5FC5\u987B\u660E\u786E\u3002",
-  widget: '\u672C\u6B21 kind \u56FA\u5B9A\u4E3A widget\u3002\u4F18\u5148\u4F7F\u7528 contributes.slots\uFF08slot \u4EC5\u9650 overview.cards/overview.banners/overview.system/plugins.header\uFF1B\u5B57\u6BB5 slot/id/type/title/description?/resolve?/fallback?/refreshMs?/order?\uFF0Corder \u4E3A -1000..1000 \u6574\u6570\uFF09\u6216\u65E7 contributes.overviewCards + ctx.ui.resolve\uFF1B\u6570\u636E\u7ED3\u6784\u5FC5\u987B\u5339\u914D metric/text/list/progress/info\uFF08info \u4E3A {rows:[{label,value,hint?,tone?}]} \u952E\u503C\u7F51\u683C\uFF0C\u6700\u591A 24 \u884C\uFF09\u3002\u5E26 resolve \u7528 ctx.ui.resolve(name, id, fn) \u53D6\u6570\uFF0C\u7701\u7565 resolve \u65F6\u7528 fallback\uFF1B\u672A\u77E5 slot\u3001\u91CD\u590D id\u3001\u975E\u6CD5 type/order \u4F1A\u4F7F\u542F\u7528\u5931\u8D25\uFF0Cslots \u4E0D\u662F\u4EFB\u610F\u7EC4\u4EF6\u5165\u53E3\u3002\u9700\u8981\u72EC\u7ACB\u5BBF\u4E3B\u4FA7\u8FB9\u680F\u5165\u53E3\uFF08\u8FDB\u5165\u300C\u63D2\u4EF6\u9875\u9762\u300D\u5206\u7EC4\uFF09\u3001\u590D\u6742\u4EA4\u4E92\u6216\u9875\u9762\u7EA7\u5DE6\u4FA7\u5BFC\u822A\u65F6\uFF0C\u521B\u5EFA client/index.html \u5E76\u58F0\u660E manifest.client={"mode":"page","entry":"client/index.html"}\uFF1B\u53EF\u7528\u53EF\u9009 client.nav={label,icon,order} \u8C03\u6574\u5165\u53E3\u6807\u9898/\u56FE\u6807/\u987A\u5E8F\uFF08\u9ED8\u8BA4 manifest.name/puzzle/0\uFF09\uFF1B\u5BBF\u4E3B\u81EA\u52A8\u6302\u8F7D\u5165\u53E3\uFF0C\u6838\u5FC3\u5BFC\u822A\u4E0D\u53EF\u4FEE\u6539\uFF0C\u9875\u9762\u5185\u5BFC\u822A\u53EA\u80FD\u5728\u63D2\u4EF6 iframe \u5185\u81EA\u5EFA\u3002',
+  cleaner: "\u672C\u6B21 kind \u56FA\u5B9A\u4E3A cleaner\u3002\u53EA\u901A\u8FC7 ctx.cleaner.define \u6CE8\u518C\u4EFB\u52A1\uFF1B\u626B\u63CF\u53EA\u8BFB\u5E76 scan.emit \u5019\u9009\uFF0C\u7EDD\u4E0D\u76F4\u63A5\u5220\u9664\u3001\u79FB\u52A8\u6216\u4FEE\u6539\u6587\u4EF6\u3002\u98CE\u9669\u9ED8\u8BA4 caution\uFF0C\u9ED8\u8BA4\u4E0D\u52FE\u9009\uFF1Btargets \u4E0E pathPolicy \u5FC5\u987B\u660E\u786E\u3002\u53EF\u7528 export const contributes.slots\uFF08metric/list/text/info\uFF09\u4E0E ctx.ui.resolve \u8D21\u732E\u53EA\u8BFB\u6458\u8981\uFF08\u626B\u63CF\u540E\u5185\u5B58\u6C47\u603B\uFF1B\u53C2\u8003\u5185\u7F6E large-files 2.0\uFF09\uFF0C\u4E0D\u8981\u628A\u6458\u8981 UI \u5F53\u4F5C\u5220\u9664\u5165\u53E3\u3002",
+  widget: '\u672C\u6B21 kind \u56FA\u5B9A\u4E3A widget\u3002\u4F18\u5148\u4F7F\u7528 contributes.slots\uFF08slot \u4EC5\u9650 overview.cards/overview.banners/overview.system/plugins.header\uFF1B\u5B57\u6BB5 slot/id/type/title/description?/resolve?/fallback?/refreshMs?/order?\uFF0Corder \u4E3A -1000..1000 \u6574\u6570\uFF09\u6216\u65E7 contributes.overviewCards + ctx.ui.resolve\uFF1B\u6570\u636E\u7ED3\u6784\u5FC5\u987B\u5339\u914D metric/text/list/progress/info\uFF08info \u4E3A {rows:[{label,value,hint?,tone?}]} \u952E\u503C\u7F51\u683C\uFF0C\u6700\u591A 24 \u884C\uFF1B\u53EF\u9009 dashboard \u4E3A {uptime:{seconds,collectedAt,bootAt?},metrics:[{id,label,value,hint?,percent?,tone?,trend?}],disks?,groups?,note?} \u7684\u53D7\u63A7\u589E\u5F3A\u4EEA\u8868\u76D8\uFF0C\u8FD0\u884C\u65F6\u957F\u7531\u5BBF\u4E3B\u6BCF\u79D2\u8D70\u65F6\uFF0C\u975E\u6CD5\u65F6\u56DE\u9000 rows\uFF09\u3002\u5E26 resolve \u7528 ctx.ui.resolve(name, id, fn) \u53D6\u6570\uFF0C\u7701\u7565 resolve \u65F6\u7528 fallback\uFF1B\u672A\u77E5 slot\u3001\u91CD\u590D id\u3001\u975E\u6CD5 type/order \u4F1A\u4F7F\u542F\u7528\u5931\u8D25\uFF0Cslots \u4E0D\u662F\u4EFB\u610F\u7EC4\u4EF6\u5165\u53E3\u3002\u9700\u8981\u72EC\u7ACB\u5BBF\u4E3B\u4FA7\u8FB9\u680F\u5165\u53E3\uFF08\u8FDB\u5165\u300C\u63D2\u4EF6\u9875\u9762\u300D\u5206\u7EC4\uFF09\u3001\u590D\u6742\u4EA4\u4E92\u6216\u9875\u9762\u7EA7\u5DE6\u4FA7\u5BFC\u822A\u65F6\uFF0C\u521B\u5EFA client/index.html \u5E76\u58F0\u660E manifest.client={"mode":"page","entry":"client/index.html"}\uFF1B\u53EF\u7528\u53EF\u9009 client.nav={label,icon,order} \u8C03\u6574\u5165\u53E3\u6807\u9898/\u56FE\u6807/\u987A\u5E8F\uFF08\u9ED8\u8BA4 manifest.name/puzzle/0\uFF09\uFF1B\u5BBF\u4E3B\u81EA\u52A8\u6302\u8F7D\u5165\u53E3\uFF0C\u6838\u5FC3\u5BFC\u822A\u4E0D\u53EF\u4FEE\u6539\uFF0C\u9875\u9762\u5185\u5BFC\u822A\u53EA\u80FD\u5728\u63D2\u4EF6 iframe \u5185\u81EA\u5EFA\u3002',
   active: "\u672C\u6B21 kind \u56FA\u5B9A\u4E3A active\u3002\u540E\u53F0\u903B\u8F91\u5FC5\u987B\u653E\u5165 ctx.effect\uFF0C\u5E76\u8FD4\u56DE clear \u51FD\u6570\uFF08\u6E05\u7406\u51FD\u6570\uFF09\u7528\u4E8E\u91CA\u653E\u8BA2\u9605\u3001\u8BA1\u65F6\u5668\u548C\u8D44\u6E90\uFF1B\u63D0\u4F9B\u81F3\u5C11\u4E00\u4E2A\u53EF\u624B\u52A8\u89E6\u53D1\u7684 command\uFF1B\u907F\u514D\u65E0\u754C\u8F6E\u8BE2\u3001\u91CD\u590D\u76D1\u542C\u548C\u5E38\u9A7B\u9AD8\u9891\u4EFB\u52A1\u3002",
   desktop: "\u672C\u6B21 kind \u56FA\u5B9A\u4E3A desktop\u3002\u4F7F\u7528 ctx.window \u524D\u58F0\u660E inject\uFF1B\u660E\u786E\u8BF4\u660E\u4EC5 Electron \u53EF\u7528\uFF0CWeb \u58F3\u5FC5\u987B\u4F18\u96C5\u964D\u7EA7\uFF1B\u7A97\u53E3\u548C\u6258\u76D8\u8D44\u6E90\u5FC5\u987B\u968F\u63D2\u4EF6\u505C\u7528\u800C\u91CA\u653E\u3002",
   integration: "\u672C\u6B21 kind \u56FA\u5B9A\u4E3A integration\u3002\u4F18\u5148\u590D\u7528 CordClean \u5DF2\u6CE8\u5165\u670D\u52A1\u548C\u4E8B\u4EF6\uFF1B\u7F51\u7EDC/\u5B50\u8FDB\u7A0B\u9ED8\u8BA4\u4E0D\u9700\u8981\uFF0C\u82E5\u786E\u5B9E\u9700\u8981\u5FC5\u987B\u5728 manifest \u6743\u9650\u4E2D\u58F0\u660E\u5E76\u89E3\u91CA\u7528\u9014\uFF1B\u4E0D\u5F97\u6536\u96C6\u6216\u5916\u4F20\u5BC6\u94A5\u3002"
@@ -4006,19 +4008,19 @@ var SDK_MANUAL_SAFETY = {
 // packages/shared/src/sdk-generated.ts
 var SDK_BUNDLE = {
   "schemaVersion": 1,
-  "sdkVersion": "sdk-90d29485e5ca921a",
+  "sdkVersion": "sdk-6118e80d0edb3d57",
   "baseline": {
     "schemaVersion": 1,
-    "projectVersion": "0.34.1",
-    "sdkVersion": "sdk-90d29485e5ca921a",
+    "projectVersion": "0.36.2.4",
+    "sdkVersion": "sdk-6118e80d0edb3d57",
     "typescriptVersion": "5.9.3",
     "generatorVersion": "48.1.0",
-    "knowledgeHash": "859b72df66879cfff4a4741e27395b73d6429fce9659839937b2d4b9f795d41e",
+    "knowledgeHash": "f3d01e17c415f51ce83ee8bddaadcd3a858e942da13dd6cb44d467c20e215125",
     "types": [
       {
         "symbol": "AiWorkshopEngineeringPlan",
         "sourcePath": "packages/shared/src/ai-workshop.ts",
-        "sourceHash": "8532dc0a5be5fdb7cd143334b37d6ce4b5d899dbfe5e40d2e094f9e84928e35a",
+        "sourceHash": "a8f2d2b8ea5a3bb923ea9aceb6bea33f8c248a8f415bcf359b8d9a2acd2e8f81",
         "signatureHash": "8abf11fa78bc60622e9fe186846570e08e587b63ef13b33e070218f8d6f15c63",
         "topic": "ai-workshop",
         "risk": "high"
@@ -4082,7 +4084,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "CleanOptions",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signatureHash": "c3c1949439ed4658becbdb98bd39dd4ee6ee09f0e9374de8f30d6488b8a36cc2",
         "topic": "executor",
         "risk": "medium"
@@ -4098,7 +4100,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "CompensateLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signatureHash": "b26ffbad849ba83821cea5c7fa67f208ad2af37951054ad226b29a3ce5c7c6de",
         "topic": "compensation",
         "risk": "high"
@@ -4106,7 +4108,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "ExecutorLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signatureHash": "a0e03d04e1084e3b47fcae66cd0dd0ab67aebebbb1aae54f67aefb3b15d3b578",
         "topic": "executor",
         "risk": "high"
@@ -4138,7 +4140,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginCompatibilityContext",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "signatureHash": "8e3e1c344f2e8d130d421a8bafb3156e6b4eda0ef79083fa8440a5ba0c077e0b",
         "topic": "plugin-install",
         "risk": "medium"
@@ -4154,7 +4156,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginManagerLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signatureHash": "d9b545c982467944a45d80d2dee48f4c1d2fef6563b01b9ce7d4e72f03a30e0c",
         "topic": "plugin-lifecycle",
         "risk": "high"
@@ -4162,7 +4164,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginManifest",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "signatureHash": "8e43a824e4ce738e59b5aa77c419d97a42b92d2b32bf8477c605c9da45199be0",
         "topic": "manifest",
         "risk": "high"
@@ -4170,7 +4172,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginManifestIssue",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "signatureHash": "3956590ef79ca7917febdf4b57c17a8c4145f19beb508d8b9dd93ee9a042e473",
         "topic": "plugin-install",
         "risk": "medium"
@@ -4178,7 +4180,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginNotifyEvent",
         "sourcePath": "packages/shared/src/plugin-api.ts",
-        "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
+        "sourceHash": "cb3f423fa536f1af633497f65852be653cdceee7005cd8926145c798984a80e9",
         "signatureHash": "aa61fadd0422a6165225dbb564de7a08ee3b98ddb683c7552ec8dac2c9007b57",
         "topic": "events",
         "risk": "low"
@@ -4186,7 +4188,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginPackageIssue",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "signatureHash": "5264b9751608dc17933b486ca77131328e721b096cb0448d5c71b477c463335e",
         "topic": "plugin-install",
         "risk": "medium"
@@ -4194,7 +4196,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginPackageReview",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "signatureHash": "eda108ab4091d43a5fba1ff86561a9164b977d684db2026c2398d2b22be8eb18",
         "topic": "plugin-install",
         "risk": "medium"
@@ -4202,7 +4204,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginPermissions",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "signatureHash": "1406c3812daf83193d0384ddd48f769f3bbc6339bc14769ae1334f3ad76d51bf",
         "topic": "manifest",
         "risk": "high"
@@ -4210,7 +4212,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginRuntimeInfo",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signatureHash": "eb139073b36db6947917545bd8da062d8010ff09c4ba8dec3e2a6aeb9b0a31e3",
         "topic": "plugin-lifecycle",
         "risk": "high"
@@ -4218,7 +4220,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginUiContributions",
         "sourcePath": "packages/shared/src/plugin-api.ts",
-        "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
+        "sourceHash": "cb3f423fa536f1af633497f65852be653cdceee7005cd8926145c798984a80e9",
         "signatureHash": "ea17274db4f3a06e2a6eeefe76849459150320f44f1675689143159ab1306cda",
         "topic": "ui",
         "risk": "medium"
@@ -4226,7 +4228,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "PluginUiEvent",
         "sourcePath": "packages/shared/src/plugin-api.ts",
-        "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
+        "sourceHash": "cb3f423fa536f1af633497f65852be653cdceee7005cd8926145c798984a80e9",
         "signatureHash": "7a5f92820a6f4b2fad71826ce433d97d67997cd21cfd360e87141e33a4995c6f",
         "topic": "events",
         "risk": "low"
@@ -4234,7 +4236,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "QuarantineLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signatureHash": "055919a7e88beb05e66bd5457c2d0932eaaea4ecedfde50aceae772e2d4a74c7",
         "topic": "quarantine",
         "risk": "high"
@@ -4250,7 +4252,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "QuarantineSessionLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signatureHash": "ae49da5f2eedff3292030d783ec6c8acbb6c2740a8e61ba1cbee91fe14042a1a",
         "topic": "quarantine",
         "risk": "high"
@@ -4362,7 +4364,7 @@ var SDK_BUNDLE = {
       {
         "symbol": "UiContributionApi",
         "sourcePath": "packages/shared/src/plugin-api.ts",
-        "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
+        "sourceHash": "cb3f423fa536f1af633497f65852be653cdceee7005cd8926145c798984a80e9",
         "signatureHash": "a63c0fd547d1317d6342e310e7a1a0375378e3802aec2e814aa3d41df5de536c",
         "topic": "ui",
         "risk": "medium"
@@ -5054,133 +5056,133 @@ var SDK_BUNDLE = {
       {
         "field": "apiVersion",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": true,
         "risk": "high"
       },
       {
         "field": "author",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "client",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "configSchema",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "contributes",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "dependencies",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "description",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "detail",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "engines",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": true,
         "risk": "high"
       },
       {
         "field": "entry",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": true,
         "risk": "high"
       },
       {
         "field": "homepage",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "icon",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "id",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": true,
         "risk": "high"
       },
       {
         "field": "kind",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": true,
         "risk": "high"
       },
       {
         "field": "license",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "locale",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": false,
         "risk": "high"
       },
       {
         "field": "name",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": true,
         "risk": "high"
       },
       {
         "field": "permissions",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": true,
         "risk": "high"
       },
       {
         "field": "version",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "required": true,
         "risk": "high"
       }
@@ -5189,28 +5191,28 @@ var SDK_BUNDLE = {
       {
         "name": "fsRoots",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "effect": "Array<string> | undefined",
         "risk": "high"
       },
       {
         "name": "network",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "effect": "boolean",
         "risk": "high"
       },
       {
         "name": "services",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "effect": 'Array<"quarantine" | "system" | "ai" | "cleaner" | "ui" | "window" | "settings" | "pathPolicy" | "rules" | "evaluator" | "history" | "compensate" | "executor" | "recycleBin" | "aiContext" | "egress">',
         "risk": "high"
       },
       {
         "name": "subprocess",
         "sourcePath": "packages/shared/src/plugin-manifest.ts",
-        "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
+        "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
         "effect": "boolean",
         "risk": "high"
       }
@@ -5219,21 +5221,21 @@ var SDK_BUNDLE = {
       {
         "name": "CleanerLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signature": "CleanerLike",
         "risk": "high"
       },
       {
         "name": "CompensateLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signature": "CompensateLike",
         "risk": "high"
       },
       {
         "name": "ExecutorLike",
         "sourcePath": "packages/shared/src/services.ts",
-        "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
+        "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
         "signature": "ExecutorLike",
         "risk": "high"
       },
@@ -5252,8 +5254,8 @@ var SDK_BUNDLE = {
       "topic": "ai-workshop",
       "symbol": "AiWorkshopEngineeringPlan",
       "sourcePath": "packages/shared/src/ai-workshop.ts",
-      "sourceHash": "8532dc0a5be5fdb7cd143334b37d6ce4b5d899dbfe5e40d2e094f9e84928e35a",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "a8f2d2b8ea5a3bb923ea9aceb6bea33f8c248a8f415bcf359b8d9a2acd2e8f81",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "AiWorkshopEngineeringPlan",
       "summary": "AI \u5DE5\u574A\u5DE5\u7A0B\u8BA1\u5212\uFF1B\u8BA1\u5212\u5FC5\u987B\u7ECF\u8FC7\u4EBA\u5DE5\u5BA1\u6279\uFF0C\u4E0D\u80FD\u4F5C\u4E3A\u5220\u9664/\u5B89\u88C5\u6388\u6743\u3002",
@@ -5334,7 +5336,7 @@ var SDK_BUNDLE = {
       "symbol": "CleanItem",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CleanItem",
       "summary": "\u626B\u63CF\u5F97\u5230\u7684\u53EF\u6E05\u7406\u9879\u5951\u7EA6\uFF1B\u5B58\u5728 CleanItem \u4E0D\u4EE3\u8868\u62E5\u6709\u5220\u9664\u6388\u6743\u3002",
@@ -5446,7 +5448,7 @@ var SDK_BUNDLE = {
       "symbol": "CleanItemDraft",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CleanItemDraft",
       "summary": "\u63D2\u4EF6\u626B\u63CF\u65F6\u4E0A\u62A5\u7684\u5019\u9009\u8349\u7A3F\uFF1B\u5F15\u64CE\u8865\u5168 id/risk \u7B49\u5B57\u6BB5\u540E\u624D\u6210\u4E3A CleanItem\u3002",
@@ -5526,7 +5528,7 @@ var SDK_BUNDLE = {
       "symbol": "CleanAuditItem",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CleanAuditItem",
       "summary": "\u9010\u9879\u6E05\u7406\u5BA1\u8BA1\uFF1B\u6062\u590D/\u6838\u5BF9\u53EA\u80FD\u628A\u5BA1\u8BA1\u5F53\u8BC1\u636E\uFF0C\u4E0D\u80FD\u5F53\u81EA\u52A8\u91CD\u653E\u6388\u6743\u3002",
@@ -5584,8 +5586,8 @@ var SDK_BUNDLE = {
       "topic": "compensation",
       "symbol": "CompensateLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CompensateLike",
       "summary": "\u8865\u507F\u94FE\u63A5\u53E3\uFF1Bissue/consume/recheck \u6784\u6210\u5220\u9664\u6388\u6743\u4E0E\u6267\u884C\u524D\u590D\u6838\u94FE\u3002",
@@ -5622,7 +5624,7 @@ var SDK_BUNDLE = {
       "symbol": "RPC_ERRORS",
       "sourcePath": "packages/shared/src/rpc.ts",
       "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "RPC_ERRORS",
       "summary": "\u5BBF\u4E3B RPC \u9519\u8BEF\u7801\u8868\uFF1B\u9519\u8BEF\u5904\u7406\u5FC5\u987B fail-closed\u3002",
@@ -5636,7 +5638,7 @@ var SDK_BUNDLE = {
       "symbol": "RpcError",
       "sourcePath": "packages/shared/src/rpc.ts",
       "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "RpcError",
       "summary": "RPC \u9519\u8BEF\u7C7B\u578B\uFF1B\u8C03\u7528\u65B9\u5E94\u6309\u9519\u8BEF\u7801\u5904\u7406\uFF0C\u4E0D\u5F97\u628A\u5931\u8D25\u5F53\u6210\u529F\u7EE7\u7EED\u5220\u9664\u3002",
@@ -5687,7 +5689,7 @@ var SDK_BUNDLE = {
       "symbol": "RpcFailure",
       "sourcePath": "packages/shared/src/rpc.ts",
       "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "RpcFailure",
       "summary": "JSON-RPC \u5931\u8D25\u54CD\u5E94\uFF1B\u9519\u8BEF\u7801/\u6D88\u606F\u4E0D\u80FD\u66FF\u4EE3\u5BBF\u4E3B\u6388\u6743\u5224\u65AD\u3002",
@@ -5721,8 +5723,8 @@ var SDK_BUNDLE = {
       "topic": "events",
       "symbol": "PluginNotifyEvent",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "cb3f423fa536f1af633497f65852be653cdceee7005cd8926145c798984a80e9",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginNotifyEvent",
       "summary": "\u63D2\u4EF6\u901A\u77E5\u8F7D\u8377\uFF1B\u5C55\u793A\u7528\u6570\u636E\uFF0C\u4E0D\u80FD\u4F5C\u4E3A\u6743\u9650\u6216\u8DEF\u5F84\u6388\u6743\u3002",
@@ -5766,8 +5768,8 @@ var SDK_BUNDLE = {
       "topic": "events",
       "symbol": "PluginUiEvent",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "cb3f423fa536f1af633497f65852be653cdceee7005cd8926145c798984a80e9",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginUiEvent",
       "summary": "\u63D2\u4EF6 UI \u4E8B\u4EF6\u8F7D\u8377\uFF1B\u5916\u90E8\u4E8B\u4EF6\u6570\u636E\u4E0D\u53EF\u4FE1\uFF0C\u5FC5\u987B\u6821\u9A8C\u3002",
@@ -5806,7 +5808,7 @@ var SDK_BUNDLE = {
       "symbol": "CleanItemChildResult",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CleanItemChildResult",
       "summary": "\u76EE\u5F55\u9010\u5B50\u9879\u6267\u884C\u5BA1\u8BA1\uFF1Bnot-attempted/busy/unknown \u7B49\u72B6\u6001\u5FC5\u987B\u5982\u5B9E\u5448\u73B0\u3002",
@@ -5857,7 +5859,7 @@ var SDK_BUNDLE = {
       "symbol": "CleanItemResult",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CleanItemResult",
       "summary": "\u5355\u4E2A\u6E05\u7406\u9879\u7ED3\u679C\uFF1Bok \u5FC5\u987B\u5BF9\u5E94\u771F\u5B9E\u5220\u9664/\u9694\u79BB\uFF0C\u4E0D\u80FD\u6309\u610F\u56FE\u865A\u62A5\u3002",
@@ -5919,7 +5921,7 @@ var SDK_BUNDLE = {
       "symbol": "CleanMode",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CleanMode",
       "summary": "\u6E05\u7406\u65B9\u5F0F\uFF1A\u56DE\u6536\u7AD9\u3001\u9694\u79BB\u533A\u6216\u6C38\u4E45\u5220\u9664\uFF1B\u5F71\u54CD\u53EF\u6062\u590D\u6027\u8BED\u4E49\u3002",
@@ -6276,8 +6278,8 @@ var SDK_BUNDLE = {
       "topic": "executor",
       "symbol": "CleanOptions",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CleanOptions",
       "summary": "\u6E05\u7406\u8BF7\u6C42\u9009\u9879\uFF1BdryRun/cancel \u4E0E\u663E\u5F0F items \u4F1A\u6539\u53D8\u6267\u884C\u8BED\u4E49\uFF0C\u4E0D\u80FD\u88AB\u5FFD\u7565\u3002",
@@ -6341,7 +6343,7 @@ var SDK_BUNDLE = {
       "symbol": "CleanReport",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "CleanReport",
       "summary": "\u4E00\u6B21\u6E05\u7406\u7684\u6C47\u603B\u62A5\u544A\uFF1B\u533A\u5206 freed/recycled/quarantined \u5B57\u8282\uFF0C\u907F\u514D\u865A\u62A5\u91CA\u653E\u91CF\u3002",
@@ -6500,8 +6502,8 @@ var SDK_BUNDLE = {
       "topic": "executor",
       "symbol": "ExecutorLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "ExecutorLike",
       "summary": "\u552F\u4E00\u5220\u9664\u6267\u884C\u5668\u5951\u7EA6\uFF1B\u6267\u884C\u7968\u636E\u3001\u53D6\u6D88\u3001\u5185\u90E8\u7EF4\u62A4\u5220\u9664\u90FD\u5FC5\u987B\u8D70\u8FD9\u91CC\u3002",
@@ -6531,7 +6533,7 @@ var SDK_BUNDLE = {
       "symbol": "PathPolicyCheck",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PathPolicyCheck",
       "summary": "\u8DEF\u5F84\u7B56\u7565\u68C0\u67E5\u7ED3\u679C\uFF1Bprotected/outside/reparse/name-denied \u90FD\u4E0D\u80FD\u88AB\u89E3\u91CA\u4E3A\u5141\u8BB8\u5220\u9664\u3002",
@@ -6564,7 +6566,7 @@ var SDK_BUNDLE = {
       "symbol": "PathPolicyLike",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PathPolicyLike",
       "summary": "\u63D2\u4EF6\u53EF\u89C1\u7684\u53EA\u8BFB\u8DEF\u5F84\u7B56\u7565\u63A5\u53E3\uFF1B\u63D2\u4EF6\u53EA\u80FD\u67E5\u8BE2\uFF0C\u4E0D\u80FD\u81EA\u884C\u6388\u4E88\u6E05\u7406\u8F96\u533A\u3002",
@@ -6620,8 +6622,8 @@ var SDK_BUNDLE = {
       "topic": "manifest",
       "symbol": "PluginManifest",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginManifest",
       "summary": "v2 \u63D2\u4EF6\u5305\u6E05\u5355\uFF1B\u6743\u9650\u3001\u5165\u53E3\u548C\u80FD\u529B\u53D8\u5316\u5FC5\u987B\u8FDB\u5165\u57FA\u7EBF\u5DEE\u5F02\u6BD4\u8F83\u3002",
@@ -6765,8 +6767,8 @@ var SDK_BUNDLE = {
       "topic": "manifest",
       "symbol": "PluginPermissions",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginPermissions",
       "summary": "\u63D2\u4EF6\u58F0\u660E\u7684\u5BBF\u4E3B\u670D\u52A1\u3001\u6587\u4EF6\u6839\u3001\u7F51\u7EDC\u548C\u5B50\u8FDB\u7A0B\u6743\u9650\u3002",
@@ -6810,8 +6812,8 @@ var SDK_BUNDLE = {
       "topic": "plugin-install",
       "symbol": "PluginCompatibilityContext",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginCompatibilityContext",
       "summary": "\u63D2\u4EF6\u517C\u5BB9\u68C0\u67E5\u4E0A\u4E0B\u6587\uFF1B\u5BBF\u4E3B\u7248\u672C\u4E0E API \u7248\u672C\u5FC5\u987B\u7531\u5BBF\u4E3B\u590D\u6838\u3002",
@@ -6839,8 +6841,8 @@ var SDK_BUNDLE = {
       "topic": "plugin-install",
       "symbol": "PluginManifestIssue",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginManifestIssue",
       "summary": "Manifest \u6821\u9A8C\u95EE\u9898\uFF1B\u6743\u9650\u3001\u5165\u53E3\u3001\u517C\u5BB9\u6027\u9519\u8BEF\u5FC5\u987B\u963B\u65AD\u5B89\u88C5\u3002",
@@ -6866,8 +6868,8 @@ var SDK_BUNDLE = {
       "topic": "plugin-install",
       "symbol": "PluginPackageIssue",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginPackageIssue",
       "summary": "\u63D2\u4EF6\u5305\u95EE\u9898\u6761\u76EE\uFF1B\u5B89\u88C5/\u5347\u7EA7\u524D\u5FC5\u987B\u4FDD\u7559\u5E76\u5C55\u793A\uFF0C\u4E0D\u80FD\u56E0\u6A21\u578B\u751F\u6210\u800C\u5FFD\u7565\u3002",
@@ -6901,8 +6903,8 @@ var SDK_BUNDLE = {
       "topic": "plugin-install",
       "symbol": "PluginPackageReview",
       "sourcePath": "packages/shared/src/plugin-manifest.ts",
-      "sourceHash": "1c387e0e3a4283c988fea96334e3b3084d09d2f77e39083fc60774bf6deb7fbd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "0a4174bd51332c2b7a8c0839aa2f6fe2333b2d81de87b152b05ef7a92cbbad44",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginPackageReview",
       "summary": "v2 \u63D2\u4EF6\u5305\u53EA\u8BFB\u5BA1\u9605\u7ED3\u679C\uFF1B\u6709\u9519\u8BEF\u6216\u6743\u9650\u53D8\u5316\u65F6\u4E0D\u5F97\u76F4\u63A5\u5B89\u88C5\u3002",
@@ -6961,7 +6963,7 @@ var SDK_BUNDLE = {
       "symbol": "PluginInfo",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginInfo",
       "summary": "\u63D2\u4EF6\u5C55\u793A\u4E0E\u72B6\u6001\u6458\u8981\uFF1Bsuspended \u7B49\u72B6\u6001\u4E0D\u80FD\u88AB\u8BEF\u5224\u4E3A\u8FD0\u884C\u4E2D\u3002",
@@ -7065,8 +7067,8 @@ var SDK_BUNDLE = {
       "topic": "plugin-lifecycle",
       "symbol": "PluginManagerLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginManagerLike",
       "summary": "\u63D2\u4EF6\u542F\u505C/\u5B89\u88C5/\u5378\u8F7D\u80FD\u529B\uFF1B\u4EFB\u4F55\u5B89\u88C5\u5347\u7EA7\u90FD\u5FC5\u987B\u7ECF\u8FC7\u4EBA\u5DE5\u5BA1\u6279\u4E0E\u5BBF\u4E3B\u6821\u9A8C\u3002",
@@ -7195,8 +7197,8 @@ var SDK_BUNDLE = {
       "topic": "plugin-lifecycle",
       "symbol": "PluginRuntimeInfo",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginRuntimeInfo",
       "summary": "\u63D2\u4EF6\u8FD0\u884C\u65F6\u4FE1\u606F\u4E0E\u5916\u90E8\u5305\u6743\u9650/\u6E05\u5355\uFF1B\u654F\u611F\u914D\u7F6E\u4E0D\u5E94\u76F4\u63A5\u66B4\u9732\u7ED9\u6A21\u578B\u3002",
@@ -7349,8 +7351,8 @@ var SDK_BUNDLE = {
       "topic": "quarantine",
       "symbol": "QuarantineLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "QuarantineLike",
       "summary": "\u9694\u79BB\u533A\u80FD\u529B\u63A5\u53E3\uFF1Brestore/purge \u662F\u6062\u590D\u4E0E\u6E05\u7406\u5165\u53E3\uFF0C\u4E0D\u662F\u4EFB\u610F\u8DEF\u5F84\u5220\u9664\u63A5\u53E3\u3002",
@@ -7416,7 +7418,7 @@ var SDK_BUNDLE = {
       "symbol": "QuarantineRecord",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "QuarantineRecord",
       "summary": "\u9694\u79BB\u533A\u8BB0\u5F55\uFF1BstoredName/originalPath \u6765\u81EA\u7528\u6237\u53EF\u5199\u6E05\u5355\uFF0C\u6062\u590D\u524D\u5FC5\u987B\u6821\u9A8C\u3002",
@@ -7480,8 +7482,8 @@ var SDK_BUNDLE = {
       "topic": "quarantine",
       "symbol": "QuarantineSessionLike",
       "sourcePath": "packages/shared/src/services.ts",
-      "sourceHash": "e1660f240d60285b221b4f7a2dead81397eff09edcf14c7fbba6701fd2ac78d2",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "7c66a9b178b2ad410cfdb3a4a3adb69446ba200b432c217a633214b443f2327f",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "QuarantineSessionLike",
       "summary": "\u4E00\u6B21\u9694\u79BB\u4F1A\u8BDD\uFF1Bmove \u5931\u8D25\u65F6\u539F\u6587\u4EF6\u5FC5\u987B\u4FDD\u7559\uFF0C\u5931\u8D25\u4E0D\u80FD\u9759\u9ED8\u541E\u6389\u3002",
@@ -7534,7 +7536,7 @@ var SDK_BUNDLE = {
       "symbol": "ApiMap",
       "sourcePath": "packages/shared/src/rpc.ts",
       "sourceHash": "c2a96628790976d379a4149206aab790671238f6d2093694e5ac689035c58e35",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "ApiMap",
       "summary": "\u5BBF\u4E3B\u4E0E\u754C\u9762/\u63D2\u4EF6\u4E4B\u95F4\u7684 JSON-RPC \u5951\u7EA6\uFF1B\u53EA\u63D0\u53D6\u65B9\u6CD5\u540D\u3001\u53C2\u6570\u548C\u8FD4\u56DE\u7C7B\u578B\u3002",
@@ -8099,7 +8101,7 @@ var SDK_BUNDLE = {
       "symbol": "ScanCompleteness",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "ScanCompleteness",
       "summary": "\u5185\u6838\u4EA4\u53C9\u6838\u9A8C\u540E\u7684\u626B\u63CF\u5B8C\u6574\u6027\u7ED3\u8BBA\uFF1Bcomplete \u4E0D\u662F\u5220\u9664\u6388\u6743\u3002",
@@ -8170,7 +8172,7 @@ var SDK_BUNDLE = {
       "symbol": "ScanCoverage",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "ScanCoverage",
       "summary": "\u626B\u63CF\u8986\u76D6\u8BC1\u636E\uFF1A\u58F0\u660E\u6839\u3001\u626B\u63CF\u6839\u3001\u4E0D\u53EF\u8BBF\u95EE/\u6392\u9664/\u4E0D\u652F\u6301/\u672A\u5B8C\u6210\u6839\u53CA\u6837\u672C\u3002",
@@ -8257,7 +8259,7 @@ var SDK_BUNDLE = {
       "symbol": "ScanError",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "ScanError",
       "summary": "\u626B\u63CF\u9519\u8BEF\u8BB0\u5F55\uFF1B\u5B58\u5728\u9519\u8BEF\u4F1A\u963B\u6B62\u626B\u63CF\u88AB\u5224\u5B9A\u4E3A\u5B8C\u6574\u3002",
@@ -8291,7 +8293,7 @@ var SDK_BUNDLE = {
       "symbol": "ScanReport",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "ScanReport",
       "summary": "\u4E00\u6B21\u626B\u63CF\u7684\u6C47\u603B\u62A5\u544A\uFF1B\u6301\u4E45\u5316/\u5176\u4ED6\u8FDB\u7A0B\u63D0\u4F9B\u7684\u65E7\u62A5\u544A\u5FC5\u987B fail-closed \u8BFB\u53D6\u3002",
@@ -8380,7 +8382,7 @@ var SDK_BUNDLE = {
       "symbol": "ScanRootCoverage",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "ScanRootCoverage",
       "summary": "\u6839\u76EE\u5F55\u7EA7\u8986\u76D6\u8BC1\u636E\uFF0C\u4E0D\u80FD\u53EA\u51ED\u63D2\u4EF6\u81EA\u62A5\u7684\u6C47\u603B\u5B57\u6BB5\u5224\u65AD\u5B8C\u6574\u3002",
@@ -8415,7 +8417,7 @@ var SDK_BUNDLE = {
       "symbol": "ScanRootStatus",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "ScanRootStatus",
       "summary": "\u626B\u63CF\u6839\u76EE\u5F55\u72B6\u6001\uFF1Binaccessible/incomplete/unsupported \u7B49\u7F3A\u53E3\u5FC5\u987B\u4FDD\u7559\u3002",
@@ -8773,7 +8775,7 @@ var SDK_BUNDLE = {
       "symbol": "TaskScanContext",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "TaskScanContext",
       "summary": "\u6E05\u7406\u4EFB\u52A1\u626B\u63CF\u8FD0\u884C\u65F6\u4E0A\u4E0B\u6587\uFF1B\u63D2\u4EF6\u7528\u5B83\u4E0A\u62A5\u5019\u9009\u3001\u9519\u8BEF\u4E0E\u6839\u76EE\u5F55\u8986\u76D6\u72B6\u6001\u3002",
@@ -8888,7 +8890,7 @@ var SDK_BUNDLE = {
       "symbol": "TaskScanResult",
       "sourcePath": "packages/shared/src/index.ts",
       "sourceHash": "7d4e8d029c42cfa08dbc861e85ca1d3cf71c1a955ad70aec93c883cc478a37df",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "TaskScanResult",
       "summary": "\u4EFB\u52A1\u7EA7\u626B\u63CF\u7ED3\u679C\uFF1Bstatus \u548C errorCount \u4F1A\u4E0E\u6C47\u603B\u62A5\u544A\u4EA4\u53C9\u6838\u9A8C\u3002",
@@ -8956,7 +8958,7 @@ var SDK_BUNDLE = {
       "symbol": "TaskDefinition",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "TaskDefinition",
       "summary": "\u63D2\u4EF6\u5411\u5185\u6838\u6CE8\u518C\u7684\u6E05\u7406\u4EFB\u52A1\u5B9A\u4E49\uFF1B\u4EFB\u52A1\u58F0\u660E\u4E0D\u7B49\u4E8E\u6267\u884C\u6216\u88AB\u5B89\u88C5\u6388\u6743\u3002",
@@ -9074,7 +9076,7 @@ var SDK_BUNDLE = {
       "symbol": "TaskDescriptor",
       "sourcePath": "packages/shared/src/task.ts",
       "sourceHash": "efce05d3afa7c54188ef204315d5122593367a5c8c73ee949e0a3d774ba009bd",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "TaskDescriptor",
       "summary": "\u4EFB\u52A1\u7684\u53EF\u5E8F\u5217\u5316\u5C55\u793A\u5143\u6570\u636E\u3002",
@@ -9163,8 +9165,8 @@ var SDK_BUNDLE = {
       "topic": "ui",
       "symbol": "PluginUiContributions",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "cb3f423fa536f1af633497f65852be653cdceee7005cd8926145c798984a80e9",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "PluginUiContributions",
       "summary": "\u63D2\u4EF6\u58F0\u660E\u5F0F UI \u8D21\u732E\uFF1A\u5361\u7247\u3001\u9875\u9762\u3001\u72B6\u6001\u9879\u548C\u547D\u4EE4\u3002",
@@ -9216,8 +9218,8 @@ var SDK_BUNDLE = {
       "topic": "ui",
       "symbol": "UiContributionApi",
       "sourcePath": "packages/shared/src/plugin-api.ts",
-      "sourceHash": "618cf3995c38656e3063a75943e058b813662c620b9d2a56238c4863ea90f65d",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sourceHash": "cb3f423fa536f1af633497f65852be653cdceee7005cd8926145c798984a80e9",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "UiContributionApi",
       "summary": "\u63D2\u4EF6 UI \u8D21\u732E\u6CE8\u518C\u63A5\u53E3\uFF1BUI \u4E0D\u662F\u6743\u9650\u8FB9\u754C\uFF0C\u4E0D\u80FD\u501F\u6B64\u7ED5\u8FC7\u5BBF\u4E3B\u6821\u9A8C\u3002",
@@ -9306,7 +9308,7 @@ var SDK_BUNDLE = {
       "symbol": "NativeDeleteResult",
       "sourcePath": "packages/utils/src/windows-native-fs.ts",
       "sourceHash": "0a0bc601a27c3424e8ff27d5381e553d4b9ead1095db2f6e31278f9807c26999",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "NativeDeleteResult",
       "summary": "Windows \u539F\u751F\u53E5\u67C4\u5220\u9664\u7ED3\u679C\uFF1B\u975E deleted \u72B6\u6001\u5FC5\u987B\u4FDD\u7559\u76EE\u6807\u5E76\u62A5\u544A\u3002",
@@ -9333,7 +9335,7 @@ var SDK_BUNDLE = {
       "symbol": "WindowsNativeFsCapabilities",
       "sourcePath": "packages/utils/src/windows-native-fs.ts",
       "sourceHash": "0a0bc601a27c3424e8ff27d5381e553d4b9ead1095db2f6e31278f9807c26999",
-      "sdkVersion": "sdk-90d29485e5ca921a",
+      "sdkVersion": "sdk-6118e80d0edb3d57",
       "schemaVersion": 1,
       "title": "WindowsNativeFsCapabilities",
       "summary": "\u539F\u751F\u80FD\u529B\u58F0\u660E\uFF1B\u6709\u80FD\u529B\u4E0D\u7B49\u4E8E\u83B7\u5F97\u5220\u9664\u6388\u6743\uFF0C\u7F3A\u5931 Addon \u65F6\u5FC5\u987B\u56DE\u9000\u663E\u5F0F\u72B6\u6001\u3002",
@@ -11117,8 +11119,8 @@ var PLUGIN_SYSTEM_PROMPT = [
   "widget/active/desktop \u5FC5\u987B\u63D0\u4F9B\u81F3\u5C11\u4E00\u4E2A commands \u9879\uFF08\u4F8B\u5982\u201C\u5237\u65B0\u6570\u636E\u201D\u201C\u8FD0\u884C\u81EA\u68C0\u201D\uFF09\uFF0C\u5E76\u5728 apply \u4E2D\u7528 ctx.ui.command(name, rpcID, handler) \u6CE8\u518C\uFF1B\u63D2\u4EF6\u9875\u6CA1\u6709\u624B\u52A8\u547D\u4EE4\u65F6\u7528\u6237\u65E0\u6CD5\u89E6\u53D1\u63D2\u4EF6\u529F\u80FD\u3002cleaner \u53EF\u4E0D\u63D0\u4F9B\u547D\u4EE4\u3002",
   '\u63D2\u4EF6\u6309\u9700\u58F0\u660E inject\uFF1A\u7528 ctx.ui \u5FC5\u987B inject \u5305\u542B "ui"\uFF1B\u6CE8\u518C\u6E05\u7406\u4EFB\u52A1\u5FC5\u987B inject \u5305\u542B "cleaner"\uFF1B\u684C\u9762\u7A97\u53E3/\u6258\u76D8\u5FC5\u987B inject \u5305\u542B "window"\uFF1B\u4F7F\u7528 ctx.settings/system/pathPolicy \u4E5F\u5FC5\u987B\u5206\u522B inject\u3002Cordis \u5728\u672A\u58F0\u660E inject \u65F6\u8BFB\u53D6 ctx \u5C5E\u6027\u4F1A\u76F4\u63A5\u629B\u9519\uFF0C\u7981\u6B62\u7528 if (ctx.cleaner) / if (ctx.system) \u8FD9\u79CD\u65B9\u5F0F\u63A2\u6D4B\u80FD\u529B\uFF1B\u53EA\u4F7F\u7528 inject \u4E2D\u58F0\u660E\u7684\u670D\u52A1\u3002',
   'cleaner \u7C7B\u578B\uFF1A\u5728 apply \u4E2D ctx.cleaner.define({ id, name, category, risk, defaultSelected:false, targets:[...], scan(scan){ ... } })\u3002scan \u53EA\u8BFB\u53D6\u76EE\u5F55\u5E76 scan.emit({ path, kind:"file"|"folder", size })\uFF0C\u4E0D\u8981\u5220\u9664/\u4FEE\u6539\u6587\u4EF6\uFF1B\u4E0D\u8981\u63D0\u4F9B clean \u56DE\u8C03\uFF08\u5916\u90E8 cleaner \u53EA\u652F\u6301 scan \u5019\u9009\uFF0C\u5220\u9664\u7531\u5BBF\u4E3B\u6E05\u7406\u5F15\u64CE\u6267\u884C\uFF09\u3002',
-  'widget \u7C7B\u578B\uFF1Aexport const contributes = { overviewCards: [{ id, title, type:"metric|text|list|progress|info", resolve:"\u6570\u636EID", refreshMs }] }\uFF1B\u5728 apply \u4E2D\u7528 ctx.effect(() => ctx.ui.resolve(name, "\u6570\u636EID", async () => ({ value: ... }))) \u63D0\u4F9B\u6570\u636E\u3002\u5BBF\u4E3B\u53EA\u6E32\u67D3\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u7981\u6B62\u64CD\u4F5C DOM\u3002type="info" \u7684 data \u5F62\u72B6\u4E3A { rows: [{ label, value, hint?, tone?: "default|good|warn|danger" }] }\uFF08\u952E\u503C\u7F51\u683C\uFF0C\u9002\u5408\u7535\u8111\u4FE1\u606F\u7B49\u53EA\u8BFB\u5FEB\u7167\uFF1B\u5BBF\u4E3B\u6700\u591A\u5C55\u793A 24 \u884C\uFF09\u3002',
-  '\u3010\u5177\u540D slots\uFF08v0.32.0\uFF1B\u6269\u5C55 overview.system \u4E0E info\uFF09\u3011\u9664 overviewCards/statusItems/commands \u5916\uFF0C\u8FD8\u53EF export const contributes = { slots: [{ slot:"overview.cards"|"overview.banners"|"overview.system"|"plugins.header", id, type:"metric|text|list|progress|info", title, description?, resolve?, fallback?, refreshMs?, unit?, max?, order? }] }\uFF1Bslot \u5FC5\u987B\u662F\u5BBF\u4E3B\u5DF2\u58F0\u660E\u7684\u8FD9\u56DB\u4E2A\u4E4B\u4E00\uFF0C\u540C\u63D2\u4EF6\u540C slot \u7684 id \u4E0D\u5F97\u91CD\u590D\uFF0Corder \u4E3A -1000..1000 \u6574\u6570\uFF08\u8D8A\u5C0F\u8D8A\u9760\u524D\uFF09\u3002\u5E26 resolve \u7684\u9879\u5728 apply \u4E2D\u7528 ctx.ui.resolve(name, "\u540C\u4E00\u4E2A resolve \u503C", fn) \u53D6\u6570\uFF1B\u7701\u7565 resolve \u65F6\u76F4\u63A5\u4F7F\u7528 fallback\uFF0C\u4E0D\u8BF7\u6C42\u89E3\u6790\u5668\uFF08\u65E7 overviewCards \u7701\u7565 resolve \u65F6\u4ECD\u6309 id \u53D6\u6570\uFF09\u3002\u672A\u77E5 slot\u3001\u91CD\u590D id\u3001\u975E\u6CD5 type/order \u6216\u7A7A title \u4F1A\u4F7F\u63D2\u4EF6\u542F\u7528\u5931\u8D25\uFF1Boverview.cards \u517C\u5BB9\u65E7 overviewCards\u3002slots \u53EA\u627F\u8F7D\u53D7\u63A7\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u4E0D\u80FD\u6CE8\u5165\u4EFB\u610F Vue/React \u7EC4\u4EF6\u6216 HTML\u3002',
+  'widget \u7C7B\u578B\uFF1Aexport const contributes = { overviewCards: [{ id, title, type:"metric|text|list|progress|info", resolve:"\u6570\u636EID", refreshMs }] }\uFF1B\u5728 apply \u4E2D\u7528 ctx.effect(() => ctx.ui.resolve(name, "\u6570\u636EID", async () => ({ value: ... }))) \u63D0\u4F9B\u6570\u636E\u3002\u5BBF\u4E3B\u53EA\u6E32\u67D3\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u7981\u6B62\u64CD\u4F5C DOM\u3002type="info" \u7684 data \u5F62\u72B6\u4E3A { rows: [{ label, value, hint?, tone?: "default|good|warn|danger" }] }\uFF08\u952E\u503C\u7F51\u683C\uFF0C\u9002\u5408\u7535\u8111\u4FE1\u606F\u7B49\u53EA\u8BFB\u5FEB\u7167\uFF1B\u5BBF\u4E3B\u6700\u591A\u5C55\u793A 24 \u884C\uFF09\u3002info \u8FD8\u53EF\u9644\u5E26\u53EF\u9009\u7684\u53D7\u63A7 dashboard \u589E\u5F3A\u4EEA\u8868\u76D8\uFF1A{ uptime:{ seconds, collectedAt, bootAt? }, metrics:[{ id,label,value,hint?,percent?,tone?,trend? }], disks?:[{ mount,total,used,free,percent,system? }], groups?:[{ title,rows }], note? }\uFF0C\u5176\u4E2D uptime \u951A\u70B9\u7531\u5BBF\u4E3B\u6309\u672C\u5730\u65F6\u949F\u6BCF\u79D2\u8D70\u65F6\u3001metrics/trend \u7531\u5BBF\u4E3B\u7ED8\u5236\u8FDB\u5EA6\u6761\u4E0E\u8D8B\u52BF\uFF1B\u6570\u91CF/\u8303\u56F4/\u957F\u5EA6\u4F1A\u6821\u9A8C\uFF0C\u975E\u6CD5\u65F6\u81EA\u52A8\u56DE\u9000 rows\u3002',
+  '\u3010\u5177\u540D slots\uFF08v0.32.0\uFF1B\u6269\u5C55 overview.system \u4E0E info\uFF09\u3011\u9664 overviewCards/statusItems/commands \u5916\uFF0C\u8FD8\u53EF export const contributes = { slots: [{ slot:"overview.cards"|"overview.banners"|"overview.system"|"plugins.header", id, type:"metric|text|list|progress|info", title, description?, resolve?, fallback?, refreshMs?, unit?, max?, order? }] }\uFF1Bslot \u5FC5\u987B\u662F\u5BBF\u4E3B\u5DF2\u58F0\u660E\u7684\u8FD9\u56DB\u4E2A\u4E4B\u4E00\uFF0C\u540C\u63D2\u4EF6\u540C slot \u7684 id \u4E0D\u5F97\u91CD\u590D\uFF0Corder \u4E3A -1000..1000 \u6574\u6570\uFF08\u8D8A\u5C0F\u8D8A\u9760\u524D\uFF09\u3002\u5E26 resolve \u7684\u9879\u5728 apply \u4E2D\u7528 ctx.ui.resolve(name, "\u540C\u4E00\u4E2A resolve \u503C", fn) \u53D6\u6570\uFF1B\u7701\u7565 resolve \u65F6\u76F4\u63A5\u4F7F\u7528 fallback\uFF0C\u4E0D\u8BF7\u6C42\u89E3\u6790\u5668\uFF08\u65E7 overviewCards \u7701\u7565 resolve \u65F6\u4ECD\u6309 id \u53D6\u6570\uFF09\u3002\u672A\u77E5 slot\u3001\u91CD\u590D id\u3001\u975E\u6CD5 type/order \u6216\u7A7A title \u4F1A\u4F7F\u63D2\u4EF6\u542F\u7528\u5931\u8D25\uFF1Boverview.cards \u517C\u5BB9\u65E7 overviewCards\u3002slots \u53EA\u627F\u8F7D\u53D7\u63A7\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u4E0D\u80FD\u6CE8\u5165\u4EFB\u610F Vue/React \u7EC4\u4EF6\u6216 HTML\u3002cleaner \u4E5F\u53EF\u8D21\u732E\u53EA\u8BFB\u6458\u8981\u5361\u7247\uFF08\u4F8B\u5982\u5185\u7F6E large-files 2.0 \u5728\u626B\u63CF\u540E\u7528\u5185\u5B58\u805A\u5408\u7ED3\u679C\u751F\u6210 metric/list \u5361\u7247\uFF09\uFF0C\u4F46\u4E0D\u80FD\u901A\u8FC7 UI \u7ED5\u8FC7\u5185\u6838\u6267\u884C\u5220\u9664\uFF1B\u6240\u6709 resolver \u526F\u4F5C\u7528\u5FC5\u987B\u7ECF ctx.effect \u7BA1\u7406\u5E76\u8FD4\u56DE dispose\u3002',
   '\u3010\u5C55\u793A\u5143\u6570\u636E\uFF08v0.31.0\uFF0C\u53EF\u9009\uFF09\u3011manifest \u53EF\u58F0\u660E icon\uFF08\u5305\u5185 .svg/.png/.jpg/.jpeg/.webp\uFF0C\u226464 KiB\uFF0C\u5EFA\u8BAE 36\xD736 \u81EA\u5305\u542B icon.svg\uFF09\u3001locale\uFF08\u5982 zh-CN\uFF09\u3001detail\uFF08\u5305\u5185 .md/.markdown \u5907\u7528\u8BE6\u60C5\uFF09\uFF1B\u53EF\u63D0\u4F9B locale/<lang>.json\uFF08{ "meta": { "title": "\u2026", "description": "\u2026", "detail": "docs/DETAIL.<lang>.md" } }\uFF0C\u6700\u591A 16 \u4E2A\u3001\u6BCF\u4E2A \u226464 KiB\uFF09\u4E0E\u8BE6\u60C5 Markdown\uFF08\u2264256 KiB\uFF09\u3002\u7F3A\u7701\u56DE\u9000 manifest.name/description\uFF1B\u65E0\u6548\u5B57\u6BB5\u4EC5\u4EA7\u751F\u8BCA\u65AD\u3001\u4E0D\u963B\u6B62\u52A0\u8F7D\u3002\u8FD9\u4E9B\u5B57\u6BB5\u53EA\u7528\u4E8E\u5C55\u793A\uFF0C\u4E0D\u662F\u7B7E\u540D\u6216\u53EF\u4FE1\u8BC1\u660E\uFF0C\u4E0D\u6539\u53D8\u6743\u9650\u4E0E\u8FD0\u884C\u65F6\u8FB9\u754C\u3002',
   "overviewCards \u7684\u6570\u636E\u8FD4\u56DE\u683C\u5F0F\u5FC5\u987B\u5339\u914D\u7C7B\u578B\uFF1Ametric \u2192 { value: string|number, unit? }\uFF1Btext \u2192 { text } \u6216\u5B57\u7B26\u4E32\uFF1Blist \u2192 string[] \u6216 { items: string[] }\uFF1Bprogress \u2192 { value: number, max: number }\u3002\u4E0D\u8981\u7528 { value: string[] } \u8868\u793A\u5217\u8868\uFF0C\u5426\u5219\u5361\u7247\u4F1A\u7A7A\u767D\u3002",
   "\u4E5F\u53EF\u4EE5\u8D21\u732E statusItems\uFF08\u72B6\u6001\u680F\uFF09\u4E0E commands\uFF08\u63D2\u4EF6\u9875\u6309\u94AE\uFF09\uFF1AstatusItems \u9879\u4F7F\u7528 { id, label, resolve, tone }\uFF08label \u662F\u663E\u793A\u6587\u5B57\uFF0C\u4E0D\u8981\u7528 title\uFF09\uFF1Bcommands \u9879\u5FC5\u987B\u4F7F\u7528 { id, title, rpc }\uFF0Ctitle \u662F\u6309\u94AE\u6587\u5B57\uFF0C\u4E0D\u8981\u7528 label\u3002",
@@ -11213,8 +11215,8 @@ function buildPluginProjectBrief(tasks) {
     "  ctx.system.env.get(name)\u3001ctx.pathPolicy.check(path)\u3001ctx.settings.get()",
     "  ctx.system.info() \u2192 { platform,release,arch,hostname,cpuModel,cpuCores,memoryTotal,memoryFree,uptimeSeconds,nodeVersion,elevated,username,disks:[{mount,total,free,used}],hotspots:[{label,path,bytes}],collectedAt }\uFF1Bctx.system.live() \u2192 { memoryTotal,memoryFree,uptimeSeconds,disks,collectedAt }\uFF1Bdisks() \u2192 DiskInfo[]\uFF1Bhotspots() \u2192 [{label,path,bytes}]\u3002\u5BB9\u91CF\u4E3A\u5B57\u8282\uFF1B\u5360\u7528\u7387\u81EA\u884C\u8BA1\u7B97\uFF0C\u4E0D\u63D0\u4F9B cpuUsagePercent \u6216 live.memory/live.mem\u3002",
     "  ctx.window.open/createTray \u4EC5 Electron \u684C\u9762\u58F3",
-    "UI \u6570\u636E\uFF1Ametric={value,unit?}\uFF1Btext={text}\uFF1Blist=string[] \u6216 {items:string[]}\uFF1Bprogress={value,max}\uFF1Binfo={rows:[{label,value,hint?,tone?}]}\uFF08\u6700\u591A 24 \u884C\uFF0Ctone \u4EC5 default/good/warn/danger\uFF09",
-    "\u63D2\u4EF6\u9875/\u9875\u9762\u53EA\u6E32\u67D3 export const contributes = { overviewCards?, slots?, statusItems?, commands?, pages? } \u6216 ctx.ui.register(...) \u6CE8\u518C\u7684\u58F0\u660E\u5F0F\u8D21\u732E\uFF1Bcontributes.slots \u4EC5\u9650 overview.cards\u3001overview.banners\u3001overview.system\u3001plugins.header\uFF0C\u6309 order \u6392\u5E8F\u3002\u5E26 resolve \u7684 slot \u5FC5\u987B\u7528 ctx.ui.resolve(name, \u540C\u4E00\u4E2A resolve \u503C, fn) \u53D6\u6570\uFF0C\u7701\u7565 resolve \u65F6\u4F7F\u7528 fallback\uFF1B\u65E7 overviewCards \u7701\u7565 resolve \u65F6\u6309 id \u53D6\u6570\u3002widget/active/desktop \u81F3\u5C11\u63D0\u4F9B\u4E00\u4E2A commands \u624B\u52A8\u5165\u53E3\u3002",
+    "UI \u6570\u636E\uFF1Ametric={value,unit?}\uFF1Btext={text}\uFF1Blist=string[] \u6216 {items:string[]}\uFF1Bprogress={value,max}\uFF1Binfo={rows:[{label,value,hint?,tone?}]}\uFF08\u6700\u591A 24 \u884C\uFF0Ctone \u4EC5 default/good/warn/danger\uFF1B\u53EF\u9009 dashboard:{uptime:{seconds,collectedAt,bootAt?},metrics:[{id,label,value,hint?,percent?,tone?,trend?}],disks?:[{mount,total,used,free,percent,system?}],groups?:[{title,rows}],note?}\uFF0C\u987B\u540C\u65F6\u4FDD\u7559 rows\uFF0C\u975E\u6CD5\u65F6\u5BBF\u4E3B\u56DE\u9000 rows\uFF09",
+    "\u63D2\u4EF6\u9875/\u9875\u9762\u53EA\u6E32\u67D3 export const contributes = { overviewCards?, slots?, statusItems?, commands?, pages? } \u6216 ctx.ui.register(...) \u6CE8\u518C\u7684\u58F0\u660E\u5F0F\u8D21\u732E\uFF1Bcontributes.slots \u4EC5\u9650 overview.cards\u3001overview.banners\u3001overview.system\u3001plugins.header\uFF0C\u6309 order \u6392\u5E8F\u3002\u5E26 resolve \u7684 slot \u5FC5\u987B\u7528 ctx.ui.resolve(name, \u540C\u4E00\u4E2A resolve \u503C, fn) \u53D6\u6570\uFF0C\u7701\u7565 resolve \u65F6\u4F7F\u7528 fallback\uFF1B\u65E7 overviewCards \u7701\u7565 resolve \u65F6\u6309 id \u53D6\u6570\u3002cleaner \u4E5F\u53EF\u8D21\u732E\u53EA\u8BFB\u6458\u8981\u5361\u7247\uFF08\u53C2\u8003\u5185\u7F6E large-files 2.0\uFF09\uFF0C\u6240\u6709\u6CE8\u518C\u526F\u4F5C\u7528\u5FC5\u987B\u7ECF ctx.effect \u767B\u8BB0\u5E76\u6E05\u7406\u3002widget/active/desktop \u81F3\u5C11\u63D0\u4F9B\u4E00\u4E2A commands \u624B\u52A8\u5165\u53E3\u3002",
     "\u53EF\u9009\u5C55\u793A\u5143\u6570\u636E\uFF1Amanifest.icon/locale/detail\u3001locale/<lang>.json \u4E0E docs \u8BE6\u60C5 Markdown\uFF1B\u4EC5\u7528\u4E8E\u5C55\u793A\uFF0C\u8BFB\u53D6\u5931\u8D25\u53EA\u4EA7\u751F\u8BCA\u65AD\uFF0C\u4E0D\u6539\u53D8\u6743\u9650\u6216\u8FD0\u884C\u65F6\u3002",
     "\u5185\u7F6E\u6E05\u7406\u4EFB\u52A1\uFF08\u4E0D\u8981\u91CD\u590D\u5B9A\u4E49\uFF1B\u53EF\u4EE5\u6309\u9700\u7EC4\u5408/\u8865\u5145\uFF09\uFF1A" + (tasks.length ? tasks.map((task) => `${task.id}\uFF08${task.name}\uFF0C${task.category}/${task.risk}\uFF09`).join("\u3001") : "\u6682\u65E0")
   ].join("\n");
@@ -12109,7 +12111,7 @@ var WORKSHOP_KNOWLEDGE = [
     source: "packages/shared/src/plugin-api.ts",
     symbols: ["UI_SLOT_NAMES", "UI_SLOT_DEFINITIONS", "UiSlotContribution", "normalizeUiSlotContributions"],
     trust: "shared-contract",
-    summary: `\u5BBF\u4E3B\u58F0\u660E ${UI_SLOT_NAMES.length} \u4E2A\u5177\u540D list slots\uFF1A${UI_SLOT_NAMES.join("\u3001")}\u3002\u63D2\u4EF6\u53EF\u5728\u6A21\u5757\u5BFC\u51FA export const contributes = { slots: [...] }\uFF08\u5373 contributes.slots\uFF09\u6216 ctx.ui.register({slots}) \u63D0\u4EA4\u6570\u7EC4\uFF0C\u9879\u5B57\u6BB5\uFF1Aslot\u3001id\u3001type\uFF08metric|text|list|progress|info\uFF09\u3001title\u3001description?\u3001resolve?\u3001fallback?\u3001refreshMs?\u3001unit?\u3001max?\u3001order?\uFF08-1000..1000 \u6574\u6570\uFF0C\u8D8A\u5C0F\u8D8A\u9760\u524D\uFF09\u3002info \u7684 resolver \u6570\u636E\u4E3A { rows: [{ label, value, hint?, tone?: default|good|warn|danger }] } \u952E\u503C\u7F51\u683C\uFF08\u6700\u591A 24 \u884C\uFF09\uFF0C\u9002\u5408\u7535\u8111\u4FE1\u606F\u7B49\u53EA\u8BFB\u5FEB\u7167\u3002\u5E26 resolve \u65F6\u901A\u8FC7 ctx.ui.resolve(name, \u540C\u4E00\u4E2A resolve \u503C, fn) \u53D6\u6570\uFF1B\u7701\u7565 resolve \u5219\u4F7F\u7528 fallback\u3001\u4E0D\u8BF7\u6C42\u89E3\u6790\u5668\u3002\u672A\u77E5 slot\u3001\u540C\u63D2\u4EF6\u540C slot \u91CD\u590D id\u3001\u975E\u6CD5 id/type/order \u6216\u7A7A title \u4F1A\u4F7F\u63D2\u4EF6\u542F\u7528\u5931\u8D25\u3002\u65E7 overviewCards \u517C\u5BB9\u6E32\u67D3\u5728 overview.cards\uFF08\u7701\u7565 resolve \u65F6\u6309 id \u53D6\u6570\uFF09\uFF1Bslots \u4EC5\u662F\u53D7\u63A7\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u4E0D\u6CE8\u5165 Vue/React \u7EC4\u4EF6\u6216 HTML\u3002`,
+    summary: `\u5BBF\u4E3B\u58F0\u660E ${UI_SLOT_NAMES.length} \u4E2A\u5177\u540D list slots\uFF1A${UI_SLOT_NAMES.join("\u3001")}\u3002\u63D2\u4EF6\u53EF\u5728\u6A21\u5757\u5BFC\u51FA export const contributes = { slots: [...] }\uFF08\u5373 contributes.slots\uFF09\u6216 ctx.ui.register({slots}) \u63D0\u4EA4\u6570\u7EC4\uFF0C\u9879\u5B57\u6BB5\uFF1Aslot\u3001id\u3001type\uFF08metric|text|list|progress|info\uFF09\u3001title\u3001description?\u3001resolve?\u3001fallback?\u3001refreshMs?\u3001unit?\u3001max?\u3001order?\uFF08-1000..1000 \u6574\u6570\uFF0C\u8D8A\u5C0F\u8D8A\u9760\u524D\uFF09\u3002info \u7684 resolver \u6570\u636E\u4E3A { rows: [{ label, value, hint?, tone?: default|good|warn|danger }] } \u952E\u503C\u7F51\u683C\uFF08\u6700\u591A 24 \u884C\uFF09\uFF0C\u9002\u5408\u7535\u8111\u4FE1\u606F\u7B49\u53EA\u8BFB\u5FEB\u7167\uFF1B\u8FD8\u53EF\u9644\u5E26\u53EF\u9009\u7684\u53D7\u63A7 dashboard\uFF1A{ uptime:{ seconds, collectedAt, bootAt? }, metrics:[{ id,label,value,hint?,percent?,tone?,trend? }], disks?:[{ mount,total,used,free,percent,system? }], groups?:[{ title,rows }], note? }\uFF0C\u5BBF\u4E3B\u6309 uptime \u951A\u70B9\u672C\u5730\u6BCF\u79D2\u8D70\u65F6\uFF0C\u7ED8\u5236\u8FDB\u5EA6\u6761/\u8D8B\u52BF\uFF08\u975E\u6CD5\u7ED3\u6784\u56DE\u9000 rows\uFF09\u3002\u5E26 resolve \u65F6\u901A\u8FC7 ctx.ui.resolve(name, \u540C\u4E00\u4E2A resolve \u503C, fn) \u53D6\u6570\uFF1B\u7701\u7565 resolve \u5219\u4F7F\u7528 fallback\u3001\u4E0D\u8BF7\u6C42\u89E3\u6790\u5668\u3002\u672A\u77E5 slot\u3001\u540C\u63D2\u4EF6\u540C slot \u91CD\u590D id\u3001\u975E\u6CD5 id/type/order \u6216\u7A7A title \u4F1A\u4F7F\u63D2\u4EF6\u542F\u7528\u5931\u8D25\u3002\u65E7 overviewCards \u517C\u5BB9\u6E32\u67D3\u5728 overview.cards\uFF08\u7701\u7565 resolve \u65F6\u6309 id \u53D6\u6570\uFF09\uFF1Bslots \u4EC5\u662F\u53D7\u63A7\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u4E0D\u6CE8\u5165 Vue/React \u7EC4\u4EF6\u6216 HTML\u3002cleaner \u4E5F\u53EF\u8D21\u732E\u53EA\u8BFB\u6458\u8981 slots\uFF08\u53C2\u8003\u5185\u7F6E large-files 2.0\uFF1A\u626B\u63CF\u540E\u5185\u5B58\u805A\u5408\u3001metric/list \u6982\u89C8\u5361\u7247\uFF0C\u4E0D\u627F\u62C5\u5220\u9664\u64CD\u4F5C\uFF09\u3002`,
     keywords: ["slots", "slot", "overview.cards", "overview.banners", "overview.system", "plugins.header", "order", "fallback", "resolve", "info", "UiSlotContribution", "UI_SLOT_NAMES", "\u63D2\u69FD", "\u5177\u540D", "\u58F0\u660E\u5F0F UI"]
   },
   {
@@ -12251,7 +12253,8 @@ function buildWorkshopContextSnapshot(input = {}) {
       completed: [
         `\u4E8B\u5B9E\u57FA\u7EBF\uFF08\u81EA\u52A8\u6D3E\u751F\uFF09\uFF1A${PROJECT_BASELINE.facts.plugins} \u4E2A\u5185\u7F6E\u63D2\u4EF6\uFF08\u9ED8\u8BA4\u542F\u7528 ${PROJECT_BASELINE.facts.defaultEnabledPlugins} \u4E2A\uFF09\u3001${PROJECT_BASELINE.facts.tasks} \u4E2A\u9ED8\u8BA4\u6E05\u7406\u4EFB\u52A1\u3001${PROJECT_BASELINE.facts.rpcMethods} \u4E2A RPC\u3001${PROJECT_BASELINE.facts.ruleCategories} \u7C7B / ${PROJECT_BASELINE.facts.rules} \u6761\u89C4\u5219\u3001${PROJECT_BASELINE.facts.testFiles} \u4E2A\u6D4B\u8BD5\u6587\u4EF6 / ${PROJECT_BASELINE.facts.testCases} \u4E2A\u81EA\u52A8\u5316\u7528\u4F8B\uFF08\u4EE5\u5F53\u524D docs/project-facts.md \u4E3A\u51C6\uFF09\u3002`,
         "\u63D2\u4EF6\u5305 v2 \u6E05\u5355/\u5B89\u88C5\u4E8B\u52A1/\u5BA2\u6237\u7AEF\u9875\u9762\u4E0E\u4FA7\u8FB9\u680F\u5165\u53E3\u5143\u6570\u636E client.nav\uFF08label/icon/order\uFF09\u3002",
-        "v0.30\u2013v0.32 \u53CA\u540E\u7EED\u6F14\u8FDB\uFF1ADSH \u98CE\u683C Vue \u7EC4\u4EF6\u5305\u88C5\u5668\u4E0E\u5B89\u5168 DetailMarkdown\uFF1B\u63D2\u4EF6\u5305 icon/locale/detail \u5C55\u793A\u5143\u4FE1\u606F + locale/<lang>.json + \u8BE6\u60C5 Markdown\uFF1B\u5BBF\u4E3B\u58F0\u660E\u5F0F list slots\uFF08overview.cards/overview.banners/overview.system/plugins.header\uFF0C\u65E7 overviewCards \u517C\u5BB9\uFF1B\u540E\u7EED\u65B0\u589E overview.system \u4E0E info \u952E\u503C\u6E32\u67D3\uFF09\uFF1B\u5B98\u65B9 cordis.patch.json JSON bundle patch + \u53EF\u9009 dataDir/bundle.patch.json \u7528\u6237\u5C42\uFF08\u53EA\u4F5C\u7528\u4E8E\u53D7\u4FE1\u5185\u7F6E\u884C\uFF1B\u65E0 YAML/!!js/HMR\uFF09\uFF1B\u5185\u7F6E\u7535\u8111\u4FE1\u606F\u63D2\u4EF6 system-info\uFF08in-process widget\uFF0C\u9ED8\u8BA4\u542F\u7528\uFF09\u5411 overview.system \u8D21\u732E\u53EA\u8BFB\u7535\u8111\u5FEB\u7167\u3002",
+        "v0.30\u2013v0.32 \u53CA\u540E\u7EED\u6F14\u8FDB\uFF1ADSH \u98CE\u683C Vue \u7EC4\u4EF6\u5305\u88C5\u5668\u4E0E\u5B89\u5168 DetailMarkdown\uFF1B\u63D2\u4EF6\u5305 icon/locale/detail \u5C55\u793A\u5143\u4FE1\u606F + locale/<lang>.json + \u8BE6\u60C5 Markdown\uFF1B\u5BBF\u4E3B\u58F0\u660E\u5F0F list slots\uFF08overview.cards/overview.banners/overview.system/plugins.header\uFF0C\u65E7 overviewCards \u517C\u5BB9\uFF1B\u540E\u7EED\u65B0\u589E overview.system \u4E0E info \u952E\u503C\u6E32\u67D3\uFF09\uFF1B\u5B98\u65B9 cordis.patch.json JSON bundle patch + \u53EF\u9009 dataDir/bundle.patch.json \u7528\u6237\u5C42\uFF08\u53EA\u4F5C\u7528\u4E8E\u53D7\u4FE1\u5185\u7F6E\u884C\uFF1B\u65E0 YAML/!!js/HMR\uFF09\uFF1B\u5185\u7F6E\u7535\u8111\u4FE1\u606F\u63D2\u4EF6 system-info\uFF08in-process widget\uFF0C\u9ED8\u8BA4\u542F\u7528\uFF09\u5411 overview.system \u8D21\u732E\u53EA\u8BFB\u4EEA\u8868\u76D8\uFF1A\u5B9E\u65F6\u8FD0\u884C\u65F6\u957F\u6BCF\u79D2\u8D70\u65F6\u3001CPU/\u5185\u5B58/\u78C1\u76D8\u6BCF 2 \u79D2\u91C7\u6837\u3001\u8FD1\u671F\u8D8B\u52BF\u3001\u78C1\u76D8\u5BB9\u91CF\u4E0E\u7CFB\u7EDF/\u786C\u4EF6/\u7F51\u7EDC/\u8FD0\u884C\u65F6\u5206\u7EC4\uFF08\u786C\u4EF6\u6863\u6848 5 \u5206\u949F\u7F13\u5B58\uFF09\uFF0C\u5E76\u517C\u5BB9 rows \u56DE\u9000\u3002",
+        "\u8FD1\u671F\u6F14\u8FDB\uFF1A\u7535\u8111\u4FE1\u606F\u4EEA\u8868\u76D8\u7EE7\u7EED\u901A\u680F\uFF08\u79FB\u9664\u91CD\u590D\u7684\u72EC\u7ACB\u78C1\u76D8\u5361\uFF09\uFF0C\u6982\u89C8 4 \u5F20\u7EDF\u8BA1\u5361\u5728\u5BBD\u5C4F\u4E00\u884C\u5C55\u793A\uFF1B\u5927\u6587\u4EF6\u626B\u63CF\u5347\u7EA7 2.0\uFF08\u5185\u7F6E worker cleaner \u901A\u8FC7 defineCleanerPlugin contributes + ctx.ui.resolve \u8D21\u732E\u6982\u89C8\u6458\u8981\u5361\uFF1A\u5019\u9009\u6570\u91CF/\u603B\u4F53\u79EF\u3001\u6700\u5927\u76EE\u5F55\u3001\u4E3B\u8981\u6269\u5C55\u540D\u3001\u6700\u5927\u6587\u4EF6\u3001\u8F83\u65E9\u6587\u4EF6\u4E0E\u626B\u63CF\u72B6\u6001\uFF1B\u8FDB\u7A0B\u5185\u56DE\u9000\u4E5F\u7EDF\u4E00\u767B\u8BB0 contributes\uFF09\uFF1BAI \u5DE5\u574A\u4ECD\u662F\u5355\u6B21\u751F\u6210/\u91CD\u8BD5\u6D41\u7A0B\uFF0C\u5FAE\u578B Agent \u6F14\u8FDB\u4EC5\u5728\u8BBE\u8BA1\u6587\u6863\u4E2D\u8BC4\u4F30\uFF0C\u5C1A\u672A\u5B9E\u73B0\u3002",
         "\u5305\u5185\u5168\u90E8\u670D\u52A1\u7AEF\u811A\u672C\u7684\u9759\u6001\u5951\u7EA6\u4E0E\u76F8\u5BF9\u5BFC\u5165\u5728\u68C0\u67E5\u3001\u6682\u5B58\u3001\u542F\u7528\u524D\u7EDF\u4E00\u590D\u6838\uFF1Bplugin testkit \u505A\u9759\u6001\u81EA\u68C0\u4E0E\u4E34\u65F6\u6682\u5B58\u6F14\u7EC3\uFF08\u4E0D\u6267\u884C\u4EE3\u7801\u3001\u4E0D\u5B89\u88C5\u4F9D\u8D56\uFF09\u3002",
         "legacy worker \u63D2\u4EF6\u6709 JS \u5C42\u8FD0\u884C\u65F6\u80FD\u529B\u5B88\u536B\uFF1A\u9ED8\u8BA4\u62D2\u7EDD fs/network/subprocess\uFF0C\u6309 capabilities \u5728 setup \u524D\u66F4\u65B0\uFF1BfsRoots \u505A realpath/fd \u6821\u9A8C\u3002",
         "\u5916\u90E8 v2 cleaner/widget/active \u5728 Windows \u9ED8\u8BA4\u8FD0\u884C\u4E8E os-sandbox \u72EC\u7ACB\u53D7\u9650\u5B50\u8FDB\u7A0B\uFF08\u5199/\u5220 + Job \u8FB9\u754C\uFF1B\u8BFB/\u7F51\u7EDC/\u5B50\u8FDB\u7A0B\u672A\u9694\u79BB\uFF0C\u4E0D\u662F\u5B8C\u6574 OS \u6C99\u7BB1\uFF1Bhelper \u7F3A\u5931/off \u56DE\u9000 worker_threads\uFF09\uFF1B12 \u4E2A\u53EF\u4FE1\u5185\u7F6E worker\uFF08A4+B4+C4\uFF09\u5728 worker_threads \u4E2D\u8FD0\u884C\uFF08B/C \u7C7B\u901A\u8FC7\u5BBF\u4E3B\u53D7\u63A7\u6865/\u670D\u52A1\u6865\u4E0E\u5BA1\u8BA1\uFF1Bdesktop/integration \u8FDB\u7A0B\u5185\uFF09\u3002",
@@ -12305,7 +12308,7 @@ var WORKSHOP_PACKAGE_CONTRACT = [
   "8.3 complete/partial/limited/cancelled \u7531\u5BBF\u4E3B getScanCompleteness \u6839\u636E\u4EFB\u52A1\u72B6\u6001\u3001\u9519\u8BEF\u3001\u53D6\u6D88\u3001\u622A\u65AD\u548C\u8986\u76D6\u7EDF\u8BA1\u4EA4\u53C9\u8BA1\u7B97\uFF1B\u63D2\u4EF6\u4E0D\u80FD\u81EA\u884C\u8BBE\u7F6E complete\uFF0C\u4E5F\u4E0D\u80FD\u628A\u201C\u5DF2\u626B\u63CF\u58F0\u660E\u6839\u201D\u8868\u8FF0\u4E3A\u201C\u5168\u76D8\u7A77\u5C3D\u201D\u3002\u8986\u76D6\u8BC1\u636E\u662F\u63D2\u4EF6\u81EA\u62A5\uFF0C\u4E0D\u662F\u5B89\u5168\u6C99\u7BB1\u6216\u5BBF\u4E3B\u72EC\u7ACB\u8BC1\u660E\u3002",
   "8.4 \u5916\u90E8 cleaner \u4EFB\u52A1\u4E0D\u5F97\u63D0\u4F9B\u81EA\u5B9A\u4E49 clean \u56DE\u8C03\uFF08worker \u8FD0\u884C\u65F6\u4F1A\u62D2\u7EDD\uFF09\uFF1B\u6587\u4EF6/\u76EE\u5F55\u5220\u9664\u53EA\u80FD\u7531\u5BBF\u4E3B\u6E05\u7406\u5F15\u64CE\u6267\u884C\u3002",
   "8.5 \u9664\u975E\u7528\u6237\u660E\u786E\u8981\u6C42\u6700\u5C0F\u793A\u4F8B\uFF0C\u4E0D\u8981\u751F\u6210\u7A7A\u58F3\uFF1A\u6309\u9700\u6C42\u63D0\u4F9B Config\u3001\u591A\u6587\u4EF6 helper\u3001\u591A\u79CD UI \u8D21\u732E\uFF08overviewCards/slots/statusItems/commands \u6216\u72EC\u7ACB\u9875\u9762\uFF09\u3001\u7A7A\u6001/\u9519\u8BEF/\u53D6\u6D88/\u8986\u76D6\u5904\u7406\uFF0C\u5E76\u5728 notes \u8BF4\u660E\u6D4B\u8BD5\u5EFA\u8BAE\u4E0E\u672A\u9A8C\u8BC1\u4E8B\u9879\u3002",
-  "8.6 \u58F0\u660E\u5F0F list slots\uFF08v0.32.0\uFF1B\u540E\u7EED\u589E\u52A0 overview.system \u4E0E info\uFF09\uFF1A\u901A\u8FC7 export const contributes = { slots: [{slot,id,type,title,description?,resolve?,fallback?,refreshMs?,unit?,max?,order?}] }\uFF08contributes.slots\uFF09\u58F0\u660E\uFF1Bslot \u4EC5\u9650 overview.cards / overview.banners / overview.system / plugins.header\uFF0Ctype \u4EC5\u9650 metric/text/list/progress/info\uFF0Corder \u4E3A -1000..1000 \u6574\u6570\uFF08\u8D8A\u5C0F\u8D8A\u9760\u524D\uFF09\uFF1B\u540C\u4E00\u63D2\u4EF6\u540C\u4E00 slot \u7684 id \u4E0D\u5F97\u91CD\u590D\uFF1B\u672A\u77E5 slot\u3001\u91CD\u590D id\u3001\u975E\u6CD5 type/order \u6216\u7A7A title \u4F1A\u4F7F\u63D2\u4EF6\u542F\u7528\u5931\u8D25\u3002\u5E26 resolve \u7684\u9879\u7528 ctx.ui.resolve(name, resolveId, fn) \u53D6\u6570\uFF1B\u7701\u7565 resolve \u65F6\u76F4\u63A5\u4F7F\u7528 fallback\uFF0C\u4E0D\u8BF7\u6C42\u89E3\u6790\u5668\uFF1B\u65E7 overviewCards \u7701\u7565 resolve \u65F6\u4ECD\u6309 id \u53D6\u6570\u3002info \u7684 data \u4E3A { rows: [{ label, value, hint?, tone? }] }\uFF08\u6700\u591A 24 \u884C\u952E\u503C\u7F51\u683C\uFF0C\u9002\u5408\u7535\u8111\u4FE1\u606F\u7B49\u53EA\u8BFB\u5FEB\u7167\uFF09\u3002overview.cards \u517C\u5BB9\u65E7 overviewCards\uFF1Bslots \u53EA\u662F\u53D7\u63A7\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u4E0D\u662F\u4EFB\u610F Vue/React \u7EC4\u4EF6\u5165\u53E3\u3002",
+  "8.6 \u58F0\u660E\u5F0F list slots\uFF08v0.32.0\uFF1B\u540E\u7EED\u589E\u52A0 overview.system \u4E0E info\uFF09\uFF1A\u901A\u8FC7 export const contributes = { slots: [{slot,id,type,title,description?,resolve?,fallback?,refreshMs?,unit?,max?,order?}] }\uFF08contributes.slots\uFF09\u58F0\u660E\uFF1Bslot \u4EC5\u9650 overview.cards / overview.banners / overview.system / plugins.header\uFF0Ctype \u4EC5\u9650 metric/text/list/progress/info\uFF0Corder \u4E3A -1000..1000 \u6574\u6570\uFF08\u8D8A\u5C0F\u8D8A\u9760\u524D\uFF09\uFF1B\u540C\u4E00\u63D2\u4EF6\u540C\u4E00 slot \u7684 id \u4E0D\u5F97\u91CD\u590D\uFF1B\u672A\u77E5 slot\u3001\u91CD\u590D id\u3001\u975E\u6CD5 type/order \u6216\u7A7A title \u4F1A\u4F7F\u63D2\u4EF6\u542F\u7528\u5931\u8D25\u3002\u5E26 resolve \u7684\u9879\u7528 ctx.ui.resolve(name, resolveId, fn) \u53D6\u6570\uFF1B\u7701\u7565 resolve \u65F6\u76F4\u63A5\u4F7F\u7528 fallback\uFF0C\u4E0D\u8BF7\u6C42\u89E3\u6790\u5668\uFF1B\u65E7 overviewCards \u7701\u7565 resolve \u65F6\u4ECD\u6309 id \u53D6\u6570\u3002info \u7684 data \u4E3A { rows: [{ label, value, hint?, tone? }] }\uFF08\u6700\u591A 24 \u884C\u952E\u503C\u7F51\u683C\uFF0C\u9002\u5408\u7535\u8111\u4FE1\u606F\u7B49\u53EA\u8BFB\u5FEB\u7167\uFF09\uFF1B\u53EF\u9644\u5E26\u53EF\u9009 dashboard:{ uptime:{seconds,collectedAt,bootAt?}, metrics:[{id,label,value,hint?,percent?,tone?,trend?}], disks?, groups?, note? }\uFF0C\u5176\u4E2D\u8FD0\u884C\u65F6\u957F\u7531\u5BBF\u4E3B\u6309\u951A\u70B9\u6BCF\u79D2\u8D70\u65F6\u3001\u6307\u6807\u767E\u5206\u6BD4/\u8D8B\u52BF\u7531\u5BBF\u4E3B\u7ED8\u5236\uFF0C\u975E\u6CD5\u7ED3\u6784\u81EA\u52A8\u56DE\u9000 rows\u3002cleaner \u4E5F\u53EF\u8D21\u732E\u53EA\u8BFB summary slots\uFF08\u5185\u7F6E large-files 2.0 \u4E3A\u53C2\u8003\uFF1Aworker \u5185\u805A\u5408\u626B\u63CF\u7ED3\u679C\u540E\u8FD4\u56DE metric/list \u6982\u89C8\u5361\u7247\uFF09\uFF0C\u6240\u6709 resolver \u6CE8\u518C\u5FC5\u987B\u7ECF ctx.effect \u767B\u8BB0\u5E76\u5728\u505C\u7528\u65F6\u6E05\u7406\u3002overview.cards \u517C\u5BB9\u65E7 overviewCards\uFF1Bslots \u53EA\u662F\u53D7\u63A7\u58F0\u660E\u5F0F\u5361\u7247\uFF0C\u4E0D\u662F\u4EFB\u610F Vue/React \u7EC4\u4EF6\u5165\u53E3\u3002",
   "8.7 \u53EA\u8BFB\u7CFB\u7EDF\u670D\u52A1\u6570\u636E\u5F62\u72B6\uFF1Actx.system.info() \u2192 { platform,release,arch,hostname,cpuModel,cpuCores,memoryTotal,memoryFree,uptimeSeconds,nodeVersion,elevated,username,disks:[{mount,label?,filesystem?,total,free,used}],hotspots:[{label,path,bytes}],collectedAt }\uFF1Bctx.system.live() \u2192 { memoryTotal,memoryFree,uptimeSeconds,disks:[DiskInfo],collectedAt }\uFF1Bctx.system.disks() \u2192 DiskInfo[]\uFF1Bctx.system.hotspots(signal?) \u2192 [{label,path,bytes}]\u3002\u5185\u5B58/\u78C1\u76D8\u5BB9\u91CF\u5747\u4E3A\u5B57\u8282\uFF0C\u5185\u5B58\u5360\u7528\u7387\u9700\u7528 (memoryTotal-memoryFree)/memoryTotal \u81EA\u884C\u8BA1\u7B97\u3002info/live \u4E0D\u63D0\u4F9B cpuUsagePercent\uFF0C\u4E5F\u4E0D\u5B58\u5728 live.memory/live.mem \u5BF9\u8C61\uFF1BCPU \u4F7F\u7528\u7387\u53EA\u80FD\u7531\u5BBF\u4E3B/\u7CFB\u7EDF\u4FE1\u606F\u63D2\u4EF6\u8BFB\u53D6\uFF0C\u5916\u90E8 worker \u63D2\u4EF6\u4E0D\u8981\u81C6\u9020\u8BE5\u5B57\u6BB5\u3002\u6240\u6709\u6D89\u53CA\u5185\u5B58/\u78C1\u76D8\u6307\u6807\u7684\u8BA1\u7B97\u90FD\u8981\u5148\u6821\u9A8C\u8FD9\u4E9B\u6241\u5E73\u5B57\u6BB5\u5B58\u5728\uFF0C\u7F3A\u5931\u65F6\u4F18\u96C5\u964D\u7EA7\u3002",
   '9. \u9700\u8981\u72EC\u7ACB\u9875\u9762\u65F6\u5FC5\u987B\u8F93\u51FA client/index.html\uFF0C\u5E76\u5199 manifest.client = {"mode":"page","entry":"client/index.html"}\uFF1B\u9875\u9762\u53EA\u80FD\u901A\u8FC7 {type:"cordclean/plugin-page",method:"resolve",id,resolverId,params} \u53D6\u6570\u3001\u76D1\u542C cordclean/plugin-page-result \u56DE\u5305\uFF0C\u7981\u6B62\u81EA\u5B9A\u4E49\u5B57\u6BB5\uFF1B\u4E0D\u9700\u8981\u9875\u9762\u65F6 client \u5199 {"mode":"declarative"}\u3002\u5BBF\u4E3B\u5DE6\u4FA7\u8FB9\u680F\u652F\u6301\u63D2\u4EF6\u9875\u9762\u5165\u53E3\uFF1A\u542F\u7528\u542B client.mode=page \u7684 v2 \u5305\u540E\uFF0C\u5BBF\u4E3B\u81EA\u52A8\u628A manifest.name \u52A0\u5165\u300C\u63D2\u4EF6\u9875\u9762\u300D\u5206\u7EC4\u5E76\u5728\u4E3B\u5185\u5BB9\u533A\u4EE5 sandbox iframe \u6253\u5F00 client/index.html\uFF1B\u6838\u5FC3\u5BFC\u822A\uFF08\u6982\u89C8/\u6E05\u7406/\u63D2\u4EF6/\u5DE5\u574A/AI/\u5386\u53F2/\u8BBE\u7F6E\uFF09\u4E0D\u53EF\u88AB\u63D2\u4EF6\u4FEE\u6539\u6216\u66FF\u6362\u3002\u7981\u6B62 import SidebarNav \u6216\u8BBF\u95EE\u5BBF\u4E3B DOM\uFF1B\u5982\u9875\u9762\u8FD8\u9700\u591A section \u5BFC\u822A\uFF0C\u53EF\u5728 client/index.html \u5185\u81EA\u5EFA\u9875\u9762\u7EA7\u5DE6\u4FA7\u5BFC\u822A\uFF08\u81EA\u5305\u542B\u3001\u54CD\u5E94\u5F0F\uFF09\u3002\u63D2\u4EF6\u7981\u7528/\u5378\u8F7D\u65F6\u5165\u53E3\u7531\u5BBF\u4E3B\u81EA\u52A8\u79FB\u9664\u3002\u53EF\u9009 manifest.client.nav = {"label":"\u5165\u53E3\u540D","icon":"sparkles","order":10} \u63A7\u5236\u5165\u53E3\u5C55\u793A\uFF08label \u226424 \u5B57\u7B26\u3001icon \u4EC5\u9650 puzzle/home/broom/flask/sparkles/clock/gear/scan\u3001order \u4E3A -1000..1000 \u6574\u6570\uFF09\uFF1B\u9ED8\u8BA4 manifest.name / puzzle / 0\uFF0C\u4EC5\u5F71\u54CD\u300C\u63D2\u4EF6\u9875\u9762\u300D\u5206\u7EC4\uFF0C\u4E0D\u80FD\u4FEE\u6539\u6838\u5FC3\u5BFC\u822A\u3002',
   "10. \u6240\u6709 .mjs/.js \u6587\u4EF6\u90FD\u4F1A\u5206\u522B\u6267\u884C\u8BED\u6CD5\u68C0\u67E5\uFF1B\u6240\u6709\u76F8\u5BF9 import \u90FD\u5FC5\u987B\u80FD\u89E3\u6790\u5230\u5305\u5185\u6587\u4EF6\uFF08\u5FC5\u987B\u5199\u51FA\u5B8C\u6574\u6269\u5C55\u540D\u5E76\u4E0E\u6587\u4EF6\u8DEF\u5F84\u7CBE\u786E\u4E00\u81F4\uFF09\uFF0C\u7981\u6B62\u60AC\u7A7A\u5F15\u7528\u3002\u5165\u53E3\u3001helper\u3001client \u8D44\u6E90\u6309\u804C\u8D23\u62C6\u5206\uFF0C\u907F\u514D\u5FAA\u73AF\u4F9D\u8D56\u4E0E\u91CD\u590D\u5B9E\u73B0\u3002",

@@ -75,7 +75,7 @@
       "id": "large-files",
       "packageName": "@cordclean/plugin-large-files",
       "name": "大文件扫描",
-      "description": "在指定范围中找出占用空间最大的文件（只报告，需手动选择删除）",
+      "description": "在指定范围中找出占用空间最大的文件，并汇总候选、最大目录/类型与较早文件；只报告不主动删除",
       "category": "disk",
       "defaultEnabled": true,
       "runtime": "worker",
@@ -85,7 +85,8 @@
         "cleaner",
         "pathPolicy",
         "system",
-        "settings"
+        "settings",
+        "ui"
       ]
     },
     {
@@ -223,7 +224,7 @@
       "id": "system-info",
       "packageName": "@cordclean/plugin-system-info",
       "name": "电脑信息",
-      "description": "在概览中展示操作系统、处理器、内存、磁盘、启动时间与运行时等只读电脑信息",
+      "description": "在概览中实时展示运行时长、CPU、内存、磁盘与系统硬件档案等只读电脑信息",
       "category": "system",
       "defaultEnabled": true,
       "runtime": "in-process"

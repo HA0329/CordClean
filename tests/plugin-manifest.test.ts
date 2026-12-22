@@ -207,6 +207,17 @@ describe('semver range 子集', () => {
     expect(isValidVersionRange('latest')).toBe(false)
     expect(isValidVersionRange('>=0.6 <0.7')).toBe(false)
   })
+
+  it('支持宿主四段版本号并正确比较修订号', () => {
+    expect(isValidVersionRange('^0.36.2.4')).toBe(true)
+    expect(satisfiesVersionRange('0.36.2.4', '^0.36.2.4')).toBe(true)
+    expect(satisfiesVersionRange('0.36.2.5', '^0.36.2.4')).toBe(true)
+    expect(satisfiesVersionRange('0.36.2.3', '^0.36.2.4')).toBe(false)
+    expect(satisfiesVersionRange('0.36.2.4', '>=0.36.2 <0.37.0')).toBe(true)
+    expect(satisfiesVersionRange('0.36.2.4', '>=0.36.2.4 <0.36.2.5')).toBe(true)
+    expect(satisfiesVersionRange('0.36.2', '^0.36.2.4')).toBe(false)
+    expect(satisfiesVersionRange('0.36.2.4', '^0.36.2')).toBe(true)
+  })
 })
 
 describe('清单兼容性检查', () => {
@@ -227,6 +238,15 @@ describe('清单兼容性检查', () => {
     const result = checkPluginManifestCompatibility(manifest, { appVersion: '0.6.0', apiVersion: 3 })
     expect(result.ok).toBe(false)
     expect(codes(result)).toContain('api-version-mismatch')
+  })
+
+  it('四段宿主版本可识别且按修订号校验 engines', () => {
+    const fourPartManifest = validatePluginManifest(validManifest({ engines: { cordclean: '^0.36.2.4' } })).manifest!
+    const current = checkPluginManifestCompatibility(fourPartManifest, { appVersion: '0.36.2.4' })
+    expect(current.ok).toBe(true)
+    expect(codes(current)).not.toContain('invalid-app-version')
+    expect(codes(current)).not.toContain('invalid-engines-range')
+    expect(codes(checkPluginManifestCompatibility(fourPartManifest, { appVersion: '0.36.2.3' }))).toContain('engines-mismatch')
   })
 })
 

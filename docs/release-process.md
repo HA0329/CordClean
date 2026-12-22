@@ -4,7 +4,7 @@
 
 ## 必做清单
 
-1. **版本号（一条命令）**：`pnpm version:bump X.Y.Z` —— 自动更新根/workspace `package.json`、`APP_VERSION`、`tests/workshop-runtime-test.test.ts` 的 `VERSION`，并依次刷新 facts、SDK、内置 worker 产物与当前口径文档标记（见 [doc-single-source.md](doc-single-source.md)）；不要再手工逐份搜版本号；
+1. **版本号（一条命令）**：`pnpm version:bump X.Y.Z`（修订发布可用四段号 `X.Y.Z.W`，如 `0.36.2.4`）—— 自动更新根/workspace `package.json`、`APP_VERSION`、`tests/workshop-runtime-test.test.ts` 的 `VERSION`，并依次刷新 facts、SDK、内置 worker 产物与当前口径文档标记（见 [doc-single-source.md](doc-single-source.md)）；不要再手工逐份搜版本号；
 2. **更新说明**：新增 `docs/release-notes-vX.Y.Z.md`，写清：
    - 新增/改进/修复；
    - 兼容性与升级注意事项；

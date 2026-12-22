@@ -14,7 +14,7 @@
  * 2. 经过真实内核（rule-pack + pathPolicy + cleaner + evaluator）扫描时，
  *    protected / note / defaultSelected 与引擎能力一致、不回归。
  */
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createApp, type App } from '@cordclean/core'
@@ -200,5 +200,47 @@ describe('rule-pack 扫描集成：普通缓存目录 vs 受保护目录', () =>
     expect(item.defaultSelected).toBe(false)
     expect(item.note).toContain('需人工确认')
     expect(item.note).not.toContain('工具不会删除')
+  })
+
+  it('action=report 的 find_dirs / files_by_rule / compact_db 规则只报告，不产出清理项', async () => {
+    const dir = sandbox.dir('eval-report-only')
+    mkdirSync(path.join(dir, 'junkcache'), { recursive: true })
+    writeFileSync(path.join(dir, 'junkcache', 'a.bin'), 'x'.repeat(1024))
+    writeFileSync(path.join(dir, 'cache.db'), 'not-a-real-db')
+    const base = (id: string): CleanRule => ({
+      id,
+      category: RULE_CATEGORY,
+      categoryLabel: '评估器对齐测试',
+      categoryId: 'system',
+      name: `仅报告规则 ${id}`,
+      risk: 'safe',
+      source: 'user',
+      version: 1,
+      target: { type: 'find_dirs', path: dir },
+    })
+    const rules: CleanRule[] = [
+      { ...base('report-find-dirs'), target: { type: 'find_dirs', path: dir, names: ['junkcache'], maxDepth: 2, action: 'report' } },
+      { ...base('report-files-by-rule'), target: { type: 'files_by_rule', base: dir, pattern: '*.bin', action: 'report' } },
+      { ...base('report-compact-db'), target: { type: 'compact_db', base: dir, pattern: 'cache.db', action: 'report' } },
+    ]
+    const app = await bootApp('app-report-only', rules)
+    expect(app.ctx.cleaner.list().map((task) => task.id)).toContain(RULE_TASK)
+
+    const report = await app.ctx.cleaner.scan({ taskIds: [RULE_TASK] })
+    expect(report.items).toEqual([])
+    expect(existsSync(path.join(dir, 'junkcache'))).toBe(true)
+    expect(existsSync(path.join(dir, 'junkcache', 'a.bin'))).toBe(true)
+    expect(existsSync(path.join(dir, 'cache.db'))).toBe(true)
+  })
+
+  it.skipIf(!existsSync(PROTECTED_DIR))('被 importRules 安全拒绝的自定义规则不注册任务也不登记清理辖区', async () => {
+    const rule: CleanRule = {
+      ...makeRule('reject-protected-delete', PROTECTED_DIR),
+      target: { type: 'delete_dir', path: PROTECTED_DIR },
+    }
+    const app = await bootApp('app-reject-protected', [rule])
+
+    expect(app.ctx.cleaner.list().map((task) => task.id)).not.toContain(RULE_TASK)
+    expect(app.ctx.pathPolicy.roots()).not.toContain(PROTECTED_DIR.toLowerCase())
   })
 })

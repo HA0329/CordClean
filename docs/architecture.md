@@ -74,7 +74,7 @@ record.taskIds = [...after].filter(id => !before.has(id))
 
 代价是**插件必须顺序加载**（并发加载会互相污染差分结果），换取插件零感知。
 `packages/core/src/domains/kernel/plugins.ts` 中的 `loadAll()` 因此是串行的；13 个内置插件（12 worker + system-info）顺序加载的开销
-相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 <!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag--> 重测**）很小，可接受。
+相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 <!--cc:releaseTag-->v0.36.2.4<!--/cc:releaseTag--> 重测**）很小，可接受。
 
 ## 4. 清理引擎设计（CleanerService）
 
@@ -692,16 +692,23 @@ catalog.json / 用户规则（数据）
 
 ### 15.3 声明式 list slots 与 JSON bundle patch
 
-- **slots**：共享 `UI_SLOT_NAMES`（`overview.cards`、`overview.banners`、`overview.system`、`plugins.header`，v0.34.0 新增 `overview.system`）、`UI_SLOT_DEFINITIONS`、`UiSlotContribution`、`normalizeUiSlotContributions()`；`UiContributionService.register()` 校验并保存 `contributions.slots`；`UiSlotOutlet.vue` 通过既有 `ui/contributions` RPC 拉取，合并旧 `overviewCards` 与新 slots，按 `order` 升序、按需 `ctx.ui.resolve`、fallback、定时刷新；类型支持 `metric/text/list/progress/info`（info 通过 `asInfoRows()` 渲染两列键值网格，≤24 行、异常行安全跳过）；禁用/重载/卸载随插件贡献自动注销。只承载受控声明式卡片，不注入任意 Vue/React 组件或 HTML。
+- **slots**：共享 `UI_SLOT_NAMES`（`overview.cards`、`overview.banners`、`overview.system`、`plugins.header`，v0.34.0 新增 `overview.system`）、`UI_SLOT_DEFINITIONS`、`UiSlotContribution`、`normalizeUiSlotContributions()`；`UiContributionService.register()` 校验并保存 `contributions.slots`；`UiSlotOutlet.vue` 通过既有 `ui/contributions` RPC 拉取，合并旧 `overviewCards` 与新 slots，按 `order` 升序、按需 `ctx.ui.resolve`、fallback、定时刷新（后台暂停轮询、切回立即补采、同卡不叠加并发；v0.35.0 起每秒本地时钟驱动 uptime 走时与信息更新时刻）；类型支持 `metric/text/list/progress/info`。info 的 `rows` 继续按两列键值网格渲染（≤24 行、异常行安全跳过）；可选 `dashboard` 经 `ui-info-model.ts` 校验后由 `UiInfoDashboard.vue` 渲染运行时长、进度条、趋势柱、磁盘容量条和分组档案，非法结构安全回退 rows。v0.36.0 起 `defineCleanerPlugin({ contributes })` 保留共享 `PluginUiContributions`，worker 插件可从入口导出 `contributes`（`large-files` 2.0 首例），进程内回退/原生加载在 `PluginManager.finishEnable()` 中统一登记，已在 apply 内自行 `ctx.ui.register` 的插件不重复登记；`PluginsView.cardsFor()` 同时统计旧 `overviewCards` 与 `overview.*` slots，插件卡可跳到概览查看声明式卡片。禁用/重载/卸载随插件贡献自动注销。只承载受控声明式卡片，不注入任意 Vue/React 组件或 HTML。
 - **bundle patch**：`bundles/official/cordis.patch.json`（顶层条目数组，`insert` 行 + 按 id 更新 `disabled/config`）由 `bundle.json.patch` 引用；`scripts/plugins/generate-builtin-manifest.ts` 用共享 `parseBundlePatchDocument`/`resolveBundlePatchLayers` 校验受信 id/成员/纯 JSON config 并输出 `BUILTIN_BUNDLE_PATCH`；`core/domains/kernel/bundle-patch.ts` 的 `resolveBuiltinBundleManifest(dataDir)` 依次应用官方层 + 可选 `dataDir/bundle.patch.json` 用户层，映射为 `PluginManifestEntry.defaultEnabled`/`bundleConfig`，用户已保存 settings 优先；无效/含 `!!js` 用户层整层忽略并告警，不阻止启动。无 YAML/表达式/动态模块/HMR/delete/多 profile；外部 v2 包不是 patch 行。
 
 ### 15.4 AI 双插件提示词/知识同步（v0.33.0）
 
 - `PLUGIN_SYSTEM_PROMPT`（`plugins/ai/src/draft.ts`，顾问插件生成与工坊共用）与 `buildPluginProjectBrief()`（`ai/src/service-context.ts`）新增 slots 与展示元数据契约；`WORKSHOP_PACKAGE_CONTRACT` 新增 2.1（icon/locale/detail、locale 文件/详情上限/回退）与 8.6（slots 字段、当时三锚点／v0.34 起四锚点含 `overview.system`、order/resolve/fallback、校验失败/兼容）；`buildWorkshopProfilePrompt()` 与工坊规划 prompt 同步；`WORKSHOP_KNOWLEDGE` 新增 `plugin-ui-slots`、`plugin-display-metadata`、`bundle-patch` 知识片段并更新 `manifest-v2`/`plugin-ui-api`；`prepareWorkshopDraft()` 保留合法 `icon/locale/detail` 与 `contributes.slots` 预览 id，非法/缺失文件以 repair 移除。顾问分析契约 v5、工坊上下文 schema 常量 6 不变。详见 [ai-plugins-overview.md](ai-plugins-overview.md) 与 [ai-prompts.md](ai-prompts.md)。
 
-### 15.5 电脑信息独立插件与 slots 扩展（v0.34.0）
+### 15.5 电脑信息独立插件与实时仪表盘（v0.34.0；v0.35.0 升级 2.0）
 
-- 新增 `packages/plugins/system-info/`：可信 in-process widget，`inject:['ui','system']`，在 `apply` 中通过 `ctx.effect` 注册 `ctx.ui.register('system-info', contributes, 'widget')` 和 `ctx.ui.resolve('system-info','system-overview', ...)`；`contributes.slots` 使用 `overview.system` + `type:'info'` + `refreshMs:15000`，概览统计卡下方、与磁盘卡并列展示。
-- 信息内容：操作系统（`os.version()`）、版本/架构、处理器型号、逻辑处理器与基准频率、间隔 CPU 使用率（`os.cpus()` 时间差分）、物理内存/占用/可用、启动时间+已运行、计算机名、当前用户+管理员标志、时区/区域、Node/Electron 运行时、数据目录、每个固定磁盘的可用/总量/已用百分比与 tone。卡片只读 `ctx.system.info()/live()` 与 Node `os`，不清理/不联网/不写文件，禁用/重载/卸载自动撤回贡献。
-- 概览模板把「磁盘使用情况 + `overview.system`」移到统计卡正下方（此前位于 HealthWorkflowCenter 与插件卡片之后），移除旧内嵌「系统信息」卡；`system-info` 禁用时磁盘卡通过 CSS `:only-child` 占满整行。`UiSlotOutlet` 对 info 不渲染插件名/嵌套边框，标题图标 `monitor`，右侧显示“本机只读快照”不计贡献数；≤980px 键值网格单列，≤560px 调整文本宽度。
-- 插件/清单：内置插件 13（12 worker + 1 in-process）、默认启用 9；`bundles/official` 13 成员且 `system-info` 默认启用；`generate-builtin-manifest.ts` 与 `check-product-baseline.mjs` 支持 `export const version = '...'` 的入口元数据；AI 提示词/知识/工坊上下文同步 4 个 slot 与 5 种类型/info 形状（`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT` 8.6、`plugin-ui-slots`、lifecycle/completed/knownLimits）。详见 [v0.34.0 发布说明](release-notes-v0.34.0.md)。
+- `packages/plugins/system-info/` 是可信 in-process widget，`inject:['ui','system']`，在 `apply` 中通过 `ctx.effect` 注册 `ctx.ui.register('system-info', contributes, 'widget')` 和 `ctx.ui.resolve('system-info','system-overview', ...)`；`contributes.slots` 使用 `overview.system` + `type:'info'` + `refreshMs:1000`（v0.36.0 起每秒采样），并在 `overview.system` 可选 `dashboard` 字段中输出结构化仪表盘数据，同时保留 `rows`（≤24 行）兼容旧式网格。
+- 数据采集：CPU 使用率由 `os.cpus()` 总体与每核时间差计算（插件启用先记基线），保留最多 24 次总体趋势并在硬件档案中展示各线程负载；内存占用每轮实时计算；磁盘容量来自 `ctx.system.live()` 的 `statfs`；运行时长以 `{ seconds, collectedAt, bootAt }` 传给宿主，由本地时钟每秒外推、不额外发 RPC；Windows 硬件档案（物理核心/线程、L2/L3 缓存、GPU、主板/整机、电池）经固定只读 PowerShell/CIM 命令采集（8 秒超时），成功缓存 5 分钟、失败 10 秒后重试且不阻塞首帧；网络摘要来自 `os.networkInterfaces()`（不联网）；主机运行时/PID/RSS 来自 `process`。卡片只读 `ctx.system.info()/live()`、Node `os` 与上述固定只读 CIM 查询，不清理、不联网、不写文件；禁用/重载/卸载自动撤回贡献。
+- 概览模板（v0.36.0 起）：4 张统计卡在宽屏一行（`overview-stats`：≥1201px 4 列、≤1200px 2 列、≤820px 1 列）；`overview.system` 通栏紧随其后并同时承载完整磁盘容量条，独立的「磁盘使用情况」卡已移除（磁盘总量/可用与 ≥90% 告警仍由统计卡 + 顶部 alert 保留，`system-info` 插件禁用也不会丢失磁盘告警）；顺序为告警/banners → 4 统计卡 → 电脑信息仪表盘 → HealthWorkflowCenter → 插件卡片（含 large-files 2.0 摘要）→ 最近清理。`UiSlotOutlet` 对 info 不渲染插件名/嵌套边框，标题图标 `monitor`、右侧显示“实时状态与设备档案”不计贡献数；`UiInfoDashboard.vue` 的 KPI/分组网格在窄宽度自动降列；旧式 `rows` 网格继续支持 ≤980px 单列。
+- 插件/清单/契约：插件版本 2.0.0；内置插件仍 13（12 worker + 1 in-process）、默认启用 9，`bundles/official` 13 成员；无新 RPC（84），4 个 slot 锚点与 5 种类型不变。`UiInfoCardValue` 新增可选 `dashboard`（`UiInfoUptime`/`UiInfoMetric`/`UiInfoDisk`/`UiInfoGroup`）与 `updatedAt`；`ui-info-model.ts` 限制 ≤4 指标、≤24 趋势点、≤8 磁盘、≤4 分组×8 行、长度/tone/百分比范围，异常回退 rows。详见 [v0.35.0 发布说明](release-notes-v0.35.0.md)。
+
+### 15.6 大文件扫描 2.0：可信 worker cleaner 的声明式摘要（v0.36.0）
+
+- **共享契约**：`CleanerPluginModule/Options` 新增可选 `contributes?: PluginUiContributions`，`defineCleanerPlugin()` 原样转发；`PluginManager.finishEnable()` 对进程内插件模块的 `contributes` 统一登记（外部 native/package 与 `CORDCLEAN_BUILTIN_WORKER=0` 回退同一入口；已自行 `ctx.ui.register` 的插件跳过）。这样“清理插件”也可以在不改变删除安全链的前提下贡献只读 UI。
+- **大文件扫描 2.0.0**：`packages/plugins/large-files/src/insights.ts` 在 Top-N 最小堆之外累计候选总字节、目录分布（按扫描根最近两级）、扩展名、最大文件、>1 年/≤30 天年龄桶、扫描状态；`index.ts` 在每次成功 scan 末尾把快照存入 worker 内存并通过 `ctx.effect(() => ctx.ui.resolve(...))` 注册 `large-files-insight-count`（metric）与 `large-files-insight-focus`（list）两个 resolver；`large-files` 3 类 worker 入口导出同一 `contributes`；`inject` 与清单 `workerServices` 增加 `ui`。摘要只在本次运行有效，worker 重载/重启/禁用后回到“尚未扫描”，不写盘、不联网、不参与删除授权。
+- **状态与 UI**：`PluginsView` 的“查看概览卡片”计数包含 `overview.*` slots；概览「插件卡片」展示“大文件候选（3 个 · 3.8 MB）”与“大文件占用焦点（目录/类型/最大文件/较早文件/扫描状态，≤8 行）”，未扫描时显示明确引导。`HealthWorkflowCenter` 去掉额外上下 margin，与页面节奏一致。
+- **AI/文档**：`PLUGIN_SYSTEM_PROMPT`、`WORKSHOP_PACKAGE_CONTRACT` 8.6、`buildPluginProjectBrief`、`WORKSHOP_KNOWLEDGE.plugin-ui-slots` 与 `buildWorkshopProfilePrompt()` 明确 cleaner 可以贡献只读摘要 slots；`completed` 上下文加入大文件 2.0 与概览排版事实；新增 [AI 工坊微型 Agent 演进设想](ai-workshop-micro-agent.md)（仅设计、不实现、不新增 RPC/权限）。详见 [v0.36.0 发布说明](release-notes-v0.36.0.md)。

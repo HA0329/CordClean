@@ -25,17 +25,81 @@ export interface UiCardContribution {
   max?: number
 }
 
+/** 信息卡 / 仪表盘通用的状态色调；仅影响强调色。 */
+export type UiInfoTone = 'default' | 'good' | 'warn' | 'danger'
+
 /** 信息卡的一行键值；tone 仅影响强调色。 */
 export interface UiInfoRow {
   label: string
   value: string | number
   hint?: string
-  tone?: 'default' | 'good' | 'warn' | 'danger'
+  tone?: UiInfoTone
 }
 
-/** type=info 的 resolver/fallback 数据形状。 */
+/**
+ * v0.35.0：info 仪表盘的实时运行时长锚点。
+ *
+ * 插件只需在每次采样时给出 `seconds` 与采样时刻 `collectedAt`；宿主在本地按秒推演，
+ * 不为“运行时长走秒”额外请求宿主或插件。`bootAt` 可由插件给出，缺省由前两项反推。
+ */
+export interface UiInfoUptime {
+  seconds: number
+  collectedAt: number
+  bootAt?: number
+}
+
+/** info 仪表盘顶部主指标（最多 4 项）；percent/trend 取值 0..100，trend 最多 24 个采样。 */
+export interface UiInfoMetric {
+  id: string
+  label: string
+  value: string
+  hint?: string
+  percent?: number
+  tone?: UiInfoTone
+  /** 近期采样历史（旧→新，0..100），由宿主绘制细柱趋势。 */
+  trend?: number[]
+}
+
+/** info 仪表盘中的一块磁盘容量条。 */
+export interface UiInfoDisk {
+  mount: string
+  total: number
+  used: number
+  free: number
+  percent: number
+  system?: boolean
+}
+
+/** info 仪表盘的信息分组（系统 / 硬件 / 网络 / 运行时等）。 */
+export interface UiInfoGroup {
+  title: string
+  rows: UiInfoRow[]
+}
+
+/**
+ * v0.35.0：type-info 的可选增强仪表盘数据。
+ *
+ * 只表达受控数据，不允许 HTML/CSS/脚本；宿主会重新校验数量、长度、数值范围与 tone 白名单。
+ * 不含 `dashboard` 的 info 卡片继续按 `rows` 渲染旧式键值网格，保持向后兼容。
+ */
+export interface UiInfoDashboard {
+  uptime: UiInfoUptime
+  metrics: UiInfoMetric[]
+  disks?: UiInfoDisk[]
+  groups?: UiInfoGroup[]
+  note?: string
+}
+
+/**
+ * type=info 的 resolver/fallback 数据形状。
+ * - `rows`：兼容的键值网格数据（≤24 行）；
+ * - `dashboard`：可选的增强仪表盘，通过校验时由宿主渲染实时仪表盘，否则回退到 rows；
+ * - `updatedAt`：最近一次成功采样的时间戳（可选，用于展示更新时刻）。
+ */
 export interface UiInfoCardValue {
   rows: UiInfoRow[]
+  dashboard?: UiInfoDashboard
+  updatedAt?: number
 }
 
 /** v0.32.0：宿主已声明的具名 UI 插槽（声明式 list slots；不是任意 Vue/React 组件注入）。 */
@@ -51,7 +115,7 @@ export interface UiSlotDefinition {
 export const UI_SLOT_DEFINITIONS: readonly UiSlotDefinition[] = [
   { name: 'overview.cards', title: '插件卡片', description: '由通用插件贡献' },
   { name: 'overview.banners', title: '扩展提示', description: '由概览插槽贡献' },
-  { name: 'overview.system', title: '电脑信息', description: '本机只读快照' },
+  { name: 'overview.system', title: '电脑信息', description: '实时状态与设备档案' },
   { name: 'plugins.header', title: '插件页扩展', description: '由插件页插槽贡献' },
 ]
 

@@ -289,7 +289,8 @@ export class PathPolicyService extends Service implements PathPolicyLike {
 
     // 用户自定义扫描根（持久化在设置中）
     for (const root of ctx.settings.get().analysis.roots) {
-      if (root) hot.userRoots.set(pathKey(root), 1)
+      const key = root ? pathKey(root) : ''
+      if (key && !isDriveRootKey(key)) hot.userRoots.set(key, 1)
     }
     this.refreshSettingsRoots(hot)
     // 设置变更时刷新缓存（用户新增扫描目录后立即生效）
@@ -463,6 +464,14 @@ export class PathPolicyService extends Service implements PathPolicyLike {
   /** 刷新「设置中的自定义扫描根」缓存 */
   private refreshSettingsRoots(hot: HotState): void {
     const roots = this.ctx.settings.get().analysis.roots ?? []
-    hot.settingsRootKeys = roots.filter((root) => !!root).map((root) => canonicalizePath(root).toLowerCase())
+    hot.settingsRootKeys = roots
+      .filter((root) => !!root)
+      .map((root) => canonicalizePath(root).toLowerCase())
+      .filter((key) => key && !isDriveRootKey(key))
   }
+}
+
+/** 驱动器根（C:\\ / c:）不能成为清理/分析辖区；与 addRoot/addUserRoot 共用同一判定。 */
+function isDriveRootKey(key: string): boolean {
+  return /^[a-z]:\\?$/.test(key)
 }

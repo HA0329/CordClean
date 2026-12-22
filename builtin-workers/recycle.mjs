@@ -2447,6 +2447,7 @@ function defineCleanerPlugin(options) {
     version: options.version ?? "1.0.0",
     description: options.description,
     tasks: options.tasks,
+    ...options.contributes ? { contributes: options.contributes } : {},
     Config: options.Config,
     inject: options.inject ?? ["cleaner"],
     apply(ctx, config) {
@@ -2459,8 +2460,8 @@ function defineCleanerPlugin(options) {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.34.1",
-  version: "0.34.1",
+  asOf: "v0.36.2.4",
+  version: "0.36.2.4",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
@@ -2471,8 +2472,8 @@ var project_baseline_generated_default = {
     rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 156,
-    testCases: 1279
+    testFiles: 164,
+    testCases: 1314
   },
   promptContracts: {
     aiAdvisor: 5,

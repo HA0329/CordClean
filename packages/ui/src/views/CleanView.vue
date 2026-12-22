@@ -274,7 +274,13 @@ const filter = computed<ItemFilter>(() => ({
 }))
 
 /** 当前筛选后、按排序规则排列的全部项目（不含受保护项） */
-const filtered = computed(() => sortItems(filterItems(allItems.value, filter.value), sort.value))
+const filtered = computed(() => {
+  // “只看推荐”必须跟随当前推荐策略（阈值/包含谨慎项），而不能回退到 filterItems 的默认安全策略。
+  const source = onlyRecommended.value
+    ? allItems.value.filter((item) => recommendedSet.value.has(item.id))
+    : allItems.value
+  return sortItems(filterItems(source, { ...filter.value, onlyRecommended: false }), sort.value)
+})
 
 /** 分组总览：按分类 → 任务聚合当前筛选结果 */
 const categoryGroups = computed(() =>
@@ -556,11 +562,13 @@ async function runScanWith(ids: string[]) {
     return
   }
   // 独立扫描进度页：避免结果页在扫描过程中被进度事件反复干扰
+  const previousScan = state.scan
   state.scan = undefined
   state.page = 'scanning'
   try {
     if (!(await startScan(ids))) {
       // 极小概率的竞态：startScan 发现已有扫描，恢复结果页而不是停在空进度页
+      state.scan = previousScan
       if (state.page === 'scanning') state.page = 'clean'
       ElMessage.info('已有扫描正在进行')
       return
@@ -576,6 +584,8 @@ async function runScanWith(ids: string[]) {
       }
     }
   } catch (error) {
+    // 启动失败时保留上一份扫描报告，不能因为一次失败把旧结果从界面清掉
+    state.scan = previousScan
     if (state.page === 'scanning') state.page = 'clean'
     ElMessage.error(error instanceof Error ? error.message : String(error))
   }

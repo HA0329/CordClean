@@ -100,6 +100,17 @@ async function evaluate(expression, awaitPromise = false) {
   return result.result?.value
 }
 
+/** 真实 CDP 键盘事件：补足合成 KeyboardEvent 无法验证的焦点/默认行为（键名与虚拟键码为 DOM KeyboardEvent 口径）。 */
+async function pressKey(key, code, vk, modifiers = 0) {
+  // Enter 需要带 text 的 keyDown 才会触发聚焦按钮的原生 click；方向键/Esc/组合键用 rawKeyDown 即可。
+  const payload = {
+    key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers,
+    ...(key === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}),
+  }
+  await send('Input.dispatchKeyEvent', { type: key === 'Enter' ? 'keyDown' : 'rawKeyDown', ...payload })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...payload })
+}
+
 async function waitFor(description, fn, timeoutMs = 60_000, interval = 300) {
   const start = Date.now()
   while (Date.now() - start < timeoutMs) {
@@ -200,14 +211,19 @@ try {
   const transport = await evaluate('typeof window.cordclean === "object"')
   console.log('IPC 通道可用：', transport)
 
-  // 清理上一次 UI 验收遗留的本地偏好（例如 clean 视图模式），保证分组表格一定渲染
-  // 重置本页持久化偏好，避免上次运行遗留的侧边栏折叠/页面选择影响断言；
-  // 若当前已被折叠，则先展开（否则折叠态不渲染 nav-label / 插件入口文本）。
+  // 清理上一次 UI 验收遗留的本地偏好（例如 clean 视图模式），保证分组表格一定渲染。
+  // v0.36.1：只 removeItem 不会撤销 Vue 已用旧值初始化的内存状态（例如侧边栏/分组折叠）；
+  // 清除后重载页面，让所有偏好从默认值重新初始化，审计不再受本机历史状态影响。
   await evaluate(`(() => { try { for (const key of ['cordclean.clean.view', 'cordclean.clean.selected', 'cordclean.clean.session', 'cordclean.nav.collapsed', 'cordclean.nav.groups', 'cordclean.nav.lastPage']) localStorage.removeItem(key) } catch {} return true })()`)
-  if (await evaluate("document.querySelector('.sidebar')?.classList.contains('collapsed') ?? false")) {
-    await evaluate("document.querySelector('.sidebar-toggle')?.click()")
-    await new Promise((resolve) => setTimeout(resolve, 350))
-  }
+  await send('Page.reload', { ignoreCache: false })
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  await waitFor('界面重新挂载', async () => {
+    try {
+      return await evaluate('!!document.querySelector(".sidebar .nav")')
+    } catch {
+      return false
+    }
+  }, 40_000)
 
   const navNames = await evaluate('[...document.querySelectorAll(".nav-item")].map(el => (el.querySelector(".nav-label")?.textContent ?? el.textContent).trim())')
   console.log('侧边栏：', navNames.join(' / '))
@@ -236,14 +252,82 @@ try {
       return text === item.title ? text : undefined
     }, 10_000)
     if (item.page === 'overview') {
-      const infoText = await waitFor('概览电脑信息（system-info 插件）', async () => evaluate(`(() => {
+      const infoText = await waitFor('概览电脑信息 2.0（system-info 插件）', async () => evaluate(`(() => {
         const el = document.querySelector('[data-ui-slot="overview.system"]')
         const text = el?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''
-        return text.includes('操作系统') && text.includes('物理内存') && text.includes('CPU 使用率') && text.includes('系统启动') && text.includes('磁盘')
+        return text.includes('实时运行时长') && text.includes('CPU 使用率') && text.includes('内存使用率')
+          && text.includes('系统盘 C:') && text.includes('硬件档案') && text.includes('显卡')
+          && text.includes('网络连接') && text.includes('主机运行时')
           ? text
           : undefined
       })()`), 20_000)
-      console.log('✓ 概览电脑信息插件：', infoText.slice(0, 130))
+      const before = await evaluate(`(() => {
+        const el = document.querySelector('[data-ui-slot="overview.system"]')
+        return {
+          uptime: el?.querySelector('.sys-uptime')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+          meta: el?.querySelector('.sys-sampling')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        }
+      })()`)
+      await new Promise((resolve) => setTimeout(resolve, 1_150))
+      let after = await evaluate(`(() => {
+        const el = document.querySelector('[data-ui-slot="overview.system"]')
+        return {
+          uptime: el?.querySelector('.sys-uptime')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+          meta: el?.querySelector('.sys-sampling')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        }
+      })()`)
+      if (before.meta === after.meta) {
+        await new Promise((resolve) => setTimeout(resolve, 1_050))
+        after = await evaluate(`(() => {
+          const el = document.querySelector('[data-ui-slot="overview.system"]')
+          return {
+            uptime: el?.querySelector('.sys-uptime')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+            meta: el?.querySelector('.sys-sampling')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+          }
+        })()`)
+      }
+      if (!before.uptime || !after.uptime || before.uptime === after.uptime) {
+        throw new Error(`运行时长未实时走时：${before.uptime} → ${after.uptime}`)
+      }
+      if (!before.meta || !after.meta || before.meta === after.meta) {
+        throw new Error(`电脑信息采样未自动更新：${before.meta} → ${after.meta}`)
+      }
+      console.log('✓ 概览电脑信息插件 2.0：实时走时', before.uptime, '→', after.uptime, '·', after.meta)
+      console.log('  电脑信息内容：', infoText.slice(0, 130))
+      const overviewLayout = await evaluate(`(() => {
+        const grid = document.querySelector('.overview-stats')
+        const cards = [...(grid?.children ?? [])]
+        const tops = cards.map((card) => Math.round(card.getBoundingClientRect().top))
+        const firstRow = tops.filter((top) => Math.abs(top - (tops[0] ?? 0)) <= 2).length
+        const headings = [...document.querySelectorAll('.cc-card-title h3')].map((h) => h.textContent?.trim() ?? '')
+        return {
+          width: window.innerWidth,
+          count: cards.length,
+          columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
+          firstRow,
+          duplicateDiskCard: headings.some((text) => text.includes('磁盘使用情况')),
+        }
+      })()`)
+      const expectedColumns = overviewLayout.width > 1200 ? 4 : overviewLayout.width > 820 ? 2 : 1
+      if (overviewLayout.count !== 4 || overviewLayout.columns !== expectedColumns || overviewLayout.firstRow !== expectedColumns) {
+        throw new Error(`概览统计卡排版异常：${JSON.stringify(overviewLayout)}，期望 ${expectedColumns} 列一行`)
+      }
+      if (overviewLayout.duplicateDiskCard) throw new Error('概览仍存在重复的独立磁盘使用情况卡')
+      console.log('✓ 概览排版：', overviewLayout.count, '张统计卡', overviewLayout.firstRow, '张/行 · 无重复磁盘卡')
+      const privacyWorkflow = await evaluate(`(() => {
+        const cards = [...document.querySelectorAll('.workflow-card')]
+        const card = cards.find((el) => el.querySelector('h4')?.textContent?.trim() === '隐私整理')
+        const button = card?.querySelector('.workflow-action')
+        return {
+          found: Boolean(card),
+          meta: card?.querySelector('.workflow-meta')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+          disabled: button ? button.disabled || button.getAttribute('aria-disabled') === 'true' : null,
+        }
+      })()`)
+      if (!privacyWorkflow.found || !privacyWorkflow.meta.includes('5 个可用任务') || privacyWorkflow.disabled !== false) {
+        throw new Error(`概览隐私整理工作流不可用：${JSON.stringify(privacyWorkflow)}（期望 5 个可用任务且按钮可点击）`)
+      }
+      console.log('✓ 系统体检分类：隐私整理 5 个可用任务 · 扫描按钮可点击')
     }
     const file = await capture(item.page)
     console.log(`✓ ${item.title.padEnd(8)} hash=${await evaluate('location.hash')}  截图=${path.relative(root, file)}`)
@@ -477,6 +561,13 @@ try {
   await evaluate(`document.querySelectorAll('.nav-item')[2].click()`)
   const pluginCount = await waitFor('插件卡片', async () => evaluate('document.querySelectorAll(".plugin-card").length'), 15_000)
   console.log(`✓ 插件卡片数量：${pluginCount}`)
+  const largeFilesEntry = await waitFor('large-files 概览卡片入口', async () => evaluate(`(() => {
+    const card = document.querySelector('.plugin-card[data-plugin-id="large-files"]')
+    if (!card) return undefined
+    const button = [...card.querySelectorAll('button')].find((item) => item.textContent?.includes('查看概览卡片'))
+    return button ? button.textContent?.trim() : undefined
+  })()`), 10_000)
+  console.log('✓ large-files 2.0 声明式卡片入口：', largeFilesEntry)
 
   await new Promise((resolve) => setTimeout(resolve, 600))
 
@@ -540,7 +631,7 @@ try {
   if (expandedWidth < 200 || expandedLabels < 7) throw new Error('侧边栏展开后宽度/标签异常')
 
   // 搜索（Ctrl+K 聚焦 → 输入过滤 → Esc 清空）与 Alt+数字快捷键
-  await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))")
+  await pressKey('k', 'KeyK', 75, 2)
   await new Promise((resolve) => setTimeout(resolve, 150))
   const searchFocused = await evaluate("document.activeElement?.classList?.contains('nav-search-input') ?? false")
   await evaluate(
@@ -548,16 +639,43 @@ try {
   )
   await new Promise((resolve) => setTimeout(resolve, 200))
   const filteredCount = await evaluate("document.querySelectorAll('.sidebar .nav-item').length")
-  await evaluate(
-    `(() => { const input = document.querySelector('.nav-search-input'); input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true })()`,
-  )
+  await pressKey('Escape', 'Escape', 27)
   await new Promise((resolve) => setTimeout(resolve, 200))
   const clearedCount = await evaluate("document.querySelectorAll('.sidebar .nav-item').length")
-  await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', altKey: true, bubbles: true }))")
+  await pressKey('Escape', 'Escape', 27)
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  const searchBlurred = await evaluate("!document.activeElement?.classList?.contains('nav-search-input')")
+  await pressKey('2', 'Digit2', 50, 1)
   await waitFor('Alt+2 切换到清理页', async () => (await evaluate('location.hash')) === '#clean', 5000)
-  console.log(`✓ 侧边栏搜索：Ctrl+K 聚焦=${searchFocused}，过滤后=${filteredCount} 项，清空后=${clearedCount} 项；Alt+2 → #clean`)
+  console.log(`✓ 侧边栏搜索：真实按键 Ctrl+K 聚焦=${searchFocused}，过滤后=${filteredCount} 项，Esc 清空=${clearedCount} 项、再 Esc 失焦=${searchBlurred}；Alt+2 → #clean`)
   if (!searchFocused) throw new Error('Ctrl+K 未聚焦搜索框')
   if (filteredCount <= 0 || filteredCount >= clearedCount) throw new Error(`搜索过滤异常：${filteredCount}/${clearedCount}`)
+  if (!searchBlurred) throw new Error('第二次 Esc 未让搜索框失焦')
+  // 搜索键盘流：↓ 把焦点移到首个结果 → Enter 打开该页面
+  await pressKey('k', 'KeyK', 75, 2)
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  await evaluate(`(() => { const input = document.querySelector('.nav-search-input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, '插件'); input.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  await pressKey('ArrowDown', 'ArrowDown', 40)
+  const navFocused = await evaluate("document.activeElement?.classList?.contains('nav-item') ?? false")
+  if (!navFocused) throw new Error('搜索框按 ↓ 未聚焦首个导航结果')
+  await pressKey('Enter', 'Enter', 13)
+  await waitFor('搜索 ↓+Enter 打开插件页', async () => (await evaluate('location.hash')) === '#plugins', 6000)
+  // Alt+↑/↓ 按区域顺序切换
+  await pressKey('ArrowDown', 'ArrowDown', 40, 1)
+  await waitFor('Alt+↓ 到 AI 插件工坊', async () => (await evaluate('location.hash')) === '#workshop', 6000)
+  await pressKey('ArrowUp', 'ArrowUp', 38, 1)
+  await waitFor('Alt+↑ 回插件页', async () => (await evaluate('location.hash')) === '#plugins', 6000)
+  // Alt+1…7 全量区域快捷键
+  const shortcutAreas = ['overview', 'clean', 'plugins', 'workshop', 'ai', 'history', 'settings']
+  for (let index = 0; index < shortcutAreas.length; index++) {
+    const digit = String(index + 1)
+    await pressKey(digit, 'Digit' + digit, 48 + index + 1, 1)
+    await waitFor(`Alt+${digit} 到 ${shortcutAreas[index]}`, async () => (await evaluate('location.hash')) === '#' + shortcutAreas[index], 6000)
+  }
+  await evaluate("document.querySelector('.brand')?.click()")
+  await waitFor('点击品牌返回概览', async () => (await evaluate('location.hash')) === '#overview', 6000)
+  console.log('✓ 键盘导航：Ctrl+K→↓→Enter 打开插件页；Alt+↑/↓ 往返；Alt+1…7 全部 7 个区域；品牌点击回概览')
 
   console.log('\n✅ 界面端到端检查通过：7 个页面渲染正常、侧边栏交互（折叠/搜索/快捷键）正常、扫描全链路成功、无 JS 异常')
     shutdown(0)

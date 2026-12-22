@@ -970,6 +970,27 @@ Promise 变成悬空对象，Cordis 无法把它归类为「插件启动失败�
 **修复**：执行器内部通道扩展 `plugin-staging`/`plugin-package`/`mover-source`/`log-file` 理由并支持目录递归；`plugin-installer` 增加 `cleanup` 回调（内核注入执行器），`plugins.ts` 的安装/卸载/启动清理全部改走 `deleteInternal`；`mover` 增加 `deleteSource` 回调，`files/move` 接口用 `mover-source` 通道删源。日志轮转仍由 logger 内部完成（基础设施代码，不依赖 ctx），属于已记录的例外。
 
 **验证**：`tests/internal-delete.test.ts` 新增 plugin-package/plugin-staging 递归删除与 mover-source 语义用例；全量 71 文件 / 716 用例通过。
+
+### D-77 Windows 一键启动构建时 esbuild 清理临时文件 `Access is denied`
+
+**现象**：双击桌面版启动脚本，`pnpm build:ui` 的 Vite 构建在转换 1780 modules 后失败：`[vite:esbuild-transpile] remove C:\Users\...\AppData\Local\Temp\esbuild-<hash>: Access is denied.`（`esbuild@0.28.2/lib/main.js:1001`），同时打印 Node.js `DEP0190` 弃用警告。源码/依赖未损坏，产物写入也已成功，只有临时文件删除被系统拒绝。
+
+**根因**：不是 CordClean 的清理逻辑或恶意软件。该工作区此前被 DSH 的 Windows `workspace-write` 沙箱常驻设置了 `Mandatory Label\Low Mandatory Level:(OI)(CI)(NW)`，可继承标签使 `node_modules` 内的 `@esbuild/win32-x64/esbuild.exe`、Electron、Rollup 原生模块也变成 Low。普通权限（Medium）双击启动时，Low 完整性的 esbuild 对 >1 MiB transform 输入会在系统 `%TEMP%`（Medium）写入临时文件，转换完成后删除该文件被 Windows 以 `Access is denied` 拒绝。已用 Explorer 的 Medium 令牌（0x2000）在“工作区 Low + esbuild Low”条件下稳定复现；仅 esbuild 为 Low 且从 High 终端运行时因令牌为 High 不会触发（说明标签与启动令牌共同决定进程完整性）。
+
+**修复**：环境侧用 `icacls "<工作区>" /setintegritylevel "(OI)(CI)M"` 将工作区根标签恢复 Medium（不改 DACL/所有者），全树复核均为 Medium、0 个 Low；清除残留临时文件后构建恢复。版本库侧根 `build:ui` 改走 `scripts/build-ui.ts` + `scripts/ui-build-env.ts`：只为 Vite 子进程把 `TEMP/TMP/TMPDIR` 指向工作区内 `.run/build-tmp`，让临时文件继承工作区同一完整性标签，即使工作区再次被标 Low 也能构建；`scripts/launch.mjs` 改用 `ComSpec /d /s /c` 单字符串调用，去除 Node DEP0190 警告。不新增运行时依赖、权限、RPC 或插件。
+
+**验证**：新增 `tests/ui-build-env.test.ts`（3 条：环境覆盖、幂等、根脚本接线）；Medium 令牌下 Low 工作区用新包装器构建通过（1780 modules / 6.83s，全局 `%TEMP%` 与 `.run/build-tmp` 均无 esbuild 残留）。全量 159 文件 / 1291 passed / 5 skipped；`verify:checks`、typecheck、build、e2e-ui 通过；实际 `4-启动桌面版-后台运行.bat`（Medium 令牌，隔离数据目录）出现桌面窗口，可见路径日志 0 条 DEP0190。e2e-ui 同时修复了“清理 localStorage 后未重载，历史全部分组折叠时误报侧边栏缺失”的测试隔离问题，复跑通过。详见 [v0.36.1 验证记录](verification/v0361-launch-build-fix-2026-12-22.md)。
+
+### D-78 v0.36.2 全面质量审计批量：构建回归、隐私分类、安全边界与前端状态
+
+**现象（用户可见）**：v0.36.1 把 esbuild 临时目录搬进工作区后，在火绒实时扫描下反复出现 `The process cannot access the file because it is being used by another process`，一键启动再次失败；概览“隐私整理”恒为 0 个可用任务、按钮灰色，实际规则库已有浏览器/隐私任务。
+
+**根因**：前者是把临时文件放进被杀软扫描的工程目录导致的方案性错误；后者是 `native-worker-proxy.ts` 的任务分类白名单手写了 5 项、漏掉 `browser/privacy/dev`，把 5 个任务强制归到 apps（系统维护 34 而非 29）。全面审计还确认了 22 项问题（发布脚本可自删源仓库、stop 仅凭端口/陈旧 PID 误杀、report 规则实际删除、analysis.roots 盘符根绕过、被拒规则仍登记辖区、停用 v2 worker 的 defaults/updateConfig 宿主 import、pre-aborted signal 被忽略、`defaultSelected` 未声明被折叠为 false、legacy 插件 runtime 误报、UI init 重试重复监听/只看推荐策略不一致/扫描失败清空旧报告等）。
+
+**修复**：撤回工作区临时目录方案并恢复系统 `%TEMP%`；分类白名单改从共享 `CATEGORIES` 派生；启动器身份校验、无端口兜底、mode/ready 状态、预检日志、`start:desktop` 全量构建；`report` 在 `scanRule` 入口统一短路；settings 根与 UI 输入都拒绝盘符根；`importRules.accepted` 成为唯一后续来源；v2 worker 停用状态禁止宿主 import；scan 前检查 pre-aborted；保留 `defaultSelected` 缺省交引擎推导；legacy 外部插件标记 runtime；前端关闭旧 transport、统一推荐集合、失败恢复旧报告、异步弹窗归属校验等。唯一遗留：legacy 外部 `.mjs` 插件停用超过 5 分钟 idle 后再启用仍复用已释放 proxy（列入下一个版本，见审计报告）。
+
+**验证**：新增/扩充 10+ 回归用例（worker 分类、规则 report、盘符根、package-release、stop 安全、隐藏预检日志、UI transport、pre-aborted、defaultSelected、停用 v2 worker 宿主 import 等）。全量 **163 文件通过；1303 passed / 5 skipped（1308 executed）**；facts **164 文件 / 1312 用例**；typecheck/typecheck:ui/verify:checks/build/e2e-ui 通过；E2E 实机 `隐私整理 5 个可用任务 · 扫描按钮可点击`。详见 [质量审计报告](quality-audit-v0.36.2.md) 与 [v0.36.2 验证记录](verification/v0362-quality-audit-fixes-2026-12-22.md)。
+
 ## 未修复但已知的限制
 
 | 限制 | 说明 |
@@ -981,5 +1002,3 @@ Promise 变成悬空对象，Cordis 无法把它归类为「插件启动失败�
 | 未做代码签名 / 安装包 | 需 electron-builder 与证书，属于发布环节 |
 | 插件信任边界 | 内置/外部插件都不是沙箱；外部插件安装即执行代码，见 [威胁模型](threat-model.md) |
 | TOCTOU / AI Key 明文 | 检查与删除之间的窗口、Key 明文存储等残余风险，见 [威胁模型](threat-model.md) §4 |
-
-

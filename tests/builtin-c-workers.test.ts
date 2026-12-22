@@ -37,7 +37,13 @@ describe('C 类离开宿主进程：rule-pack / scheduler / ai / ai-workshop wor
       expect(before.status).toBe('active')
       expect(before.tasks.length).toBeGreaterThan(20)
       expect(app.ctx.rules.list().length).toBeGreaterThan(200)
-      expect(app.ctx.cleaner.list().length).toBe(38)
+      const tasks = app.ctx.cleaner.list()
+      expect(tasks.length).toBe(38)
+      // v0.36.2：worker 分类白名单必须保留 browser/privacy/dev，否则概览“隐私整理”无任务可扫。
+      expect(tasks.filter((task) => task.category === 'browser')).toHaveLength(4)
+      expect(tasks.filter((task) => task.category === 'privacy')).toHaveLength(1)
+      expect(tasks.filter((task) => task.category === 'dev')).toHaveLength(2)
+      expect(tasks.filter((task) => ['privacy', 'browser'].includes(task.category))).toHaveLength(5)
       expect(await app.ctx.plugins.defaults('rule-pack')).toMatchObject({ maxItemsPerCategory: 400, maxEntriesPerDir: 200000 })
 
       await app.ctx.plugins.disable('rule-pack')

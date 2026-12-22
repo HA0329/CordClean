@@ -24,6 +24,7 @@ import type {
   TaskScanContext,
   TaskEnv,
 } from '@cordclean/shared'
+import { CATEGORIES } from '@cordclean/shared'
 import { errorMessage } from '@cordclean/utils'
 import { sanitizePluginEnv } from './external-proxy.ts'
 
@@ -327,7 +328,9 @@ function pickTaskMeta(definition) {
     risk: definition.risk == null ? 'caution' : String(definition.risk),
     icon: definition.icon == null ? undefined : String(definition.icon),
     requiresAdmin: definition.requiresAdmin === true,
-    defaultSelected: definition.defaultSelected === true,
+    // 保留“未声明”语义，交给 CleanerService 按 risk 推导（与进程内任务一致）；
+    // 只有显式 true/false 才固定默认勾选行为。
+    defaultSelected: definition.defaultSelected === true ? true : definition.defaultSelected === false ? false : undefined,
     targets: toList(definition.targets),
     tips: toList(definition.tips),
     estimatedMs: typeof definition.estimatedMs === 'number' && Number.isFinite(definition.estimatedMs) ? definition.estimatedMs : undefined,
@@ -972,12 +975,13 @@ export class NativeWorkerProxy {
    */
   async scan(taskId: string, scanCtx: TaskScanContext): Promise<void> {
     if (this.closed) throw new Error('插件 worker 已卸载')
+    // 已中止的信号必须在派发 scan 前直接取消：若先发 scan-cancel 再发 scan，worker 会忽略前者并完整扫描。
+    if (scanCtx.signal.aborted) throw abortError()
     const scanId = `ns${++this.seq}${Date.now().toString(36)}`
     const onAbort = () => {
       try { this.worker.postMessage({ type: 'scan-cancel', scanId }) } catch { /* worker 已关闭 */ }
     }
-    if (scanCtx.signal.aborted) onAbort()
-    else scanCtx.signal.addEventListener('abort', onAbort, { once: true })
+    scanCtx.signal.addEventListener('abort', onAbort, { once: true })
     this.activeScans.set(scanId, { scanCtx })
     try {
       await this.request({ type: 'scan', taskId, scanId }, this.options.scanTimeoutMs ?? 120_000)
@@ -997,13 +1001,13 @@ export class NativeWorkerProxy {
    */
   async clean(taskId: string, items: CleanItem[], cleanCtx: TaskCleanContext): Promise<CleanItemResult[]> {
     if (this.closed) throw new Error('插件 worker 已卸载')
+    if (cleanCtx.signal.aborted) throw abortError()
     if (this.options.allowCustomClean !== true) throw new Error('该 worker 插件不允许自定义 clean')
     const cleanId = `nc${++this.seq}${Date.now().toString(36)}`
     const onAbort = () => {
       try { this.worker.postMessage({ type: 'clean-cancel', cleanId }) } catch { /* worker 已关闭 */ }
     }
-    if (cleanCtx.signal.aborted) onAbort()
-    else cleanCtx.signal.addEventListener('abort', onAbort, { once: true })
+    cleanCtx.signal.addEventListener('abort', onAbort, { once: true })
     try {
       const value = await this.request(
         {
@@ -1277,7 +1281,9 @@ export function normalizeWorkerTaskDefinition(
   scan: (scanCtx: TaskScanContext) => Promise<void>,
   clean?: (items: CleanItem[], cleanCtx: TaskCleanContext) => Promise<CleanItemResult[]>,
 ): TaskDefinition {
-  const categories = new Set(['system', 'apps', 'startup', 'disk', 'ai'])
+  // 从共享分类表派生（v0.36.2）：此前手写白名单漏了 browser/privacy/dev，
+  // 规则库 worker 的浏览器/隐私/开发任务因此被误归为 apps，导致概览“隐私整理”恒为空。
+  const categories = new Set<string>(Object.keys(CATEGORIES))
   const risks = new Set(['safe', 'caution', 'risky'])
   return {
     id: meta.id,
@@ -1287,7 +1293,7 @@ export function normalizeWorkerTaskDefinition(
     risk: (risks.has(meta.risk) ? meta.risk : 'caution') as TaskDefinition['risk'],
     ...(meta.icon ? { icon: meta.icon } : {}),
     ...(meta.requiresAdmin === true ? { requiresAdmin: true } : {}),
-    defaultSelected: meta.defaultSelected === true,
+    ...(meta.defaultSelected === true ? { defaultSelected: true } : meta.defaultSelected === false ? { defaultSelected: false } : {}),
     targets: Array.isArray(meta.targets) ? meta.targets.map(String) : [],
     tips: Array.isArray(meta.tips) ? meta.tips.map(String) : [],
     ...(typeof meta.estimatedMs === 'number' ? { estimatedMs: meta.estimatedMs } : {}),

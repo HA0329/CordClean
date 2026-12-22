@@ -258,13 +258,18 @@ const sourcePath = ref('')
 const sourceContent = ref('')
 const sourceBytes = ref(0)
 const sourceTruncated = ref(false)
+let sourceRequestSeq = 0
+let configRequestSeq = 0
 
 function pagesFor(plugin: PluginRuntime): UiPageContribution[] {
   return uiEntries.value.find((entry) => entry.pluginId === plugin.id)?.contributions.pages ?? []
 }
 
 function cardsFor(plugin: PluginRuntime): number {
-  return uiEntries.value.find((entry) => entry.pluginId === plugin.id)?.contributions.overviewCards?.length ?? 0
+  const contributions = uiEntries.value.find((entry) => entry.pluginId === plugin.id)?.contributions
+  const legacy = contributions?.overviewCards?.length ?? 0
+  const slotCards = (contributions?.slots ?? []).filter((item) => item.slot.startsWith('overview.')).length
+  return legacy + slotCards
 }
 
 function commandsFor(plugin: PluginRuntime): UiCommandContribution[] {
@@ -622,6 +627,7 @@ async function runScheduler() {
 }
 
 async function openSource(plugin: PluginRuntime) {
+  const seq = ++sourceRequestSeq
   sourceOpen.value = true
   sourceLoading.value = true
   sourceName.value = plugin.name
@@ -631,14 +637,16 @@ async function openSource(plugin: PluginRuntime) {
   sourceTruncated.value = false
   try {
     const result = await fetchPluginSourceContent(plugin.id)
+    if (seq !== sourceRequestSeq) return
     sourcePath.value = result.path
     sourceContent.value = result.content
     sourceBytes.value = result.bytes
     sourceTruncated.value = result.truncated
   } catch (error) {
+    if (seq !== sourceRequestSeq) return
     ElMessage.error(error instanceof Error ? error.message : String(error))
   } finally {
-    sourceLoading.value = false
+    if (seq === sourceRequestSeq) sourceLoading.value = false
   }
 }
 
@@ -653,15 +661,18 @@ async function openSourceExternal(): Promise<void> {
 }
 
 async function openConfig(plugin: PluginRuntime) {
+  const seq = ++configRequestSeq
   editing.value = plugin
   configError.value = undefined
   try {
     const defaults = plugin.configurable ? await loadPluginDefaults(plugin.id) : {}
+    if (seq !== configRequestSeq || editing.value?.id !== plugin.id) return
     const merged = { ...defaults, ...(plugin.config ?? {}) }
     editValues.value = merged
     editorValue.value = JSON.stringify(merged, null, 2)
     formMode.value = true
   } catch {
+    if (seq !== configRequestSeq || editing.value?.id !== plugin.id) return
     editValues.value = { ...(plugin.config ?? {}) }
     editorValue.value = JSON.stringify(plugin.config ?? {}, null, 2)
     formMode.value = true

@@ -14,6 +14,9 @@ describe('AI 工坊 Cordis 生成蓝图', () => {
     expect(prompt).toContain('kind 固定为 cleaner')
     expect(prompt).toContain('删除由 CordClean 安全内核执行')
     expect(prompt).toContain('apply(ctx)')
+    expect(prompt).toContain('contributes.slots')
+    expect(prompt).toContain('large-files 2.0')
+    expect(prompt).toContain('不要把摘要 UI 当作删除入口')
   })
 
   it('后台蓝图要求 Cordis 生命周期清理', () => {
@@ -51,5 +54,6 @@ describe('AI 工坊 Cordis 生成蓝图', () => {
     expect(brief).toContain('export const contributes = {')
     expect(brief).toContain('省略 resolve 时使用 fallback')
     expect(brief).toContain('旧 overviewCards 省略 resolve 时按 id 取数')
+    expect(brief).toContain('cleaner 也可贡献只读摘要卡片')
   })
 })

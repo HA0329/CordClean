@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-<!--cc:latestReleaseBlock-->当前版本 `0.34.1`；最新发布：[v0.34.1 发布说明](docs/release-notes-v0.34.1.md)；完整历史摘要见 [CHANGELOG.md](CHANGELOG.md)。<!--/cc:latestReleaseBlock-->
+<!--cc:latestReleaseBlock-->当前版本 `0.36.2.4`；最新发布：[v0.36.2.4 发布说明](docs/release-notes-v0.36.2.4.md)；完整历史摘要见 [CHANGELOG.md](CHANGELOG.md)。<!--/cc:latestReleaseBlock-->
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -33,12 +33,12 @@ pnpm start:desktop    # Electron 桌面应用
 | --- | --- |
 | 插件化清理 | <!--cc:plugins-->13<!--/cc:plugins--> 个内置插件（<!--cc:defaultEnabledPlugins-->9<!--/cc:defaultEnabledPlugins--> 个默认启用）、默认 <!--cc:tasks-->38<!--/cc:tasks--> 个清理任务，每个插件独立启停、独立配置、热重载 |
 | 运行时插件管理 | 「插件」页面可启用/停用/热重载插件，配置写入 `config.json`，无需重启应用 |
-| 通用插件框架 / 声明式 UI 扩展 | 外部插件可按原生 Cordis 插件加载，拥有完整 `ctx`；可贡献概览卡片、具名 list slots（`overview.cards` / `overview.banners` / `overview.system` / `plugins.header`）、状态栏、命令、iframe 沙箱页面；slots 支持 `metric/text/list/progress/info`（info 为键值网格）；`manifest.icon/locale/detail` + `locale/<lang>.json` + 详情 Markdown 提供本地化展示元信息（仅展示、读取失败只产生诊断）；主动事件/通知可实时刷新 UI；Electron 壳提供悬浮窗口/托盘；旧 worker cleaner 插件继续兼容 |
+| 通用插件框架 / 声明式 UI 扩展 | 外部插件可按原生 Cordis 插件加载，拥有完整 `ctx`；可贡献概览卡片、具名 list slots（`overview.cards` / `overview.banners` / `overview.system` / `plugins.header`）、状态栏、命令、iframe 沙箱页面；slots 支持 `metric/text/list/progress/info`（info 支持键值网格与可选受控 dashboard：实时 uptime、进度条/趋势、磁盘与分组；非法回退 rows）；v0.36 起内置 cleaner 也可通过 `defineCleanerPlugin({ contributes })` + `ctx.ui.resolve` 贡献只读摘要卡（large-files 2.0 示例），进程内回退同样登记 contributes；`manifest.icon/locale/detail` + `locale/<lang>.json` + 详情 Markdown 提供本地化展示元信息（仅展示、读取失败只产生诊断）；主动事件/通知可实时刷新 UI；Electron 壳提供悬浮窗口/托盘；旧 worker cleaner 插件继续兼容 |
 | 外部 v2 运行时（v0.19.0 worker → v0.28.0 os-sandbox → v0.29.0 参照 DSH 加固） | Windows 上 `cleaner/widget/active` 默认在 **os-sandbox** 独立受限子进程运行（`os-sandbox-launcher.exe` + 受限令牌/Low IL/能力 SID ACL 写/删边界 + **v0.29.0：world `FILE_DELETE_CHILD` 环境性删除拒绝、先挂起创建后入 Job** + Job kill-on-close/256MB；`CORDCLEAN_OS_SANDBOX=auto|required|off`；helper 缺失/off 回退 `worker_threads`）；RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；任务只支持 scan 候选、宿主是唯一删除入口；**读、网络、Node 子进程未隔离，不是完整 OS 沙箱**；`desktop/integration` 与旧式 native 仍宿主进程内；12 个可信内置 worker 仍 `worker_threads` |
 | Windows OS 级隔离生产运行时（v0.28.0 起；v0.29.0 参照 DSH 加固，有限边界） | 外部 v2 cleaner/widget/active 默认 os-sandbox：独立受限子进程 + Job Object（kill-on-close、256MB 进程内存上限）+ `WRITE_RESTRICTED` 受限令牌/Low IL/每插件能力 SID ACL **写/删边界**；v0.29.0 移植 DSH 的 world（Everyone）`FILE_DELETE_CHILD` 仅目录继承拒绝（能力 ACE 的 DELETE 位成为 work 内删除唯一来源）、先 `CREATE_SUSPENDED` 创建后入 Job 再恢复；ACL 授权/撤销幂等（含 deny 规则）、最小环境变量（不含 API Key）、Job 回收、required fail-closed/auto 回退、父进程死亡 watch 已实现；**读/网络/Node 子进程未隔离**，`cmd.exe` 工具有兼容性残差；不是完整 OS 沙箱；历史 spike 见 [os-isolation-spike.md](docs/os-isolation-spike.md)，生产说明见 [os-isolation-runtime.md](docs/os-isolation-runtime.md) |
 | 插件安全边界（如实说明） | 外部 v2 cleaner/widget/active 在 Windows 默认走 **os-sandbox**（仅写/删 + Job 边界；v0.29.0 参照 DSH 加固删除链路与创建顺序；读/网络/子进程未隔离；helper 不可用/off 回退 worker_threads，非 OS 沙箱）；12 个可信内置 worker 仍 worker_threads；desktop/integration、旧式单文件 native 插件仍在宿主进程内运行；全包静态契约 + 安装 RPC 权限确认/单文件静态校验 + testkit + UI 静态报告 `blocked` 闸门；legacy worker 插件另有 v0.15 JS 层守卫；`eval`/`new Function` 已禁止；签名包/市场不做。详见 [当前基线](docs/current-baseline.md)、[威胁模型](docs/threat-model.md)、[os-sandbox 运行时说明](docs/os-isolation-runtime.md) 与 [Worker 运行时说明](docs/native-worker-runtime.md) |
 | 插件包 v2 | 外部插件升级为「目录 + `plugin.json` 清单」：`apiVersion`/`engines` 兼容检查、权限清单、staging → 校验 → 原子落盘/回滚安装事务、包内 `client/` 页面经 `cordclean-plugin://` 协议加载；旧单文件插件继续兼容 |
-| bundle 元信息与插件组织（v0.31–v0.32，v0.34 扩展） | 插件卡本地化标题/描述/icon/locale/诊断徽标与 R28 详情弹窗（`DetailMarkdown` 无 v-html）；官方 `bundles/official/{bundle.json,icon.svg,locale/,docs/}` 生成 `BUILTIN_BUNDLE` 并新增只读 `plugins/bundle`；`bundles/official/cordis.patch.json`（`BUILTIN_BUNDLE_PATCH`）+ 可选用户层 `dataDir/bundle.patch.json`（仅受信内置行、纯 JSON、config 整块替换；无 YAML/`!!js`/HMR）；宿主声明 4 个 list slots（v0.34 新增 `overview.system` 与 `info` 键值渲染），`UiSlotOutlet.vue` 统一渲染，旧 `overviewCards` 兼容 |
+| bundle 元信息与插件组织（v0.31–v0.32，v0.34–v0.35 扩展） | 插件卡本地化标题/描述/icon/locale/诊断徽标与 R28 详情弹窗（`DetailMarkdown` 无 v-html）；官方 `bundles/official/{bundle.json,icon.svg,locale/,docs/}` 生成 `BUILTIN_BUNDLE` 并新增只读 `plugins/bundle`；`bundles/official/cordis.patch.json`（`BUILTIN_BUNDLE_PATCH`）+ 可选用户层 `dataDir/bundle.patch.json`（仅受信内置行、纯 JSON、config 整块替换；无 YAML/`!!js`/HMR）；宿主声明 4 个 list slots（v0.34 新增 `overview.system` 与 `info`；v0.35 起 info 支持实时仪表盘 dashboard 与旧式 rows 网格），`UiSlotOutlet.vue` 统一渲染，旧 `overviewCards` 兼容；隐藏页面暂停轮询、切回立即补采 |
 | 界面基础与组件包装器（v0.30–v0.31） | DSH 风格语义 token/亮暗主题/0.5px 发丝线/统一 AppIcon；业务模板统一 `CcButton/CcInput/CcSelect/CcMenu/CcModal/CcTooltip` 包装器；设置卡片 R20、模式弹窗 R28；`DetailMarkdown` 安全详情；布局审计 7 页 × 5 状态 = 35 页面状态 + 宽/窄弹窗（960/600 为 CDP viewport 模拟，桌面壳 `minWidth:1080`；审计窗口屏外透明渲染，不显示黑块） |
 | 工程门禁 | `pnpm facts:check` 只读校验 facts/派生基线/测试计数；`docs:check` 校验版本/计数/规则口径/提示词基线/当前文档；`sdk:check`、`plugins:check`、`product:baseline:check`、`ui:layout:check`、类型检查、全量测试与桌面构建纳入 CI；`pnpm verify:checks` 本地一键静态门禁 |
 | 安全策略 | 六层删除安全链：路径策略 + 链接祖先 + 补偿链（`CleanTicket`，一次性 + TTL）+ 执行器复核（签发后 size/mtime、受保护目录扫描）+ 内部维护路径受控通道（`deleteInternal`）+ 隔离区/回收站 + 审计；注册表类插件额外 `reg export` 备份；本地服务随机 token + Host/Origin 校验（见 [威胁模型](docs/threat-model.md)） |
@@ -157,30 +157,34 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `CORDCLEAN_UI_DIR` | 覆盖界面静态资源目录（默认 `packages/ui/dist`） |
 | `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `DASHSCOPE_API_KEY` | AI 插件的 API Key（也可在插件配置里填） |
 
+### Windows 构建报 `Access is denied`？
+
+v0.36.2 撤回了 v0.36.1 的“把构建临时目录搬进工作区”方案（实测会被火绒实时扫描短暂占用，报 `The process cannot access the file because it is being used by another process`）；根 `pnpm build:ui` 已恢复直接调用 Vite、使用系统 `%TEMP%`。若构建日志出现 `[vite:esbuild-transpile] remove ...esbuild-...: Access is denied`，通常不是代码或依赖损坏，而是工作区被外部 Windows 沙箱（如 DSH 的 `workspace-write` 档）常驻标记为 Low 完整性：工作区内的 `esbuild.exe` 以 Low 运行，无法删除系统 `%TEMP%`（Medium）里由 >1 MiB transform 产生的临时文件。退出占用该目录的进程后，可用 `icacls "<仓库目录>" /setintegritylevel "(OI)(CI)M"` 把工作区标签恢复为 Medium（不改所有者或访问控制列表）；若之后再次被沙箱重新打标，重复执行即可。详见 [v0.36.2 发布说明](docs/release-notes-v0.36.2.md) 与 [质量审计报告](docs/quality-audit-v0.36.2.md)。
+
 ## 6. 内置插件
 
 | 插件 | 任务 | 风险 | 说明 |
 | --- | --- | --- | --- |
-| `system-info` | —（in-process widget） | — | v0.34.0：概览「电脑信息」独立插件，通过 `overview.system` slot 展示系统/处理器/CPU 使用率/内存/启动时间/时区/运行时/磁盘等只读快照；默认启用，独立启停，不清理/不联网/不写文件 |
+| `system-info` | —（in-process widget，v2.0.0） | — | v0.35.0 起概览「电脑信息」实时仪表盘；v0.36.0 起 CPU/内存/磁盘采样间隔统一为每秒：运行时长本地每秒走时，KPI/趋势/磁盘容量条每秒刷新，系统/硬件/网络/运行时分组（Windows 物理核心/缓存/GPU/主板/电池档案 5 分钟缓存）；保留 rows 兼容；默认启用，独立启停，不清理/不联网/不写文件 |
 | `rule-pack` | 规则库（总库 37 类 / 395 条；默认装载 35 类 / 344 条，见 §6.2） | 安全~高风险 | 数据驱动：catalog + extra 两套 JSON，新增清理域只需加数据（见 §6.2） |
 | `scheduler` | —（定时扫描，不产生清理任务） | — | 多计划扫描并通知；每个任务可自定义名称；默认禁用，`clean` 模式需显式授权，授权与任务范围/模式绑定 |
 | `shortcuts` | 失效快捷方式 | 高风险 | 纯二进制解析 `.lnk`，只清理目标不存在的死链；默认禁用 |
 | `recycle` | 回收站 | 安全 | 解析 `$I/$R` 结构，按原始路径展示 |
-| `large-files` | 大文件 | 谨慎 | 只报告，需手动勾选 |
+| `large-files` | 大文件（v2.0.0） | 谨慎 | 只报告，需手动勾选；扫描后额外汇总最大目录/文件类型/最大文件/较早文件，并通过声明式 worker UI 贡献「大文件候选」metric + 「大文件占用焦点」list 概览卡片（本次运行内有效，重载重置） |
 | `duplicates` | 重复文件 | 谨慎 | 体积 → 4KB 头部哈希 → 全量 SHA-256 三级策略 |
 | `empty-dirs` | 空目录 | 安全 | 跳过 junction/node_modules |
 | `leftovers` | 应用残留 | 高风险 | 注册表卸载项比对；目录类只提示 |
 | `startup` | 启动项 | 谨慎 | Run/RunOnce、启动文件夹、计划任务；删除前导出 `.reg`（需管理员） |
 | `registry` | 注册表问题 | 高风险 | 无效卸载项 / App Paths；删除前导出 `.reg`（需管理员） |
 | `ai` | —（提供 `ctx.ai` 服务） | — | 三种接口形态、模型与推理等级可配置；默认禁用（见 §6.1） |
-| `ai-workshop` | —（提供 `ctx.aiWorkshop` 服务） | — | 独立 API 配置、规划/生成/审阅/运行时测试器；生成 v2 插件包（含 slots/icon/locale/detail 契约）；默认禁用（见 §6.1、[AI 插件总览](docs/ai-plugins-overview.md)） |
+| `ai-workshop` | —（提供 `ctx.aiWorkshop` 服务） | — | 独立 API 配置、规划/生成/审阅/运行时测试器；生成 v2 插件包（含 slots/icon/locale/detail/info dashboard 契约）；默认禁用（见 §6.1、[AI 插件总览](docs/ai-plugins-overview.md)）；微型 Agent 演进仅见设计设想，尚未实现 |
 
 > 默认启用 9 个插件（system-info + rule-pack + recycle/large-files/duplicates/empty-dirs/leftovers/startup/registry），
 > 默认任务 38 个（`rule-pack` 按分类注册任务，其余来自各插件；精确构成以 [项目事实表](docs/project-facts.md) 为准）；
 > 在设置里启用 `shortcuts` 后会多一个任务。
 >
-> **当前新架构（v0.28.0 起；v0.29.0 参照 DSH 加固写/删边界；v0.34.0 增加 in-process 电脑信息 widget）**：
-> **A/B/C 12 个可信内置 worker**均在 `worker_threads` 中运行：A 类纯扫描（`shortcuts`/`large-files`/`duplicates`/`empty-dirs`）；B 类 privileged（`recycle`/`startup`/`registry`/`leftovers`，custom clean 经宿主受控桥、`deleteInternal` 与注册表/备份经宿主 broker）；C 类（`rule-pack`/`scheduler`/`ai`/`ai-workshop`，经显式服务桥/async 事件桥/Service 代理，宿主审计 `[worker-audit]`）；另有 **1 个 in-process 可信内置 widget `system-info`**（v0.34.0；只读 `ctx.system`/Node os 信息，通过 `overview.system` slot 展示电脑信息；不清理/不联网/不写文件，可信非沙箱）；
+> **当前新架构（v0.28.0 起；v0.29.0 参照 DSH 加固写/删边界；v0.34.0 增加 in-process 电脑信息 widget；v0.35.0 升级 2.0 实时仪表盘；v0.36.0 cleaner 声明式摘要与概览排版收口）**：
+> **A/B/C 12 个可信内置 worker**均在 `worker_threads` 中运行：A 类纯扫描（`shortcuts`/`large-files`/`duplicates`/`empty-dirs`）；B 类 privileged（`recycle`/`startup`/`registry`/`leftovers`，custom clean 经宿主受控桥、`deleteInternal` 与注册表/备份经宿主 broker）；C 类（`rule-pack`/`scheduler`/`ai`/`ai-workshop`，经显式服务桥/async 事件桥/Service 代理，宿主审计 `[worker-audit]`）；其中 `large-files` 2.0 在 A 类 worker 内用 `defineCleanerPlugin` 的 `contributes` + `ctx.ui.resolve` 注册概览只读摘要（`CORDCLEAN_BUILTIN_WORKER=0` 回退时由 PluginManager 统一登记同一份 contributes）；另有 **1 个 in-process 可信内置 widget `system-info`**（v2.0.0；只读 `ctx.system`/Node os/固定只读 Windows CIM 硬件档案，通过 `overview.system` slot 展示实时电脑仪表盘；不清理/不联网/不写文件，可信非沙箱）；
 > **外部 v2 `cleaner/widget/active`**：Windows 默认进入 **os-sandbox** 独立受限子进程（受限令牌/Low IL/每插件能力 SID ACL 写/删边界 + world `FILE_DELETE_CHILD` 拒绝 + 先挂起后入 Job + Job kill-on-close/256MB；`CORDCLEAN_OS_SANDBOX=auto|required|off`，helper 缺失/off 回退 `worker_threads`）；**读、网络、Node 子进程未隔离，不是完整 OS 沙箱**；`desktop/integration` 与旧式 native 仍宿主进程内；
 > `source` 仍为 `builtin`、不可卸载；设置 `CORDCLEAN_BUILTIN_WORKER=0` 可回退 12 个内置 worker 到进程内（`system-info` 始终 in-process）。详见 [os-isolation-runtime.md](docs/os-isolation-runtime.md) 与
 > [native-worker-runtime.md](docs/native-worker-runtime.md) §6–§11 与 [v0.26.0 验证记录](docs/verification/c-workers-complete-2026-12-19.md)。
@@ -334,7 +338,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `sdk-generator` / `sdk-baseline` / `sdk-context` | 第48轮：白名单 TypeChecker 提取、确定性生成、六类基线差异、五态完整性检查 |
 | `ai-workshop-context-check` | 工坊生成前强制上下文检查；RPC、批准计划/定点修复入口不可绕过 |
 
-实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 <!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag--> 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
+实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 <!--cc:releaseTag-->v0.36.2.4<!--/cc:releaseTag--> 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
 
 | 指标 | 数值 |
 | --- | --- |
@@ -392,14 +396,17 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [侧边栏与功能区域](docs/ui-navigation.md) —— 导航基底（分组/搜索/快捷键/深链接/状态徽标）、扩展步骤与分区域升级清单
 - [界面设计系统](docs/ui-design-system.md) —— DSH 风格基础层：语义 token、扁平表面/发丝线/elevation、圆角阶梯、排版与统一图标系统（含插件品牌图标）
 - [bundle 展示元信息、声明式清单与 JSON bundle patch](docs/bundle-manifest.md) —— v0.31–v0.32：icon / locale / detail、`bundles/official/bundle.json`、只读 `plugins/bundle`、安全 Markdown 详情、`cordis.patch.json` 与用户层 `bundle.patch.json`
-- [插件组织评估](docs/plugin-organization-evaluation.md) —— 基于 Cordis 的声明式 list slots（v0.34 起 4 个宿主锚点，含 `overview.system`/`info`）与 JSON bundle patch 落地复盘、边界与后续扩展条件
-- [AI 双插件现状总览](docs/ai-plugins-overview.md) —— v0.34.0：AI 清理顾问与 AI 插件工坊的职责、独立配置、提示词/知识契约、v0.30–v0.34 新能力与 slots 扩展、边界与验证入口
+- [插件组织评估](docs/plugin-organization-evaluation.md) —— 基于 Cordis 的声明式 list slots（v0.34 起 4 个宿主锚点，含 `overview.system`/`info`；v0.35 起 info 支持实时仪表盘；v0.36 起 cleaner 也可贡献只读摘要）与 JSON bundle patch 落地复盘、边界与后续扩展条件
+- [AI 双插件现状总览](docs/ai-plugins-overview.md) —— AI 清理顾问与 AI 插件工坊的职责、独立配置、提示词/知识契约、v0.30–v0.36 新能力与 slots/info dashboard/cleaner 摘要扩展、边界与验证入口
+- [AI 工坊微型 Agent 演进设想](docs/ai-workshop-micro-agent.md) —— 仅设计未实现：插件工坊受限工具循环、只读维护助手、隔离测试与补丁审批所需架构/安全边界
+- [v0.36.0 发布说明](docs/release-notes-v0.36.0.md) —— 概览排版收口（4 统计卡一行、移除重复磁盘卡）与大文件扫描 2.0（worker cleaner 声明式概览摘要）
+- [v0.35.0 发布说明](docs/release-notes-v0.35.0.md) —— 电脑信息插件 2.0：秒级运行时长、2 秒采样与趋势、硬件/网络/运行时档案、info 仪表盘与刷新调度修复
 - [v0.34.0 发布说明](docs/release-notes-v0.34.0.md) —— 概览电脑信息增强并拆分为独立内置插件 `system-info`；新增 `overview.system` slot 与 `info` 键值渲染器
 - [v0.33.0 发布说明](docs/release-notes-v0.33.0.md) —— 全面文档同步，重点 AI 提示词/知识/工坊上下文与插件展示/slots 契约
 - [v0.32.0 发布说明](docs/release-notes-v0.32.0.md) —— 声明式 list slots 与 JSON bundle patch
 - [v0.31.1 发布说明](docs/release-notes-v0.31.1.md) —— 布局审计测试窗口黑块假象修正（隐藏审计窗口/清理 viewport 模拟）
 - [v0.31.0 发布说明](docs/release-notes-v0.31.0.md) —— Vue 包装器、设置卡片 R20/模式弹窗 R28/0.5px、35 状态布局审计、bundle icon/locale/detail 展示元信息
-- [内置插件独立验证记录](docs/plugin-audits.md) —— 12 个 worker 内置插件的真实扫描审计、独立契约测试与复现命令；system-info 另有 v0.34 电脑信息插件测试与概览截图
+- [内置插件独立验证记录](docs/plugin-audits.md) —— 12 个 worker 内置插件的真实扫描审计、独立契约测试与复现命令；system-info 另有 v0.35 电脑信息 2.0 测试与实时仪表盘截图；large-files 2.0 的设备级夹具/UI 摘要测试见 v0.36 验证记录
 - [架构设计](docs/architecture.md) —— 分层结构、Cordis 用法、清理引擎与安全模型，论文第 3、4 章可直接引用
 - [第48轮 SDK 工程上下文实现](docs/sdk-implementation-round48.md) —— TypeChecker SDK 生成、基线差异、五态检查、工坊强制闸门、CI 漂移门禁
 - [第48轮 SDK 上下文验收记录](docs/verification/round48-sdk-context-2026-12-13.md) —— 生成物、专项/全量测试、Electron 上下文检查与限制
@@ -416,7 +423,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
 - [文档单一来源与工程效率](docs/doc-single-source.md) —— `<!--cc:token-->` 自动标记、`docs:sync`、`pnpm version:bump`：一次改源，多处文档自动同步
-- [当前基线（<!--cc:releaseTag-->v0.34.1<!--/cc:releaseTag-->）](docs/current-baseline.md) —— 截至当前版本的统一现状：能力矩阵、信任/运行时边界、AI 提示词口径、v0.29–v0.33 变更摘要与文件地图
+- [当前基线（<!--cc:releaseTag-->v0.36.2.4<!--/cc:releaseTag-->）](docs/current-baseline.md) —— 截至当前版本的统一现状：能力矩阵、信任/运行时边界、AI 提示词口径、v0.29–v0.33 变更摘要与文件地图
 - [v0.26.2 发布说明](docs/release-notes-v0.26.2.md) —— 全量 UI 按键/交互审计修复（AI 状态刷新、恢复默认）
 - [v0.26.2 验证记录（2026-12-19）](docs/verification/ui-full-audit-2026-12-19.md) —— 真实 Electron 46/46 + 清理页 mock 25/25 + 基础 E2E
 - [v0.26.1 发布说明](docs/release-notes-v0.26.1.md) —— 真实模型深度测试修复（AI worker env 凭据桥）

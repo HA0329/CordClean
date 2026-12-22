@@ -7,6 +7,7 @@
  */
 import path from 'node:path'
 import { readFile, stat } from 'node:fs/promises'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, ipcMain, Menu, protocol, shell } from 'electron'
 import { createApp, defaultDataDir, resolvePluginClientAsset } from '@cordclean/core'
@@ -32,6 +33,17 @@ const repoRoot = path.resolve(here, '../../..')
 const uiEntry = process.env.CORDCLEAN_UI_DIR
   ? path.join(process.env.CORDCLEAN_UI_DIR, 'index.html')
   : path.join(repoRoot, 'packages', 'ui', 'dist', 'index.html')
+// v0.36.2：供 scripts/status.mjs 区分“正在启动桌面壳”和“窗口已就绪”。
+const readyFile = path.join(repoRoot, '.run', 'desktop-ready')
+function markDesktopReady(): void {
+  try {
+    mkdirSync(path.dirname(readyFile), { recursive: true })
+    writeFileSync(readyFile, String(process.pid), 'ascii')
+  } catch { /* 无 .run 权限不影响应用运行 */ }
+}
+function clearDesktopReady(): void {
+  try { rmSync(readyFile, { force: true }) } catch { /* ignore */ }
+}
 
 let window: BrowserWindow | null = null
 let disposeApp: (() => Promise<void>) | undefined
@@ -310,6 +322,7 @@ if (!singleInstance) {
 
     await createKernel()
     await createWindow()
+    markDesktopReady()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) void createWindow()
@@ -321,6 +334,7 @@ if (!singleInstance) {
   })
 
   app.on('before-quit', (event) => {
+    clearDesktopReady()
     if (quitting || !disposeApp) return
     event.preventDefault()
     quitting = true

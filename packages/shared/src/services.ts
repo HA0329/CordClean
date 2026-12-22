@@ -7,7 +7,7 @@
  * 插件看到的是能力契约，不是具体实现。
  */
 import type { Context } from 'cordis'
-import type { PluginKind } from './plugin-api.ts'
+import type { PluginKind, PluginUiContributions } from './plugin-api.ts'
 import type { LoggingSettings } from './logging.ts'
 import type {
   PluginManifest,
@@ -516,6 +516,8 @@ export interface CleanerPluginModule<TConfig = any> {
   description?: string
   /** 插件声明的清理任务 id（可选，仅用于界面展示） */
   tasks?: string[]
+  /** v0.36.0：清理插件也可声明声明式 UI 贡献（worker 与进程内回退按同一份形状注册）。 */
+  contributes?: PluginUiContributions
   Config?: any
   inject?: string[]
   /** 返回值会交给 Cordis 处理：返回 Promise 时其拒绝会使插件进入 error 状态 */
@@ -528,6 +530,8 @@ export interface CleanerPluginOptions<TConfig = any> {
   version?: string
   description?: string
   tasks?: string[]
+  /** v0.36.0：可选声明式 UI 贡献（如概览摘要卡片）；解析器请在 setup 中用 ctx.ui.resolve 通过 ctx.effect 注册。 */
+  contributes?: PluginUiContributions
   /** 依赖的内核服务，例如 ['cleaner', 'pathPolicy'] */
   inject?: string[]
   /** Schemastery 配置模式，用于配置校验与「设置」界面自动生成 */
@@ -556,6 +560,7 @@ export function defineCleanerPlugin<TConfig = any>(options: CleanerPluginOptions
     version: options.version ?? '1.0.0',
     description: options.description,
     tasks: options.tasks,
+    ...(options.contributes ? { contributes: options.contributes } : {}),
     Config: options.Config,
     inject: options.inject ?? ['cleaner'],
     apply(ctx, config) {

@@ -108,6 +108,8 @@ describe('提示词输出契约', () => {
     expect(PLUGIN_SYSTEM_PROMPT).toContain('overview.system')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('同一个 resolve 值')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('旧 overviewCards 省略 resolve 时仍按 id 取数')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('cleaner 也可贡献只读摘要卡片')
+    expect(PLUGIN_SYSTEM_PROMPT).toContain('large-files 2.0')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('展示元数据（v0.31.0，可选）')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('locale/<lang>.json')
     expect(PLUGIN_SYSTEM_PROMPT).toContain('不是签名或可信证明')
