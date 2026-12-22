@@ -144,6 +144,24 @@ describe('清理辖区安全闸门', () => {
     expect(app.ctx.pathPolicy.roots()).toEqual([])
     expect(app.ctx.pathPolicy.rootOf('C:\\Users\\Public\\x.txt')).toBeUndefined()
   })
+
+  it('设置中的分析根同样不能绕过盘符根守卫（构造与热更新）', async () => {
+    const app = await createApp({
+      dataDir: path.join(sandbox.dataDir, 'settings-drive-root-guard'),
+      logger: false,
+      manifest: manifestOf([]),
+      settingsOverrides: { analysis: { roots: ['C:\\'] } },
+    })
+    apps.push(app)
+    expect(app.ctx.pathPolicy.roots()).not.toContain('c:\\')
+    expect(app.ctx.pathPolicy.rootOf('C:\\Users\\Public\\x.txt')).toBeUndefined()
+    expect(app.ctx.pathPolicy.check('C:\\Users\\Public\\x.txt').allowed).toBe(false)
+
+    app.ctx.settings.patch({ analysis: { roots: ['D:\\'] } })
+    expect(app.ctx.pathPolicy.roots()).not.toContain('d:\\')
+    expect(app.ctx.pathPolicy.rootOf('D:\\some\\probe.txt')).toBeUndefined()
+    expect(app.ctx.pathPolicy.check('D:\\some\\probe.txt').allowed).toBe(false)
+  })
 })
 
 describe('父目录递归删除不能带走受保护目录名', () => {
