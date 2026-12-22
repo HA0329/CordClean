@@ -6,13 +6,14 @@
  * 通过 NativeWorkerProxy 的只读 settings 快照 + v0.22.0 的 settings-changed 推送，
  * 保留 ctx.settings.get()/onChange 对扫描根、排除规则与阈值的实时读取语义。
  */
-import { setupLargeFilesPlugin, type LargeFilesConfig } from './index.ts'
+import { contributes, setupLargeFilesPlugin, type LargeFilesConfig } from './index.ts'
 
 export const name = 'large-files'
-export const version = '1.0.0'
+export const version = '2.0.0'
 export const kind = 'cleaner'
-export const inject = ['cleaner', 'pathPolicy', 'system', 'settings']
-export const description = '在指定范围内找出最占空间的大文件（只报告，选中后由用户确认删除）'
+export const inject = ['cleaner', 'pathPolicy', 'system', 'settings', 'ui']
+export const description = '在指定范围内找出最占空间的大文件，并汇总候选、目录/类型分布与较早文件（只报告，不主动删除）'
+export { contributes }
 
 export function Config(raw?: Partial<LargeFilesConfig>): LargeFilesConfig {
   const input = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}

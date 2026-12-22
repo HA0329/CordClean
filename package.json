@@ -1,6 +1,6 @@
 {
   "name": "cordclean",
-  "version": "0.34.1",
+  "version": "0.36.2.4",
   "private": true,
   "type": "module",
   "description": "CordClean - 基于 Cordis 插件架构的 Windows 安全清理工具（本科毕业设计）",
@@ -10,12 +10,12 @@
   "packageManager": "pnpm@12.14.0",
   "scripts": {
     "dev:web": "tsx apps/web/src/main.ts",
-    "dev:desktop": "node scripts/build-desktop.mjs && electron apps/desktop/dist/main.mjs",
+    "dev:desktop": "pnpm build:desktop && electron apps/desktop/dist/main.mjs",
     "build:ui": "pnpm --filter @cordclean/ui build",
     "build:desktop": "node scripts/build-os-sandbox.mjs && node scripts/build-builtin-workers.mjs && node scripts/build-desktop.mjs",
     "build": "pnpm build:ui && pnpm build:desktop",
     "start:web": "pnpm build:ui && tsx apps/web/src/main.ts",
-    "start:desktop": "pnpm build:ui && node scripts/build-desktop.mjs && electron apps/desktop/dist/main.mjs",
+    "start:desktop": "pnpm build && electron apps/desktop/dist/main.mjs",
     "pretest": "pnpm build:ui",
     "test": "vitest run",
     "test:security": "vitest run tests/path-policy.test.ts tests/path-attack.test.ts tests/fs-safety.test.ts tests/compensate.test.ts tests/capabilities.test.ts",

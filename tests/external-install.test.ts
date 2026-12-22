@@ -35,6 +35,7 @@ export default {
       const info = app.ctx.plugins.list().find((item) => item.id === 'external:ext-demo')
       if (!info?.enabled) console.log('ERR', info?.error, info?.errorStack?.slice(0, 500))
       expect(info?.enabled).toBe(true)
+      expect(info?.runtime).toBe('legacy-worker')
       // 外部插件 target 只允许注册为清理根（addRoot），不得进入清空白名单（addClearRoot）
       expect(app.ctx.pathPolicy.check(path.join(dir, 'x.tmp')).allowed).toBe(true)
       expect(app.ctx.pathPolicy.checkClear(dir).allowed).toBe(false)

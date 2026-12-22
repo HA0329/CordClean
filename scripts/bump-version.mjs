@@ -2,6 +2,7 @@
  * 版本升级一条命令（v0.27.0 文档/工程效率反内卷）。
  *
  *   pnpm version:bump 0.27.0
+ *   pnpm version:bump 0.36.2.4   # 可选第四段修订号
  *
  * 做四件事，避免每次发布手工改十几个文件：
  *   1) 更新根/workspace package.json、内核 APP_VERSION、workshop-runtime 测试里的 VERSION；
@@ -17,8 +18,8 @@ import path from 'node:path'
 
 const root = process.cwd()
 const target = process.argv[2]?.trim()
-if (!target || !/^\d+\.\d+\.\d+$/.test(target)) {
-  console.error('用法：pnpm version:bump <x.y.z>')
+if (!target || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(target)) {
+  console.error('用法：pnpm version:bump <x.y.z | x.y.z.w>')
   process.exit(1)
 }
 const rootPkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
