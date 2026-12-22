@@ -1,3 +1,66 @@
+## v0.36.2.4 — 2026-12-22
+
+> 发布说明：[docs/release-notes-v0.36.2.4.md](docs/release-notes-v0.36.2.4.md)
+
+主题：**四段修订号发布（v0.36.2.4）与宿主版本兼容**。在 v0.36.2 / `a611265` 基础上只升级版本号并适配四段版本比较；清理逻辑、RPC（84）、内置插件（13，默认启用 9）、任务（38）、规则（395）与权限边界均不变，无新增依赖。
+
+- **版本号**：`pnpm version:bump 0.36.2.4` 支持可选第四段修订号；根及 7 个 workspace `package.json`、内核 `APP_VERSION`、运行时测试 `VERSION`、facts、SDK、12 个内置 worker 产物与 16 个当前口径文档的 115 处标记全部同步。事实表 **164 文件 / 1314 用例**（新增 2 条）；README 当前版本/最新发布指向本版说明。
+- **插件兼容**：`parseVersion` / `compareVersions` / `satisfiesVersionRange` 支持四段数字修订号（缺省按 0 处理，比较纳入 `revision`），范围比较符与 `^`/`~` 也接受四段版本；`0.36.2.4` 不再触发 `invalid-app-version`，工坊按当前宿主合成的 `engines.cordclean: ^0.36.2.4` 合法且匹配当前宿主。`0.36.2.3` 不满足 `^0.36.2.4`，`0.36.2.5` 满足，旧三段范围语义保持。
+- **测试/验证**：全量 `pnpm test` **163 文件通过；1305 passed / 5 skipped（1310 executed）**；`typecheck`、`typecheck:ui`、`verify:checks`、`build` 通过；`package-release.mjs --intro` 生成源码包并压缩为 zip。详见发布说明与本地 `.run/v03624-*.log`。
+- **兼容说明**：四段版本号是本项目修订号扩展，不是 SemVer 2.0.0；对外以源码 zip 分发，不发布 npm 包、不推送远端。继承 v0.36.2 的 legacy 外部 `.mjs` 插件 idle 释放后再启用遗留边界，见 [known-issues.md](docs/known-issues.md)。
+
+## v0.36.2 — 2026-12-22
+
+> 发布说明：[docs/release-notes-v0.36.2.md](docs/release-notes-v0.36.2.md) · 质量审计：[docs/quality-audit-v0.36.2.md](docs/quality-audit-v0.36.2.md) · 验证记录：[docs/verification/v0362-quality-audit-fixes-2026-12-22.md](docs/verification/v0362-quality-audit-fixes-2026-12-22.md)
+
+主题：**全面质量与代码审计后的稳定性修复**（四个只读子审计 + 主代理回归，22 项确证发现修复 21 项、1 项列入下一版）。无新 RPC/权限/UI 渲染类型：RPC 84、内置插件 13（12 worker + 1 in-process）、默认启用 9、任务 38、规则 395 不变。
+
+- **启动/构建**：撤回 v0.36.1 的“工作区临时目录”方案（火绒实时扫描会短暂锁定 → `The process cannot access the file because it is being used by another process`），根 `build:ui` 恢复直接 Vite/系统 `%TEMP%`；当前工作区完整性标签已恢复 Medium（全树 104,257 对象 Medium、0 Low）。`start:desktop` 改为 `pnpm build`（含 OS 沙箱 helper 与 12 worker），`dev:desktop` 改用 `pnpm build:desktop`；`launch.mjs` 隐藏模式从首行起写 `.run/launch.log`，预检失败立即退出并保留日志，已有桌面实例不再误开浏览器；`status.mjs` 用 `.run/cordclean.mode` + Electron 窗口就绪后写入的 `.run/desktop-ready` 区分“正在启动（桌面版）”/“运行中（桌面版）”，不再套用 Web 端口；`stop.mjs` 用 PowerShell/CIM 校验命令行归属后才终止，移除按端口兜底误杀，陈旧 PID 不杀无关进程。
+- **分类修复**：`normalizeWorkerTaskDefinition` 分类白名单改为从共享 `CATEGORIES` 派生，保留 `browser/privacy/dev`；恢复了规则库任务正确归属，概览从“系统维护 34 / 隐私整理 0”恢复为 **系统维护 29 / 隐私整理 5 / 磁盘空间 3 / 启动与应用 1**（默认风险设置；隐私整理含 4 个浏览器任务 + 使用痕迹）。E2E 新增“隐私整理 5 个可用任务 · 扫描按钮可点击”实机断言。
+- **安全与内核**：`action:'report'` 在 `scanRule` 入口统一短路（find_dirs/files_by_rule/compact_db 不再产出删除/压缩项）；`analysis.roots` 构造与热更新都拒绝盘符根（与 addRoot 同守卫，设置 UI 同步拦截）；rule-pack 只使用 `importRules.accepted` 进行辖区登记/任务定义/扫描；停用的 v2 worker 包调用 `defaults()`/`updateConfig()` 不再在宿主 import 插件入口（保留上次 worker 默认值）；pre-aborted signal 直接取消不派发 worker scan/clean；worker 省略 `defaultSelected` 保持未声明由引擎按 risk 推导；legacy 外部插件 runtime 正确标记 `legacy-worker`。同时 `package-release.mjs` 拒绝目标覆盖/包含源仓库，并把 `git ls-files` 提前到删除前。
+- **前端**：`init()` 重试前关闭旧 transport（Electron `close()` 调用 preload 返回的取消函数），避免重复处理事件；“只看推荐”改按当前推荐集合过滤，与阈值/包含谨慎项一致；扫描/清理启动失败恢复上一份报告；概览“来自 N 个已启用插件”只数有任务的插件；插件源码/配置弹窗加请求序号防旧响应覆盖新弹窗；E2E 清理 localStorage 后重载页面，消除历史折叠偏好影响。
+- **测试/验证**：新增 `worker-task-category`(3)、`package-release`(2)、`stop-safety`(3)、`launch-script`(1)、`ui-transport`(1) 并扩充 rule-pack-evaluator/safety-hardening/native-worker-runtime/external-install/builtin-c-workers；全量 **163 文件通过；1303 passed / 5 skipped（1308 executed）**；facts **164 文件 / 1312 用例**；typecheck/typecheck:ui/verify:checks/build/e2e-ui 通过；实际一键启动（Explorer Medium 令牌 + 隔离数据）约 11 秒出现窗口，状态由“正在启动（桌面版）”转“运行中（桌面版）”，stop.mjs 成功关闭。概览等 4 张截图重新生成（38 任务 / 来自 8 个已启用插件 / v0.36.2）。
+- **遗留**：legacy 外部 `.mjs` 插件停用超过 5 分钟被 idle dispose 后再启用仍复用旧 synthetic、扫描报“插件已卸载”，需重建 proxy/synthetic，列入下一版；后台模式父进程仍不等待隐藏子进程结束（失败原因已落 `.run/launch.log`）。
+
+## v0.36.1 — 2026-12-22
+
+> 勘误（v0.36.2）：本版的工作区临时目录包装器在火绒实时扫描下会被占用，已由 [v0.36.2](docs/release-notes-v0.36.2.md) 撤回并替代。
+
+> 发布说明：[docs/release-notes-v0.36.1.md](docs/release-notes-v0.36.1.md) · 验证记录：[docs/verification/v0361-launch-build-fix-2026-12-22.md](docs/verification/v0361-launch-build-fix-2026-12-22.md)
+
+主题：**修复 Windows 一键启动构建时 `[vite:esbuild-transpile] remove ...: Access is denied`**。无功能/权限变化：RPC 84、内置插件 13（12 worker + 1 in-process）、默认启用 9、任务 38、规则 395 不变。
+
+- **根因**：工作区根及 `node_modules` 下的 `esbuild.exe`/Electron 等继承 `Mandatory Label\Low Mandatory Level`（DSH Windows `workspace-write` 沙箱常驻标签）。普通权限（Medium）双击启动时，Low 完整性的 esbuild 在 >1 MiB transform 时于系统 `%TEMP%`（Medium）建临时文件，随后 `remove ...: Access is denied`，Vite 构建因此失败；不是代码或依赖损坏。
+- **环境修复**：用 `icacls "<工作区>" /setintegritylevel "(OI)(CI)M"` 将工作区根恢复 Medium（不改 DACL/所有者）；全树复核对象均为 Medium、0 个 Low；清除失败构建残留的临时文件后 `pnpm build:ui` 正常通过。
+- **构建加固**：根 `build:ui` 改走 `scripts/build-ui.ts` + `scripts/ui-build-env.ts`——为 Vite 子进程把 `TEMP/TMP/TMPDIR` 限定到工作区内 `.run/build-tmp`，让 esbuild 临时文件继承与工作区相同的完整性，不再跨完整性删除；普通环境无行为变化。模拟“工作区 Low + esbuild Low、由 Explorer Medium 令牌启动”的回归构建通过（1780 modules / 6.83s / 0 全局临时残留）。
+- **启动器**：`scripts/launch.mjs` 改为 `ComSpec /d /s /c` 单字符串调用，消除 Node.js DEP0190（`shell:true` + args）弃用警告；用实际 `4-启动桌面版-后台运行.bat`（Medium 令牌）验证约 9–11 秒出现 `CordClean · 扫描与清理` 窗口，0 条弃用警告。
+- **测试/验证**：新增 `tests/ui-build-env.test.ts`（3 条）；全量 **159 个文件通过；1291 passed / 5 skipped（1296 executed）**；facts **160 文件 / 1300 用例**；typecheck/typecheck:ui/verify:checks/build/e2e-ui 通过。同步修复 `scripts/e2e-ui.mjs` 的偏好隔离：清理 localStorage 后重载页面，避免本机历史“全部分组折叠”导致误报侧边栏缺失（非产品回归）。详见验证记录。
+- **发布**：`pnpm version:bump 0.36.1`（facts/SDK/12 worker/115 处文档标记/16 个当前口径文档同步）；新增发布说明与验证记录；README、current-baseline、defect-log（D-77）补充 Windows 构建故障排查与根因。
+
+## v0.36.0 — 2026-12-22
+
+> 发布说明：[docs/release-notes-v0.36.0.md](docs/release-notes-v0.36.0.md) · 验证记录：[docs/verification/v036-overview-large-files-2026-12-22.md](docs/verification/v036-overview-large-files-2026-12-22.md) · 微型 Agent 设想（仅设计）：[docs/ai-workshop-micro-agent.md](docs/ai-workshop-micro-agent.md)
+
+主题：**概览排版收口 + 大文件扫描 2.0（可信 worker cleaner 的声明式只读摘要）+ AI 文档全面同步与微型 Agent 设想**。无新 RPC（84）/权限/内置插件数（13 = 12 worker + 1 in-process）、默认启用 9、任务 38、规则 395 不变。
+
+- **概览排版**：4 张统计卡宽屏一行（`overview-stats`：>1200px 4 列、≤1200px 2 列、≤820px 1 列）；移除与 `system-info` 2.0 仪表盘重复的独立「磁盘使用情况」卡（顶部磁盘总量/低空间 alert 保留）；`HealthWorkflowCenter` 间距收敛；顺序为统计卡 → 通栏电脑信息 → 健康维护 → 插件卡片 → 最近清理；`check-ui-layout`/`e2e-ui` 新增真实布局断言，截图更新。
+- **按秒实时性**：`system-info` `refreshMs` 2000→1000、概览宿主轻量采样 2000→1000；hero 右上角改为“实时走时 · 每秒更新”，CPU/内存/磁盘采样与数据更新时间移到 KPI 上方独立 `.sys-sampling` 行（不再把“每 2 秒”紧贴运行时长）；E2E 在 1.15 秒窗口内验证运行时长只前进 1 秒。
+- **新架构**：`CleanerPluginModule/Options` 新增可选 `contributes?: PluginUiContributions`，`defineCleanerPlugin()` 转发；`PluginManager.finishEnable()` 对进程内模块 contributes 统一登记（含 `CORDCLEAN_BUILTIN_WORKER=0` 回退，已自行 register 跳过）；`PluginsView.cardsFor()` 统计旧 overviewCards + overview.* slots。
+- **large-files 2.0.0（worker）**：扫描候选时同步聚合候选数量/总占用、目录 Top、扩展名、最大文件、>1 年/≤30 天年龄桶、耗时/遍历/错误/截断状态；成功扫描后在 worker 内存保存并通过 `ctx.ui.resolve` 输出两个只读概览卡（metric「大文件候选」+ list「大文件占用焦点」，5s refresh，未扫描/零候选可读回退）；禁用/重载/重启清除；不写盘/不联网/不改清理安全链或任务数量。
+- **AI/文档**：AI 提示词/知识/工程上下文同步 cleaner 只读摘要与 v0.36 事实（PLUGIN_SYSTEM_PROMPT、WORKSHOP_PACKAGE_CONTRACT 8.6、plugin-ui-slots、cleaner 蓝图、brief、completed），顾问契约 v5/工坊 schema 6 不变；全面更新 README/architecture/baseline/插件/UI/AI 文档；新增 AI 工坊微型 Agent 演进设想（阶段化工具循环/只读维护助手/隔离测试/补丁审批，仅设计未实现）。
+- **测试/验证**：新增 `tests/large-files-insights.test.ts`（5）；全量 **158 文件通过；1288 passed / 5 skipped（1293 executed）**；facts **159 文件 / 1297 用例**（含 sdk-generator 4）；SDK **4 文件 24 用例**；typecheck/typecheck:ui/verify:checks/build 通过；e2e-ui 通过（概览 4 卡/行、无重复磁盘卡、large-files「查看概览卡片（2）」、0.36.0 上下文）；专用 Electron 夹具确认概览显示 `3 个 · 3.6 MB` 与占用焦点（`ui-overview-large-files.png`）；隐藏布局审计 35 状态 + 弹窗通过。
+
+## v0.35.0 — 2026-12-21
+
+> 发布说明：[docs/release-notes-v0.35.0.md](docs/release-notes-v0.35.0.md) · 验证记录：[docs/verification/system-info-2-overview-2026-12-21.md](docs/verification/system-info-2-overview-2026-12-21.md) · 契约：[docs/plugin-authoring.md](docs/plugin-authoring.md) §10.3
+
+主题：**电脑信息插件 2.0：实时电脑仪表盘**。`system-info` 2.0.0 保留 `overview.system` + `type:"info"` + `rows`，新增可选受控 `dashboard`；运行时长由宿主本地每秒走时，CPU/内存/磁盘每 2 秒采样并绘制趋势/容量条，Windows 硬件档案（物理核心/缓存/GPU/主板/电池，固定只读 CIM、5 分钟缓存）与网络/运行时档案更强；`UiSlotOutlet` 隐藏暂停/可见立即补采/并发保护；概览改为通栏仪表盘 + 磁盘卡。无新 RPC（84）/权限/worker；13 内置插件（12 worker + 1 in-process）、默认启用 9、任务 38、规则 395 不变。
+
+- **数据/刷新**：uptime 锚点本地 1 秒走时（不额外 RPC）；`refreshMs: 2000`；`CpuUsageTracker` 总体/每核差分与 24 次趋势；硬件档案后台探测 8 秒超时、5 分钟缓存、10 秒失败重试；每轮 3 KPI（CPU/内存/系统盘）+ 磁盘 + 系统/硬件/网络/运行时四组。
+- **UI**：`UiInfoDashboard.vue` + `ui-info-model.ts`（≤4 指标/≤24 趋势/≤8 磁盘/≤4 组×8 行、长度/百分比/tone 白名单、异常回退 rows）；亮暗语义 token、窄屏响应式；`OverviewView` 轻量采样 5s→2s；截图 `ui-overview*.png` 更新。
+- **测试/验证**：全量 **157 文件通过；1283 passed / 5 skipped（1288）**；facts **158 文件/1292 用例**（含被全量排除的生成器测试 1 文件 4 用例）；`pnpm test:sdk` 4 文件/24 用例；typecheck/typecheck:ui/verify:checks/build 通过；e2e-ui 实测运行时长 `0天06:43:21 → 0天06:43:23`、同步文案更新、硬件档案加载、7 页/14 卡片/工程上下文 0.35.0 通过；布局审计 35 页状态 + 弹窗通过。
+- **发布**：`pnpm version:bump 0.35.0`（facts/SDK/12 worker/115 处文档标记/16 文档）；新增 release/verification 文档；AI 提示词/知识与当前口径文档同步（顾问契约 v5、工坊 schema 6 不变）。
+
 ## v0.34.1 — 2026-12-20
 
 > 发布说明：[docs/release-notes-v0.34.1.md](docs/release-notes-v0.34.1.md) · 验证记录：[docs/verification/ai-deep-test-2026-12-20.md](docs/verification/ai-deep-test-2026-12-20.md) · AI 总览：[docs/ai-plugins-overview.md](docs/ai-plugins-overview.md)
