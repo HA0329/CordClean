@@ -48,7 +48,13 @@ function readPreference(key: string): string | null {
 }
 
 const preferences = ref(parseNavPreferences(readPreference(NAV_STORAGE_KEYS.collapsed), readPreference(NAV_STORAGE_KEYS.groups)))
-const collapsed = computed(() => preferences.value.collapsed)
+const narrowQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(max-width: 900px)')
+  : null
+const narrow = ref(narrowQuery?.matches ?? false)
+const narrowOpen = ref(false)
+/** 窄屏默认收成图标栏；用户主动展开时临时浮层展开，不篡改宽屏的持久化偏好。 */
+const collapsed = computed(() => (narrow.value ? !narrowOpen.value : preferences.value.collapsed))
 
 const query = ref('')
 const highlighted = ref(-1)
@@ -103,9 +109,15 @@ function navigate(target: PageId | string): void {
   highlighted.value = -1
   searchFocused.value = false
   searchInput.value?.blur()
+  if (narrow.value) narrowOpen.value = false
 }
 
 function toggleCollapsed(): void {
+  if (narrow.value) {
+    narrowOpen.value = !narrowOpen.value
+    if (narrowOpen.value) void nextTick(() => searchInput.value?.focus())
+    return
+  }
   preferences.value.collapsed = !preferences.value.collapsed
   if (!preferences.value.collapsed) void nextTick(() => searchInput.value?.focus())
 }
@@ -151,8 +163,13 @@ function onGlobalKeydown(event: KeyboardEvent): void {
   // Ctrl/Cmd+K：聚焦搜索（输入框里也允许再次聚焦搜索框）
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
     event.preventDefault()
-    if (collapsed.value) preferences.value.collapsed = false
+    if (narrow.value) narrowOpen.value = true
+    else if (collapsed.value) preferences.value.collapsed = false
     void nextTick(() => searchInput.value?.focus())
+    return
+  }
+  if (event.key === 'Escape' && narrow.value && narrowOpen.value) {
+    narrowOpen.value = false
     return
   }
   if (isTypingTarget(event.target as { tagName?: string; isContentEditable?: boolean })) return
@@ -189,12 +206,23 @@ watch(
   { deep: true },
 )
 
-onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
+function onNarrowChange(event: MediaQueryListEvent): void {
+  narrow.value = event.matches
+  if (!event.matches) narrowOpen.value = false
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
+  narrowQuery?.addEventListener('change', onNarrowChange)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+  narrowQuery?.removeEventListener('change', onNarrowChange)
+})
 </script>
 
 <template>
-  <aside ref="navRoot" class="sidebar" :class="{ collapsed, 'is-collapsed': collapsed }" aria-label="功能区域导航">
+  <aside ref="navRoot" class="sidebar" :class="{ collapsed, 'is-collapsed': collapsed, 'narrow-open': narrowOpen }" aria-label="功能区域导航">
     <div class="sidebar-inner">
       <button class="brand" type="button" title="回到概览" aria-label="回到概览" @click="navigate('overview')">
         <span class="brand-mark" aria-hidden="true">CC</span>
@@ -734,24 +762,42 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 }
 
 @media (max-width: 900px) {
-  .sidebar { --sidebar-width: 68px; }
-  .sidebar-inner { padding: 14px 8px; gap: 12px; align-items: center; }
-  .brand { justify-content: center; padding: 4px 0; }
-  .brand-text, .nav-search, .nav-label, .nav-badge, .nav-kbd,
-  .nav-group-label, .engine-text, .link-btn, .version,
-  .sidebar-toggle-label { display: none !important; }
-  .nav { width: 100%; align-items: center; }
-  .nav-item { width: 100%; justify-content: center; padding: 10px 0; gap: 0; }
-  .sidebar-footer { width: 100%; align-items: center; padding-inline: 0; }
-  .sidebar-bottom { justify-content: center; }
-  .sidebar-toggle { width: 34px; height: 30px; justify-content: center; padding: 0; }
+  .sidebar:not(.narrow-open) { --sidebar-width: 68px; }
+  .sidebar:not(.narrow-open) .sidebar-inner { padding: 14px 8px; gap: 12px; align-items: center; }
+  .sidebar:not(.narrow-open) .brand { justify-content: center; padding: 4px 0; }
+  .sidebar:not(.narrow-open) .brand-text,
+  .sidebar:not(.narrow-open) .nav-search,
+  .sidebar:not(.narrow-open) .nav-label,
+  .sidebar:not(.narrow-open) .nav-badge,
+  .sidebar:not(.narrow-open) .nav-kbd,
+  .sidebar:not(.narrow-open) .nav-group-label,
+  .sidebar:not(.narrow-open) .engine-text,
+  .sidebar:not(.narrow-open) .link-btn,
+  .sidebar:not(.narrow-open) .version,
+  .sidebar:not(.narrow-open) .sidebar-toggle-label { display: none !important; }
+  .sidebar:not(.narrow-open) .nav { width: 100%; align-items: center; }
+  .sidebar:not(.narrow-open) .nav-item { width: 100%; justify-content: center; padding: 10px 0; gap: 0; }
+  .sidebar:not(.narrow-open) .sidebar-footer { width: 100%; align-items: center; padding-inline: 0; }
+  .sidebar:not(.narrow-open) .sidebar-bottom { justify-content: center; }
+  .sidebar:not(.narrow-open) .sidebar-toggle { width: 34px; height: 30px; justify-content: center; padding: 0; }
+
+  /* 窄屏主动展开：作为浮层显示完整导航，不挤压内容区，也不改写宽屏折叠偏好。 */
+  .sidebar.narrow-open {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 80;
+    height: 100%;
+    width: 232px;
+    flex-basis: 232px;
+    box-shadow: var(--cc-elevation-prominent);
+  }
 }
 
 @media (max-width: 560px) {
-  .sidebar { --sidebar-width: 58px; }
-  .sidebar-inner { padding: 10px 5px; gap: 10px; }
-  .brand-mark { width: 34px; height: 34px; flex-basis: 34px; }
-  .nav-item { min-height: 38px; }
+  .sidebar:not(.narrow-open) { --sidebar-width: 58px; }
+  .sidebar:not(.narrow-open) .sidebar-inner { padding: 10px 5px; gap: 10px; }
+  .sidebar:not(.narrow-open) .brand-mark { width: 34px; height: 34px; flex-basis: 34px; }
+  .sidebar:not(.narrow-open) .nav-item { min-height: 38px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

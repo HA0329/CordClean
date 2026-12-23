@@ -570,6 +570,7 @@ export class CleanerService extends Service implements CleanerLike {
         perTask.push({ taskId, cleaned: 0, bytes: 0, failed: groupItems.length })
         continue
       }
+      const isCustomClean = Boolean(registered.task.clean)
       const total = groupItems.length
       let done = 0
       let lastEmit = 0
@@ -620,6 +621,12 @@ export class CleanerService extends Service implements CleanerLike {
           for (const item of groupItems) markRunning(item)
           const output = await registered.task.clean(groupItems, cleanCtx)
           results.push(...output)
+          for (const result of output) {
+            if (!result.ok) continue
+            // 自定义任务没有执行器 outcome，必须在本分支计入释放/隔离字节；否则清空回收站等结果会显示 0 B。
+            if (result.quarantined) quarantinedBytes += result.bytes
+            else freedBytes += result.bytes
+          }
           for (const result of output) auditItem({ itemId: result.itemId, taskId, path: result.path, status: result.ok ? 'success' : (String(result.error ?? '').includes('已不存在') ? 'vanished' : 'failed'), ...(result.quarantined ? { mode: 'quarantine' as const } : {}), bytes: result.bytes, ...(result.error ? { message: result.error } : {}) })
           done = groupItems.length
           reportProgress(undefined, true)
@@ -663,9 +670,12 @@ export class CleanerService extends Service implements CleanerLike {
             throw error
           }
           for (const rejection of issued.rejections) {
-            if (rejection.reason === 'vanished') vanished++
-            else skipped++
-            failures.push({ itemId: rejection.itemId, path: rejection.path, message: rejection.message })
+            if (rejection.reason === 'vanished') {
+              vanished++
+            } else {
+              skipped++
+              failures.push({ itemId: rejection.itemId, path: rejection.path, message: rejection.message })
+            }
             auditItem({ itemId: rejection.itemId, taskId, path: rejection.path, status: rejection.reason === 'vanished' ? 'vanished' : 'skipped', bytes: 0, message: rejection.message })
             done++
             reportProgress(rejection.path, done === total)
@@ -705,11 +715,14 @@ export class CleanerService extends Service implements CleanerLike {
       let taskFailed = 0
       for (const result of results) {
         if (!result.ok) {
-          taskFailed++
           // vanished 已在 skipped/vanished 里单独计量，不重复塞进失败清单
-          if (!String(result.error ?? '').includes('已不存在')) {
-            failures.push({ itemId: result.itemId, path: result.path, message: result.error ?? '未知错误' })
+          if (String(result.error ?? '').includes('已不存在')) {
+            // 通用分支已由执行器计入 vanished；自定义任务没有执行器统计，在这里补计一次。
+            if (isCustomClean) vanished++
+            continue
           }
+          taskFailed++
+          failures.push({ itemId: result.itemId, path: result.path, message: result.error ?? '未知错误' })
           continue
         }
         taskCleaned++

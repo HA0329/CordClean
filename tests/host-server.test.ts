@@ -324,11 +324,11 @@ describe('WebSocket 握手校验', () => {
     expect(wrong.opened).toBe(false)
   })
 
-  it('超过 1MB maxPayload 的消息会关闭连接', async () => {
+  it('超过 32MB maxPayload 的消息会关闭连接', async () => {
     const server = await startServer()
     const socket = await openSocket(server, { origin: `http://127.0.0.1:${server.port}` })
     const closed = new Promise<number>((resolve) => socket.once('close', (code) => resolve(code)))
-    socket.send('x'.repeat(1024 * 1024 + 1))
+    socket.send('x'.repeat(32 * 1024 * 1024 + 1))
     const code = await Promise.race([
       closed,
       new Promise<number>((resolve) => setTimeout(() => resolve(-1), 5000)),

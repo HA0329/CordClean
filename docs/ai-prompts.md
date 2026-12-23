@@ -1,6 +1,6 @@
 # 两个 AI 插件的提示词与手动修改方式
 
-> 适用版本：<!--cc:releaseTag-->v0.36.2.4<!--/cc:releaseTag-->。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
+> 适用版本：<!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag-->。两个 AI 插件相互独立，配置和提示词不共用：AI 清理顾问（插件 `ai`）负责分析建议/规则评估，AI 插件工坊（插件 `ai-workshop`）负责规划与生成 Cordis v2 插件包。
 > 当前整体基线（安全边界、已完成/未完成项）见 [current-baseline.md](current-baseline.md)；插件包规范见 [plugin-package-v2.md](plugin-package-v2.md)。
 > 当前 AI 双插件总览（职责/配置/知识/能力边界/最新验证）见 [ai-plugins-overview.md](ai-plugins-overview.md)；本文专注提示词分层、修改方式与逐版本变化。
 

@@ -109,8 +109,8 @@ describe('HTTP 接口', () => {
     expect(response.status).toBe(400)
   })
 
-  it('超过 2MB 的请求体返回 413 且连接不被重置', async () => {
-    const huge = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'settings/patch', params: { patch: { x: 'a'.repeat(3 * 1024 * 1024) } } })
+  it('超过共享上限（32MB）的请求体返回 413 且连接不被重置', async () => {
+    const huge = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'settings/patch', params: { patch: { x: 'a'.repeat(33 * 1024 * 1024) } } })
     const response = await fetch(rpcUrl(), { method: 'POST', body: huge })
     expect(response.status).toBe(413)
     expect(await response.json()).toMatchObject({ error: expect.stringContaining('请求体过大') })
@@ -226,6 +226,49 @@ describe('WebSocket', () => {
     socket.send('not-json')
     const response = await reply
     expect(response.error.code).toBe(-32700)
+    expect(socket.readyState).toBe(WebSocket.OPEN)
+    socket.close()
+  })
+  it('原生原型方法名不会被当作 RPC，HTTP/WS 都返回 -32601 且连接保持可用', async () => {
+    const http = await rpc('constructor', {})
+    expect(http.status).toBe(200)
+    expect(http.body.error.code).toBe(-32601)
+    const nullResponse = await fetch(rpcUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'null',
+    })
+    expect(nullResponse.status).toBe(200)
+    expect((await nullResponse.json()).error.code).toBe(-32600)
+
+    const socket = new WebSocket(wsUrl(TOKEN))
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', () => resolve())
+      socket.once('error', reject)
+    })
+    const replies: any[] = []
+    socket.on('message', (raw) => replies.push(JSON.parse(String(raw))))
+    socket.send(JSON.stringify({ jsonrpc: '2.0', id: 501, method: 'constructor', params: {} }))
+    socket.send(JSON.stringify({ jsonrpc: '2.0', id: 502, method: 'tasks/list', params: {} }))
+    for (let i = 0; i < 50 && replies.length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(replies.find((item) => item.id === 501)?.error.code).toBe(-32601)
+    expect(Array.isArray(replies.find((item) => item.id === 502)?.result)).toBe(true)
+    expect(socket.readyState).toBe(WebSocket.OPEN)
+    socket.close()
+  })
+  it('大于 1MB 且未超过 schema 上限的 WS 请求正常处理，不再触发 1009', async () => {
+    const socket = new WebSocket(wsUrl(TOKEN))
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', () => resolve())
+      socket.once('error', reject)
+    })
+    const reply = new Promise<any>((resolve, reject) => {
+      socket.once('message', (raw) => resolve(JSON.parse(String(raw))))
+      socket.once('error', reject)
+    })
+    socket.send(JSON.stringify({ jsonrpc: '2.0', id: 503, method: 'tasks/list', params: { padding: 'x'.repeat(1200 * 1024) } }))
+    const response = await reply
+    expect(Array.isArray(response.result)).toBe(true)
     expect(socket.readyState).toBe(WebSocket.OPEN)
     socket.close()
   })

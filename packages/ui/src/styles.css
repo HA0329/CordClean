@@ -41,7 +41,7 @@
   --cc-static-deepseek-300: rgb(183, 200, 254);
   --cc-static-deepseek-400: rgb(122, 170, 255);
   --cc-static-deepseek-450: rgb(86, 134, 254);
-  --cc-static-deepseek-500: rgb(65, 118, 230);
+  --cc-static-deepseek-500: rgb(54, 102, 212);
   --cc-static-deepseek-600: rgb(72, 104, 178);
   --cc-static-green-500: rgb(34, 197, 94);
   --cc-static-amber-500: rgb(245, 158, 11);
@@ -92,7 +92,7 @@
   --cc-success: rgb(23, 138, 81);
   --cc-success-soft: rgb(230, 250, 237);
   --cc-success-strong: var(--cc-static-green-500);
-  --cc-warning: rgb(180, 105, 14);
+  --cc-warning: rgb(164, 94, 11);
   --cc-warning-soft: rgb(254, 245, 231);
   --cc-warning-strong: var(--cc-static-amber-500);
   --cc-danger: rgb(200, 30, 43);

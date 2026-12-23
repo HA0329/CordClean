@@ -78,6 +78,21 @@ function toggleTaskCategory(tasks: TaskDescriptor[], value: boolean): void {
   }
   updateSelected([...next])
 }
+
+function toggleCategoryFromLabel(tasks: TaskDescriptor[]): void {
+  if (props.disabled) return
+  toggleTaskCategory(tasks, categoryTaskState(tasks) !== 'all')
+}
+
+function toggleTaskFromCard(taskId: string, event: MouseEvent): void {
+  if (props.disabled) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, input, .el-checkbox')) return
+  const next = new Set(props.selectedIds)
+  if (next.has(taskId)) next.delete(taskId)
+  else next.add(taskId)
+  updateSelected([...next])
+}
 </script>
 
 <template>
@@ -86,8 +101,8 @@ function toggleTaskCategory(tasks: TaskDescriptor[], value: boolean): void {
       <h3><AppIcon name="puzzle" /> 清理能力（{{ tasks.length }}）</h3>
       <div class="cc-actions">
         <span class="cc-faint">已选 {{ selectedIds.length }} 个任务</span>
-        <CcButton size="small" text @click="selectSafeTasks">全选安全任务</CcButton>
-        <CcButton size="small" text @click="updateSelected([])">清空</CcButton>
+        <CcButton size="small" text :disabled="disabled" @click="selectSafeTasks">全选安全任务</CcButton>
+        <CcButton size="small" text :disabled="disabled" @click="updateSelected([])">清空</CcButton>
       </div>
     </div>
     <div class="task-tools">
@@ -107,22 +122,25 @@ function toggleTaskCategory(tasks: TaskDescriptor[], value: boolean): void {
     </div>
     <p v-if="!tasksByCategory.length" class="cc-faint task-empty">没有匹配的任务，清空搜索条件试试。</p>
     <div class="task-scroll">
-      <el-checkbox-group :model-value="selectedIds as string[]" class="task-groups" @update:model-value="updateSelected($event as string[])">
+      <div class="task-groups">
         <div v-for="group in tasksByCategory" :key="group.category" class="task-group">
           <div class="group-label">
             <span class="group-dot" :style="{ background: group.meta?.color }" />
+            <!-- 分类汇总框必须在 checkbox-group 之外，否则 Element Plus 会用 group 模型接管它且因缺少 value 永远不勾选。 -->
             <el-checkbox
               :model-value="categoryTaskState(group.tasks) === 'all'"
               :indeterminate="categoryTaskState(group.tasks) === 'partial'"
               :disabled="disabled"
+              :aria-label="`全选${group.meta?.name ?? group.category}分类任务`"
+              @click.stop
               @change="(value: any) => toggleTaskCategory(group.tasks, !!value)"
             />
-            {{ group.meta?.name ?? group.category }}
+            <span class="group-name" @click="toggleCategoryFromLabel(group.tasks)">{{ group.meta?.name ?? group.category }}</span>
           </div>
-          <div class="task-grid">
-            <div v-for="task in group.tasks" :key="task.id" class="task-card">
+          <el-checkbox-group :model-value="selectedIds as string[]" class="task-grid" @update:model-value="updateSelected($event as string[])">
+            <div v-for="task in group.tasks" :key="task.id" class="task-card" :class="{ 'is-disabled': disabled }" @click="toggleTaskFromCard(task.id, $event)">
               <div class="task-head">
-                <el-checkbox :value="task.id" :disabled="disabled" />
+                <el-checkbox :value="task.id" :disabled="disabled" :aria-label="task.name" @click.stop />
                 <span class="task-icon"><AppIcon :name="resolveIconName(task.icon)" :size="18" :weight="'medium'" /></span>
                 <div class="task-title">
                   <div class="task-name">{{ task.name }}</div>
@@ -137,9 +155,9 @@ function toggleTaskCategory(tasks: TaskDescriptor[], value: boolean): void {
                 <button type="button" class="mini-btn" :disabled="disabled" @click.stop="$emit('scanTask', task.id)">单独扫描</button>
               </div>
             </div>
-          </div>
+          </el-checkbox-group>
         </div>
-      </el-checkbox-group>
+      </div>
     </div>
   </div>
 </template>
@@ -157,7 +175,10 @@ function toggleTaskCategory(tasks: TaskDescriptor[], value: boolean): void {
   border: 0.5px solid var(--cc-border); border-radius: var(--cc-radius-md); padding: 12px 14px; background: var(--cc-bg-soft);
   display: flex; flex-direction: column; gap: 12px; transition: border-color 0.16s ease, background-color 0.16s ease;
 }
+.task-card { cursor: pointer; }
 .task-card:hover { border-color: color-mix(in srgb, var(--cc-primary) 30%, var(--cc-border)); background: var(--cc-soft); }
+.task-card.is-disabled { cursor: default; }
+.group-name { cursor: pointer; }
 .task-head { display: flex; align-items: center; gap: 10px; }
 .task-icon { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: var(--cc-radius-sm); background: var(--cc-soft); color: var(--cc-primary); flex: 0 0 auto; }
 .task-title { flex: 1; min-width: 0; }

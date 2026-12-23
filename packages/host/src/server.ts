@@ -15,7 +15,7 @@ import path from 'node:path'
 import type { Duplex } from 'node:stream'
 import type { Context } from 'cordis'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { RpcRequest, RpcResponse, ServerEvent } from '@cordclean/shared'
+import type { RpcId, RpcRequest, RpcResponse, ServerEvent } from '@cordclean/shared'
 import { serializeRpcError } from './rpc-error.ts'
 import { resolvePluginClientAsset } from '@cordclean/core'
 import { dlog } from './diagnostics.ts'
@@ -83,8 +83,8 @@ class HttpError extends Error {
   }
 }
 
-/** WebSocket 单条消息上限（1MB），防止超大帧耗尽内存 */
-const WS_MAX_PAYLOAD = 1024 * 1024
+/** HTTP/WS JSON-RPC 请求共用上限，与工坊草稿的允许体积对齐（文件总量 ≤16 MB）。 */
+const WS_MAX_PAYLOAD = 32 * 1024 * 1024
 
 /** 允许的 Host 主机名（不含端口）；只接受本机回环地址，阻断 DNS rebinding */
 const ALLOWED_HOSTNAMES = ['127.0.0.1', 'localhost', '[::1]']
@@ -138,7 +138,7 @@ function rejectUpgrade(socket: Duplex, status: number, reason: string): void {
  * 读取请求体（默认上限 2MB）。
  * 超限时不销毁连接，而是排空数据后返回 413，让客户端能正常收到错误响应。
  */
-function readBody(req: IncomingMessage, limit = 2 * 1024 * 1024): Promise<string> {
+  function readBody(req: IncomingMessage, limit = WS_MAX_PAYLOAD): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0
     let overflow = false
@@ -197,16 +197,25 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
   const dispatch = async (request: RpcRequest): Promise<RpcResponse> => {
     const startedAt = Date.now()
     const requestId = `rpc-${++rpcSeq}`
-    const handler = (options.handlers as Record<string, (params: any) => any>)[request.method]
-    if (!handler) {
+    if (!request || typeof request !== 'object' || Array.isArray(request)) {
+      return { jsonrpc: '2.0', id: null as unknown as RpcId, error: { code: RPC_ERRORS.INVALID_REQUEST, message: '请求必须是 JSON 对象' } }
+    }
+    if (typeof request.method !== 'string' || !request.method) {
+      return { jsonrpc: '2.0', id: request.id ?? null, error: { code: RPC_ERRORS.INVALID_REQUEST, message: '请求缺少合法 method' } }
+    }
+    // 只接受 handler 表自有属性，避免 constructor/toString 等原型方法被当成 RPC。
+    const handler = Object.hasOwn(options.handlers, request.method)
+      ? (options.handlers as Record<string, (params: any) => any>)[request.method]
+      : undefined
+    if (typeof handler !== 'function') {
       return { jsonrpc: '2.0', id: request.id, error: { code: RPC_ERRORS.METHOD_NOT_FOUND, message: `未知方法：${request.method}` } }
     }
-    const validation = validateParams(request.method, request.params)
-    if (!validation.ok) {
-      dlog('warn', 'rpc', request.method + ' 参数校验失败', { message: validation.message }, { requestId })
-      return { jsonrpc: '2.0', id: request.id, error: { code: RPC_ERRORS.INVALID_PARAMS ?? -32602, message: '参数校验失败：' + validation.message } }
-    }
     try {
+      const validation = validateParams(request.method, request.params)
+      if (!validation.ok) {
+        dlog('warn', 'rpc', request.method + ' 参数校验失败', { message: validation.message }, { requestId })
+        return { jsonrpc: '2.0', id: request.id, error: { code: RPC_ERRORS.INVALID_PARAMS ?? -32602, message: '参数校验失败：' + validation.message } }
+      }
       const result = await handler(request.params ?? {})
       const elapsedMs = Date.now() - startedAt
       if (shouldLogRpc(request.method, elapsedMs, true)) {
@@ -429,7 +438,16 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
           socket.send(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: RPC_ERRORS.PARSE, message: 'JSON 解析失败' } }))
           return
         }
-        const response = await dispatch(request)
+        let response: RpcResponse
+        try {
+          response = await dispatch(request)
+        } catch (error) {
+          response = {
+            jsonrpc: '2.0',
+            id: request && typeof request === 'object' && 'id' in request ? ((request as any).id ?? null) : null,
+            error: { code: RPC_ERRORS.INTERNAL, message: error instanceof Error ? error.message : String(error) },
+          }
+        }
         try {
           socket.send(JSON.stringify(response))
         } catch {

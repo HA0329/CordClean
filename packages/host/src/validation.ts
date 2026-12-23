@@ -4,6 +4,7 @@ import { z } from 'zod'
 const pluginDependencies = z.record(z.string().min(1).max(100), z.string().min(1).max(40)).optional()
 
 /** AI 插件包文件：path 相对包目录，content 为文本 */
+const MAX_AI_PLUGIN_FILES_BYTES = 16 * 1024 * 1024
 const aiPluginFiles = z
   .array(
     z
@@ -14,6 +15,9 @@ const aiPluginFiles = z
       .strict(),
   )
   .max(50)
+  .refine((files) => files.reduce((sum, file) => sum + Buffer.byteLength(file.content, 'utf8'), 0) <= MAX_AI_PLUGIN_FILES_BYTES, {
+    message: '插件包文件总体积超过 16 MB 上限',
+  })
   .optional()
 
 /** AI 插件包清单（深度校验由 shared 的 validatePluginManifest 完成） */
@@ -178,7 +182,7 @@ export interface ValidationResult {
 }
 
 export function validateParams(method: string, params: unknown): ValidationResult {
-  const schema = schemas[method]
+  const schema = Object.hasOwn(schemas, method) ? schemas[method] : undefined
   if (!schema) {
     if (params === undefined || params === null) return { ok: true }
     if (typeof params !== 'object' || Array.isArray(params)) return { ok: false, message: '参数必须是对象' }

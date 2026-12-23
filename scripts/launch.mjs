@@ -1,10 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, openSync, writeSync, closeSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
-import http from 'node:http'
 import path from 'node:path'
 
 import { fileURLToPath } from 'node:url'
+import { isOwnLauncher, pingCordClean, processAlive } from './process-identity.mjs'
 
 const args = process.argv.slice(2)
 const mode = args.includes('desktop') ? 'desktop' : 'web'
@@ -84,15 +84,11 @@ function readMode() {
   } catch { return '' }
 }
 function alive(pid) {
-  if (!pid) return false
-  try { process.kill(pid, 0); return true } catch { return false }
+  // 仅 PID 存活不足以证明是当前目录的 CordClean（PID 可被无关进程复用）。
+  return processAlive(pid) && isOwnLauncher(pid, root)
 }
 function ping(timeoutMs = 2000) {
-  return new Promise((resolve) => {
-    const req = http.get(`${url}api/ping`, { timeout: timeoutMs }, (res) => { res.resume(); resolve(res.statusCode === 200) })
-    req.on('error', () => resolve(false))
-    req.on('timeout', () => { req.destroy(); resolve(false) })
-  })
+  return pingCordClean(url, timeoutMs)
 }
 function openBrowser() {
   if (process.env.CORDCLEAN_NO_OPEN === '1') return

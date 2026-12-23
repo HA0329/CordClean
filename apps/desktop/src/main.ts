@@ -11,7 +11,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, ipcMain, Menu, protocol, shell } from 'electron'
 import { createApp, defaultDataDir, resolvePluginClientAsset } from '@cordclean/core'
-import { createHandlers, serializeRpcError, type ShellAdapter } from '@cordclean/host'
+import { createHandlers, serializeRpcError, validateParams, type ShellAdapter } from '@cordclean/host'
 import { onLogEvent } from '@cordclean/utils'
 import { createElectronWindowBackend } from './window-backend.ts'
 
@@ -60,7 +60,11 @@ let quitting = false
 function isAllowedNavigation(rawUrl: string): boolean {
   try {
     const target = new URL(rawUrl)
-    if (target.protocol === 'file:') return true
+    if (target.protocol === 'file:') {
+      // 只允许应用自己的 index.html（hash 路由仍可用），不再信任任意本地 HTML 携带 preload 桥。
+      const normalize = (value: string) => process.platform === 'win32' ? value.toLowerCase() : value
+      return normalize(path.resolve(fileURLToPath(target))) === normalize(path.resolve(uiEntry))
+    }
     const allowed = [process.env.CORDCLEAN_DEV_URL, process.env.CORDCLEAN_SHOT_URL].filter(
       (value): value is string => typeof value === 'string' && value.length > 0,
     )
@@ -180,9 +184,15 @@ async function createKernel() {
 
   // IPC：请求/响应
   ipcMain.handle('cordclean:invoke', async (_event, method: string, params: unknown) => {
-    const handler = (handlers as Record<string, (input: any) => any>)[method]
-    if (!handler) throw new Error(`未知方法：${method}`)
+    const handler = Object.hasOwn(handlers, method) ? (handlers as Record<string, (input: any) => any>)[method] : undefined
+    if (typeof handler !== 'function') throw new Error(`未知方法：${method}`)
     try {
+      // Electron 与 Web 必须共用同一套参数校验；此前 IPC 直接调 handler，空 itemIds 等请求会绕过 Zod。
+      const validation = validateParams(method, params ?? {})
+      if (!validation.ok) {
+        const invalid = Object.assign(new Error('参数校验失败：' + validation.message), { code: -32602 })
+        throw invalid
+      }
       return await handler(params ?? {})
     } catch (error: any) {
       // IPC 跨进程时 Error 自定义属性可能丢失：把稳定错误码写进 message 前缀，
@@ -253,6 +263,12 @@ async function createWindow() {
     if (!isAllowedNavigation(url)) {
       event.preventDefault()
       console.warn('[cordclean] 已拦截非白名单导航:', url)
+    }
+  })
+  window.webContents.on('will-redirect', (event, url) => {
+    if (!isAllowedNavigation(url)) {
+      event.preventDefault()
+      console.warn('[cordclean] 已拦截非白名单重定向:', url)
     }
   })
 
