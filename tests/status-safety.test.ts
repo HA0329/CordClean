@@ -60,9 +60,23 @@ async function runStatus(script: string, port: number): Promise<string> {
   return `${result.stdout ?? ''}${result.stderr ?? ''}`
 }
 
-afterEach(() => {
-  for (const child of children.splice(0)) if (alive(child)) child.kill()
-  for (const root of tempDirs.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+async function waitForExit(child: ChildProcess, timeoutMs = 8000): Promise<void> {
+  if (!alive(child)) return
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => resolve(), timeoutMs)
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+afterEach(async () => {
+  for (const child of children.splice(0)) {
+    if (alive(child)) child.kill()
+    await waitForExit(child)
+  }
+  for (const root of tempDirs.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 })
 
 describe('状态脚本进程身份保护（v0.36.2.5 补充）', () => {
