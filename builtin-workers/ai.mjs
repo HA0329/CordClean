@@ -1301,8 +1301,8 @@ function defineCleanerPlugin(options) {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.36.2.4",
-  version: "0.36.2.4",
+  asOf: "v0.36.2.5",
+  version: "0.36.2.5",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
@@ -1313,8 +1313,8 @@ var project_baseline_generated_default = {
     rpcMethods: 84,
     ruleCategories: 37,
     rules: 395,
-    testFiles: 164,
-    testCases: 1314
+    testFiles: 167,
+    testCases: 1331
   },
   promptContracts: {
     aiAdvisor: 5,
