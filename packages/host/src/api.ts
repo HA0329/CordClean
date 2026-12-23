@@ -330,6 +330,8 @@ export function createHandlers(api: ApiContext): HandlerMap {
       return { path: file }
     },
     'scheduler/authorize': async (patch) => {
+      const plugin = ctx.plugins.list().find((item) => item.id === 'scheduler')
+      if (!plugin?.enabled) throw new Error('请先在插件页启用「定时扫描」')
       let next: Record<string, any> | undefined
       try {
         next = (await (ctx.plugins as any).dispatchWorkerEvent?.('scheduler', 'scheduler/authorize', [patch ?? {}])) as Record<string, any> | undefined
@@ -338,14 +340,18 @@ export function createHandlers(api: ApiContext): HandlerMap {
       }
       if (!next) throw new Error('请先在插件页启用「定时扫描」')
       await ctx.plugins.updateConfig('scheduler', next)
-      return { hash: String(next.authorizedHash ?? '') }
+      // 授权指纹保存在具体计划里；历史版本把顶层字段清空后误把这个空串返回给界面。
+      const plans = Array.isArray(next.plans) ? next.plans : []
+      const target = (patch?.planId ? plans.find((plan: any) => plan?.id === patch.planId) : undefined)
+        ?? plans.find((plan: any) => Boolean(plan?.authorizedHash))
+        ?? plans[0]
+      return { hash: String(target?.authorizedHash ?? next.authorizedHash ?? '') }
     },
     'scheduler/run': async ({ planId } = {}) => {
-      try {
-        await (ctx.plugins as any).dispatchWorkerEvent?.('scheduler', 'scheduler/run', [planId])
-      } catch {
-        ;(ctx as any).emit('scheduler/run', planId)
-      }
+      const plugin = ctx.plugins.list().find((item) => item.id === 'scheduler')
+      if (!plugin?.enabled) throw new Error('请先在插件页启用「定时扫描」')
+      // 不吞掉调度器事件派发失败：旧实现无论失败还是插件停用都返回 ok，界面会误报“已触发”。
+      await (ctx.plugins as any).dispatchWorkerEvent('scheduler', 'scheduler/run', [planId])
       return { ok: true as const }
     },
     'scheduler/revoke': async ({ planId } = {}) => {

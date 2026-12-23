@@ -906,9 +906,9 @@ function categoryName(id: string) {
           </div>
           <div class="plugin-action-group secondary">
             <CcButton v-if="plugin.display?.detail" size="small" @click="openPluginDetail(plugin)">详情</CcButton>
-            <CcButton size="small" @click="reload(plugin)">热重载</CcButton>
+            <CcButton size="small" :disabled="!plugin.enabled || batchBusy" @click="reload(plugin)">热重载</CcButton>
             <CcButton size="small" @click="openSource(plugin)">源码</CcButton>
-            <span class="cc-faint">{{ plugin.configurable ? '支持配置' : '无配置项' }}</span>
+            <span class="cc-faint">{{ plugin.enabled ? (plugin.configurable ? '支持配置' : '无配置项') : '启用后可查看配置' }}</span>
           </div>
         </div>
       </div>

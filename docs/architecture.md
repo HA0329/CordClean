@@ -74,7 +74,7 @@ record.taskIds = [...after].filter(id => !before.has(id))
 
 代价是**插件必须顺序加载**（并发加载会互相污染差分结果），换取插件零感知。
 `packages/core/src/domains/kernel/plugins.ts` 中的 `loadAll()` 因此是串行的；13 个内置插件（12 worker + system-info）顺序加载的开销
-相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 <!--cc:releaseTag-->v0.36.2.4<!--/cc:releaseTag--> 重测**）很小，可接受。
+相对完整启动（167.6 ms，含服务初始化，**v0.6.10 / 2026-11-23 快照，未在 <!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag--> 重测**）很小，可接受。
 
 ## 4. 清理引擎设计（CleanerService）
 
