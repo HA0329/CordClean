@@ -28,6 +28,16 @@ function buildPreview(body: unknown): string {
   return text.length > PREVIEW_LIMIT ? `${text.slice(0, PREVIEW_LIMIT)}…` : text
 }
 
+/** 统计实际请求体字节数；不能用截断后的预览，否则大上下文/图片会被严重低估。 */
+function bodyBytes(body: unknown): number {
+  if (body === undefined) return 0
+  try {
+    return Buffer.byteLength(JSON.stringify(body), 'utf8')
+  } catch {
+    return Buffer.byteLength(String(body), 'utf8')
+  }
+}
+
 export class EgressService extends Service implements EgressLike {
   static inject = ['settings']
 
@@ -50,7 +60,7 @@ export class EgressService extends Service implements EgressLike {
       this.ctx.logger.info('外发被拦截：%s（%s）', request.purpose, reason)
       return { allowed: false, reason }
     }
-    const size = Buffer.byteLength(preview, 'utf8')
+    const size = bodyBytes(request.body)
     this.requests++
     this.bytes += size
     this.records.unshift({ at: Date.now(), purpose: request.purpose, url: request.url, bytes: size, preview })

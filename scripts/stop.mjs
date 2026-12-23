@@ -1,46 +1,12 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
+import { isOwnLauncher, processAlive } from './process-identity.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const pidFile = path.join(root, '.run/cordclean.pid')
 const modeFile = path.join(root, '.run/cordclean.mode')
 const readyFile = path.join(root, '.run/desktop-ready')
-
-/** 读取进程命令行（只读），用于确认 PID 确实属于当前目录的 CordClean。 */
-function commandLineOf(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return ''
-  if (process.platform === 'win32') {
-    const query = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $p = Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}"; if ($p) { [Console]::Out.Write($p.CommandLine) }`
-    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', query], {
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: 8000,
-    })
-    return (result.stdout ?? '').trim()
-  }
-  try {
-    return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ').trim()
-  } catch {
-    return ''
-  }
-}
-
-function isOwnLauncher(pid) {
-  const command = commandLineOf(pid).replace(/\//g, '\\').toLowerCase()
-  const base = root.replace(/\//g, '\\').toLowerCase()
-  return command.includes(base) && command.includes('\\scripts\\launch.mjs')
-}
-
-function alive(pid) {
-  if (!pid) return false
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
 
 function killTree(pid) {
   if (process.platform === 'win32') {
@@ -63,8 +29,8 @@ try {
 
 const killed = []
 let rejectedForeignPid = false
-if (pid && alive(pid)) {
-  if (isOwnLauncher(pid)) {
+if (pid && processAlive(pid)) {
+  if (isOwnLauncher(pid, root)) {
     try {
       killTree(pid)
       killed.push(`pid ${pid}（含子进程）`)

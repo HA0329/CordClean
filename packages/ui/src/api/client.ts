@@ -93,6 +93,8 @@ export function createWebSocketTransport(info: BootInfo): ApiTransport {
     socket.onclose = () => {
       for (const task of pending.values()) task.reject(new RpcError(-32000, '与内核的连接已断开'))
       pending.clear()
+      // 队列里的请求尚未发送，调用方同样会收到失败；断线后不得在重连时把它们悄悄执行（clean/start 等非幂等写命令）。
+      queue.length = 0
       if (!closed) {
         // 断线后延迟重连（例如内核重启）
         setTimeout(() => {
@@ -121,6 +123,9 @@ export function createWebSocketTransport(info: BootInfo): ApiTransport {
     },
     close() {
       closed = true
+      queue.length = 0
+      for (const task of pending.values()) task.reject(new RpcError(-32000, '连接已关闭'))
+      pending.clear()
       socket?.close()
     },
   }

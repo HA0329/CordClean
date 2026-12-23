@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { moveFiles } from '../packages/core/src/domains/engine/mover.ts'
@@ -88,6 +88,46 @@ describe('大文件搬家', () => {
     const result = await moveFiles({ paths: [src], targetDir: path.join(src, 'sub') }, allow)
     expect(result.moved).toHaveLength(0)
     expect(result.failed[0].error).toContain('内部')
+  })
+
+  it('同名文件并发搬家会原子分配不同目标，不覆盖、不丢内容', async () => {
+    const a = path.join(sandbox.root, 'concurrent-a', 'same.bin')
+    const b = path.join(sandbox.root, 'concurrent-b', 'same.bin')
+    const dst = path.join(sandbox.root, 'concurrent-dst')
+    mkdirSync(path.dirname(a), { recursive: true })
+    mkdirSync(path.dirname(b), { recursive: true })
+    writeFileSync(a, 'AAAA')
+    writeFileSync(b, 'BBBB')
+    const result = await moveFiles({ paths: [a, b], targetDir: dst }, { ...allow, concurrency: 4 })
+    expect(result.failed).toEqual([])
+    expect(result.moved).toHaveLength(2)
+    expect(new Set(result.moved.map((item) => item.to)).size).toBe(2)
+    expect(existsSync(a)).toBe(false)
+    expect(existsSync(b)).toBe(false)
+    const contents = readdirSync(dst).map((name) => readFileSync(path.join(dst, name), 'utf8')).sort()
+    expect(contents).toEqual(['AAAA', 'BBBB'])
+  })
+
+  it.skipIf(process.platform !== 'win32')('目标目录的真实路径受保护时拒绝（NTFS junction）', async () => {
+    const protectedDir = path.join(sandbox.root, 'ProtectedTarget')
+    const junction = path.join(sandbox.root, 'harmless-junction')
+    const source = path.join(sandbox.root, 'junction-src', 'important.bin')
+    mkdirSync(protectedDir, { recursive: true })
+    mkdirSync(path.dirname(source), { recursive: true })
+    writeFileSync(source, 'keep')
+    symlinkSync(protectedDir, junction, 'junction')
+    try {
+      await expect(
+        moveFiles(
+          { paths: [source], targetDir: junction },
+          { ...allow, isProtected: (target) => target.toLowerCase().includes('protectedtarget') },
+        ),
+      ).rejects.toThrow(/受保护/)
+      expect(existsSync(source)).toBe(true)
+      expect(readdirSync(protectedDir)).toEqual([])
+    } finally {
+      rmdirSync(junction)
+    }
   })
 })
 
