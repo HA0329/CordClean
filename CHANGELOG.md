@@ -1,3 +1,19 @@
+## v0.36.2.5 — 2026-12-23
+
+> 发布说明：[docs/release-notes-v0.36.2.5.md](docs/release-notes-v0.36.2.5.md)
+
+主题：**外部评审核实后的数据安全与契约一致性修复**。按复核后的问题清单修 mover、清理统计、调度授权、Electron/WS 契约、AI 隐私文案及关键 UI 缺陷；RPC 84、插件 13（默认启用 9）、任务 38、规则 395 不变，无新增依赖。
+
+- **mover**：`COPYFILE_EXCL` 原子占位解决同名并发覆盖；目标目录在 mkdir 前后按真实路径检查 `isProtected`，拒绝 NTFS junction 写入受保护目录；链接失败后源还原失败时保留目标幸存副本并如实报告，目录回滚二次失败不再谎称已还原；目录字节数用 `folderSize` 统计。
+- **清理统计**：自定义 `task.clean` 成功字节计入 `freedBytes` / `quarantinedBytes`（清空回收站报告不再为 0）；vanished 不重复计失败/进 failures，自定义 vanished 补计 `vanished`。
+- **调度授权**：设置页先保存草稿并只发送白名单字段；`scheduler/authorize` 返回计划内真实 hash；插件停用时 `scheduler/run` 明确报错且界面禁用“立即运行”。
+- **跨壳与传输**：Electron IPC 接入共享 `validateParams` 与自有属性查表，`clean/start` 空 `itemIds` 被拒绝；导航仅允许 `uiEntry` 并拦截 `will-redirect`；JSON-RPC 校验请求对象/method/自有 handler、校验包进 try/catch，畸形帧返回标准错误；HTTP/WS 上限统一 32MB，工坊文件总量限 16MB；WS 断线清空队列不重放已失败写命令。
+- **AI 隐私**：隐私说明按实际发文字段重写（主目录文件夹名、已安装软件名、上下文摘要、补充文本/截图、API Key 鉴权直发）；egress 字节按完整请求体统计。
+- **UI/文档**：分类汇总 checkbox 移出 group、修复全选/半选；点击卡片/标题可勾选；补 aria-label 与禁用态；扫描后任务面板默认收起为摘要（修改任务可展开）；明细表操作列 `fixed="right"`；README 13 插件图与粘连链接修复；known-issues 移除个人环境记录。
+- **同日补充（不升版本号，仍为 v0.36.2.5）**：启动/状态/停止共用 `scripts/process-identity.mjs`（PID + 完整命令行入口路径 + `/api/ping` JSON 身份）；7 个 BAT 透传真实退出码；legacy 外部 `.mjs` 插件 idle 释放后重新启用会重建代理并恢复配置；窄屏侧栏改为 `matchMedia` 驱动，`Ctrl+K`/切换按钮以 232px 浮层展开并聚焦、`Esc`/导航收起、短 aria-label；主蓝与 warning 对比度分别提升到 5.24:1/4.64:1；历史页回收站标题改为“上次撤销涉及的回收站项”；停用插件尾注改“启用后可查看配置”、禁用热重载；新增 status-safety、idle 重启用、对比度回归。
+- **测试/验证**：管理员恢复工作区 Medium 后，全量 `pnpm test` **166/166 文件通过；1322 passed / 5 skipped（1327 executed）**；事实表 **167 文件 / 1331 用例**；typecheck/typecheck:ui/verify:checks/build 通过；真实 Electron E2E-UI、全量交互 **46/46**、布局 **35 状态**、清理页 **25/25**、窄屏侧栏探针均通过。截图重新生成于 v0.36.2.5。
+- **发布**：版本号保持 v0.36.2.5 不变；源码 zip 重新生成于仓库外上级目录，本地 tag 随补充提交更新。未推送远端；其余未处理的 P2/P3（工坊标题层级/重复提示/按钮折行、Element Plus 全量迁移、CI 发布流、跨平台测试解耦等）与既有 os-sandbox/API Key 边界保留在发布说明中。
+
 ## v0.36.2.4 — 2026-12-22
 
 > 发布说明：[docs/release-notes-v0.36.2.4.md](docs/release-notes-v0.36.2.4.md)
