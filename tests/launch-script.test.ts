@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const sourceScript = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../scripts/launch.mjs')
+const sourceHelper = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../scripts/process-identity.mjs')
 const tempDirs: string[] = []
 
 afterEach(() => {
@@ -20,6 +21,7 @@ describe('launch.mjs 隐藏模式失败可观测性（v0.36.2 回归）', () => 
     mkdirSync(path.join(root, 'bin'), { recursive: true })
     const launchScript = path.join(root, 'scripts', 'launch.mjs')
     writeFileSync(launchScript, readFileSync(sourceScript))
+    writeFileSync(path.join(root, 'scripts', 'process-identity.mjs'), readFileSync(sourceHelper))
     for (const name of ['pnpm', 'corepack', 'npm']) {
       writeFileSync(path.join(root, 'bin', `${name}.cmd`), '@echo off\r\nexit /b 1\r\n')
     }

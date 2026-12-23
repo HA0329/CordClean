@@ -44,7 +44,7 @@ function reconciliationLabel(state: string): string {
     <div class="cc-card-title"><h3><AppIcon name="shield" /> 恢复能力总览</h3><span class="cc-faint">不同来源采用不同恢复方式</span></div>
     <div class="cc-grid cc-grid-3">
       <div class="recovery-source"><b> CordClean 隔离区</b><strong>{{ quarantineCount }} 项</strong><span>可在下方隔离区选择恢复；仍受原路径策略、目标冲突和权限限制。</span></div>
-      <div class="recovery-source"><b>Windows 回收站</b><strong>{{ recycleCount }} 项</strong><span>仅表示最近一次撤销状态中的回收站项目；需在 Windows 回收站自行还原。</span></div>
+      <div class="recovery-source"><b>上次撤销涉及的回收站项</b><strong>{{ recycleCount }} 项</strong><span>仅表示最近一次撤销状态中进入 Windows 回收站的项目，不是系统回收站总量；需在 Windows 回收站自行还原。</span></div>
       <div class="recovery-source"><b>永久删除</b><strong>{{ permanentCount }} 项</strong><span>仅表示最近一次撤销状态中的永久删除项目；没有备份时不可恢复。</span></div>
     </div>
     <p class="cc-faint">以上数字来自不同数据源，不能相加作为累计恢复量。扫描报告、清理历史都不是恢复凭据。</p>

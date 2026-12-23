@@ -7,7 +7,7 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-<!--cc:latestReleaseBlock-->当前版本 `0.36.2.4`；最新发布：[v0.36.2.4 发布说明](docs/release-notes-v0.36.2.4.md)；完整历史摘要见 [CHANGELOG.md](CHANGELOG.md)。<!--/cc:latestReleaseBlock-->
+<!--cc:latestReleaseBlock-->当前版本 `0.36.2.5`；最新发布：[v0.36.2.5 发布说明](docs/release-notes-v0.36.2.5.md)；完整历史摘要见 [CHANGELOG.md](CHANGELOG.md)。<!--/cc:latestReleaseBlock-->
 
 更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
@@ -83,9 +83,9 @@ pnpm start:desktop    # Electron 桌面应用
 └───────────────────────────┬──────────────────────────────────────────┘
                             │ ctx.cleaner.define(...)
 ┌───────────────────────────▼──────────────────────────────────────────┐
-│                  插件层 packages/plugins/*（12 个）                   │
+│                  插件层 packages/plugins/*（13 个）                   │
 │  rule-pack scheduler shortcuts recycle large-files duplicates        │
-│  empty-dirs leftovers startup registry ai ai-workshop                │
+│  empty-dirs leftovers startup registry ai ai-workshop system-info    │
 └───────────────────────────┬──────────────────────────────────────────┘
                             │ 只依赖契约与工具
 ┌───────────────────────────▼──────────────────────────────────────────┐
@@ -338,7 +338,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `sdk-generator` / `sdk-baseline` / `sdk-context` | 第48轮：白名单 TypeChecker 提取、确定性生成、六类基线差异、五态完整性检查 |
 | `ai-workshop-context-check` | 工坊生成前强制上下文检查；RPC、批准计划/定点修复入口不可绕过 |
 
-实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 <!--cc:releaseTag-->v0.36.2.4<!--/cc:releaseTag--> 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
+实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 <!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag--> 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
 
 | 指标 | 数值 |
 | --- | --- |
@@ -423,7 +423,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
 - [文档单一来源与工程效率](docs/doc-single-source.md) —— `<!--cc:token-->` 自动标记、`docs:sync`、`pnpm version:bump`：一次改源，多处文档自动同步
-- [当前基线（<!--cc:releaseTag-->v0.36.2.4<!--/cc:releaseTag-->）](docs/current-baseline.md) —— 截至当前版本的统一现状：能力矩阵、信任/运行时边界、AI 提示词口径、v0.29–v0.33 变更摘要与文件地图
+- [当前基线（<!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag-->）](docs/current-baseline.md) —— 截至当前版本的统一现状：能力矩阵、信任/运行时边界、AI 提示词口径、v0.29–v0.33 变更摘要与文件地图
 - [v0.26.2 发布说明](docs/release-notes-v0.26.2.md) —— 全量 UI 按键/交互审计修复（AI 状态刷新、恢复默认）
 - [v0.26.2 验证记录（2026-12-19）](docs/verification/ui-full-audit-2026-12-19.md) —— 真实 Electron 46/46 + 清理页 mock 25/25 + 基础 E2E
 - [v0.26.1 发布说明](docs/release-notes-v0.26.1.md) —— 真实模型深度测试修复（AI worker env 凭据桥）
@@ -475,7 +475,8 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [v0.6.13 发布说明](docs/release-notes-v0.6.13.md) —— 真实用户模拟 + 真实模型全链路验证补做与配置文案修复
 - [v0.6.12 发布说明](docs/release-notes-v0.6.12.md) —— AI 两插件加固 + 12 个内置插件整改收口、规则 385 条
 - [AI 真实模型深度测试记录（2026-11-24）](docs/verification/ai-deep-testing-2026-11-24.md) —— 顾问/工坊真实模型矩阵、缺陷 D1/D2 修复与局限
-- [已知问题](docs/known-issues.md) —— 本机 PAT HTTPS 推送偶发挂死的环境处置约定- [v0.6.11 发布说明](docs/release-notes-v0.6.11.md) —— 侧边栏与 7 区独立升级、12 插件逐个验证、工坊真实取消、AI 稳定错误码、撤销逐条原因、UI 规范统一
+- [已知问题](docs/known-issues.md) —— 当前能力边界与机制限制
+- [v0.6.11 发布说明](docs/release-notes-v0.6.11.md) —— 侧边栏与 7 区独立升级、12 插件逐个验证、工坊真实取消、AI 稳定错误码、撤销逐条原因、UI 规范统一
 - [v0.6.10 发布说明](docs/release-notes-v0.6.10.md) —— 插件依赖挂起状态同步（suspended）、E7/E8 实验材料
 - [v0.6.9 发布说明](docs/release-notes-v0.6.9.md) —— 旧 client 页面兼容、AI 产物过滤、工坊真实流式进度、Key 状态复核
 - [v0.6.8 发布说明](docs/release-notes-v0.6.8.md) —— P0 AI 规则安全门、client bridge 校验、engines/扫描根/流式修复

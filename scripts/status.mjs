@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
-import http from 'node:http'
 import path from 'node:path'
+import { isOwnLauncher, pingCordClean, processAlive } from './process-identity.mjs'
 const root = path.resolve(import.meta.dirname, '..')
 const pidFile = path.join(root, '.run/cordclean.pid')
 const modeFile = path.join(root, '.run/cordclean.mode')
@@ -10,14 +10,12 @@ let pid = 0
 try { const v = readFileSync(pidFile, 'utf8').trim(); if (/^\d+$/.test(v)) pid = Number(v) } catch {}
 let mode = ''
 try { const v = readFileSync(modeFile, 'utf8').trim(); if (v === 'desktop' || v === 'web') mode = v } catch {}
-let running = false
-if (pid) { try { process.kill(pid, 0); running = true } catch {} }
+const pidAlive = processAlive(pid)
+const running = pidAlive && isOwnLauncher(pid, root)
+const stalePid = pidAlive && !running
 let desktopReady = false
 try { desktopReady = existsSync(readyFile) && readFileSync(readyFile, 'utf8').trim().length > 0 } catch {}
-const respond = await new Promise((resolve) => {
-  const req = http.get(`http://127.0.0.1:${port}/api/ping`, { timeout: 2000 }, (res) => { res.resume(); resolve(res.statusCode === 200) })
-  req.on('error', () => resolve(false)); req.on('timeout', () => { req.destroy(); resolve(false) })
-})
+const respond = await pingCordClean(`http://127.0.0.1:${port}/`, 2000)
 console.log('')
 if (running && respond) {
   console.log('状态：运行中')
@@ -33,6 +31,7 @@ if (running && respond) {
   console.log('状态：正在启动（进程在，服务尚未就绪）')
 } else {
   console.log('状态：未运行')
+  if (stalePid) console.log('说明：PID 文件对应的是其它进程（可能为陈旧 PID 复用），当前目录的 CordClean 未运行。')
   console.log('启动：双击 5-启动桌面版-显示控制台.bat（桌面版）或 2-启动网页版-显示控制台.bat（网页版）')
 }
 console.log('')

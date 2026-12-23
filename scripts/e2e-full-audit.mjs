@@ -371,7 +371,12 @@ try {
 
   // ============ C. Clean page: task picker -> fixture scan ============
   await nav('clean')
-  await waitFor('清理任务选择器', async () => evaluate('document.querySelectorAll(".task-card").length > 0'), 15_000)
+  await waitFor('清理任务选择器或已扫描摘要', async () => evaluate('document.querySelectorAll(".task-card").length > 0 || !!document.querySelector(".task-picker-summary")'), 15_000)
+  // v0.36.2.5：已有扫描结果时任务面板默认收起，点“修改任务”展开后再审计任务选择交互。
+  if (!(await evaluate('document.querySelectorAll(".task-card").length > 0'))) {
+    await clickButton('修改任务')
+    await waitFor('展开后的清理任务选择器', async () => evaluate('document.querySelectorAll(".task-card").length > 0'), 5000)
+  }
   await check('clean-task-picker', '清理任务选择：清空 / 全选安全任务 / 全选任务 / 反选', async () => {
     const selCount = async () => parseInt((await evaluate(`([...document.querySelectorAll('.cc-card-title .cc-faint')].map(el => el.textContent).find(t => /^已选 \\d+ 个任务$/.test(t.trim())) || '').replace(/\\D/g, '')`) || '0'), 10) || 0
     await clickButton('清空'); await sleep(200); const zero = await selCount()
@@ -464,6 +469,7 @@ try {
     return 'ok'
   })
   await check('clean-selection-bulk', '清理页：选中筛选结果 / 反选 / 清空选择 / 重置筛选', async () => {
+    await waitFor('清空选择按钮', async () => evaluate('[...document.querySelectorAll("button")].some((button) => button.textContent?.trim() === "清空选择")'), 5000)
     const before = await evaluate('document.querySelector(".selected-count")?.textContent?.trim() ?? ""')
     await clickButton('清空选择'); await sleep(300)
     const cleared = await evaluate('document.querySelector(".selected-count")?.textContent?.trim() ?? ""')
@@ -471,8 +477,13 @@ try {
     const selected = await evaluate('document.querySelector(".selected-count")?.textContent?.trim() ?? ""')
     await clickButton('反选'); await sleep(250)
     const inverted = await evaluate('document.querySelector(".selected-count")?.textContent?.trim() ?? ""')
+    // 筛选项全部选中时“反选”会得到 0 项；“清空选择”此时正确禁用。重新选中后验证清空。
+    await clickButton('选中筛选结果'); await sleep(250)
     await clickButton('清空选择'); await sleep(200)
-    return { before, cleared, selected, inverted }
+    const clearedAfter = await evaluate('document.querySelector(".selected-count")?.textContent?.trim() ?? ""')
+    const count = (text) => Number(text.match(/已选\s*(\d+)\s*项/)?.[1] ?? NaN)
+    assert(count(cleared) === 0 && count(selected) > 0 && count(inverted) >= 0 && count(clearedAfter) === 0, JSON.stringify({ before, cleared, selected, inverted, clearedAfter }))
+    return { before, cleared, selected, inverted, clearedAfter }
   })
   await check('clean-move-cancel', '清理页：移动到… 打开输入框 → 取消', async () => {
     await clickButton('选中筛选结果'); await sleep(300)

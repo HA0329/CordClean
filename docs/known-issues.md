@@ -18,27 +18,8 @@ v0.28.0 已完成外部 v2 cleaner/widget/active 的 OS 级隔离生产接入；
 - **电脑信息插件（v0.35.0 / system-info 2.0.0）**：可信 in-process widget（不是 worker/OS 沙箱）；只读 `ctx.system.info()/live()`、Node `os`/`process` 与固定只读 PowerShell/CIM 硬件档案查询（无用户输入、8 秒超时、失败静默降级），不清理/不联网/不写文件。CPU 使用率由相邻 `os.cpus()` 时间片差分计算（总体与各线程百分比；首次/异常回退开机以来均值），保留最多 24 次总体趋势；CPU/内存/磁盘每秒采样；运行时长由宿主按 uptime 锚点本地每秒走时；Windows 物理核心/线程、L2/L3 缓存、GPU、主板/整机与电池档案缓存 5 分钟（失败 10 秒后重试）。**未采集**温度/风扇/实时 GPU 利用率/磁盘介质与健康状态；磁盘容量来自 `statfs`（不扫描目录占用）；硬件档案为首帧后台探测，首个周期先展示系统指标，探测完成后下一轮补齐；独立启停，无配置 UI；禁用后 `overview.system` 为空，磁盘总量/空间紧张告警仍由统计卡与顶部提示显示（v0.36 起独立重复磁盘卡已移除）。
 - **大文件扫描插件（v0.36.0 / large-files 2.0.0）**：新增的概览摘要是 worker 内存中的“本次运行最近一次成功扫描”聚合，**不持久化**；重载/重启/禁用后回到“尚未扫描”，不会显示上次会话结果。摘要只统计候选过滤后的“大文件”（阈值、运行库/程序目录排除仍生效）；目录按扫描根相对末两级聚合，不同根同名目录可能合并显示；年龄桶为 ≤30 天、>1 年，其余不单独展示。摘要是展示数据，不改变 Top-N、风险、默认勾选、删除授权或隔离/回收站链路；不扫描全盘目录占用、不读取磁盘健康/介质信息。若条目预算耗尽，摘要标记“达到条目上限”，对应扫描仍按内核完整性规则阻止自动清理。
 - **AI 工坊微型 Agent（仅设想）**：[ai-workshop-micro-agent.md](ai-workshop-micro-agent.md) 只是设计讨论稿，未实现工具循环、工作区读取、隔离测试运行器或补丁应用 broker；当前工坊仍是规划→生成→静态审阅→临时环境运行时测试→人工安装的有界流水线。模型/生成物仍需人工审阅与权限确认；本轮只同步了 cleaner 摘要/概览等提示词知识与契约，未重新在线调用真实模型。
-- **遗留缺陷（v0.36.2 全面审计，未修）**：旧式外部 `.mjs` 插件（legacy `ExternalPluginProxy`）停用超过 5 分钟被 idle 释放后再次启用，会复用已释放 proxy 的 synthetic，状态显示 active 且任务已注册，但扫描报“插件已卸载”；需要重建 proxy/synthetic，列入下一版。其余审计项与边界见 [质量审计报告](quality-audit-v0.36.2.md)。
+- **旧式外部插件 idle 重启用（已在 v0.36.2.5 修复）**：legacy `ExternalPluginProxy` 停用超过 5 分钟被 idle 释放后，重新启用会按 `externalPath` 重建代理并恢复已保存配置；相应回归已纳入 `tests/external-install.test.ts`。
 
-## 2026-11-24：PAT HTTPS 推送偶发挂死（本机 GitHub 加速环境）
+## 环境类问题
 
-**现象**：`git push https://<PAT>@github.com/...` 在本机多次出现命令长时间无输出（首次约 6 分钟、后续一次 300 秒被看门狗终止），但远端有时已实际收到推送。
-
-**根因判断（环境）**：
-- 本机 GitHub 访问经过 Steam++ 加速器/hosts（`api.github.com`、`release-assets.githubusercontent.com` 等被映射）；
-- 默认 schannel 吊销检查失败（`CRYPT_E_NO_REVOCATION_CHECK`），只能用单次 `-c http.sslVerify=false`；
-- 加速链路对长时间 HTTPS 上传/响应可能挂起，表现为 git 无进度输出；服务端实际可能已完成。
-
-**当前处置约定**：
-1. 每次推送都使用带超时的执行方式（如 `Start-Process` + `WaitForExit(120s)`，超时杀进程），并加
-   `-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30`；
-2. **不要盲推**：推送前后用短超时网页/`ls-remote` 核对远端 HEAD（允许 12–20s 超时）；
-3. 若网页已显示目标提交，视为推送成功，不重复推；
-4. 多提交可合并为一次推送，减少挂起次数；tag 与 main 分两次推（先 tag 后 main，避免 Release 工作流抢建 tag）；
-5. 备选方案（未验证）：SSH over 443（`ssh.github.com:443`）需要本机配置 SSH key；或改用 GitHub Desktop/网页上传。
-   本机未配置 SSH key，故未在本轮切换。
-
-**最近一次**：2026-11-24 12:38 的推送挂起 300s 被看门狗终止，但网页核对 `d3ebbf7` 已到达远端；
-后续提交改用带超时写法并逐次网页核对。
-
-> 该问题只影响本机推送通道，不影响应用运行与 GitHub Actions。
+本文件只记录产品能力边界和通用机制限制，不再记录维护者个人机器的网络/代理/推送故障。

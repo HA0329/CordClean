@@ -51,8 +51,9 @@ function slowPlugin(dir: string, count: number) {
 }
 
 /** 自定义清理插件：验证引擎会调用插件的 clean */
-function customCleanPlugin(root: string, options: { throwOnClean?: boolean } = {}) {
+function customCleanPlugin(root: string, options: { throwOnClean?: boolean; bytesPerItem?: number } = {}) {
   const results: string[] = []
+  const bytes = options.bytesPerItem ?? 0
   const plugin = defineCleanerPlugin({
     name: 'custom',
     inject: ['cleaner', 'pathPolicy'],
@@ -73,12 +74,12 @@ function customCleanPlugin(root: string, options: { throwOnClean?: boolean } = {
             if (options.throwOnClean) throw new Error('自定义清理故意失败')
             const output: CleanItemResult[] = []
             for (const item of items) {
-              if (cleanCtx.dryRun) {
-                output.push({ itemId: item.id, path: item.path, ok: true, bytes: 0 })
-                continue
-              }
-              results.push(item.path)
-              output.push({ itemId: item.id, path: item.path, ok: true, bytes: 0 })
+                if (cleanCtx.dryRun) {
+                  output.push({ itemId: item.id, path: item.path, ok: true, bytes })
+                  continue
+                }
+                results.push(item.path)
+                output.push({ itemId: item.id, path: item.path, ok: true, bytes })
             }
             return output
           },
@@ -284,6 +285,26 @@ describe('插件自定义清理', () => {
       expect(report.failures[0].message).toContain('故意失败')
       // 内核仍然可用
       expect(app.ctx.cleaner.list().length).toBe(1)
+    } finally {
+      await app.dispose()
+    }
+  })
+
+  it('自定义 clean 成功返回的字节数计入报告、任务汇总和历史', async () => {
+    const dir = sandbox.dir('custom-bytes')
+    const { plugin } = customCleanPlugin(dir, { bytesPerItem: 7 })
+    const app = await createApp({
+      dataDir: path.join(sandbox.root, 'custom-bytes-data'),
+      logger: false,
+      manifest: manifestOf([{ id: 'custombytes', plugin }]),
+    })
+    try {
+      const scan = await app.ctx.cleaner.scan()
+      const report = await app.ctx.cleaner.clean({ items: scan.items })
+      expect(report.cleaned).toBe(3)
+      expect(report.freedBytes).toBe(21)
+      expect(report.perTask[0]!.bytes).toBe(21)
+      expect(app.ctx.history.list().find((entry) => entry.sessionId === report.sessionId)?.freedBytes).toBe(21)
     } finally {
       await app.dispose()
     }

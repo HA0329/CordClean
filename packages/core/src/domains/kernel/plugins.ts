@@ -634,6 +634,7 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     const id = record.entry.id
     let fiber: Fiber | undefined
     try {
+      await this.restoreLegacyProxyIfNeeded(record)
       if (this.shouldUseNativeWorker(record)) {
         await this.enableNativeWorker(record)
         record.status = 'active'
@@ -692,6 +693,38 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     // 启动失败不应在下次启动时继续被当作 enabled；成功/停用才持久化启用状态
     this.persist(record, record.status === 'active')
     this.emitChanged()
+  }
+
+  /**
+   * 旧式单文件外部插件停用超过 5 分钟后会释放 worker 代理（idle dispose）。
+   * 重新启用时必须用安装时记录的源文件重建代理；否则 synthetic 任务仍引用已销毁 proxy，扫描报“插件已卸载”。
+   */
+  private async restoreLegacyProxyIfNeeded(record: RuntimeRecord): Promise<void> {
+    if ((record as any).externalType !== 'worker' || (record as any).externalProxy) return
+    const id = record.entry.id
+    const source = String((record as any).externalPath ?? '')
+    if (!source || !existsSync(source)) throw new Error(`外部插件源文件不存在，无法重新启用：${id}`)
+    const { proxy, info } = await ExternalPluginProxy.create(source)
+    try {
+      const saved = this.ctx.settings.get().plugins?.[id]?.config ?? record.config
+      if (saved && Object.keys(saved).length) {
+        try {
+          await proxy.configure(saved)
+        } catch (error) {
+          this.ctx.logger?.warn?.(
+            `外部插件 ${id} 重新加载配置失败，将使用默认配置：%s`,
+            error instanceof Error ? error.message : String(error),
+          )
+        }
+      }
+      if (info.name && record.entry.name && info.name !== record.entry.name && id !== `external:${info.name}`) {
+        throw new Error(`外部插件源文件标识已变化（${record.entry.name} → ${info.name}），请卸载后重新安装`)
+      }
+      ;(record as any).externalProxy = proxy
+    } catch (error) {
+      await proxy.dispose().catch(() => {})
+      throw error
+    }
   }
 
   /**
@@ -1298,7 +1331,13 @@ export class PluginManagerService extends Service implements PluginManagerLike {
       await proxy.dispose()
       throw new Error('同名插件已加载：' + id)
     }
-    const proxyRef = proxy
+    // synthetic 任务在每次调用时取 record 的当前代理，支持 idle dispose 后的代理重建。
+    let legacyRecord: RuntimeRecord | undefined
+    const currentProxy = (): ExternalPluginProxy => {
+      const active = (legacyRecord as any)?.externalProxy as ExternalPluginProxy | undefined
+      if (!active) throw new Error('外部插件运行时代理不可用，请重新启用插件')
+      return active
+    }
     const synthetic: any = {
       name: expandedInfo.name,
       version: expandedInfo.version ?? '0.0.0',
@@ -1346,12 +1385,12 @@ export class PluginManagerService extends Service implements PluginManagerLike {
               targets: task.targets ?? [],
               ...(capabilities.customClean && task.hasClean ? {
                 async clean(items: any[], cleanCtx: any) {
-                  const result = await proxyRef.clean(task.id, items, { mode: cleanCtx?.mode, dryRun: cleanCtx?.dryRun })
+                  const result = await currentProxy().clean(task.id, items, { mode: cleanCtx?.mode, dryRun: cleanCtx?.dryRun })
                   return Array.isArray(result) ? result : []
                 },
               } : {}),
               async scan(scanCtx: any) {
-                const result = await proxyRef.scanWithCoverage(task.id)
+                const result = await currentProxy().scanWithCoverage(task.id)
                 for (const error of result.errors) {
                   if (error && typeof error.message === 'string') scanCtx.addError({ path: typeof error.path === 'string' ? error.path : `task:${task.id}`, message: error.message, ...(typeof error.code === 'string' ? { code: error.code } : {}) })
                   else scanCtx.markIncomplete('外部插件返回了格式无效的错误记录')
@@ -1411,7 +1450,8 @@ export class PluginManagerService extends Service implements PluginManagerLike {
         )
       }
     }
-    this.records.set(id, { entry, module: synthetic, status: 'stopped', config: storedConfig ?? {}, taskIds: [], externalPath: abs, externalType: 'worker', capabilities, externalProxy: proxyRef } as any)
+    legacyRecord = { entry, module: synthetic, status: 'stopped', config: storedConfig ?? {}, taskIds: [], externalPath: abs, externalType: 'worker', capabilities, externalProxy: proxy } as any
+    this.records.set(id, legacyRecord!)
     await this.enable(id)
     this.emitChanged()
   }
@@ -1566,10 +1606,12 @@ export class PluginManagerService extends Service implements PluginManagerLike {
     this.persist(record, false)
     const proxy = (record as any).externalProxy
     if (proxy) {
+      const configuredIdle = Number(process.env.CORDCLEAN_LEGACY_PROXY_IDLE_MS)
+      const idleMs = Number.isFinite(configuredIdle) && configuredIdle > 0 ? configuredIdle : 5 * 60_000
       const timer = setTimeout(() => {
         void proxy.dispose()
         ;(record as any).externalProxy = undefined
-      }, 5 * 60_000)
+      }, idleMs)
       ;(record as any).idleTimer = timer
       timer.unref?.()
     }

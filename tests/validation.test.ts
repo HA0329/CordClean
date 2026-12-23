@@ -27,4 +27,22 @@ describe('RPC 入参校验', () => {
     expect(validateParams('clean/start', { itemIds: ['a'] }).ok).toBe(true)
     expect(validateParams('app/quit', undefined).ok).toBe(true)
   })
+
+  it('原型链方法名不会被当成已注册 schema', () => {
+    expect(() => validateParams('constructor', {})).not.toThrow()
+    expect(() => validateParams('toString', { anything: true })).not.toThrow()
+    expect(validateParams('__proto__', {}).ok).toBe(true)
+  })
+
+  it('工坊插件包文件总量超过 16MB 时给出明确校验错误', () => {
+    const files = Array.from({ length: 29 }, (_, index) => ({
+      path: `lib/${index}.mjs`,
+      content: '中'.repeat(200_000),
+    }))
+    const result = validateParams('ai/workshop/runtime-test', {
+      draft: { name: 'too-large', code: '', mode: 'native', files },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.message).toContain('16 MB')
+  })
 })

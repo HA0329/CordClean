@@ -266,12 +266,12 @@ onMounted(() => {
 async function saveSchedule() {
   if (!schedulerPlugin.value) {
     ElMessage.warning('插件页没有找到「定时扫描」插件')
-    return
+    return false
   }
   const planName = schedule.name.trim()
   if (!planName) {
     ElMessage.warning('请先填写任务名称')
-    return
+    return false
   }
   try {
     if (!schedulerPlugin.value.enabled) await setPluginEnabled('scheduler', true)
@@ -294,8 +294,10 @@ async function saveSchedule() {
     await savePluginConfig('scheduler', { ...current, plans: nextPlans })
     await refreshPlugins()
     ElMessage.success('定时任务已保存')
+    return true
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : String(error))
+    return false
   }
 }
 
@@ -343,7 +345,14 @@ async function removePlan() {
 
 async function authorizeSchedule() {
   try {
-    await authorizeScheduler({ ...schedule, planId: selectedPlanId.value })
+    // 授权前先保存当前草稿，再把决定授权的范围/间隔显式传给严格 RPC schema；
+    // 不能把整个响应式表单（name/enabled/daily/...）展开后发过去，也不能让未保存草稿与已保存计划混用。
+    if (!(await saveSchedule())) return
+    await authorizeScheduler({
+      planId: selectedPlanId.value,
+      everyMinutes: schedule.everyMinutes,
+      taskIds: [...schedule.taskIds],
+    })
     await refreshPlugins()
     ElMessage.success('已授权自动清理（规则变化后需重新授权）')
   } catch (error) {
@@ -1036,7 +1045,7 @@ async function doClearEgress() {
           </el-form>
           <div class="schedule-actions">
             <CcButton type="primary" @click="saveSchedule">保存</CcButton>
-            <CcButton @click="runScheduleNow">立即运行</CcButton>
+                <CcButton :disabled="!schedulerPlugin?.enabled" @click="runScheduleNow">立即运行</CcButton>
             <CcButton type="warning" plain @click="authorizeSchedule">授权自动清理</CcButton>
             <CcButton @click="revokeSchedule">清除授权</CcButton>
           </div>

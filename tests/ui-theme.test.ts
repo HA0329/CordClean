@@ -24,10 +24,28 @@ const vueFiles = walk(UI_SRC).filter((file) => file.endsWith('.vue'))
 describe('DSH 式视觉基础层', () => {
   it('使用中性偏蓝灰静态色板与 DeepSeek 蓝语义主色', () => {
     expect(styles).toContain('--cc-static-neutral-bluish')
-    expect(styles).toContain('--cc-static-deepseek-500: rgb(65, 118, 230)')
+    expect(styles).toContain('--cc-static-deepseek-500: rgb(54, 102, 212)')
     expect(styles).toContain('--cc-primary: var(--cc-static-deepseek-500)')
     expect(styles).toContain('--cc-static-deepseek-400: rgb(122, 170, 255)')
     expect(styles).toMatch(/html\.dark\s*\{[\s\S]*?--cc-primary: var\(--cc-static-deepseek-400\)/)
+  })
+
+  it('主按钮和警告纯文本按钮达到 WCAG AA 普通文字 4.5:1 对比度', () => {
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((channel) => {
+        const value = channel / 255
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const contrast = (a: number[], b: number[]) => {
+      const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+      return (light! + 0.05) / (dark! + 0.05)
+    }
+    expect(styles).toContain('--cc-warning: rgb(164, 94, 11)')
+    expect(contrast([54, 102, 212], [255, 255, 255])).toBeGreaterThanOrEqual(4.5)
+    expect(contrast([54, 102, 212], [237, 243, 254])).toBeGreaterThanOrEqual(4.5)
+    expect(contrast([164, 94, 11], [254, 245, 231])).toBeGreaterThanOrEqual(4.5)
   })
 
   it('圆角采用 DSH 阶梯 4/8/12/16/20/28，并使用发丝线 + elevation', () => {

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const sourceScript = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../scripts/stop.mjs')
+const sourceHelper = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../scripts/process-identity.mjs')
 const tempDirs: string[] = []
 const children: ChildProcess[] = []
 
@@ -37,6 +38,7 @@ function makeFixture(): { parent: string; root: string; script: string } {
   mkdirSync(path.join(root, '.run'), { recursive: true })
   const script = path.join(root, 'scripts', 'stop.mjs')
   writeFileSync(script, readFileSync(sourceScript))
+  writeFileSync(path.join(root, 'scripts', 'process-identity.mjs'), readFileSync(sourceHelper))
   return { parent, root, script }
 }
 

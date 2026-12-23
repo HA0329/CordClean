@@ -46,8 +46,18 @@ export default {
       await app.ctx.plugins.updateConfig('external:ext-demo', { size: 9 })
       const updated = await app.ctx.cleaner.scan({ taskIds: ['ext-task'] })
       expect(updated.items[0].size).toBe(9)
-      await app.ctx.plugins.disable('external:ext-demo')
-      await app.ctx.plugins.enable('external:ext-demo')
+      const previousIdle = process.env.CORDCLEAN_LEGACY_PROXY_IDLE_MS
+      process.env.CORDCLEAN_LEGACY_PROXY_IDLE_MS = '20'
+      try {
+        await app.ctx.plugins.disable('external:ext-demo')
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        const idleRecord = (app.ctx.plugins as any).records.get('external:ext-demo')
+        expect(idleRecord.externalProxy).toBeUndefined()
+        await app.ctx.plugins.enable('external:ext-demo')
+      } finally {
+        if (previousIdle === undefined) delete process.env.CORDCLEAN_LEGACY_PROXY_IDLE_MS
+        else process.env.CORDCLEAN_LEGACY_PROXY_IDLE_MS = previousIdle
+      }
       const again = await app.ctx.cleaner.scan({ taskIds: ['ext-task'] })
       expect(again.items.length).toBe(1)
       await app.ctx.plugins.uninstallExternal('external:ext-demo')

@@ -159,6 +159,8 @@ const tasks = computed(() => state.tasks)
 const scan = computed(() => state.scan)
 const scanning = computed(() => state.scanning)
 const cleaning = computed(() => state.cleaning)
+/** 已有扫描结果时默认折叠任务面板，避免任务列表把 KPI 与结果挤出首屏；点“修改任务”再展开。 */
+const pickerExpanded = ref(false)
 const allItems = computed<CleanItem[]>(() => scan.value?.items ?? [])
 const resultsAnchor = ref<HTMLElement | null>(null)
 const workflowActive = computed<'scan' | 'select' | 'clean'>(() =>
@@ -564,6 +566,7 @@ async function runScanWith(ids: string[]) {
   // 独立扫描进度页：避免结果页在扫描过程中被进度事件反复干扰
   const previousScan = state.scan
   state.scan = undefined
+  pickerExpanded.value = false
   state.page = 'scanning'
   try {
     if (!(await startScan(ids))) {
@@ -793,15 +796,26 @@ async function handleBulkCommand(command: string | number) {
 
     <WorkflowSteps :active="workflowActive" />
 
-    <CleanTaskPicker
-      :tasks="tasks"
-      :selected-ids="selectedTaskIds"
-      :disabled="scanning || cleaning"
-      :items-by-task="itemsByTask"
-      @update:selected-ids="selectedTaskIds = $event"
-      @scan="runScan"
-      @scan-task="runScanSingle"
-    />
+      <div v-if="scan && pickerExpanded" class="picker-collapse">
+        <CcButton size="small" text @click="pickerExpanded = false">收起任务列表</CcButton>
+      </div>
+      <CleanTaskPicker
+        v-if="!scan || pickerExpanded"
+        :tasks="tasks"
+        :selected-ids="selectedTaskIds"
+        :disabled="scanning || cleaning"
+        :items-by-task="itemsByTask"
+        @update:selected-ids="selectedTaskIds = $event"
+        @scan="runScan"
+        @scan-task="runScanSingle"
+      />
+      <div v-else class="cc-card task-picker-summary">
+        <div class="task-picker-summary-info">
+          <b><AppIcon name="puzzle" /> 清理能力（{{ tasks.length }}）</b>
+          <span class="cc-faint">已选 {{ selectedTaskIds.length }} 个任务</span>
+        </div>
+        <CcButton size="small" :disabled="scanning || cleaning" @click="pickerExpanded = true">修改任务</CcButton>
+      </div>
     <div v-if="scanning" class="progress-box">
       <el-progress :percentage="100" :indeterminate="true" :show-text="false" :stroke-width="6" />
       <div class="cc-faint">
@@ -1048,6 +1062,7 @@ async function handleBulkCommand(command: string | number) {
                 <el-checkbox
                   :model-value="selected.has(row.id)"
                   :disabled="row.protected"
+                  :aria-label="`选择 ${row.title}`"
                   @click.stop
                   @change="(value: any) => toggleItem(row, !!value)"
                 />
@@ -1082,7 +1097,7 @@ async function handleBulkCommand(command: string | number) {
                 <span class="cc-pill" :class="`risk-${row.risk}`">{{ RISK_META[row.risk as RiskLevel].name }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="132">
+            <el-table-column label="操作" width="132" fixed="right">
               <template #default="{ row }">
                 <button type="button" class="link item-detail-btn" @click.stop="openDetail(row)">详情</button>
                 <button type="button"
@@ -1816,6 +1831,27 @@ async function handleBulkCommand(command: string | number) {
 }
 
 /* ---------- 底部栏 ---------- */
+.picker-collapse {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -8px;
+}
+
+.task-picker-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.task-picker-summary-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .footer-bar {
   position: sticky;
   bottom: 0;

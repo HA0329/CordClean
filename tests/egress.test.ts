@@ -48,4 +48,18 @@ describe('外发出口（不变量 8）', () => {
     expect(app.ctx.egress.stats().requests).toBe(0)
     expect(app.ctx.egress.preview()[0].blocked).toContain('在线 AI')
   })
+
+  it('外发字节数按完整请求体统计，不被截断后的预览低估', async () => {
+    const app = await boot('egress-bytes')
+    try {
+      const body = { messages: [{ role: 'user', content: 'x'.repeat(20_000) }] }
+      app.ctx.egress.check({ purpose: 'analyze', url: 'https://api.deepseek.com/chat/completions', body })
+      const [record] = app.ctx.egress.preview()
+      expect(record!.preview.length).toBeLessThanOrEqual(2001)
+      expect(app.ctx.egress.stats().bytes).toBe(Buffer.byteLength(JSON.stringify(body), 'utf8'))
+      expect(app.ctx.egress.stats().bytes).toBeGreaterThan(20_000)
+    } finally {
+      await app.dispose()
+    }
+  })
 })
