@@ -9,7 +9,7 @@
 
 <!--cc:latestReleaseBlock-->当前版本 `0.36.2.5`；最新发布：[v0.36.2.5 发布说明](docs/release-notes-v0.36.2.5.md)；完整历史摘要见 [CHANGELOG.md](CHANGELOG.md)。<!--/cc:latestReleaseBlock-->
 
-更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
+更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md) · 许可：[LICENSE](LICENSE)
 
 ## 快速开始
 
@@ -535,3 +535,10 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 
 所有启动脚本都是 **Node 实现**（`scripts/launch.mjs` / `status.mjs` / `stop.mjs`），不依赖 PowerShell；
 依赖已安装时不会联网下载。界面右上角还有 ⏻ 电源按钮，可一键退出。
+
+## 13. 许可
+
+本项目采用 **PolyForm Noncommercial License 1.0.0**，仅允许非商业用途（包括个人学习、研究、教学、公益等）。任何商业使用、商业产品集成、付费分发或企业内部商业用途，均需事先取得作者书面授权。
+
+- 许可全文：[LICENSE](LICENSE)
+- 说明：此前已按 MIT License 发布的版本仍适用当时的 MIT 许可；自本次许可变更起，主分支及后续版本适用 PolyForm Noncommercial License 1.0.0。
