@@ -4,7 +4,7 @@
  * 「插件区逐个插件独立完成」的独立验证：
  * 真实加载内核 → 必要时临时启用 → 核对默认状态/任务注册/任务元数据。
  * 同插件的真实扫描审计：pnpm exec tsx scripts/audit-plugin.ts rule-pack
- * 最近一次审计：汇总：任务 31，清理项 468，体积 3804.6 MB，扫描错误 72，契约违例 0
+ * 最近一次审计：契约违例 0（完整汇总以 `pnpm exec tsx scripts/audit-plugin.ts rule-pack` 输出为准）
  */
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
@@ -14,7 +14,7 @@ import { createApp } from '@cordclean/core'
 
 const ID = 'rule-pack'
 const DEFAULT_ENABLED = true
-const EXPECTED_TASKS = 31
+const EXPECTED_TASKS = 34
 
 const dataDir = mkdtempSync(path.join(os.tmpdir(), 'cc-plugin-rule-pack-'))
 const app = await createApp({ dataDir, logLevel: 'error' })
