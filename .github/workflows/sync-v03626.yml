@@ -1,0 +1,28 @@
+name: Sync v0.36.2.6
+
+on:
+  push:
+    branches: [sync/v0.36.2.6]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sync/v0.36.2.6
+          fetch-depth: 0
+      - name: Apply release patch
+        run: |
+          curl -L --fail --retry 3 -o /tmp/v03626.patch "https://aka.doubaocdn.com/s/tEFNYcHrT5"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --binary --whitespace=nowarn /tmp/v03626.patch
+          git add -A
+          git rm .github/workflows/sync-v03626.yml
+          git commit -m "release: CordClean v0.36.2.6（清理安全策略收敛 + 热门应用规则库扩充）"
+          git push origin HEAD:sync/v0.36.2.6
