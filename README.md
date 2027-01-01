@@ -7,9 +7,9 @@
 >
 > 目标不是再做一款「CCleaner 克隆」，而是验证一件事：**把"清理能力"抽象成插件，用插件框架统一管理生命周期、依赖、配置与安全边界**，从而让工具可扩展、可裁剪、可审计。
 
-<!--cc:latestReleaseBlock-->当前版本 `0.36.2.5`；最新发布：[v0.36.2.5 发布说明](docs/release-notes-v0.36.2.5.md)；完整历史摘要见 [CHANGELOG.md](CHANGELOG.md)。<!--/cc:latestReleaseBlock-->
+<!--cc:latestReleaseBlock-->当前版本 `0.36.2.6`；最新发布：[v0.36.2.6 发布说明](docs/release-notes-v0.36.2.6.md)；完整历史摘要见 [CHANGELOG.md](CHANGELOG.md)。<!--/cc:latestReleaseBlock-->
 
-更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md) · 许可：[LICENSE](LICENSE)
+更新记录：[CHANGELOG.md](CHANGELOG.md) · 发布约定：[docs/release-process.md](docs/release-process.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md) · 安全政策：[SECURITY.md](SECURITY.md)
 
 ## 快速开始
 
@@ -31,7 +31,7 @@ pnpm start:desktop    # Electron 桌面应用
 
 | 能力 | 说明 |
 | --- | --- |
-| 插件化清理 | <!--cc:plugins-->13<!--/cc:plugins--> 个内置插件（<!--cc:defaultEnabledPlugins-->9<!--/cc:defaultEnabledPlugins--> 个默认启用）、默认 <!--cc:tasks-->38<!--/cc:tasks--> 个清理任务，每个插件独立启停、独立配置、热重载 |
+| 插件化清理 | <!--cc:plugins-->13<!--/cc:plugins--> 个内置插件（<!--cc:defaultEnabledPlugins-->9<!--/cc:defaultEnabledPlugins--> 个默认启用）、默认 <!--cc:tasks-->41<!--/cc:tasks--> 个清理任务，每个插件独立启停、独立配置、热重载 |
 | 运行时插件管理 | 「插件」页面可启用/停用/热重载插件，配置写入 `config.json`，无需重启应用 |
 | 通用插件框架 / 声明式 UI 扩展 | 外部插件可按原生 Cordis 插件加载，拥有完整 `ctx`；可贡献概览卡片、具名 list slots（`overview.cards` / `overview.banners` / `overview.system` / `plugins.header`）、状态栏、命令、iframe 沙箱页面；slots 支持 `metric/text/list/progress/info`（info 支持键值网格与可选受控 dashboard：实时 uptime、进度条/趋势、磁盘与分组；非法回退 rows）；v0.36 起内置 cleaner 也可通过 `defineCleanerPlugin({ contributes })` + `ctx.ui.resolve` 贡献只读摘要卡（large-files 2.0 示例），进程内回退同样登记 contributes；`manifest.icon/locale/detail` + `locale/<lang>.json` + 详情 Markdown 提供本地化展示元信息（仅展示、读取失败只产生诊断）；主动事件/通知可实时刷新 UI；Electron 壳提供悬浮窗口/托盘；旧 worker cleaner 插件继续兼容 |
 | 外部 v2 运行时（v0.19.0 worker → v0.28.0 os-sandbox → v0.29.0 参照 DSH 加固） | Windows 上 `cleaner/widget/active` 默认在 **os-sandbox** 独立受限子进程运行（`os-sandbox-launcher.exe` + 受限令牌/Low IL/能力 SID ACL 写/删边界 + **v0.29.0：world `FILE_DELETE_CHILD` 环境性删除拒绝、先挂起创建后入 Job** + Job kill-on-close/256MB；`CORDCLEAN_OS_SANDBOX=auto|required|off`；helper 缺失/off 回退 `worker_threads`）；RPC façade 代理 cleaner/ui/system/pathPolicy/只读 settings；任务只支持 scan 候选、宿主是唯一删除入口；**读、网络、Node 子进程未隔离，不是完整 OS 沙箱**；`desktop/integration` 与旧式 native 仍宿主进程内；12 个可信内置 worker 仍 `worker_threads` |
@@ -44,7 +44,7 @@ pnpm start:desktop    # Electron 桌面应用
 | 安全策略 | 六层删除安全链：路径策略 + 链接祖先 + 补偿链（`CleanTicket`，一次性 + TTL）+ 执行器复核（签发后 size/mtime、受保护目录扫描）+ 内部维护路径受控通道（`deleteInternal`）+ 隔离区/回收站 + 审计；注册表类插件额外 `reg export` 备份；本地服务随机 token + Host/Origin 校验（见 [威胁模型](docs/threat-model.md)） |
 | 扫描/清理分离 | 先扫描出「可清理项」，用户勾选后再执行；支持 `dryRun` 预演；扫描与清理都有独立实时进度页，切换侧边栏不会中断 |
 | 定时任务 | 多计划定时扫描；每个任务可自定义名称、按间隔或每天固定时间运行；自动清理需授权，规则变化后授权失效 |
-| 扫描结果选择 v2 | 千条级结果按「分类 → 任务」聚合；安全项智能推荐，谨慎/高风险项显式确认；支持风险/大小/任务筛选、三态整组勾选、逐项明细 + 详情说明 + 打开位置、受保护只读视图、清理确认摘要 |
+| 扫描结果选择 v2 | 千条级结果按「分类 → 任务」聚合；安全项智能推荐，谨慎/高风险项显式确认；支持风险/大小/任务筛选、三态整组勾选、逐项明细 + 详情说明 + 打开位置、受保护只读视图、清理确认摘要；不可逆项独立二次确认，下载目录 / `Windows.old` / `MEMORY.DMP` 仅只读报告，启动项优先 `StartupApproved` 禁用（可恢复），清理页附系统工具只读引导与清理前后系统盘可用空间对比 |
 | 双外壳 | 同一内核与界面，可运行在浏览器（HTTP + WebSocket）或 Electron（IPC）中 |
 | AI 顾问插件 | 把脱敏的本机画像交给 DeepSeek 等 OpenAI 兼容接口，产出结构化清理建议 |
 | AI 插件工坊（独立插件） | 独立页面 + 独立插件：生成原生 Cordis 通用插件（cleaner/widget/active/desktop/integration），**默认产出多文件 v2 插件包**（清单 + `index.mjs` + 可选 `lib/`、`client/` 页面、`locale/`、`docs/`、icon + 权限清单）；拥有独立 API 设置（Key / baseUrl / 接口形态 / 模型 / 思考等级 / JSON / extraBody），与 AI 建议互不影响；v0.33–v0.34 提示词/知识已同步声明式 slots（`overview.cards`/`overview.banners`/`overview.system`/`plugins.header`，支持 metric/text/list/progress/info）与可选展示元数据 icon/locale/detail；审阅页可增删改文件与清单后再安装；安装走 staging、原子落盘与回滚；模型输出不完整时自动修复清单/inject/commands/slots 预览/展示字段并给出 warning；v0.21.0 起提供**临时环境运行时测试器 MVP**（清理/组件/后台插件在临时数据与夹具中真实 worker 运行，按问题文件用日志驱动 AI 定点修复并经 Diff 预览确认） |
@@ -166,21 +166,21 @@ v0.36.2 撤回了 v0.36.1 的“把构建临时目录搬进工作区”方案（
 | 插件 | 任务 | 风险 | 说明 |
 | --- | --- | --- | --- |
 | `system-info` | —（in-process widget，v2.0.0） | — | v0.35.0 起概览「电脑信息」实时仪表盘；v0.36.0 起 CPU/内存/磁盘采样间隔统一为每秒：运行时长本地每秒走时，KPI/趋势/磁盘容量条每秒刷新，系统/硬件/网络/运行时分组（Windows 物理核心/缓存/GPU/主板/电池档案 5 分钟缓存）；保留 rows 兼容；默认启用，独立启停，不清理/不联网/不写文件 |
-| `rule-pack` | 规则库（总库 37 类 / 395 条；默认装载 35 类 / 344 条，见 §6.2） | 安全~高风险 | 数据驱动：catalog + extra 两套 JSON，新增清理域只需加数据（见 §6.2） |
+| `rule-pack` | 规则库（总库 40 类 / 448 条；默认装载 38 类 / 397 条，见 §6.2） | 安全~高风险 | 数据驱动：catalog + extra 两套 JSON，新增清理域只需加数据（见 §6.2）；新增 NVIDIA/AMD 驱动安装缓存、WorkBuddy / CodeBuddy / 豆包 / Trae / Claude / Cursor / Windsurf 缓存与日志任务；`downloads`/`windows_old` 为只读报告，系统临时目录规则带占用跳过标记 |
 | `scheduler` | —（定时扫描，不产生清理任务） | — | 多计划扫描并通知；每个任务可自定义名称；默认禁用，`clean` 模式需显式授权，授权与任务范围/模式绑定 |
 | `shortcuts` | 失效快捷方式 | 高风险 | 纯二进制解析 `.lnk`，只清理目标不存在的死链；默认禁用 |
-| `recycle` | 回收站 | 安全 | 解析 `$I/$R` 结构，按原始路径展示 |
+| `recycle` | 回收站 | 高风险（默认不选、不可恢复） | 解析 `$I/$R` 结构，按原始路径展示；不进入推荐/全选，清理前需勾选不可恢复确认 |
 | `large-files` | 大文件（v2.0.0） | 谨慎 | 只报告，需手动勾选；扫描后额外汇总最大目录/文件类型/最大文件/较早文件，并通过声明式 worker UI 贡献「大文件候选」metric + 「大文件占用焦点」list 概览卡片（本次运行内有效，重载重置） |
 | `duplicates` | 重复文件 | 谨慎 | 体积 → 4KB 头部哈希 → 全量 SHA-256 三级策略 |
 | `empty-dirs` | 空目录 | 安全 | 跳过 junction/node_modules |
 | `leftovers` | 应用残留 | 高风险 | 注册表卸载项比对；目录类只提示 |
-| `startup` | 启动项 | 谨慎 | Run/RunOnce、启动文件夹、计划任务；删除前导出 `.reg`（需管理员） |
+| `startup` | 启动项 | 谨慎 | Run/RunOnce、启动文件夹、计划任务；HKCU Run / 用户启动文件夹用 `StartupApproved` 禁用（可恢复），计划任务用 `/DISABLE` 禁用；HKLM / 公共启动文件夹删除前导出 `.reg` 备份（需管理员）；安全/OEM/输入法/云同步给出建议保留提示 |
 | `registry` | 注册表问题 | 高风险 | 无效卸载项 / App Paths；删除前导出 `.reg`（需管理员） |
 | `ai` | —（提供 `ctx.ai` 服务） | — | 三种接口形态、模型与推理等级可配置；默认禁用（见 §6.1） |
 | `ai-workshop` | —（提供 `ctx.aiWorkshop` 服务） | — | 独立 API 配置、规划/生成/审阅/运行时测试器；生成 v2 插件包（含 slots/icon/locale/detail/info dashboard 契约）；默认禁用（见 §6.1、[AI 插件总览](docs/ai-plugins-overview.md)）；微型 Agent 演进仅见设计设想，尚未实现 |
 
 > 默认启用 9 个插件（system-info + rule-pack + recycle/large-files/duplicates/empty-dirs/leftovers/startup/registry），
-> 默认任务 38 个（`rule-pack` 按分类注册任务，其余来自各插件；精确构成以 [项目事实表](docs/project-facts.md) 为准）；
+> 默认任务 41 个（`rule-pack` 按分类注册任务，其余来自各插件；精确构成以 [项目事实表](docs/project-facts.md) 为准）；
 > 在设置里启用 `shortcuts` 后会多一个任务。
 >
 > **当前新架构（v0.28.0 起；v0.29.0 参照 DSH 加固写/删边界；v0.34.0 增加 in-process 电脑信息 widget；v0.35.0 升级 2.0 实时仪表盘；v0.36.0 cleaner 声明式摘要与概览排版收口）**：
@@ -242,11 +242,11 @@ v0.36.2 撤回了 v0.36.1 的“把构建临时目录搬进工作区”方案（
 `rule-pack` 插件把 `packages/plugins/rule-pack/rules/` 下的规则自动变成清理任务：
 
 - **来源**：从 [PC-Cleaner](https://github.com/HA0329/PC-Cleaner) **v0.9.11**（规则数据 0.9.9）导入，2026-11-24 参考 **v0.9.19** 扩充 10 条安全规则；两套数据文件：
-  - `catalog.json`：**<!--cc:catalogCategories-->28<!--/cc:catalogCategories--> 个分类 / <!--cc:catalogRules-->265<!--/cc:catalogRules--> 条规则**（原始导入 + v0.9.19 安全扩充；上游 `broken_shortcuts` 由 `shortcuts` 插件实现、`dev_purge` 依赖 `<CWD>` 语义未导入）；
+  - `catalog.json`：**<!--cc:catalogCategories-->31<!--/cc:catalogCategories--> 个分类 / <!--cc:catalogRules-->318<!--/cc:catalogRules--> 条规则**（原始导入 + v0.9.19 安全扩充；上游 `broken_shortcuts` 由 `shortcuts` 插件实现、`dev_purge` 依赖 `<CWD>` 语义未导入）；
   - `extra.json`：**<!--cc:extraCategories-->9<!--/cc:extraCategories--> 个分类 / <!--cc:extraRules-->130<!--/cc:extraRules--> 条规则**（后续扩充）；
-  - 合计 <!--cc:ruleCategories-->37<!--/cc:ruleCategories--> 类 / <!--cc:rules-->395<!--/cc:rules--> 条（默认装载 35 类 / 344 条，见下一条；同一目标可能被多个分类引用）。
-- **默认装载**：`rules.includeDeep` 默认为 `false`，标记 `target.deepOnly` 的 51 条规则不装载，其余 **35 类 / 344 条**生效
-  （`office_caches`、`media_caches` 两类规则全为 `deepOnly`，整类不装载）；在设置里打开 `includeDeep` 后为 37 类 / 395 条；
+  - 合计 <!--cc:ruleCategories-->40<!--/cc:ruleCategories--> 类 / <!--cc:rules-->448<!--/cc:rules--> 条（默认装载 38 类 / 397 条，见下一条；同一目标可能被多个分类引用）。
+- **默认装载**：`rules.includeDeep` 默认为 `false`，标记 `target.deepOnly` 的 51 条规则不装载，其余 **38 类 / 397 条**生效
+  （`office_caches`、`media_caches` 两类规则全为 `deepOnly`，整类不装载）；在设置里打开 `includeDeep` 后为 40 类 / 448 条；
 - **默认勾选**：任务是否在界面里预选由 `risk === 'safe'` 且无需管理员决定（当前 16 类 / 178 条）；`risky` 类（浏览器密码/Cookie、Windows.old、Downloads 大文件等）
   **仍会装载并出现在任务列表**，只是不预选，需要手动勾选——「装载」与「预选」是两件事，不要混用；
 - **分类 → 任务**：一个分类一个任务（`rule:<category>`），风险取组内最高；
@@ -338,7 +338,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 | `sdk-generator` / `sdk-baseline` / `sdk-context` | 第48轮：白名单 TypeChecker 提取、确定性生成、六类基线差异、五态完整性检查 |
 | `ai-workshop-context-check` | 工坊生成前强制上下文检查；RPC、批准计划/定点修复入口不可绕过 |
 
-实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 <!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag--> 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
+实测（Windows 11 26100 · Ryzen 5 5600 · Node 24.22.1；**快照生成于 2026-11-23、代码版本 v0.6.10、commit 08507de，尚未在 <!--cc:releaseTag-->v0.36.2.6<!--/cc:releaseTag--> 重测**，引用时须同时标注版本，详见 [性能基准](docs/benchmark.md)）：
 
 | 指标 | 数值 |
 | --- | --- |
@@ -423,7 +423,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 - [AI 建议与插件工坊深度验收（2026-10-31）](docs/verification/ai-workshop-deep-test-2026-10-31.md) —— 真实模型分析/直答/截图、工坊生成与安装、客户端页面 bridge 验收
 - [发布流程](docs/release-process.md) —— 每次更新必须写说明、打 tag、确认 CI 的清单
 - [文档单一来源与工程效率](docs/doc-single-source.md) —— `<!--cc:token-->` 自动标记、`docs:sync`、`pnpm version:bump`：一次改源，多处文档自动同步
-- [当前基线（<!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag-->）](docs/current-baseline.md) —— 截至当前版本的统一现状：能力矩阵、信任/运行时边界、AI 提示词口径、v0.29–v0.33 变更摘要与文件地图
+- [当前基线（<!--cc:releaseTag-->v0.36.2.6<!--/cc:releaseTag-->）](docs/current-baseline.md) —— 截至当前版本的统一现状：能力矩阵、信任/运行时边界、AI 提示词口径、v0.29–v0.33 变更摘要与文件地图
 - [v0.26.2 发布说明](docs/release-notes-v0.26.2.md) —— 全量 UI 按键/交互审计修复（AI 状态刷新、恢复默认）
 - [v0.26.2 验证记录（2026-12-19）](docs/verification/ui-full-audit-2026-12-19.md) —— 真实 Electron 46/46 + 清理页 mock 25/25 + 基础 E2E
 - [v0.26.1 发布说明](docs/release-notes-v0.26.1.md) —— 真实模型深度测试修复（AI worker env 凭据桥）
@@ -513,7 +513,7 @@ node scripts/verify-clean-ui.mjs         # 3000 条 mock 数据的清理页选�
 
 - 仅支持 Windows（路径策略、回收站解析、注册表操作均针对 Windows 实现）；
 - 未做代码签名与安装包（可用 electron-builder 补充）；
-- 计划任务类启动项只报告、不支持在本工具内禁用；
+- 启动项以禁用为主：HKCU Run / 用户启动文件夹走 `StartupApproved` 禁用，计划任务走 `/DISABLE`，均可在任务管理器或 `schtasks /ENABLE` 恢复；HKLM / 公共启动文件夹仍删除并保留 `.reg` 备份；
 - `Program Files` 下的残留目录只提示、不允许删除（保守策略）；
 - 扫描结果不持久化：重启应用后需要重新扫描才能继续清理；
 - 8.3 短名解析依赖 `cmd.exe`，失败时静默降级（少一层保护，不影响主流程）。

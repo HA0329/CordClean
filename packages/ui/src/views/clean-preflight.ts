@@ -6,6 +6,9 @@ export interface CleanPreflight {
   staleSelection: number
   bytes: number
   byRisk: { safe: number; caution: number; risky: number }
+  /** 所选项目中带 irreversible 标记的数量（清空回收站、Windows.old 等） */
+  irreversible: number
+  irreversibleBytes: number
   mode: CleanMode
   modeLabel: string
   recoverability: 'recycle' | 'quarantine' | 'permanent'
@@ -42,6 +45,7 @@ export function buildCleanPreflight(input: {
     if (input.scan.items.length !== input.currentItems.length) warnings.push('当前列表与扫描报告项目数量不一致，请重新扫描核对。')
   }
   const highRiskForcedToQuarantine = input.quarantineEnabled !== false && input.highRiskQuarantine === true && actionableItems.some((item) => item.risk === 'risky')
+  const irreversibleItems = actionableItems.filter((item) => item.irreversible === true)
   return {
     requested: selected.length,
     actionable: actionableItems.length,
@@ -52,13 +56,15 @@ export function buildCleanPreflight(input: {
       caution: actionableItems.filter((item) => item.risk === 'caution').length,
       risky: actionableItems.filter((item) => item.risk === 'risky').length,
     },
+    irreversible: irreversibleItems.length,
+    irreversibleBytes: irreversibleItems.reduce((sum, item) => sum + Math.max(0, item.size || 0), 0),
     mode,
     modeLabel: mode === 'recycle' ? 'Windows 回收站' : mode === 'quarantine' ? 'CordClean 隔离区' : '永久删除',
     recoverability: mode === 'recycle' ? 'recycle' : mode === 'quarantine' ? 'quarantine' : 'permanent',
     highRiskForcedToQuarantine,
     recycleFallbackToQuarantine: input.quarantineEnabled !== false && input.recycleFallback === true,
     scanWarnings: warnings,
-    requiresExtraAttention: mode === 'delete' || actionableItems.some((item) => item.risk === 'risky') || warnings.length > 0 || selected.length !== actionableItems.length,
+    requiresExtraAttention: mode === 'delete' || irreversibleItems.length > 0 || actionableItems.some((item) => item.risk === 'risky') || warnings.length > 0 || selected.length !== actionableItems.length,
   }
 }
 
@@ -73,6 +79,7 @@ export interface MaintenancePlanPreview {
   recoverability: 'recycle' | 'quarantine' | 'permanent'
   recoverabilityLabel: string
   irreversible: boolean
+  irreversibleItems: number
   risk: { safe: number; caution: number; risky: number }
   extraConfirmation: string[]
   requiresExtraAttention: boolean
@@ -111,6 +118,7 @@ export function buildMaintenancePlanPreview(input: {
   const extraConfirmation: string[] = []
   if (input.dryRun === true) extraConfirmation.push('当前为“仅预演”：只统计将释放空间，不删除或移动任何文件。')
   if (input.preflight.recoverability === 'permanent' && actionableItems.length > 0) extraConfirmation.push('永久删除：所选普通项目通常不可恢复。')
+  if (input.preflight.irreversible > 0) extraConfirmation.push(`${input.preflight.irreversible} 项不可恢复操作（如清空回收站/Windows.old），必须单独确认并二次勾选。`)
   if (input.preflight.byRisk.risky > 0) extraConfirmation.push(`${input.preflight.byRisk.risky} 项高风险，请逐项核对说明并确认。`)
   if (input.preflight.highRiskForcedToQuarantine) extraConfirmation.push('高风险项目另受强制隔离策略处理，不一定采用默认处理方式。')
   if (input.preflight.recycleFallbackToQuarantine && input.preflight.mode === 'recycle') extraConfirmation.push('若回收站不可用，系统可能按设置回退到隔离区。')
@@ -128,6 +136,7 @@ export function buildMaintenancePlanPreview(input: {
     recoverability: input.preflight.recoverability,
     recoverabilityLabel,
     irreversible: input.preflight.recoverability === 'permanent',
+    irreversibleItems: input.preflight.irreversible,
     risk: { ...input.preflight.byRisk },
     extraConfirmation,
     requiresExtraAttention: extraConfirmation.length > 0,

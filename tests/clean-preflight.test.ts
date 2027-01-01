@@ -29,6 +29,16 @@ describe('buildCleanPreflight', () => {
     expect(result.staleSelection).toBe(1)
   })
 
+  it('统计不可逆项与不可恢复字节数，并标记为需要额外确认', () => {
+    const items = [item('normal', 'safe', 100), { ...item('recycle', 'caution', 300), irreversible: true }]
+    const result = buildCleanPreflight({ selectedIds: ['normal', 'recycle'], currentItems: items, scan: { ...scan, items, stats: { ...scan.stats, bytes: 400 } }, configuredMode: 'quarantine' })
+    expect(result.irreversible).toBe(1)
+    expect(result.irreversibleBytes).toBe(300)
+    expect(result.requiresExtraAttention).toBe(true)
+    const plan = buildMaintenancePlanPreview({ preflight: result, currentItems: items, selectedIds: ['normal', 'recycle'] })
+    expect(plan.extraConfirmation.join('\n')).toContain('不可恢复')
+  })
+
   it('warns on incomplete scans and distinguishes permanent deletion', () => {
     const partial = { ...scan, cancelled: true, stats: { ...scan.stats, errors: 2, truncated: true } }
     const result = buildCleanPreflight({ selectedIds: ['a'], currentItems: [item('a'), item('b', 'risky')], scan: partial, configuredMode: 'delete' })

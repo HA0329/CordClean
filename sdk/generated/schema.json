@@ -293,6 +293,12 @@
                           "pattern": {
                             "type": "string"
                           },
+                          "readonly": {
+                            "enum": [
+                              false,
+                              true
+                            ]
+                          },
                           "requiresAdmin": {
                             "enum": [
                               false,
@@ -549,6 +555,12 @@
                         },
                         "pattern": {
                           "type": "string"
+                        },
+                        "readonly": {
+                          "enum": [
+                            false,
+                            true
+                          ]
                         },
                         "requiresAdmin": {
                           "enum": [
@@ -865,6 +877,12 @@
                           },
                           "pattern": {
                             "description": "string"
+                          },
+                          "readonly": {
+                            "enum": [
+                              false,
+                              true
+                            ]
                           },
                           "requiresAdmin": {
                             "enum": [
@@ -2569,6 +2587,12 @@
                         },
                         "pattern": {
                           "type": "string"
+                        },
+                        "readonly": {
+                          "enum": [
+                            false,
+                            true
+                          ]
                         },
                         "requiresAdmin": {
                           "enum": [
@@ -8647,6 +8671,12 @@
                       "id": {
                         "type": "string"
                       },
+                      "irreversible": {
+                        "enum": [
+                          false,
+                          true
+                        ]
+                      },
                       "kind": {
                         "enum": [
                           "file",
@@ -8669,6 +8699,12 @@
                         "type": "string"
                       },
                       "protected": {
+                        "enum": [
+                          false,
+                          true
+                        ]
+                      },
+                      "readonly": {
                         "enum": [
                           false,
                           true
@@ -9104,6 +9140,12 @@
                       "id": {
                         "type": "string"
                       },
+                      "irreversible": {
+                        "enum": [
+                          false,
+                          true
+                        ]
+                      },
                       "kind": {
                         "enum": [
                           "file",
@@ -9126,6 +9168,12 @@
                         "type": "string"
                       },
                       "protected": {
+                        "enum": [
+                          false,
+                          true
+                        ]
+                      },
+                      "readonly": {
                         "enum": [
                           false,
                           true
@@ -11247,6 +11295,12 @@
         "id": {
           "type": "string"
         },
+        "irreversible": {
+          "enum": [
+            false,
+            true
+          ]
+        },
         "kind": {
           "enum": [
             "file",
@@ -11269,6 +11323,12 @@
           "type": "string"
         },
         "protected": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "readonly": {
           "enum": [
             false,
             true
@@ -11367,6 +11427,12 @@
             true
           ]
         },
+        "irreversible": {
+          "enum": [
+            false,
+            true
+          ]
+        },
         "kind": {
           "enum": [
             "file",
@@ -11387,6 +11453,12 @@
         },
         "path": {
           "type": "string"
+        },
+        "readonly": {
+          "enum": [
+            false,
+            true
+          ]
         },
         "recommended": {
           "enum": [
@@ -11554,6 +11626,12 @@
               "id": {
                 "type": "string"
               },
+              "irreversible": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
               "kind": {
                 "enum": [
                   "file",
@@ -11576,6 +11654,12 @@
                 "type": "string"
               },
               "protected": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "readonly": {
                 "enum": [
                   false,
                   true
@@ -14241,6 +14325,12 @@
               "id": {
                 "type": "string"
               },
+              "irreversible": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
               "kind": {
                 "enum": [
                   "file",
@@ -14263,6 +14353,12 @@
                 "type": "string"
               },
               "protected": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "readonly": {
                 "enum": [
                   false,
                   true

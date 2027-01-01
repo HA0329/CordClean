@@ -383,6 +383,18 @@ describe('HKLM / 公共启动文件夹的权限标记', () => {
     expect(draft.note).not.toContain('管理员')
   })
 
+  it('HKCU Run 项改为 StartupApproved 禁用（可恢复），安全/同步类给出建议保留提示', () => {
+    const draft = buildRegistryDraft(hkcu, { name: 'OneDrive', value: '"C:\\OneDrive.exe"' })
+    expect(draft.meta).toMatchObject({
+      action: 'disable',
+      restorable: true,
+      disableKey: 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run',
+      requiresAdmin: false,
+    })
+    expect(draft.note).toContain('禁用')
+    expect(draft.note).toContain('建议保留')
+  })
+
   it('所有用户启动文件夹项标记 requiresAdmin；当前用户文件夹不要求', () => {
     const common = buildStartupFolderDraft(
       { key: 'common-startup', label: '所有用户启动文件夹', path: 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup' },

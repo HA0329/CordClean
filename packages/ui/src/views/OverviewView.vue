@@ -39,6 +39,11 @@ const disks = computed<DiskLike[]>(() => (system.value?.disks ?? []) as DiskLike
 const diskSummary = computed(() => summarizeDisks(disks.value))
 const memoryUsed = computed(() => (system.value ? Math.max(0, system.value.memoryTotal - system.value.memoryFree) : 0))
 const memoryPercentValue = computed(() => (system.value ? memoryPercent(system.value.memoryTotal, system.value.memoryFree) : 0))
+const memoryWarning = computed(() =>
+  memoryPercentValue.value >= 85
+    ? `内存占用 ${memoryPercentValue.value}%（≥85%）：建议关闭不用的后台程序或重启电脑；不建议使用“内存整理/压缩”类工具。`
+    : '',
+)
 const historySummary = computed(() =>
   summarizeHistory((state.history ?? []) as Array<{ startedAt: number; freedBytes: number; cleaned: number; taskIds?: string[] }>),
 )
@@ -296,6 +301,15 @@ onUnmounted(() => {
           <CcButton size="small" type="primary" @click="goClean">去清理</CcButton>
         </div>
       </el-alert>
+
+      <el-alert
+        v-if="memoryWarning"
+        class="overview-alert"
+        type="warning"
+        show-icon
+        :closable="false"
+        :title="memoryWarning"
+      />
 
       <UiSlotOutlet slot="overview.banners" />
 

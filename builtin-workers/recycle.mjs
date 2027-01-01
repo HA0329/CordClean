@@ -2460,20 +2460,20 @@ function defineCleanerPlugin(options) {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.36.2.5",
-  version: "0.36.2.5",
+  asOf: "v0.36.2.6",
+  version: "0.36.2.6",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
     plugins: 13,
     defaultEnabledPlugins: 9,
     activePlugins: 9,
-    tasks: 38,
+    tasks: 41,
     rpcMethods: 84,
-    ruleCategories: 37,
-    rules: 395,
-    testFiles: 167,
-    testCases: 1331
+    ruleCategories: 40,
+    rules: 448,
+    testFiles: 168,
+    testCases: 1339
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -2835,6 +2835,7 @@ function recyclePairToDraft(record) {
       size: record.size,
       risk: "caution",
       defaultSelected: false,
+      irreversible: true,
       meta: {
         original: record.original,
         deletedAt: record.deletedAt || null,
@@ -2850,7 +2851,9 @@ function recyclePairToDraft(record) {
     title: record.original,
     kind: "file",
     size: record.size,
-    risk: "safe",
+    risk: "caution",
+    defaultSelected: false,
+    irreversible: true,
     meta: {
       original: record.original,
       deletedAt: record.deletedAt || null,
@@ -2858,7 +2861,7 @@ function recyclePairToDraft(record) {
       sid: record.sid,
       broken: false
     },
-    note: record.deletedAt ? `\u56DE\u6536\u7AD9\u5220\u9664\u65F6\u95F4\uFF1A${formatTime(record.deletedAt)}` : "\u56DE\u6536\u7AD9\u5220\u9664\u65F6\u95F4\u672A\u77E5\uFF08$I \u5143\u6570\u636E\u635F\u574F\uFF09"
+    note: record.deletedAt ? `\u6E05\u7A7A\u56DE\u6536\u7AD9\u4E0D\u53EF\u6062\u590D \xB7 \u539F\u5220\u9664\u65F6\u95F4\uFF1A${formatTime(record.deletedAt)}` : "\u6E05\u7A7A\u56DE\u6536\u7AD9\u4E0D\u53EF\u6062\u590D\uFF08$I \u5143\u6570\u636E\u635F\u574F\uFF0C\u5220\u9664\u65F6\u95F4\u672A\u77E5\uFF09"
   };
 }
 function isOrphanInfo(record) {
@@ -2873,6 +2876,7 @@ function recycleOrphanToDraft(record) {
       size: 0,
       risk: "caution",
       defaultSelected: false,
+      irreversible: true,
       meta: {
         original: record.original || record.infoPath,
         deletedAt: record.deletedAt || null,
@@ -2891,6 +2895,7 @@ function recycleOrphanToDraft(record) {
     size: record.size,
     risk: "caution",
     defaultSelected: false,
+    irreversible: true,
     meta: {
       original: record.dataPath,
       deletedAt: null,
@@ -3081,16 +3086,17 @@ var index_default = defineCleanerPlugin({
         name: "\u56DE\u6536\u7AD9",
         description: "\u6E05\u7A7A\u5404\u78C1\u76D8\u56DE\u6536\u7AD9\u4E2D\u7B49\u5F85\u5220\u9664\u7684\u6587\u4EF6\uFF0C\u5E76\u68C0\u6D4B $I/$R \u914D\u5BF9\u5F02\u5E38\uFF08\u5B64\u7ACB\u5143\u6570\u636E/\u5B64\u7ACB\u6570\u636E\uFF09",
         category: "system",
-        risk: "safe",
+        risk: "risky",
         icon: "trash",
         requiresAdmin: false,
-        defaultSelected: true,
+        defaultSelected: false,
         estimatedMs: 1500,
         targets: bins().map((entry) => entry.bin),
         tips: [
-          "\u56DE\u6536\u7AD9\u4E2D\u7684\u6587\u4EF6\u5220\u9664\u540E\u65E0\u6CD5\u6062\u590D\uFF0C\u8BF7\u786E\u8BA4\u52FE\u9009\u9879\u786E\u5B9E\u4E0D\u518D\u9700\u8981",
+          "\u56DE\u6536\u7AD9\u4E2D\u7684\u6587\u4EF6\u5220\u9664\u540E\u65E0\u6CD5\u6062\u590D\uFF1A\u672C\u4EFB\u52A1\u9ED8\u8BA4\u4E0D\u52FE\u9009\uFF0C\u4E14\u4E0D\u4F1A\u88AB\u300C\u5168\u9009\u5B89\u5168\u4EFB\u52A1/\u4E00\u952E\u63A8\u8350\u300D\u5E26\u5165\uFF0C\u9700\u8981\u9010\u9879\u786E\u8BA4\u540E\u624D\u80FD\u6E05\u7406",
+          "\u56DE\u6536\u7AD9\u5C5E\u4E8E\u4E0D\u53EF\u9006\u6E05\u7406\u9879\uFF1A\u626B\u63CF\u53EA\u62A5\u544A\u5360\u7528\u5927\u5C0F\uFF0C\u5EFA\u8BAE\u5148\u6253\u5F00\u56DE\u6536\u7AD9\u786E\u8BA4\u6CA1\u6709\u8981\u6062\u590D\u7684\u6587\u4EF6",
           "\u9ED8\u8BA4\u53EA\u626B\u63CF\u5F53\u524D\u8D26\u6237\u7684\u56DE\u6536\u7AD9\uFF1B\u5176\u5B83\u8D26\u6237\u7684\u56DE\u6536\u7AD9\u9700\u8981\u7BA1\u7406\u5458\u6743\u9650\uFF08\u53EF\u5728\u63D2\u4EF6\u914D\u7F6E\u4E2D\u5F00\u542F includeOtherUsers\uFF09",
-          "\u300C\u56DE\u6536\u7AD9\u914D\u5BF9\u5F02\u5E38\u300D\uFF08\u5B64\u7ACB $I \u5143\u6570\u636E / \u5B64\u7ACB $R \u6570\u636E / $I \u635F\u574F\uFF09\u98CE\u9669\u4E3A\u8C28\u614E\u4E14\u9ED8\u8BA4\u4E0D\u52FE\u9009\uFF1B\u626B\u63CF\u65E5\u5FD7\u4F1A\u6309\u76D8\u7ED9\u51FA\u53EF\u6E05\u7406\u9879\u6570\u4E0E\u4F53\u79EF"
+          "\u300C\u56DE\u6536\u7AD9\u914D\u5BF9\u5F02\u5E38\u300D\uFF08\u5B64\u7ACB $I \u5143\u6570\u636E / \u5B64\u7ACB $R \u6570\u636E / $I \u635F\u574F\uFF09\u540C\u6837\u9ED8\u8BA4\u4E0D\u52FE\u9009\uFF1B\u626B\u63CF\u65E5\u5FD7\u4F1A\u6309\u76D8\u7ED9\u51FA\u53EF\u6E05\u7406\u9879\u6570\u4E0E\u4F53\u79EF"
         ],
         async scan(scan) {
           const sid = await resolveCurrentSid();

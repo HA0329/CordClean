@@ -1457,7 +1457,9 @@
           "version": 1,
           "target": {
             "type": "clear_dir",
-            "path": "%WINDIR%\\Prefetch"
+            "path": "%WINDIR%\\Prefetch",
+            "skipIfInUse": true,
+            "requiresAdmin": true
           }
         },
         {

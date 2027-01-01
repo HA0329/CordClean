@@ -467,6 +467,7 @@ export function recyclePairToDraft(record: RecycleRecord): CleanItemDraft {
       size: record.size,
       risk: 'caution',
       defaultSelected: false,
+      irreversible: true,
       meta: {
         original: record.original,
         deletedAt: record.deletedAt || null,
@@ -482,7 +483,9 @@ export function recyclePairToDraft(record: RecycleRecord): CleanItemDraft {
     title: record.original,
     kind: 'file',
     size: record.size,
-    risk: 'safe',
+    risk: 'caution',
+    defaultSelected: false,
+    irreversible: true,
     meta: {
       original: record.original,
       deletedAt: record.deletedAt || null,
@@ -491,8 +494,8 @@ export function recyclePairToDraft(record: RecycleRecord): CleanItemDraft {
       broken: false,
     },
     note: record.deletedAt
-      ? `回收站删除时间：${formatTime(record.deletedAt)}`
-      : '回收站删除时间未知（$I 元数据损坏）',
+      ? `清空回收站不可恢复 · 原删除时间：${formatTime(record.deletedAt)}`
+      : '清空回收站不可恢复（$I 元数据损坏，删除时间未知）',
   }
 }
 
@@ -519,6 +522,7 @@ export function recycleOrphanToDraft(record: RecycleOrphan): CleanItemDraft {
       size: 0,
       risk: 'caution',
       defaultSelected: false,
+      irreversible: true,
       meta: {
         original: record.original || record.infoPath,
         deletedAt: record.deletedAt || null,
@@ -539,6 +543,7 @@ export function recycleOrphanToDraft(record: RecycleOrphan): CleanItemDraft {
     size: record.size,
     risk: 'caution',
     defaultSelected: false,
+    irreversible: true,
     meta: {
       original: record.dataPath,
       deletedAt: null,

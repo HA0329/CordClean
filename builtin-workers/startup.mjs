@@ -1081,20 +1081,20 @@ function defineCleanerPlugin(options) {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.36.2.5",
-  version: "0.36.2.5",
+  asOf: "v0.36.2.6",
+  version: "0.36.2.6",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
     plugins: 13,
     defaultEnabledPlugins: 9,
     activePlugins: 9,
-    tasks: 38,
+    tasks: 41,
     rpcMethods: 84,
-    ruleCategories: 37,
-    rules: 395,
-    testFiles: 167,
-    testCases: 1331
+    ruleCategories: 40,
+    rules: 448,
+    testFiles: 168,
+    testCases: 1339
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -1713,9 +1713,25 @@ function folderSources(env) {
     }
   ];
 }
+function startupApprovedRunKey(source) {
+  if (source.alias === "HKCU-Run") return "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+  return void 0;
+}
+function startupApprovedFolderKey(folderKey) {
+  if (folderKey === "user-startup") return "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder";
+  return void 0;
+}
+var KEEP_HINT_PATTERN = /(defender|security|antivirus|火绒|360|管家|nvidia|amd|realtek|synaptics|intel|thinkpad|lenovo|dell|hp|输入法|ime|onedrive|dropbox|icloud|坚果云|syncthing)/i;
+function startupKeepHint(text) {
+  return KEEP_HINT_PATTERN.test(text) ? "\u5EFA\u8BAE\u4FDD\u7559\uFF08\u5B89\u5168\u8F6F\u4EF6 / \u786C\u4EF6\u7BA1\u7406 / \u8F93\u5165\u6CD5 / \u4E91\u540C\u6B65\uFF09\uFF1A" : "";
+}
+var STARTUP_APPROVED_DISABLED_HEX = "030000000000000000000000";
 function buildRegistryDraft(source, entry) {
   const command = ellipsis(entry.value, COMMAND_NOTE_MAX);
   const requiresAdmin = source.machine;
+  const disableKey = startupApprovedRunKey(source);
+  const action = disableKey ? "disable" : "delete";
+  const keepHint = startupKeepHint(`${entry.name} ${entry.value}`);
   return {
     path: `${source.keyPath}\\${entry.name}`,
     kind: "registry",
@@ -1723,7 +1739,7 @@ function buildRegistryDraft(source, entry) {
     title: entry.name,
     risk: "caution",
     defaultSelected: false,
-    note: requiresAdmin ? `\u6240\u6709\u7528\u6237\u542F\u52A8\u9879\uFF0C\u5220\u9664\u9700\u8981\u7BA1\u7406\u5458\u6743\u9650 \xB7 ${command}` : command,
+    note: disableKey ? `${keepHint}\u6E05\u7406\u52A8\u4F5C\u662F\u7981\u7528\uFF08StartupApproved\uFF0C\u53EF\u6062\u590D\uFF1B\u4E5F\u53EF\u5728\u4EFB\u52A1\u7BA1\u7406\u5668\u2192\u542F\u52A8\u5E94\u7528\u542F\u7528\uFF09${requiresAdmin ? " \xB7 \u6240\u6709\u7528\u6237\u542F\u52A8\u9879\uFF0C\u4FEE\u6539\u9700\u8981\u7BA1\u7406\u5458\u6743\u9650" : ""} \xB7 ${command}` : `${keepHint}${requiresAdmin ? "\u6240\u6709\u7528\u6237\u542F\u52A8\u9879\uFF0C\u5220\u9664\u9700\u8981\u7BA1\u7406\u5458\u6743\u9650" : "\u5220\u9664\u542F\u52A8\u9879"} \xB7 ${command}`,
     meta: {
       command: entry.value,
       hive: source.keyPath.split("\\")[0],
@@ -1731,14 +1747,18 @@ function buildRegistryDraft(source, entry) {
       valueName: entry.name,
       label: source.label,
       kind: "registry",
+      action,
+      ...disableKey ? { disableKey, restorable: true } : {},
       requiresAdmin
     }
   };
 }
 function buildStartupFolderDraft(folder, entry, policyAllowed) {
   const requiresAdmin = folder.key === "common-startup";
-  const adminNote = requiresAdmin ? "\u5220\u9664\u9700\u8981\u7BA1\u7406\u5458\u6743\u9650" : "\u53EF\u76F4\u63A5\u5220\u9664";
+  const adminNote = requiresAdmin ? "\u5220\u9664\u9700\u8981\u7BA1\u7406\u5458\u6743\u9650" : "\u53EF\u76F4\u63A5\u5904\u7406";
   const protectionNote = policyAllowed ? "" : "\uFF08\u53D7\u5185\u6838\u8DEF\u5F84\u4FDD\u62A4\uFF0C\u9700\u5728\u7CFB\u7EDF\u8BBE\u7F6E\u4E2D\u7981\u7528\uFF09";
+  const disableKey = startupApprovedFolderKey(folder.key);
+  const keepHint = startupKeepHint(entry.name);
   return {
     path: entry.path,
     kind: "file",
@@ -1746,12 +1766,14 @@ function buildStartupFolderDraft(folder, entry, policyAllowed) {
     title: entry.name,
     risk: "caution",
     defaultSelected: false,
-    note: `${folder.label}\u4E2D\u7684\u81EA\u542F\u52A8\u6587\u4EF6\uFF08${adminNote}\uFF09${protectionNote}`,
+    note: disableKey ? `${keepHint}${folder.label}\u4E2D\u7684\u81EA\u542F\u52A8\u6587\u4EF6\uFF1A\u6E05\u7406\u52A8\u4F5C\u662F\u7981\u7528\uFF08StartupApproved\uFF0C\u53EF\u6062\u590D\uFF09${protectionNote} \xB7 \u4E5F\u53EF\u5728\u4EFB\u52A1\u7BA1\u7406\u5668\u2192\u542F\u52A8\u5E94\u7528\u542F\u7528` : `${keepHint}${folder.label}\u4E2D\u7684\u81EA\u542F\u52A8\u6587\u4EF6\uFF08${adminNote}\uFF09${protectionNote}`,
     meta: {
       source: folder.key,
       label: folder.label,
       folder: folder.path,
       kind: "startup-folder",
+      action: disableKey ? "disable" : "delete",
+      ...disableKey ? { disableKey, restorable: true } : {},
       requiresAdmin
     }
   };
@@ -2141,17 +2163,19 @@ function createStartupPlugin(options = {}) {
                   );
                   continue;
                 }
-                const deletion = await reg(["delete", keyPath, "/v", valueName, "/f"]);
-                if (deletion.ok) {
+                const action = typeof meta.action === "string" ? meta.action : "delete";
+                const disableKey = typeof meta.disableKey === "string" ? meta.disableKey : "";
+                const applied = action === "disable" && disableKey ? await reg(["add", disableKey, "/v", valueName, "/t", "REG_BINARY", "/d", STARTUP_APPROVED_DISABLED_HEX, "/f"]) : await reg(["delete", keyPath, "/v", valueName, "/f"]);
+                if (applied.ok) {
                   results.push({ itemId: item.id, path: item.path, ok: true, bytes: 0 });
                 } else {
-                  const detail = commandDetail([deletion.stderr, deletion.stdout]);
+                  const detail = commandDetail([applied.stderr, applied.stdout]);
                   results.push(
                     fail(
                       item,
                       readableActionError(
                         item,
-                        requiresAdmin ? "\u5220\u9664 HKLM \u542F\u52A8\u9879" : "\u5220\u9664\u542F\u52A8\u9879",
+                        action === "disable" ? "\u7981\u7528\u542F\u52A8\u9879" : requiresAdmin ? "\u5220\u9664 HKLM \u542F\u52A8\u9879" : "\u5220\u9664\u542F\u52A8\u9879",
                         detail,
                         requiresAdmin,
                         cleanCtx.env
@@ -2162,6 +2186,29 @@ function createStartupPlugin(options = {}) {
                 continue;
               }
               if (kind2 === "startup-folder") {
+                const action = typeof meta.action === "string" ? meta.action : "delete";
+                const disableKey = typeof meta.disableKey === "string" ? meta.disableKey : "";
+                if (action === "disable" && disableKey) {
+                  const valueName = path.basename(item.path);
+                  const applied = await reg(["add", disableKey, "/v", valueName, "/t", "REG_BINARY", "/d", STARTUP_APPROVED_DISABLED_HEX, "/f"]);
+                  if (applied.ok) {
+                    results.push({ itemId: item.id, path: item.path, ok: true, bytes: 0 });
+                  } else {
+                    results.push(
+                      fail(
+                        item,
+                        readableActionError(
+                          item,
+                          "\u7981\u7528\u542F\u52A8\u6587\u4EF6\u5939\u4E2D\u7684\u81EA\u542F\u52A8\u6587\u4EF6",
+                          commandDetail([applied.stderr, applied.stdout]),
+                          requiresAdmin,
+                          cleanCtx.env
+                        )
+                      )
+                    );
+                  }
+                  continue;
+                }
                 if (!cleanCtx.deleteInternal) {
                   results.push(fail(item, "\u5185\u6838\u672A\u63D0\u4F9B\u7EDF\u4E00\u5220\u9664\u5165\u53E3\uFF0C\u5DF2\u8DF3\u8FC7\uFF08\u9700\u5347\u7EA7\u5185\u6838\uFF09"));
                   continue;

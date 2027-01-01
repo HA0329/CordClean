@@ -266,16 +266,17 @@ export default defineCleanerPlugin<RecycleConfig>({
         name: '回收站',
         description: '清空各磁盘回收站中等待删除的文件，并检测 $I/$R 配对异常（孤立元数据/孤立数据）',
         category: 'system',
-        risk: 'safe',
+        risk: 'risky',
         icon: 'trash',
         requiresAdmin: false,
-        defaultSelected: true,
+        defaultSelected: false,
         estimatedMs: 1500,
         targets: bins().map((entry) => entry.bin),
         tips: [
-          '回收站中的文件删除后无法恢复，请确认勾选项确实不再需要',
+          '回收站中的文件删除后无法恢复：本任务默认不勾选，且不会被「全选安全任务/一键推荐」带入，需要逐项确认后才能清理',
+          '回收站属于不可逆清理项：扫描只报告占用大小，建议先打开回收站确认没有要恢复的文件',
           '默认只扫描当前账户的回收站；其它账户的回收站需要管理员权限（可在插件配置中开启 includeOtherUsers）',
-          '「回收站配对异常」（孤立 $I 元数据 / 孤立 $R 数据 / $I 损坏）风险为谨慎且默认不勾选；扫描日志会按盘给出可清理项数与体积',
+          '「回收站配对异常」（孤立 $I 元数据 / 孤立 $R 数据 / $I 损坏）同样默认不勾选；扫描日志会按盘给出可清理项数与体积',
         ],
         async scan(scan) {
           // 当前用户 SID：用于在 includeOtherUsers=false 时过滤掉别人的回收站

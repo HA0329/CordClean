@@ -330,9 +330,19 @@ async function scanRule(
   const push = (draft: CleanItemDraft) => {
     if (drafts.length >= options.maxItems) { scan.markIncomplete(`单条规则候选达到上限（${options.maxItems}），后续命中未上报`); return }
     // 把规则级 skipIfInUse 透传到清理项 meta，供补偿链在删除前做进程占用检查
-    const next = target.skipIfInUse
+    let next = target.skipIfInUse
       ? { ...draft, meta: { ...(draft.meta ?? {}), skipIfInUse: true } }
       : draft
+    if (target.readonly === true) {
+      next = {
+        ...next,
+        readonly: true,
+        defaultSelected: false,
+        recommended: false,
+        meta: { ...(next.meta ?? {}), action: 'report', readonlyReason: 'personal-data' },
+        note: next.note ? `${next.note}；只读报告：CordClean 不会删除，请打开位置后自行处理` : '只读报告：CordClean 不会删除，请打开位置后自行处理',
+      }
+    }
     drafts.push({ rule, draft: next })
   }
 
@@ -340,6 +350,20 @@ async function scanRule(
     for (const root of roots) {
       scan.throwIfAborted()
       if (!(await checkRuleScanRoot(root, scan))) continue
+      if (target.readonly === true) {
+        const size = await folderSizeWithCoverage(root, scan, options.maxEntriesPerDir)
+        if (size.truncated) scan.markIncomplete(`目录体积统计达到条目上限（${options.maxEntriesPerDir}）`, root)
+        scan.reportRoot(root, size.truncated || size.errors > 0 ? 'incomplete' : 'scanned', size.truncated ? '目录体积统计达到上限' : size.errors ? '目录体积统计存在读取错误' : undefined)
+        push({
+          path: root,
+          kind: 'directory',
+          size: size.bytes,
+          mtimeMs: 0,
+          note: rule.note || '该清理项仅用于只读报告，CordClean 不会直接删除',
+          meta: { ruleId: rule.id, action: 'report' },
+        })
+        continue
+      }
       const action = target.type === 'delete_dir' ? 'delete' : target.action ?? 'clear'
       if (action === 'delete') {
         push({ path: root, kind: 'directory', size: 0, meta: { ruleId: rule.id, action: 'delete' } })

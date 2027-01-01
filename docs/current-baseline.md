@@ -1,15 +1,15 @@
-# CordClean 当前基线（<!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag-->）
+# CordClean 当前基线（<!--cc:releaseTag-->v0.36.2.6<!--/cc:releaseTag-->）
 
-> 本文是 **12 个可信内置 worker（A4+B4+C4）+ 1 个 in-process 电脑信息 widget（v0.34.0 拆分，v0.35.0 升级 2.0 实时仪表盘）、外部 v2 OS 隔离生产运行时（v0.28.0 起；v0.29.0 参照 DSH 加固写/删边界）、v0.30–v0.36.2 UI/插件组织收口、AI 文档同步与多轮质量审计之后、完整读/网络隔离与签名生态之前**的统一现状说明，最后同步于 <!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag-->（2026-12-22）。
+> 本文是 **12 个可信内置 worker（A4+B4+C4）+ 1 个 in-process 电脑信息 widget（v0.34.0 拆分，v0.35.0 升级 2.0 实时仪表盘）、外部 v2 OS 隔离生产运行时（v0.28.0 起；v0.29.0 参照 DSH 加固写/删边界）、v0.30–v0.36.2 UI/插件组织收口、AI 文档同步与多轮质量审计之后、完整读/网络隔离与签名生态之前**的统一现状说明，最后同步于 <!--cc:releaseTag-->v0.36.2.6<!--/cc:releaseTag-->（2026-12-22）。
 > 口径优先级：可执行代码与测试 > `docs/project-facts.md/json` 事实表（`pnpm facts` 重新生成）> 本文与专题文档 > 历史发布说明/验收记录。
 > 历史 release notes、verification、defect-log 保留当时快照，不应当作当前状态引用。
 
 ## 0. 版本与发布状态
 
-- 当前版本：**<!--cc:version-->0.36.2.5<!--/cc:version-->**（package.json、内核 `APP_VERSION`、SDK 基线、自动派生 `PROJECT_BASELINE` 一致）；v0.29.0：**参照 DeepSeek Harness（`dsh-sandbox-windows-acl` / `dsh-win32-process`）加固 Windows os-sandbox**——world `FILE_DELETE_CHILD` 环境性删除拒绝（仅目录继承，能力 ACE 的 DELETE 位成为 work 内删除唯一来源）、先 `CREATE_SUSPENDED` 创建、挂入 Job 后再 `ResumeThread`、ACL 授权/撤销幂等；v0.28.0：Windows 外部 v2 `cleaner/widget/active` 默认进入 os-sandbox 独立受限子进程（`WRITE_RESTRICTED` 受限令牌 + Low IL + 每插件能力 SID ACL 写/删边界 + Job Object kill-on-close/内存上限；读/网络/Node 子进程未隔离；`required` fail-closed，`off`/helper 缺失回退 `worker_threads`）；12 个可信内置 worker 仍是 `worker_threads`，desktop/integration 与旧式 native 仍进程内；**worker_threads 与 os-sandbox 均不是完整 OS 沙箱，宿主仍是唯一删除入口**；
+- 当前版本：**<!--cc:version-->0.36.2.6<!--/cc:version-->**（package.json、内核 `APP_VERSION`、SDK 基线、自动派生 `PROJECT_BASELINE` 一致）；v0.29.0：**参照 DeepSeek Harness（`dsh-sandbox-windows-acl` / `dsh-win32-process`）加固 Windows os-sandbox**——world `FILE_DELETE_CHILD` 环境性删除拒绝（仅目录继承，能力 ACE 的 DELETE 位成为 work 内删除唯一来源）、先 `CREATE_SUSPENDED` 创建、挂入 Job 后再 `ResumeThread`、ACL 授权/撤销幂等；v0.28.0：Windows 外部 v2 `cleaner/widget/active` 默认进入 os-sandbox 独立受限子进程（`WRITE_RESTRICTED` 受限令牌 + Low IL + 每插件能力 SID ACL 写/删边界 + Job Object kill-on-close/内存上限；读/网络/Node 子进程未隔离；`required` fail-closed，`off`/helper 缺失回退 `worker_threads`）；12 个可信内置 worker 仍是 `worker_threads`，desktop/integration 与旧式 native 仍进程内；**worker_threads 与 os-sandbox 均不是完整 OS 沙箱，宿主仍是唯一删除入口**；
 - v0.30.0–v0.32.0 已落地：DSH 风格图标/主题与 Vue 组件包装器（CcButton/CcInput/CcSelect/CcMenu/CcModal/CcTooltip）、安全 DetailMarkdown、设置卡片 R20/模式弹窗 R28/0.5px 发丝线与 35 状态布局审计（960/600 为 CDP viewport 模拟，桌面壳 minWidth 1080；v0.31.1 修正审计窗口隐藏/清理 override）；bundle icon/locale/detail 展示元信息 + 只读 `plugins/bundle` RPC（RPC 84）；声明式 list slots（3 个宿主锚点）与 JSON bundle patch（官方 `cordis.patch.json` + 可选用户层 `bundle.patch.json`，仅受信内置行、无 YAML/`!!js`/HMR）；v0.33.0 同步 AI 提示词/知识/工坊上下文与此处全部当前文档。
 - v0.34.0：新增可信 **in-process widget 插件 `system-info`**（13 个内置插件 = 12 worker + 1 in-process，默认启用 9 个）；概览原内嵌「系统信息」拆出为独立插件，通过新增 `overview.system` slot 与 `type:"info"` 键值网格（≤24 行）在统计卡下方、与磁盘卡并列展示系统/处理器/CPU 使用率/内存/启动时间/时区/运行时/数据目录/每磁盘容量；可独立启停。AI 提示词/知识/工坊同步 4 个锚点与 5 种渲染类型；无新 RPC（仍 84）。
-- v0.35.0：`system-info` 升级为 **2.0.0 实时仪表盘**：运行时长按 uptime 锚点由宿主本地每秒走时；CPU（总体/每核时间差）、内存、磁盘每 2 秒采样，保留最多 24 次趋势；采用可选受控 `dashboard` 输出 KPI、趋势柱、磁盘容量条与系统/硬件/网络/运行时分组（Windows 硬件档案经固定只读 CIM 查询、5 分钟缓存），旧式 `rows` 继续兼容并在非法 dashboard 时回退；`UiSlotOutlet` 修复刷新/可见性/并发调度并把 `overview.system` 改为通栏核心仪表盘；无新 RPC/slot/type/插件计数变化。
+- v0.35.0：`system-info` 升级为 **2.0.0 实时仪表盘**：运行时长按 uptime 锚点由宿主本地每秒走时；CPU（总体/每核时间差）、内存、磁盘每秒采样（v0.36.0 起），保留最多 24 次趋势；采用可选受控 `dashboard` 输出 KPI、趋势柱、磁盘容量条与系统/硬件/网络/运行时分组（Windows 硬件档案经固定只读 CIM 查询、5 分钟缓存），旧式 `rows` 继续兼容并在非法 dashboard 时回退；`UiSlotOutlet` 修复刷新/可见性/并发调度并把 `overview.system` 改为通栏核心仪表盘；无新 RPC/slot/type/插件计数变化。
 - v0.36.0：概览排版收口（4 统计卡宽屏一行、`overview.system` 通栏、移除重复独立磁盘卡；电脑信息与概览轻量采样统一为每秒，`refreshMs=1000`）；`defineCleanerPlugin({ contributes })` 支持清理插件声明只读 UI，进程内回退由 `PluginManager` 统一登记；`large-files` 升级 2.0.0（worker）并贡献「大文件候选」metric + 「大文件占用焦点」list 概览摘要（候选/总占用、最大目录、扩展名、最大文件、较早文件、扫描状态；仅本次运行内存有效），`PluginsView` 的“查看概览卡片”也统计 slots；AI 提示词/知识、全面文档与 [AI 工坊微型 Agent 演进设想](ai-workshop-micro-agent.md)（仅设计未实现）同步；无新 RPC/slot/type/插件计数变化。
 - v0.36.1：修复 Windows 一键启动构建 `[vite:esbuild-transpile] remove ...: Access is denied`。根因是 DSH Windows `workspace-write` 沙箱对工作区及继承的 `node_modules` 常驻打 Low 完整性标签，普通 Medium 启动时工作区内 esbuild 无法删除系统 `%TEMP%`（Medium）中的 >1 MiB transform 临时文件；已将当前工作区标签恢复 Medium（全树复核），并在版本库中加固：根 `build:ui` 改走 `scripts/build-ui.ts`，仅为 Vite 子进程把 `TEMP/TMP/TMPDIR` 指向工作区内 `.run/build-tmp`（Low 模拟回归通过），`scripts/launch.mjs` 改用 `ComSpec /d /s /c` 单字符串调用消除 Node DEP0190。无功能/权限/RPC/插件计数变化；详见 [v0.36.1 发布说明](release-notes-v0.36.1.md)。
 - v0.36.2：全面质量审计与稳定性修复（四个只读子审计 + 主代理回归，22 项确证发现修复 21 项）。撤回 v0.36.1 会被火绒实时扫描占用的工作区构建临时目录（恢复系统 `%TEMP%`，当前工作区已为 Medium）；修复 worker 任务分类白名单漏 `browser/privacy/dev`（规则库任务不再被误归 apps，概览恢复系统维护 29 / 隐私整理 5 / 磁盘空间 3 / 启动与应用 1）；同时修复发布脚本自删、`stop.mjs` 误杀、桌面状态误报、隐藏模式预检无日志、`start:desktop` 漏构建 OS 沙箱 helper、`action:report` 规则仍删除、`analysis.roots` 盘符根绕过、被拒规则仍登记、v2 worker 停用后 `defaults/updateConfig` 宿主 import、pre-aborted 取消失效、`defaultSelected` 缺省、legacy 插件 runtime 标识，以及前端 `init` 重试重复监听、“只看推荐”策略不一致、扫描/清理启动失败清空旧报告、插件源码/配置弹窗竞态等。详见 [质量审计报告](quality-audit-v0.36.2.md)、[发布说明](release-notes-v0.36.2.md)。无新 RPC/权限/插件计数变化；唯一遗留（legacy 外部插件停用超过 5 分钟后重新启用）列入下一版。
@@ -17,11 +17,11 @@
 - 最新提交/标签/源码包以每轮最终说明与 `git tag` 为准；不推送远端（除非用户明确要求）；
 - 签名包、发布者信任、插件市场**未实现**，近期不做。
 
-## 1. 当前能力矩阵（截至 <!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag-->）
+## 1. 当前能力矩阵（截至 <!--cc:releaseTag-->v0.36.2.6<!--/cc:releaseTag-->）
 
 | 方向 | 状态 | 关键位置 / 证据 |
 | --- | --- | --- |
-| <!--cc:plugins-->13<!--/cc:plugins--> 个内置插件、<!--cc:tasks-->38<!--/cc:tasks--> 个默认清理任务、<!--cc:rules-->395<!--/cc:rules--> 条规则、<!--cc:rpc-->84<!--/cc:rpc--> 个 RPC | ✅ | `docs/project-facts.md`（`pnpm facts`）；默认启用 <!--cc:defaultEnabledPlugins-->9<!--/cc:defaultEnabledPlugins--> 个插件（由 docs:sync 更新）；v0.34.0 起 12 worker + 1 in-process `system-info` |
+| <!--cc:plugins-->13<!--/cc:plugins--> 个内置插件、<!--cc:tasks-->41<!--/cc:tasks--> 个默认清理任务、<!--cc:rules-->448<!--/cc:rules--> 条规则、<!--cc:rpc-->84<!--/cc:rpc--> 个 RPC | ✅ | `docs/project-facts.md`（`pnpm facts`）；默认启用 <!--cc:defaultEnabledPlugins-->9<!--/cc:defaultEnabledPlugins--> 个插件（由 docs:sync 更新）；v0.34.0 起 12 worker + 1 in-process `system-info` |
 | 六层删除安全链（路径策略 / 链接祖先 / 补偿票据 / 执行器复核 / 隔离区或回收站 / 审计） | ✅ 不变 | `packages/core/src/domains/safety/`；`docs/threat-model.md` |
 | 插件包 v2（plugin.json、清单校验、staging→commit/回滚、client 资源、AI 工坊输出） | ✅ | `docs/plugin-package-v2.md` |
 | 壳层自托管：核心页面元数据/视图成为内置 core-shell 贡献，Sidebar/App 统一 shell contribution 组合 | ✅ v0.10.0 | `packages/ui/src/shell/`、[v0.10.0](release-notes-v0.10.0.md) |
@@ -76,16 +76,16 @@
 - ❌ 外部 worker 的 `clean` 自定义清理（v0.19.0 明确拒绝；如确需注册表/提权等能力，留在内置或 `desktop/integration` 受信进程内插件）；
 - ✅ A 类 4 个可信内置纯扫描插件 Worker-first（v0.22.0：`shortcuts/large-files/duplicates/empty-dirs`，`builtin-workers/*.mjs` + NativeWorkerProxy；不可卸载；`CORDCLEAN_BUILTIN_WORKER=0` 回退进程内；worker_threads 非 OS 沙箱）；
 - ✅ B 类 4 个 privileged 插件 Worker-first（v0.23.0：`recycle/startup/registry/leftovers`；v0.24.0 起注册表/备份经宿主受控 broker；custom clean 经宿主受控桥；deleteInternal 宿主执行器代理）；
-- ✅ C 类 4 个全部迁出（v0.25.0 `rule-pack`；v0.26.0 `scheduler`/`ai`/`ai-workshop`）：12 个可信内置 worker（A4+B4+C4）、0 个 in-process；C 服务桥含 rules/evaluator/cleaner/plugins/settings/egress/aiContext + async 事件桥 + Service 代理（`ctx.ai`/`ctx.aiWorkshop`）；宿主审计 `[worker-audit]`；`desktop/integration` 与旧式单文件 native 插件保持进程内；
+- ✅ C 类 4 个全部迁出（v0.25.0 `rule-pack`；v0.26.0 `scheduler`/`ai`/`ai-workshop`）：12 个可信内置 worker（A4+B4+C4）+ v0.34.0 起新增的 1 个 in-process 电脑信息 widget `system-info`（共 13 个内置插件）；C 服务桥含 rules/evaluator/cleaner/plugins/settings/egress/aiContext + async 事件桥 + Service 代理（`ctx.ai`/`ctx.aiWorkshop`）；宿主审计 `[worker-audit]`；`desktop/integration` 与旧式单文件 native 插件保持进程内；
 - ❌ 持久化增量索引与跨进程失效策略（当前只在 rule-pack 生命周期内存中）；
 - ❌ 签名包、发布者信任、插件市场。
 
-## 3. 当前提示词与文档口径（<!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag-->）
+## 3. 当前提示词与文档口径（<!--cc:releaseTag-->v0.36.2.6<!--/cc:releaseTag-->）
 
 - **AI 清理顾问** `DEFAULT_SYSTEM_PROMPT`：`提示词契约版本：5`（`AI_ADVISOR_PROMPT_CONTRACT_VERSION`，v0.33.0 未改分析输出契约）；项目版本/规则 schema 通过 `PROJECT_BASELINE.asOf` / `CURRENT_RULE_SCHEMA_VERSION` 自动派生。规则契约：新规则建议只是候选数据，采纳前必须经 `validateRules` / `normalizeRuleSchema` 与用户确认，不得声称已导入/已生效；
 - **AI 插件工坊** `PLUGIN_SYSTEM_PROMPT`（与顾问插件生成共用，`ai/src/draft.ts`）+ `WORKSHOP_PACKAGE_CONTRACT` + `buildWorkshopProfilePrompt` + 工程规划 prompt：由 `formatRuntimeBoundarySummary()` 从自动派生基线统一注入运行时边界：外部 v2 cleaner/widget/active 在 Windows 默认 os-sandbox（写/删 + Job；读/网络/Node 子进程未隔离，不是完整 OS 沙箱；helper 缺失/off 回退 worker_threads）；12 个可信内置 worker 在 worker_threads；desktop/integration 进程内；宿主唯一删除入口；其余 client.nav、pnpm plugin:test、全包静态契约、legacy worker 守卫与 B/C 类 broker/服务桥说明保持；`PLUGIN_SYSTEM_PROMPT` 项目基线从 `PROJECT_BASELINE` 动态生成；
 - **v0.33.0 AI 新契约同步（v0.34.0 增补）**：上述提示词/规划/上下文现包含 `contributes.slots`（`overview.cards`/`overview.banners`/`overview.system`/`plugins.header`；order -1000..1000；resolve/fallback；类型 `metric/text/list/progress/info`，info 为 `{rows:[{label,value,hint?,tone?}]}` ≤24 行；未知/重复/非法字段启用失败；不是任意组件注入）、可选展示元数据（manifest.icon/locale/detail、locale/<lang>.json、详情 Markdown、限制与诊断不阻塞）以及 JSON bundle patch 的边界（只作用于受信内置行，外部 v2 包不能通过 patch 自动安装/授权；无 YAML/`!!js`/HMR）。`WORKSHOP_KNOWLEDGE` 新增 `plugin-ui-slots`、`plugin-display-metadata`、`bundle-patch` 片段；`PluginContributions.slots` 清单预览、`prepareWorkshopDraft()` 保留 icon/locale/detail 与 slots 预览 id；v0.34.0 的 `system-info`（in-process widget，默认启用，13 个内置插件）通过 `overview.system` + `info` 提供电脑信息；详见 [ai-plugins-overview.md](ai-plugins-overview.md)；
-- 工坊工程事实快照：`projectBaseline.asOf = PROJECT_BASELINE.asOf`（当前 <!--cc:releaseTag-->v0.36.2.5<!--/cc:releaseTag-->）、`projectBaseline.facts = PROJECT_BASELINE.facts`；`WORKSHOP_CONTEXT_SCHEMA_VERSION = 6`（v0.33.0 仅内容更新，未改结构）；计数以当前 `docs/project-facts.md` 为准；
+- 工坊工程事实快照：`projectBaseline.asOf = PROJECT_BASELINE.asOf`（当前 <!--cc:releaseTag-->v0.36.2.6<!--/cc:releaseTag-->）、`projectBaseline.facts = PROJECT_BASELINE.facts`；`WORKSHOP_CONTEXT_SCHEMA_VERSION = 6`（v0.33.0 仅内容更新，未改结构）；计数以当前 `docs/project-facts.md` 为准；
 - 安装闸门口径：`docs/plugin-package-v2.md` / `docs/plugin-usage.md` / `docs/threat-model.md` 已写明 RPC 强制 `acknowledgePermissions`、单文件 import 前静态校验、UI 审阅勾选、工坊静态报告 `blocked` 闸门与 `eval`/`new Function` 禁止；同时明确这些都**不是运行时沙箱**；
 - 可手动编辑的补充提示词入口不变：AI 顾问与工坊各自 `config.systemPrompt`（最多 20,000 字符），只追加为不可信偏好，不覆盖安全基线；详见 [docs/ai-prompts.md](ai-prompts.md)；
 - AI 顾问/工坊配置独立，互不共用；模型仍只给建议/草稿，不能执行删除、安装或授权。
@@ -278,7 +278,7 @@ v0.20.0 的 spike 已被 v0.28.0 生产化（有限边界）取代：Windows 上
 - **实现**：`scripts/doc-markers.ts` 定义 17 个 `<!--cc:token-->` token 与 16 个当前口径文档 `DOC_SYNC_FILES`；`scripts/sync-docs.ts`（`pnpm docs:sync` / `docs:sync:check`，后者已入 `verify:checks`）；`scripts/bump-version.mjs`（`pnpm version:bump X.Y.Z`：更新版本源 → facts → SDK → 12 worker → docs:sync）。`scripts/check-docs.mjs` 先剥离标记，旧口径检查保持有效。
 - **迁移**：86 处手写版本/计数 → **113 处 cc 标记** / 16 个文档；README 顶部改为自动 `latestReleaseBlock`（历史看 CHANGELOG）；mentor-brief 移除 data-count 副本并改 05-script 读取标记文本；current-baseline 仅顶部当前状态加标记，§11–§20 历史章节保留原样。详见 [doc-single-source.md](doc-single-source.md)。
 - **验证**：新增 `tests/doc-sync.test.ts` 3 用例；facts 147/1210 → **148 文件 / 1213 用例** 后 `pnpm facts && pnpm docs:sync` 自动更新 5 个文档计数，`docs:check` 通过；`pnpm version:bump 0.27.0` 实测（11 个文档 / 113 处标记更新）。
-- **仍手工的边界**：未入 facts 的派生展示值（默认装载 35 类/344 条、默认勾选 16 类/178 条、deepOnly 51 条、候选根 416、缺陷 76 条、历史耗时）、release notes/CHANGELOG/验证记录、历史发布链接；后续若频繁变动先把派生量纳入 facts。
+- **仍手工的边界**：未入 facts 的派生展示值（默认装载 38 类/397 条、默认勾选 16 类/178 条、deepOnly 51 条、候选根 469、缺陷 76 条、历史耗时）、release notes/CHANGELOG/验证记录、历史发布链接；后续若频繁变动先把派生量纳入 facts。
 - **发布**：版本 0.27.0；无新 RPC（83）；未推送远端。
 
 ## 22. v0.28.0：OS 级隔离生产运行时（Windows 外部 v2 cleaner/widget/active）
