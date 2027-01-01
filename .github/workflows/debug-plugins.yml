@@ -1,0 +1,42 @@
+name: Debug plugins
+
+on:
+  push:
+    paths: ['.github/workflows/debug-plugins.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  debug:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sync/v0.36.2.6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.14.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Run plugins check
+        shell: pwsh
+        run: |
+          pnpm plugins:check *> plugins-check.log
+          $code = $LASTEXITCODE
+          "exit=$code" | Out-File -Append -Encoding utf8 plugins-check.log
+          Get-Content plugins-check.log | ForEach-Object { Write-Host $_ }
+          exit 0
+      - name: Commit log
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "debug: capture plugins check log [skip ci]"
+          git push origin HEAD:sync/v0.36.2.6
