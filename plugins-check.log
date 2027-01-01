@@ -1,0 +1,5 @@
+$ tsx scripts/plugins/generate-builtin-manifest.ts --check && node scripts/build-builtin-workers.mjs --check
+内置插件清单校验失败：
+  - 生成物与信任清单/插件元数据不一致：packages/core/src/manifest.ts
+[ELIFECYCLE] Command failed with exit code 1.
+exit=1
