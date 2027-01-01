@@ -1,0 +1,28 @@
+name: Apply manifest newline fix
+
+on:
+  push:
+    paths: ['.github/workflows/apply-manifest-fix.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          curl -L --fail --retry 3 -o /tmp/fix.patch "https://aka.doubaocdn.com/s/yRR5uMWpr6"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --check /tmp/fix.patch
+          git apply /tmp/fix.patch
+          git add scripts/plugins/generate-builtin-manifest.ts
+          git commit -m "fix(plugins): 归一化 bundle 文本换行，避免 Windows CI 清单漂移"
+          git push origin HEAD:main
