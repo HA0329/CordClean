@@ -134,6 +134,7 @@ export function recommendIds(items: readonly CleanItem[], options: RecommendOpti
   const picked: CleanItem[] = []
   for (const item of items) {
     if (item.protected === true) continue
+    if (item.readonly === true || item.irreversible === true) continue
     if (item.recommended === false) continue
     if (item.risk === 'risky') continue
     if (item.risk === 'caution' && !includeCaution) continue

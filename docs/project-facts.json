@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-23T14:48:20.045Z",
-  "commit": "dc4ea1f",
-  "version": "0.36.2.5",
+  "generatedAt": "2027-01-01T15:23:06.962Z",
+  "commit": "unknown",
+  "version": "0.36.2.6",
   "plugins": {
     "total": 13,
     "defaultEnabled": 9,
@@ -23,19 +23,19 @@
       "system-info"
     ]
   },
-  "tasks": 38,
+  "tasks": 41,
   "rpcMethods": 84,
   "tests": {
-    "files": 167,
-    "cases": 1331
+    "files": 168,
+    "cases": 1339
   },
   "rules": {
-    "catalogCategories": 28,
-    "catalogRules": 265,
+    "catalogCategories": 31,
+    "catalogRules": 318,
     "extraCategories": 9,
     "extraRules": 130,
-    "totalCategories": 37,
-    "totalRules": 395
+    "totalCategories": 40,
+    "totalRules": 448
   },
   "benchmark": {
     "file": "docs/benchmark.md",

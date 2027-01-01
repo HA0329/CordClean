@@ -367,10 +367,33 @@ function folderSources(env: TaskEnv): FolderSource[] {
 /* 清理项构造（纯函数，单测可直接断言标记）                            */
 /* ------------------------------------------------------------------ */
 
+/** 用户级 Run 项的 StartupApproved 禁用键（与任务管理器禁用语义一致，可逆） */
+export function startupApprovedRunKey(source: Pick<RegistrySource, 'alias' | 'machine'>): string | undefined {
+  if (source.alias === 'HKCU-Run') return 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run'
+  return undefined
+}
+
+export function startupApprovedFolderKey(folderKey: string): string | undefined {
+  if (folderKey === 'user-startup') return 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder'
+  return undefined
+}
+
+/** 启动项保留提示：仅作提示，不阻止用户手动处理 */
+const KEEP_HINT_PATTERN = /(defender|security|antivirus|火绒|360|管家|nvidia|amd|realtek|synaptics|intel|thinkpad|lenovo|dell|hp|输入法|ime|onedrive|dropbox|icloud|坚果云|syncthing)/i
+export function startupKeepHint(text: string): string {
+  return KEEP_HINT_PATTERN.test(text) ? '建议保留（安全软件 / 硬件管理 / 输入法 / 云同步）：' : ''
+}
+
+/** StartupApproved 12 字节禁用值（首字节 03 = 禁用，其余为时间戳/保留） */
+export const STARTUP_APPROVED_DISABLED_HEX = '030000000000000000000000'
+
 /** 注册表启动项清理项：HKLM（所有用户）标记 requiresAdmin，note 提示权限要求 */
 export function buildRegistryDraft(source: RegistrySource, entry: RegistryValue): CleanItemDraft {
   const command = ellipsis(entry.value, COMMAND_NOTE_MAX)
   const requiresAdmin = source.machine
+  const disableKey = startupApprovedRunKey(source)
+  const action = disableKey ? 'disable' : 'delete'
+  const keepHint = startupKeepHint(`${entry.name} ${entry.value}`)
   return {
     path: `${source.keyPath}\\${entry.name}`,
     kind: 'registry',
@@ -378,7 +401,9 @@ export function buildRegistryDraft(source: RegistrySource, entry: RegistryValue)
     title: entry.name,
     risk: 'caution',
     defaultSelected: false,
-    note: requiresAdmin ? `所有用户启动项，删除需要管理员权限 · ${command}` : command,
+    note: disableKey
+      ? `${keepHint}清理动作是禁用（StartupApproved，可恢复；也可在任务管理器→启动应用启用）${requiresAdmin ? ' · 所有用户启动项，修改需要管理员权限' : ''} · ${command}`
+      : `${keepHint}${requiresAdmin ? '所有用户启动项，删除需要管理员权限' : '删除启动项'} · ${command}`,
     meta: {
       command: entry.value,
       hive: source.keyPath.split('\\')[0],
@@ -386,6 +411,8 @@ export function buildRegistryDraft(source: RegistrySource, entry: RegistryValue)
       valueName: entry.name,
       label: source.label,
       kind: 'registry',
+      action,
+      ...(disableKey ? { disableKey, restorable: true } : {}),
       requiresAdmin,
     },
   }
@@ -398,9 +425,11 @@ export function buildStartupFolderDraft(
   policyAllowed: boolean,
 ): CleanItemDraft {
   const requiresAdmin = folder.key === 'common-startup'
-  const adminNote = requiresAdmin ? '删除需要管理员权限' : '可直接删除'
+  const adminNote = requiresAdmin ? '删除需要管理员权限' : '可直接处理'
   // 启动文件夹位于受保护根内：路径策略拒绝时如实提示改用系统设置
   const protectionNote = policyAllowed ? '' : '（受内核路径保护，需在系统设置中禁用）'
+  const disableKey = startupApprovedFolderKey(folder.key)
+  const keepHint = startupKeepHint(entry.name)
   return {
     path: entry.path,
     kind: 'file',
@@ -408,12 +437,16 @@ export function buildStartupFolderDraft(
     title: entry.name,
     risk: 'caution',
     defaultSelected: false,
-    note: `${folder.label}中的自启动文件（${adminNote}）${protectionNote}`,
+    note: disableKey
+      ? `${keepHint}${folder.label}中的自启动文件：清理动作是禁用（StartupApproved，可恢复）${protectionNote} · 也可在任务管理器→启动应用启用`
+      : `${keepHint}${folder.label}中的自启动文件（${adminNote}）${protectionNote}`,
     meta: {
       source: folder.key,
       label: folder.label,
       folder: folder.path,
       kind: 'startup-folder',
+      action: disableKey ? 'disable' : 'delete',
+      ...(disableKey ? { disableKey, restorable: true } : {}),
       requiresAdmin,
     },
   }
@@ -924,18 +957,22 @@ export function createStartupPlugin(options: StartupPluginOptions = {}) {
                   )
                   continue
                 }
-                // 用 reg delete 的原始输出区分「权限不足」「值已不存在」与其它失败
-                const deletion = await reg(['delete', keyPath, '/v', valueName, '/f'])
-                if (deletion.ok) {
+                // 优先用 StartupApproved 禁用（可逆）；无禁用键时才删除，并用原始输出区分权限/已不存在
+                const action = typeof meta.action === 'string' ? meta.action : 'delete'
+                const disableKey = typeof meta.disableKey === 'string' ? meta.disableKey : ''
+                const applied = action === 'disable' && disableKey
+                  ? await reg(['add', disableKey, '/v', valueName, '/t', 'REG_BINARY', '/d', STARTUP_APPROVED_DISABLED_HEX, '/f'])
+                  : await reg(['delete', keyPath, '/v', valueName, '/f'])
+                if (applied.ok) {
                   results.push({ itemId: item.id, path: item.path, ok: true, bytes: 0 })
                 } else {
-                  const detail = commandDetail([deletion.stderr, deletion.stdout])
+                  const detail = commandDetail([applied.stderr, applied.stdout])
                   results.push(
                     fail(
                       item,
                       readableActionError(
                         item,
-                        requiresAdmin ? '删除 HKLM 启动项' : '删除启动项',
+                        action === 'disable' ? '禁用启动项' : requiresAdmin ? '删除 HKLM 启动项' : '删除启动项',
                         detail,
                         requiresAdmin,
                         cleanCtx.env,
@@ -947,6 +984,29 @@ export function createStartupPlugin(options: StartupPluginOptions = {}) {
               }
 
               if (kind === 'startup-folder') {
+                const action = typeof meta.action === 'string' ? meta.action : 'delete'
+                const disableKey = typeof meta.disableKey === 'string' ? meta.disableKey : ''
+                if (action === 'disable' && disableKey) {
+                  const valueName = path.basename(item.path)
+                  const applied = await reg(['add', disableKey, '/v', valueName, '/t', 'REG_BINARY', '/d', STARTUP_APPROVED_DISABLED_HEX, '/f'])
+                  if (applied.ok) {
+                    results.push({ itemId: item.id, path: item.path, ok: true, bytes: 0 })
+                  } else {
+                    results.push(
+                      fail(
+                        item,
+                        readableActionError(
+                          item,
+                          '禁用启动文件夹中的自启动文件',
+                          commandDetail([applied.stderr, applied.stdout]),
+                          requiresAdmin,
+                          cleanCtx.env,
+                        ),
+                      ),
+                    )
+                  }
+                  continue
+                }
                 // 统一删除入口：启动文件夹快捷方式经执行器按 reason 校验后删除，
                 // 插件不再直接 deletePath（路径策略对该目录是保护态，见 deleteInternal）
                 if (!cleanCtx.deleteInternal) {

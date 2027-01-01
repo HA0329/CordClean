@@ -207,6 +207,7 @@ const taskIcon = (taskId: string) => resolveIconName(taskMap.value.get(taskId)?.
 
 const protectedItems = computed(() => allItems.value.filter((item) => item.protected))
 const protectedIdSet = computed(() => new Set(protectedItems.value.map((item) => item.id)))
+const irreversibleIdSet = computed(() => new Set(allItems.value.filter((item) => item.irreversible === true).map((item) => item.id)))
 /** 受保护视图只按搜索词过滤（风险/大小/任务筛选只在可清理视图有意义） */
 const protectedFiltered = computed(() => {
   const query = search.value.trim()
@@ -383,7 +384,7 @@ function toggleItem(item: CleanItem, value: boolean) {
 
 function addIds(ids: Iterable<string>) {
   const next = new Set(selected.value)
-  for (const id of ids) if (!protectedIdSet.value.has(id)) next.add(id)
+  for (const id of ids) if (!protectedIdSet.value.has(id) && !irreversibleIdSet.value.has(id)) next.add(id)
   selected.value = next
 }
 
@@ -414,7 +415,7 @@ function selectSafeOnly() {
 function selectLargeFiles() {
   const ids: string[] = []
   for (const item of cleanableItems.value) {
-    if (item.size >= 100 * 1024 ** 2 && item.risk !== 'risky') ids.push(item.id)
+    if (item.size >= 100 * 1024 ** 2 && item.risk !== 'risky' && item.irreversible !== true) ids.push(item.id)
   }
   selected.value = new Set(ids)
   ElMessage.success(ids.length ? `已勾选 ${ids.length} 项大于 100 MB 的内容` : '没有大于 100 MB 的可清理内容')
@@ -428,6 +429,7 @@ function selectFiltered() {
 function invertFiltered() {
   const next = new Set(selected.value)
   for (const item of filtered.value) {
+    if (item.protected || item.irreversible === true) continue
     if (next.has(item.id)) next.delete(item.id)
     else next.add(item.id)
   }
@@ -435,7 +437,7 @@ function invertFiltered() {
 }
 
 function selectPaged(value: boolean) {
-  const ids = paged.value.filter((item) => !item.protected).map((item) => item.id)
+  const ids = paged.value.filter((item) => !item.protected && item.irreversible !== true).map((item) => item.id)
   if (value) addIds(ids)
   else removeIds(ids)
 }
@@ -539,6 +541,8 @@ function toggleDetailSelection() {
 
 const dryRun = ref(false)
 const showConfirm = ref(false)
+const irreversibleAck = ref(false)
+watch(showConfirm, (open) => { if (open) irreversibleAck.value = false })
 
 const scanTaskName = computed(() => {
   const id = state.scanProgress?.taskId
@@ -689,6 +693,10 @@ function askClean() {
 
 async function confirmClean() {
   const preflight = cleanPreflight.value
+  if (preflight.irreversible > 0 && !dryRun.value && !irreversibleAck.value) {
+    ElMessage.warning('所选内容包含不可恢复操作，请先勾选确认后再继续')
+    return
+  }
   if (!preflight.actionable || preflight.staleSelection > 0) {
     const valid = new Set(allItems.value.filter((item) => !item.protected).map((item) => item.id))
     selected.value = new Set([...selected.value].filter((id) => valid.has(id)))
@@ -711,6 +719,23 @@ async function confirmClean() {
     // 只有仍停留在进度页时才把用户带回结果页；已经切走的页面不强行拽回
     if (state.page === 'cleaning') state.page = 'clean'
     ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
+
+const SYSTEM_TOOLS = [
+  { label: '磁盘清理（cleanmgr）', desc: '打开 Windows 磁盘清理；旧版 Windows 安装、更新缓存等不可逆项优先用系统工具处理', command: 'cleanmgr' },
+  { label: '存储感知', desc: '设置 → 系统 → 存储；可开启自动清理临时文件', command: 'ms-settings:storagesense' },
+  { label: '组件存储清理（DISM）', desc: '清理被取代的组件，不要加 /ResetBase；耗时约 5–20 分钟', command: 'Dism /Online /Cleanup-Image /StartComponentCleanup' },
+  { label: '启动项（任务管理器）', desc: '优先“禁用”而不是删除；安全软件、显卡/OEM 管理、输入法建议保留', command: 'taskmgr' },
+  { label: 'Windows.old 清理', desc: '设置 → 系统 → 存储 → 临时文件 → 以前的 Windows 安装（删除后无法回退旧版本）', command: 'ms-settings:storagesense' },
+  { label: '系统还原点/卷影副本（只读查看）', desc: '仅查看占用；删除还原点不可恢复，本工具不代执行，默认只保留最新一个', command: 'vssadmin list shadowstorage' },
+]
+async function copySystemTool(command: string) {
+  try {
+    await navigator.clipboard.writeText(command)
+    ElMessage.success(`已复制：${command}`)
+  } catch {
+    ElMessage.warning(`请手动输入：${command}`)
   }
 }
 
@@ -1071,7 +1096,10 @@ async function handleBulkCommand(command: string | number) {
             <el-table-column label="名称 / 说明" min-width="320">
               <template #default="{ row }">
                 <div class="item-row" :data-item-id="row.id">
-                  <div class="item-title">{{ row.title }}</div>
+                  <div class="item-title">
+                    {{ row.title }}
+                    <span v-if="row.irreversible" class="protected-tag">不可恢复</span>
+                  </div>
                   <div v-if="row.note" class="item-note">{{ row.note }}</div>
                   <div class="cc-path" :title="row.path">{{ row.path }}</div>
                 </div>
@@ -1127,14 +1155,15 @@ async function handleBulkCommand(command: string | number) {
         <!-- 受保护项 -->
         <div v-else class="protected-list">
           <div class="protected-tip">
-            <AppIcon name="shield" :size="15" /> 这些项目命中路径策略的保护名单（系统关键目录 / 用户重要目录），CordClean 不会删除，也不会出现在可清理列表里。
+            <AppIcon name="shield" :size="15" /> 这些项目命中路径策略的保护名单（系统关键目录 / 用户重要目录）或只读报告策略（如个人下载目录 / Windows.old），CordClean 不会删除，也不会出现在可清理列表里。
           </div>
           <div v-for="item in protectedFiltered" :key="item.id" class="protected-row">
             <div class="protected-main">
               <div class="sample-title">
                 {{ item.title }}
                 <span class="cc-pill" :class="`risk-${item.risk}`">{{ RISK_META[item.risk].name }}</span>
-                <span class="protected-tag">受保护</span>
+                <span v-if="item.readonly" class="protected-tag">只读报告</span>
+                <span v-else class="protected-tag">受保护</span>
               </div>
               <div class="cc-path" :title="item.path">{{ item.path }}</div>
               <div v-if="item.note" class="sample-note">{{ item.note }}</div>
@@ -1178,6 +1207,9 @@ async function handleBulkCommand(command: string | number) {
               {{ state.lastClean.failed }}
             </div>
           </div>
+        </div>
+        <div v-if="state.lastCleanDisk && !state.lastClean.dryRun" class="cc-faint" style="margin-top:8px">
+          系统盘 {{ state.lastCleanDisk.mount }} 可用空间：{{ formatBytes(state.lastCleanDisk.freeBefore) }} → {{ formatBytes(state.lastCleanDisk.freeAfter) }}（清理后采样）
         </div>
         <el-collapse v-if="state.lastClean.failures.length" class="failures">
           <el-collapse-item :title="`失败详情（${state.lastClean.failed}）`">
@@ -1234,6 +1266,24 @@ async function handleBulkCommand(command: string | number) {
         <div class="cc-faint plan-foot">此预览根据当前勾选与扫描结果生成，仅作只读参考，不执行任何操作；最终释放空间与结果以清理报告为准。</div>
       </div>
     </template>
+
+    <!-- 系统工具入口（只读引导，不代执行系统修改） -->
+    <details class="cc-card system-tools" data-testid="system-tools-guide">
+      <summary>系统工具（只读引导）<span class="cc-faint"> · 不可逆项优先用 Windows 自带设置/工具</span></summary>
+      <div class="tool-list">
+        <div v-for="tool in SYSTEM_TOOLS" :key="tool.label" class="tool-row">
+          <div>
+            <div class="tool-label">{{ tool.label }}</div>
+            <div class="cc-faint">{{ tool.desc }}</div>
+          </div>
+          <div class="tool-cmd">
+            <code>{{ tool.command }}</code>
+            <button type="button" class="link" @click="copySystemTool(tool.command)">复制</button>
+          </div>
+        </div>
+      </div>
+      <div class="cc-faint" style="margin-top:8px">这些入口只提供说明与命令复制，不修改系统服务、启动项或电源设置；系统级修改请按 Windows 官方界面逐项确认。</div>
+    </details>
 
     <!-- 底部操作栏 -->
     <div v-if="scan" class="footer-bar">
@@ -1318,6 +1368,7 @@ async function handleBulkCommand(command: string | number) {
           <span v-if="summary.byRisk.safe.count" class="cc-pill risk-safe">安全 {{ summary.byRisk.safe.count }}</span>
           <span v-if="summary.byRisk.caution.count" class="cc-pill risk-caution">谨慎 {{ summary.byRisk.caution.count }}</span>
           <span v-if="summary.byRisk.risky.count" class="cc-pill risk-risky">高风险 {{ summary.byRisk.risky.count }}</span>
+          <span v-if="cleanPreflight.irreversible" class="cc-pill risk-risky">不可恢复 {{ cleanPreflight.irreversible }} 项</span>
         </div>
         <div v-if="summary.byTask.length" class="confirm-tasks">
           <div v-for="task in summary.byTask.slice(0, 8)" :key="task.taskId" class="confirm-task-row">
@@ -1329,6 +1380,13 @@ async function handleBulkCommand(command: string | number) {
         <p v-if="cleanPreflight.byRisk.risky" class="warn-text">
           其中 {{ cleanPreflight.byRisk.risky }} 项为高风险项。请逐项核对；高风险项的实际处理方式可能受强制隔离策略影响。
         </p>
+        <el-alert v-if="cleanPreflight.irreversible" type="error" :closable="false" show-icon>
+          所选内容包含 {{ cleanPreflight.irreversible }} 项不可恢复操作（{{ formatBytes(cleanPreflight.irreversibleBytes) }}，如清空回收站 / Windows.old）。执行后无法还原，请确认其中没有仍需恢复的文件。
+          建议优先使用 Windows 自带设置/存储感知/cleanmgr 处理不可逆项。
+        </el-alert>
+        <el-checkbox v-if="cleanPreflight.irreversible && !dryRun" v-model="irreversibleAck" style="margin-top: 8px">
+          我已知晓上述 {{ cleanPreflight.irreversible }} 项操作不可恢复，确认不再需要恢复
+        </el-checkbox>
         <el-alert v-for="warning in cleanPreflight.scanWarnings" :key="warning" type="warning" :closable="false" show-icon>{{ warning }}</el-alert>
         <p v-if="cleanPreflight.staleSelection" class="warn-text">有 {{ cleanPreflight.staleSelection }} 项不属于当前可执行选择，确认时将阻止执行。</p>
         <p v-if="dryRun" class="warn-text">本次为预演：只统计将释放的空间，不会真正删除或移动任何文件。</p>
@@ -1338,7 +1396,7 @@ async function handleBulkCommand(command: string | number) {
       </div>
       <template #footer>
         <CcButton @click="showConfirm = false">取消</CcButton>
-        <CcButton type="primary" @click="confirmClean">{{ dryRun ? '开始预演' : '确认清理' }}</CcButton>
+        <CcButton type="primary" :disabled="cleanPreflight.irreversible > 0 && !dryRun && !irreversibleAck" @click="confirmClean">{{ dryRun ? '开始预演' : '确认清理' }}</CcButton>
       </template>
     </CcModal>
   </div>
@@ -2205,4 +2263,11 @@ async function handleBulkCommand(command: string | number) {
   .group-row { grid-template-columns: 26px minmax(0, 1fr); }
   .group-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+.system-tools { margin-top: 16px; padding: 14px 16px; }
+.system-tools summary { cursor: pointer; font-weight: 500; }
+.tool-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.tool-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tool-label { font-size: 13px; font-weight: 500; }
+.tool-cmd { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.tool-cmd code { word-break: break-all; white-space: normal; }
 </style>

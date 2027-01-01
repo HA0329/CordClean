@@ -53,16 +53,16 @@ describe('PC-Cleaner v0.9.19 规则扩展', () => {
     }
   })
 
-  it('新增规则通过唯一入库管线，默认任务数不变', async () => {
+  it('新增规则通过唯一入库管线，默认任务随规则库扩展', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'cc-pc-rules-test-'))
     const app = await createApp({ dataDir, logLevel: 'error' })
     try {
       const ctx = app.ctx as any
       const loaded = ctx.rules.list()
-      expect(loaded.length).toBe(306)
+      expect(loaded.length).toBe(359)
       for (const rule of added) expect(loaded.some((item: any) => item.id === rule.id)).toBe(true)
       const ruleTasks = ctx.cleaner.list().filter((task: any) => String(task.id).startsWith('rule:'))
-      expect(ruleTasks.length).toBe(31)
+      expect(ruleTasks.length).toBe(34)
     } finally {
       await app.dispose()
       rmSync(dataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })

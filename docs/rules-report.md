@@ -1,19 +1,20 @@
 # 规则库审计报告
 
-- 来源：catalog.json（PC-Cleaner 0.9.11（rules.json version 0.9.9；同步 2026-10-28）；2026-11-24 参考 v0.9.19 追加 10 条安全规则） + extra.json（手工补充（2026-10））
-- 生成时间：2026-11-24T10:37:50.552Z
-- 规模：<!--cc:ruleCategories-->37<!--/cc:ruleCategories--> 个分类 / <!--cc:rules-->395<!--/cc:rules--> 条规则 / 416 个候选根目录
+- 来源：catalog.json（PC-Cleaner 0.9.11（rules.json version 0.9.9；同步 2026-10-28）） + extra.json（手工补充（2026-10））
+- 生成时间：2027-01-01T15:10:20.591Z
+- 规模：40 个分类 / 448 条规则 / 469 个候选根目录
 - 结构校验：0 个错误，0 个提示；未实现的规则类型 0 条（无，全部规则类型均已实现）
-- 本机可命中的根目录：142 个；登记辖区后仍被路径策略拦截：6 个
+- 本机可命中的根目录：157 个；登记辖区后仍被路径策略拦截：6 个
 
 ## 分类明细
 
 | 分类 | 风险 | 界面归类 | 规则数 | 候选根 | 本机存在 | 策略拦截 | 策略放行 | 未实现 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| AI 工具缓存（WorkBuddy/豆包/Trae/Claude/Cursor 等）（ai_tool_caches） | caution | apps | 46 | 46 | 14 | 0 | 14 | 0 |
 | 浏览器/网页缓存（web_cache） | safe | browser | 31 | 31 | 14 | 0 | 14 | 0 |
-| 开发工具缓存（dev_caches） | caution | dev | 30 | 30 | 9 | 0 | 9 | 0 |
+| 开发工具缓存（dev_caches） | caution | dev | 30 | 30 | 7 | 0 | 7 | 0 |
 | 浏览器站点数据(高风险)（browser_data） | risky | privacy | 27 | 27 | 9 | 0 | 9 | 0 |
-| 系统日志与诊断残留（system_logs） | caution | system | 25 | 25 | 20 | 1 | 19 | 0 |
+| 系统日志与诊断残留（system_logs） | caution | system | 25 | 25 | 19 | 1 | 18 | 0 |
 | 更多开发工具缓存（extra_dev） | safe | dev | 20 | 20 | 1 | 0 | 1 | 0 |
 | 微信运行缓存（wechat_cache） | safe | apps | 16 | 22 | 15 | 0 | 15 | 0 |
 | 更多游戏平台缓存（extra_games） | safe | apps | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -34,6 +35,7 @@
 | GPU 着色器缓存（gpu_caches） | safe | system | 8 | 8 | 4 | 0 | 4 | 0 |
 | WebView2 嵌入式浏览器缓存（webview2_caches） | caution | browser | 8 | 8 | 8 | 0 | 8 | 0 |
 | 通信工具缓存（comm_caches） | safe | apps | 7 | 15 | 0 | 0 | 0 | 0 |
+| NVIDIA 驱动更新缓存（nvidia_driver_cache） | caution | system | 6 | 6 | 4 | 0 | 4 | 0 |
 | 游戏运行时缓存（game_runtime_cache） | caution | apps | 6 | 6 | 1 | 0 | 1 | 0 |
 | 崩溃上报与遥测数据（crash_telemetry） | caution | system | 6 | 6 | 3 | 0 | 3 | 0 |
 | 云盘与商店应用缓存（cloud_app_hidden） | safe | apps | 5 | 5 | 2 | 0 | 2 | 0 |
@@ -45,6 +47,7 @@
 | 多媒体设计软件缓存（media_caches） | safe | apps | 2 | 2 | 0 | 0 | 0 | 0 |
 | 隐蔽的安装包/升级残留（hidden_installer_backups） | caution | system | 2 | 2 | 0 | 0 | 0 | 0 |
 | 回收站与诊断日志(ETL)（recycle_and_diagnostics） | caution | system | 2 | 2 | 1 | 0 | 1 | 0 |
+| AMD 驱动安装残留（amd_driver_cache） | caution | system | 1 | 1 | 0 | 0 | 0 | 0 |
 | 旧版 Windows 残留（windows_old） | risky | system | 1 | 1 | 0 | 0 | 0 | 0 |
 | 远程桌面旧版缓存(用户文档)（rdp_legacy_cache） | caution | system | 1 | 1 | 0 | 0 | 0 | 0 |
 

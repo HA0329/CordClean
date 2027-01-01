@@ -66,6 +66,10 @@ export interface UiState {
   cleanProgress?: CleanProgressEvent
   cleaning: boolean
   lastClean?: CleanReport | null
+  /** 清理开始前的系统盘快照，用于清理前后空间对比 */
+  cleanDiskBefore?: { mount: string; total: number; free: number }
+  /** 最近一次清理的系统盘前后可用空间对比 */
+  lastCleanDisk?: { mount: string; total: number; freeBefore: number; freeAfter: number } | null
   plugins: UiPluginRuntime[]
   /** 运行时 UI 贡献（插件页面等）；由 refreshPlugins / init 同步 */
   uiEntries: UiContributionEntry[]
@@ -120,6 +124,13 @@ export const state = reactive<UiState>({
 function requireTransport(): ApiTransport {
   if (!state.transport) throw new Error('内核连接尚未建立')
   return state.transport
+}
+
+function systemDiskSnapshot(): { mount: string; total: number; free: number } | undefined {
+  const disks = state.system?.disks ?? []
+  const disk = disks.find((item) => String(item.mount ?? '').toUpperCase().startsWith('C:')) ?? disks[0]
+  if (!disk || !Number.isFinite(disk.total) || disk.total <= 0) return undefined
+  return { mount: disk.mount, total: disk.total, free: Math.max(0, disk.free) }
 }
 
 export async function init(): Promise<void> {
@@ -201,7 +212,13 @@ export async function init(): Promise<void> {
         })
       }
       void refreshHistory()
-      void refreshSystem()
+      const before = state.cleanDiskBefore
+      void refreshSystem().then(() => {
+        const after = systemDiskSnapshot()
+        if (before && after && after.mount === before.mount) {
+          state.lastCleanDisk = { mount: before.mount, total: after.total, freeBefore: before.free, freeAfter: after.free }
+        }
+      }).catch(() => undefined)
     })
     state.transport.on('plugins/changed', () => {
       void refreshPlugins()
@@ -356,6 +373,8 @@ export async function cancelScan(): Promise<void> {
 export async function startClean(itemIds: string[], options: { dryRun?: boolean; forceQuarantine?: boolean } = {}): Promise<CleanReport> {
   state.cleaning = true
   state.error = undefined
+  state.cleanDiskBefore = systemDiskSnapshot()
+  state.lastCleanDisk = undefined
   // 关键：先清掉上一次结果，避免切到进度页时旧「清理完成」闪一下
   const previousClean = state.lastClean
   state.lastClean = undefined

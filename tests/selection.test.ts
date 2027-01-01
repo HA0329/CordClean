@@ -186,6 +186,15 @@ describe('recommendIds 推荐策略', () => {
     expect(recommendIds(items)).toEqual(['safe-ok'])
   })
 
+  it('不推荐只读报告项与不可逆项，即使其风险为 safe 且未标记 protected', () => {
+    const items = [
+      makeItem('safe-ok'),
+      makeItem('readonly-report', { readonly: true }),
+      makeItem('irreversible-item', { irreversible: true }),
+    ]
+    expect(recommendIds(items)).toEqual(['safe-ok'])
+  })
+
   it('recommended=false 的 safe 项不进入默认推荐（空目录/整体临时目录等）', () => {
     const items = [
       makeItem('safe-normal'),

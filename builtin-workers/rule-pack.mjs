@@ -1141,20 +1141,20 @@ function defineCleanerPlugin(options) {
 // packages/shared/src/project-baseline.generated.json
 var project_baseline_generated_default = {
   schemaVersion: 1,
-  asOf: "v0.36.2.5",
-  version: "0.36.2.5",
+  asOf: "v0.36.2.6",
+  version: "0.36.2.6",
   generatedBy: "pnpm facts",
   source: "docs/project-facts.json",
   facts: {
     plugins: 13,
     defaultEnabledPlugins: 9,
     activePlugins: 9,
-    tasks: 38,
+    tasks: 41,
     rpcMethods: 84,
-    ruleCategories: 37,
-    rules: 395,
-    testFiles: 167,
-    testCases: 1331
+    ruleCategories: 40,
+    rules: 448,
+    testFiles: 168,
+    testCases: 1339
   },
   promptContracts: {
     aiAdvisor: 5,
@@ -1828,6 +1828,729 @@ var catalog_default = {
             type: "clear_dir",
             path: "%LOCALAPPDATA%/NVIDIA Corporation/NVIDIA App/NvBackend/ApplicationOntology",
             deepOnly: true,
+            skipIfInUse: true
+          }
+        }
+      ]
+    },
+    {
+      key: "nvidia_driver_cache",
+      label: "NVIDIA \u9A71\u52A8\u66F4\u65B0\u7F13\u5B58",
+      risk: "caution",
+      categoryId: "system",
+      note: "NVIDIA App \u66F4\u65B0\u9A71\u52A8\u540E\u6B8B\u7559\u7684\u4E0B\u8F7D\u5305\u4E0E\u89E3\u538B\u76EE\u5F55\uFF0C\u5E38\u53EF\u8FBE\u6570 GB\uFF1B\u53EA\u6E05 UpdateFramework/ota-artifacts \u4E0B\u7684\u7F13\u5B58\u548C\u65E7\u7248 GeForce Experience Downloader\uFF0C\u4E0D\u89E6\u78B0\u5DF2\u5B89\u88C5\u9A71\u52A8\u3001\u8BBE\u7F6E\u4E0E\u8D26\u53F7\u3002\u6E05\u7406\u524D\u8BF7\u9000\u51FA NVIDIA App\uFF0C\u4E14\u4E0D\u8981\u5728\u9A71\u52A8\u4E0B\u8F7D/\u5B89\u88C5\u8FC7\u7A0B\u4E2D\u6E05\u7406\u3002",
+      rules: [
+        {
+          id: "nvidia_driver_cache-1",
+          name: "NVIDIA App Game Ready \u9A71\u52A8\u4E0B\u8F7D\u7F13\u5B58\uFF08grd\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Game Ready \u9A71\u52A8\u4E0B\u8F7D\u5305\u53CA post-processing \u89E3\u538B\u7F13\u5B58\uFF1B\u5B89\u88C5\u5B8C\u6210\u540E\u53EA\u662F\u5B89\u88C5\u5305\u6B8B\u7559\uFF0C\u4E0D\u5F71\u54CD\u5DF2\u5B89\u88C5\u7684\u9A71\u52A8\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/UpdateFramework/ota-artifacts/grd",
+            skipIfInUse: true,
+            requiresAdmin: true
+          }
+        },
+        {
+          id: "nvidia_driver_cache-2",
+          name: "NVIDIA App Studio \u9A71\u52A8\u4E0B\u8F7D\u7F13\u5B58\uFF08crd\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Studio\uFF08Creator Ready\uFF09\u9A71\u52A8\u4E0B\u8F7D\u5305\u53CA\u89E3\u538B\u7F13\u5B58\uFF1B\u4E0D\u5F71\u54CD\u5DF2\u5B89\u88C5\u7684\u9A71\u52A8\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/UpdateFramework/ota-artifacts/crd",
+            skipIfInUse: true,
+            requiresAdmin: true
+          }
+        },
+        {
+          id: "nvidia_driver_cache-3",
+          name: "NVIDIA App \u5E94\u7528\u66F4\u65B0\u5305\u7F13\u5B58\uFF08nvapp\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "NVIDIA App \u81EA\u8EAB\u5347\u7EA7\u5305\u7F13\u5B58\uFF1B\u4E0D\u5F71\u54CD\u5DF2\u5B89\u88C5\u7684 NVIDIA App \u4E0E\u9A71\u52A8\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/UpdateFramework/ota-artifacts/nvapp",
+            skipIfInUse: true,
+            requiresAdmin: true
+          }
+        },
+        {
+          id: "nvidia_driver_cache-4",
+          name: "GeForce Experience \u65E7\u7248\u9A71\u52A8\u4E0B\u8F7D\u7F13\u5B58",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u65E7\u7248 GeForce Experience \u7684\u9A71\u52A8\u5B89\u88C5\u5305\u4E0B\u8F7D\u76EE\u5F55\uFF08%PROGRAMDATA%/NVIDIA Corporation/Downloader\uFF09\uFF1B\u5347\u7EA7\u5230 NVIDIA App \u540E\u53EF\u80FD\u4ECD\u6709\u65E7\u5B89\u88C5\u5305\u6B8B\u7559\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%PROGRAMDATA%/NVIDIA Corporation/Downloader",
+            skipIfInUse: true,
+            requiresAdmin: true
+          }
+        },
+        {
+          id: "nvidia_driver_cache-5",
+          name: "NVIDIA App \u66F4\u65B0/\u8FD0\u884C\u65E5\u5FD7",
+          risk: "safe",
+          source: "imported",
+          version: 1,
+          note: "NVIDIA App \u65E5\u5FD7\uFF08%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/Logs\uFF09\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\uFF0C\u53EF\u8DF3\u8FC7\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/Logs",
+            skipIfInUse: true,
+            requiresAdmin: true
+          }
+        },
+        {
+          id: "nvidia_driver_cache-6",
+          name: "NVIDIA \u65E7\u7248\u72EC\u7ACB\u5B89\u88C5\u5305\u89E3\u538B\u6B8B\u7559\uFF08C:\\NVIDIA\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u65E7\u7248 NVIDIA \u72EC\u7ACB\u5B89\u88C5\u7A0B\u5E8F\u9ED8\u8BA4\u628A DisplayDriver \u7B49\u5B89\u88C5\u5305\u89E3\u538B\u5230 %SYSTEMDRIVE%/NVIDIA\uFF1B\u5B89\u88C5\u5B8C\u6210\u540E\u53EA\u662F\u5B89\u88C5\u5305\u6B8B\u7559\uFF0C\u4E0D\u5F71\u54CD\u5DF2\u5B89\u88C5\u9A71\u52A8\u3002\u786E\u8BA4\u65E0\u5B89\u88C5\u7A0B\u5E8F\u8FD0\u884C\u65F6\u6E05\u7406\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%SYSTEMDRIVE%/NVIDIA",
+            skipIfInUse: true,
+            requiresAdmin: true
+          }
+        }
+      ]
+    },
+    {
+      key: "amd_driver_cache",
+      label: "AMD \u9A71\u52A8\u5B89\u88C5\u6B8B\u7559",
+      risk: "caution",
+      categoryId: "system",
+      note: "AMD \u663E\u5361/\u82AF\u7247\u7EC4\u9A71\u52A8\u5B89\u88C5\u7A0B\u5E8F\u901A\u5E38\u4F1A\u628A\u5B89\u88C5\u5305\u89E3\u538B\u5230 %SYSTEMDRIVE%/AMD\uFF08C:\\AMD\uFF09\uFF1B\u5B89\u88C5\u5B8C\u6210\u5E76\u91CD\u542F\u786E\u8BA4\u7A33\u5B9A\u540E\uFF0C\u8BE5\u76EE\u5F55\u53EA\u662F\u5B89\u88C5\u5305/\u89E3\u538B\u7F13\u5B58\u6B8B\u7559\uFF0C\u53EF\u91CA\u653E\u6570 GB\u3002\u5DF2\u5B89\u88C5\u9A71\u52A8\u4F4D\u4E8E Windows DriverStore \u4E0E Program Files\uFF0C\u4E0D\u5728\u8BE5\u76EE\u5F55\uFF1B\u6E05\u7406\u524D\u8BF7\u786E\u8BA4 AMD \u5B89\u88C5\u7A0B\u5E8F\u672A\u8FD0\u884C\u3001\u8FD1\u671F\u4E0D\u9700\u8981\u56DE\u6EDA\u540C\u4E00\u7248\u672C\u3002",
+      rules: [
+        {
+          id: "amd_driver_cache-1",
+          name: "AMD \u9A71\u52A8\u5B89\u88C5\u5305\u89E3\u538B\u6B8B\u7559\uFF08C:\\AMD\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 C:\\AMD \u4E0B\u7684\u89E3\u538B\u5B89\u88C5\u5305/\u65E5\u5FD7/\u4E34\u65F6\u5B89\u88C5\u6587\u4EF6\uFF1B\u4E0D\u89E6\u78B0 C:\\Windows\\System32\\DriverStore \u6216\u5DF2\u5B89\u88C5\u7684 AMD \u8F6F\u4EF6\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%SYSTEMDRIVE%/AMD",
+            skipIfInUse: true,
+            requiresAdmin: true
+          }
+        }
+      ]
+    },
+    {
+      key: "ai_tool_caches",
+      label: "AI \u5DE5\u5177\u7F13\u5B58\uFF08WorkBuddy/\u8C46\u5305/Trae/Claude/Cursor \u7B49\uFF09",
+      risk: "caution",
+      categoryId: "apps",
+      note: "\u8986\u76D6 WorkBuddy\u3001CodeBuddy\u3001\u8C46\u5305\u684C\u9762\u7AEF\u3001Trae\u3001Claude Desktop\u3001Cursor\u3001Windsurf \u7B49\u70ED\u95E8 AI \u5DE5\u5177\u7684 Chromium/Electron \u7F13\u5B58\u3001\u65E5\u5FD7\u3001traces\u3001Crashpad \u4E0E\u6269\u5C55\u4E0B\u8F7D\u7F13\u5B58\u3002\u53EA\u6E05\u53EF\u518D\u751F\u7F13\u5B58/\u65E5\u5FD7\u76EE\u5F55\uFF1B\u7EDD\u4E0D\u89E6\u78B0 .workbuddy/.codebuddy/.claude/.cursor \u4E0B\u4F1A\u8BDD\u3001\u5DE5\u4F5C\u7A7A\u95F4\u3001\u767B\u5F55\u6001\u3001\u6280\u80FD\u3001\u8BB0\u5FC6\u3001\u914D\u7F6E\u548C\u6570\u636E\u5E93\uFF0C\u4E5F\u4E0D\u89E6\u78B0\u8C46\u5305 User Data \u4E0B\u7684 Network/Cookies/Local Storage/IndexedDB/DoubaoStorage \u7B49\u7528\u6237\u6570\u636E\uFF1B\u6E05\u7406\u524D\u8BF7\u5B8C\u5168\u9000\u51FA\u76F8\u5E94\u5BA2\u6237\u7AEF\u3002\u65E5\u5FD7\u4E0E traces \u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\uFF0C\u9ED8\u8BA4\u4E0D\u52FE\u9009\u3002",
+      rules: [
+        {
+          id: "ai_tool_caches-1",
+          name: "WorkBuddy \u7528\u6237\u6570\u636E\u65E5\u5FD7\uFF08.workbuddy/logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 .workbuddy/logs\uFF1B\u540C\u76EE\u5F55\u7684 projects\u3001workspace\u3001sessions\u3001auth\u3001skills\u3001memory\u3001binaries \u4E0E workbuddy.db \u5747\u4E0D\u89E6\u78B0\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%USERPROFILE%/.workbuddy/logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-2",
+          name: "WorkBuddy \u6267\u884C\u8F68\u8FF9\uFF08.workbuddy/traces\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406\u6267\u884C\u8F68\u8FF9 traces\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\uFF0C\u540C\u76EE\u5F55\u7684\u4F1A\u8BDD\u4E0E\u5DE5\u4F5C\u533A\u6570\u636E\u4E0D\u89E6\u78B0\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%USERPROFILE%/.workbuddy/traces",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-3",
+          name: "WorkBuddy \u8FD0\u884C\u7F13\u5B58\uFF08.workbuddy/cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406\u53EF\u518D\u751F\u7684 cache \u76EE\u5F55\uFF1B\u4E0D\u6E05\u7406 .workbuddy \u6839\u76EE\u5F55\u3001projects\u3001workspace\u3001sessions \u6216\u767B\u5F55\u6001\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%USERPROFILE%/.workbuddy/cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-4",
+          name: "WorkBuddy \u7A0B\u5E8F\u65E5\u5FD7\uFF08LocalAppData/WorkBuddy/logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "WorkBuddy \u5BA2\u6237\u7AEF\u65E5\u5FD7\u76EE\u5F55\uFF1B\u6E05\u7406\u524D\u8BF7\u5B8C\u5168\u9000\u51FA WorkBuddy\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/WorkBuddy/logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-5",
+          name: "WorkBuddy \u7A0B\u5E8F\u7F13\u5B58\uFF08LocalAppData/WorkBuddy/Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "WorkBuddy \u5BA2\u6237\u7AEF\u53EF\u518D\u751F\u7684 Chromium/\u66F4\u65B0\u7F13\u5B58\uFF1B\u4E0D\u5F71\u54CD\u5DE5\u4F5C\u7A7A\u95F4\u6587\u4EF6\u4E0E\u8D26\u53F7\u767B\u5F55\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/WorkBuddy/Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-6",
+          name: "CodeBuddy IDE \u65E5\u5FD7",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "CodeBuddy IDE \u65E5\u5FD7\u76EE\u5F55\uFF08%APPDATA%/CodeBuddy/logs\uFF09\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/CodeBuddy/logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-7",
+          name: "CodeBuddy IDE \u7F13\u5B58",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 Cache \u7F13\u5B58\u76EE\u5F55\uFF1B\u4E0D\u89E6\u78B0 User/globalStorage\u3001\u5386\u53F2\u8BB0\u5F55\u3001\u914D\u7F6E\u4E0E\u63D2\u4EF6\u6570\u636E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/CodeBuddy/Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-8",
+          name: "CodeBuddy IDE Code Cache",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "V8 \u7F16\u8BD1\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\uFF1B\u4E0D\u5F71\u54CD\u6269\u5C55\u4E0E\u8BBE\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/CodeBuddy/Code Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-9",
+          name: "CodeBuddy IDE CachedData",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u5DF2\u89E3\u538B\u7684\u6269\u5C55/\u8FD0\u884C\u6570\u636E\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\uFF1B\u4E0D\u5F71\u54CD\u5DF2\u5B89\u88C5\u6269\u5C55\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/CodeBuddy/CachedData",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-10",
+          name: "CodeBuddy IDE \u6269\u5C55\u5B89\u88C5\u5305\u7F13\u5B58",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u6269\u5C55 VSIX \u4E0B\u8F7D\u7F13\u5B58\uFF1B\u5DF2\u5B89\u88C5\u6269\u5C55\u4E0D\u53D7\u5F71\u54CD\uFF0C\u9700\u8981\u65F6\u91CD\u65B0\u4E0B\u8F7D\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/CodeBuddy/CachedExtensionVSIXs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-11",
+          name: "CodeBuddy CLI \u65E5\u5FD7\uFF08.codebuddy/logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 CodeBuddy CLI \u7684 logs\uFF1B\u4E0D\u89E6\u78B0 ~/.codebuddy \u4E0B\u7684 projects\u3001settings\u3001plugins\u3001memories \u4E0E history.jsonl\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%USERPROFILE%/.codebuddy/logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-12",
+          name: "CodeBuddy CLI \u6267\u884C\u8F68\u8FF9\uFF08.codebuddy/traces\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 traces\uFF1BCodeBuddy \u5B98\u65B9 cleanup \u4E5F\u4F1A\u6E05\u7406\u8FC7\u671F traces\uFF0C\u4FDD\u7559\u4F1A\u8BDD\u4E0E\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%USERPROFILE%/.codebuddy/traces",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-13",
+          name: "CodeBuddy CLI \u8BCA\u65AD\u6570\u636E\uFF08.codebuddy/diagnostics\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 diagnostics \u8BCA\u65AD\u6570\u636E\uFF1B\u4E0D\u89E6\u78B0\u4F1A\u8BDD\u8BB0\u5F55\u4E0E\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%USERPROFILE%/.codebuddy/diagnostics",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-14",
+          name: "CodeBuddy CLI \u7F13\u5B58\uFF08.codebuddy/cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406\u53EF\u518D\u751F\u7684 cache \u76EE\u5F55\uFF1B\u4E0D\u6E05\u7406 ~/.codebuddy \u6839\u76EE\u5F55\u3001\u9879\u76EE\u72B6\u6001\u3001\u63D2\u4EF6\u6216\u8BB0\u5FC6\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%USERPROFILE%/.codebuddy/cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-15",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF HTTP \u7F13\u5B58\uFF08Default/Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 %LOCALAPPDATA%/Doubao/User Data/Default/Cache\uFF1B\u4E0D\u89E6\u78B0\u540C\u76EE\u5F55\u7684 Network\u3001Cookies\u3001Local Storage\u3001Session Storage\u3001IndexedDB\u3001DoubaoStorage\u3001Local Extension Settings \u7B49\u7528\u6237\u6570\u636E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/Default/Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-16",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF\u4EE3\u7801\u7F13\u5B58\uFF08Default/Code Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "V8 \u811A\u672C\u7F16\u8BD1\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\uFF1B\u4E0D\u5F71\u54CD\u767B\u5F55\u6001\u3001\u4F1A\u8BDD\u6216\u8BBE\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/Default/Code Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-17",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF GPU \u7F13\u5B58\uFF08Default/GPUCache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Electron GPU \u8FDB\u7A0B\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\uFF1B\u9996\u6B21\u91CD\u5F00\u9875\u9762\u53EF\u80FD\u7A0D\u6162\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/Default/GPUCache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-18",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF Dawn \u56FE\u5F62\u7F13\u5B58\uFF08Default/DawnGraphiteCache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Chromium Dawn/Graphite \u56FE\u5F62\u7740\u8272\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/Default/DawnGraphiteCache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-19",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF WebGPU \u7F13\u5B58\uFF08Default/DawnWebGPUCache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Chromium WebGPU \u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/Default/DawnWebGPUCache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-20",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF\u7740\u8272\u5668\u7F13\u5B58\uFF08ShaderCache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "User Data \u9876\u5C42 ShaderCache\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\uFF1B\u4E0D\u5F71\u54CD\u804A\u5929\u8BB0\u5F55\u4E0E\u767B\u5F55\u6001\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/ShaderCache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-21",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF GrShaderCache",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Chromium GrShaderCache\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/GrShaderCache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-22",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF GraphiteDawnCache",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Chromium GraphiteDawnCache\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/GraphiteDawnCache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-23",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF\u5D29\u6E83\u8F6C\u50A8\uFF08Crashpad\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Crashpad \u5D29\u6E83\u8F6C\u50A8\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\uFF0C\u9ED8\u8BA4\u4E0D\u52FE\u9009\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/Crashpad",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-24",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF\u672C\u5730\u8F68\u8FF9\uFF08Local Traces\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u672C\u5730\u8BCA\u65AD\u8F68\u8FF9\u76EE\u5F55\uFF0C\u53EF\u6E05\u7406\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/Local Traces",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-25",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF\u7EC4\u4EF6\u6269\u5C55\u7F13\u5B58\uFF08component_crx_cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Chromium \u7EC4\u4EF6 CRX \u4E0B\u8F7D\u7F13\u5B58\uFF0C\u53EF\u91CD\u65B0\u4E0B\u8F7D\uFF1B\u4E0D\u5F71\u54CD\u5DF2\u5B89\u88C5\u7EC4\u4EF6\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/component_crx_cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-26",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF\u6269\u5C55\u5B89\u88C5\u5305\u7F13\u5B58\uFF08extensions_crx_cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Chromium \u6269\u5C55 CRX \u4E0B\u8F7D\u7F13\u5B58\uFF0C\u53EF\u91CD\u65B0\u4E0B\u8F7D\uFF1B\u4E0D\u5F71\u54CD\u5DF2\u5B89\u88C5\u6269\u5C55\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/extensions_crx_cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-27",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF gecko_cache",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u8C46\u5305\u5BA2\u6237\u7AEF gecko_cache \u7F13\u5B58\u76EE\u5F55\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/gecko_cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-28",
+          name: "\u8C46\u5305\u684C\u9762\u7AEF\u66F4\u65B0\u4E0B\u8F7D\u7F13\u5B58\uFF08update_data\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u8C46\u5305\u5BA2\u6237\u7AEF\u66F4\u65B0\u4E0B\u8F7D\u7F13\u5B58\uFF1B\u6E05\u7406\u524D\u8BF7\u9000\u51FA\u8C46\u5305\uFF0C\u4E14\u4E0D\u8981\u5728\u81EA\u52A8\u66F4\u65B0\u8FDB\u884C\u4E2D\u6E05\u7406\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Doubao/User Data/update_data",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-29",
+          name: "Trae IDE \u65E5\u5FD7\uFF08%APPDATA%/Trae/Logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 Trae \u56FD\u9645\u7248 Logs \u65E5\u5FD7\uFF1B\u4E0D\u89E6\u78B0 ModularData/ai-agent/snapshot\uFF08\u4F1A\u8BDD\u5FEB\u7167\uFF09\u3001\u6570\u636E\u5E93\u3001User/globalStorage \u4E0E\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Trae/Logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-30",
+          name: "Trae CN \u65E5\u5FD7\uFF08%APPDATA%/Trae CN/Logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "TRAE \u5B98\u65B9\u652F\u6301\u786E\u8BA4 Logs \u53EF\u6E05\u7406\uFF08\u53EF\u5360\u6570 GB\uFF09\uFF1B\u4E0D\u89E6\u78B0 ModularData/ai-agent/snapshot\u3001database.db \u4E0E\u7528\u6237\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Trae CN/Logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-31",
+          name: "Claude Desktop \u7F13\u5B58\uFF08%APPDATA%/Claude/Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406\u4F20\u7EDF\u5B89\u88C5\u7684 Electron Cache\uFF1B\u4E0D\u89E6\u78B0 claude_desktop_config.json\u3001Extensions\u3001Cowork \u4F1A\u8BDD\u3001local-agent-mode-sessions\u3001claude-code-sessions \u4E0E\u767B\u5F55\u6570\u636E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Claude/Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-32",
+          name: "Claude Desktop \u4EE3\u7801\u7F13\u5B58\uFF08%APPDATA%/Claude/Code Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Electron V8 \u4EE3\u7801\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\uFF1B\u4E0D\u5F71\u54CD\u8D26\u53F7\u4E0E\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Claude/Code Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-33",
+          name: "Claude Desktop GPU \u7F13\u5B58\uFF08%APPDATA%/Claude/GPUCache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Electron GPU \u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Claude/GPUCache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-34",
+          name: "Claude Desktop \u65E5\u5FD7\uFF08%APPDATA%/Claude/logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u5E94\u7528\u65E5\u5FD7\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u5305\u542B MCP \u9519\u8BEF\uFF0C\u9ED8\u8BA4\u4E0D\u52FE\u9009\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Claude/logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-35",
+          name: "Claude Desktop MSIX \u7F13\u5B58\uFF08LocalCache Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Microsoft Store/MSIX \u5B89\u88C5\u7684 Claude \u4F7F\u7528\u5305\u865A\u62DF\u5316\u8DEF\u5F84\uFF1B\u4EC5\u6E05\u7406 LocalCache/Roaming/Claude/Cache\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-36",
+          name: "Claude Desktop MSIX \u4EE3\u7801\u7F13\u5B58\uFF08LocalCache Code Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "MSIX \u5B89\u88C5\u7684 Claude Electron \u4EE3\u7801\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/Code Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-37",
+          name: "Claude Desktop MSIX GPU \u7F13\u5B58\uFF08LocalCache GPUCache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "MSIX \u5B89\u88C5\u7684 Claude Electron GPU \u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/GPUCache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-38",
+          name: "Claude Desktop MSIX \u65E5\u5FD7\uFF08LocalCache logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "MSIX \u5B89\u88C5\u7684 Claude \u65E5\u5FD7\u76EE\u5F55\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-39",
+          name: "Cursor \u7F13\u5B58\uFF08%APPDATA%/Cursor/Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 Cursor \u7684 Cache\uFF1B\u4E0D\u89E6\u78B0 User/globalStorage\u3001workspaceStorage\uFF08\u4F1A\u8BDD/\u5DE5\u4F5C\u533A\u6570\u636E\u5E93\uFF09\u3001History\u3001Backups\u3001.cursor \u9879\u76EE\u6570\u636E\u4E0E\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Cursor/Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-40",
+          name: "Cursor \u4EE3\u7801\u7F13\u5B58\uFF08%APPDATA%/Cursor/Code Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "VS Code \u884D\u751F IDE \u7684 V8 \u4EE3\u7801\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Cursor/Code Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-41",
+          name: "Cursor CachedData",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Cursor \u7684\u6269\u5C55/\u8FD0\u884C\u6570\u636E\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\uFF1B\u4E0D\u5F71\u54CD\u5DF2\u5B89\u88C5\u6269\u5C55\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Cursor/CachedData",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-42",
+          name: "Cursor \u65E5\u5FD7\uFF08%APPDATA%/Cursor/logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Cursor \u6309\u542F\u52A8\u65F6\u95F4\u751F\u6210\u7684\u65E5\u5FD7\u76EE\u5F55\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Cursor/logs",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-43",
+          name: "Windsurf \u7F13\u5B58\uFF08%APPDATA%/Windsurf/Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "\u4EC5\u6E05\u7406 Windsurf \u7684 Cache\uFF1B\u4E0D\u89E6\u78B0 User \u8BBE\u7F6E\u3001globalStorage\u3001Workspaces\u3001\u4F1A\u8BDD\u5386\u53F2\u4E0E\u6269\u5C55\u76EE\u5F55\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Windsurf/Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-44",
+          name: "Windsurf \u4EE3\u7801\u7F13\u5B58\uFF08Code Cache\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Electron/VS Code \u884D\u751F IDE \u7684 V8 \u4EE3\u7801\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Windsurf/Code Cache",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-45",
+          name: "Windsurf CachedData",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Windsurf \u7684\u8FD0\u884C\u6570\u636E\u7F13\u5B58\uFF0C\u53EF\u81EA\u52A8\u91CD\u5EFA\uFF1B\u4E0D\u5F71\u54CD\u6269\u5C55\u914D\u7F6E\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Windsurf/CachedData",
+            skipIfInUse: true
+          }
+        },
+        {
+          id: "ai_tool_caches-46",
+          name: "Windsurf \u65E5\u5FD7\uFF08%APPDATA%/Windsurf/logs\uFF09",
+          risk: "caution",
+          source: "imported",
+          version: 1,
+          note: "Windsurf \u4E3B\u65E5\u5FD7\u76EE\u5F55\uFF08main.log / renderer.log \u7B49\uFF09\uFF1B\u6392\u969C\u65F6\u53EF\u80FD\u6709\u7528\u3002",
+          target: {
+            type: "clear_dir",
+            path: "%APPDATA%/Windsurf/logs",
             skipIfInUse: true
           }
         }
@@ -3472,7 +4195,8 @@ var catalog_default = {
             type: "files_by_rule",
             base: "~/Downloads",
             olderThanDays: 180,
-            minSizeMb: 100
+            minSizeMb: 100,
+            readonly: true
           }
         },
         {
@@ -3486,7 +4210,8 @@ var catalog_default = {
             base: "~/Downloads",
             pattern: "*.exe",
             olderThanDays: 30,
-            minSizeMb: 1
+            minSizeMb: 1,
+            readonly: true
           }
         },
         {
@@ -3500,7 +4225,8 @@ var catalog_default = {
             base: "~/Downloads",
             pattern: "*.msi",
             olderThanDays: 30,
-            minSizeMb: 1
+            minSizeMb: 1,
+            readonly: true
           }
         }
       ]
@@ -3533,6 +4259,7 @@ var catalog_default = {
           target: {
             type: "clear_dir",
             path: "%WINDIR%/Prefetch",
+            skipIfInUse: true,
             requiresAdmin: true
           }
         },
@@ -3545,6 +4272,7 @@ var catalog_default = {
           target: {
             type: "clear_dir",
             path: "%WINDIR%/Temp",
+            skipIfInUse: true,
             requiresAdmin: true
           }
         },
@@ -3557,6 +4285,7 @@ var catalog_default = {
           target: {
             type: "clear_dir",
             path: "%WINDIR%/SystemTemp",
+            skipIfInUse: true,
             requiresAdmin: true
           }
         },
@@ -4063,7 +4792,8 @@ var catalog_default = {
           target: {
             type: "delete_dir",
             path: "%SYSTEMDRIVE%/Windows.old",
-            requiresAdmin: true
+            requiresAdmin: true,
+            readonly: true
           }
         }
       ]
@@ -6822,7 +7552,9 @@ var extra_default = {
           version: 1,
           target: {
             type: "clear_dir",
-            path: "%WINDIR%\\Prefetch"
+            path: "%WINDIR%\\Prefetch",
+            skipIfInUse: true,
+            requiresAdmin: true
           }
         },
         {
@@ -7065,13 +7797,37 @@ async function scanRule(rule, scan, options) {
       scan.markIncomplete(`\u5355\u6761\u89C4\u5219\u5019\u9009\u8FBE\u5230\u4E0A\u9650\uFF08${options.maxItems}\uFF09\uFF0C\u540E\u7EED\u547D\u4E2D\u672A\u4E0A\u62A5`);
       return;
     }
-    const next = target.skipIfInUse ? { ...draft, meta: { ...draft.meta ?? {}, skipIfInUse: true } } : draft;
+    let next = target.skipIfInUse ? { ...draft, meta: { ...draft.meta ?? {}, skipIfInUse: true } } : draft;
+    if (target.readonly === true) {
+      next = {
+        ...next,
+        readonly: true,
+        defaultSelected: false,
+        recommended: false,
+        meta: { ...next.meta ?? {}, action: "report", readonlyReason: "personal-data" },
+        note: next.note ? `${next.note}\uFF1B\u53EA\u8BFB\u62A5\u544A\uFF1ACordClean \u4E0D\u4F1A\u5220\u9664\uFF0C\u8BF7\u6253\u5F00\u4F4D\u7F6E\u540E\u81EA\u884C\u5904\u7406` : "\u53EA\u8BFB\u62A5\u544A\uFF1ACordClean \u4E0D\u4F1A\u5220\u9664\uFF0C\u8BF7\u6253\u5F00\u4F4D\u7F6E\u540E\u81EA\u884C\u5904\u7406"
+      };
+    }
     drafts.push({ rule, draft: next });
   };
   if (target.type === "clear_dir" || target.type === "delete_dir") {
     for (const root of roots) {
       scan.throwIfAborted();
       if (!await checkRuleScanRoot(root, scan)) continue;
+      if (target.readonly === true) {
+        const size2 = await folderSizeWithCoverage(root, scan, options.maxEntriesPerDir);
+        if (size2.truncated) scan.markIncomplete(`\u76EE\u5F55\u4F53\u79EF\u7EDF\u8BA1\u8FBE\u5230\u6761\u76EE\u4E0A\u9650\uFF08${options.maxEntriesPerDir}\uFF09`, root);
+        scan.reportRoot(root, size2.truncated || size2.errors > 0 ? "incomplete" : "scanned", size2.truncated ? "\u76EE\u5F55\u4F53\u79EF\u7EDF\u8BA1\u8FBE\u5230\u4E0A\u9650" : size2.errors ? "\u76EE\u5F55\u4F53\u79EF\u7EDF\u8BA1\u5B58\u5728\u8BFB\u53D6\u9519\u8BEF" : void 0);
+        push({
+          path: root,
+          kind: "directory",
+          size: size2.bytes,
+          mtimeMs: 0,
+          note: rule.note || "\u8BE5\u6E05\u7406\u9879\u4EC5\u7528\u4E8E\u53EA\u8BFB\u62A5\u544A\uFF0CCordClean \u4E0D\u4F1A\u76F4\u63A5\u5220\u9664",
+          meta: { ruleId: rule.id, action: "report" }
+        });
+        continue;
+      }
       const action = target.type === "delete_dir" ? "delete" : target.action ?? "clear";
       if (action === "delete") {
         push({ path: root, kind: "directory", size: 0, meta: { ruleId: rule.id, action: "delete" } });

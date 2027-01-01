@@ -267,6 +267,729 @@
       ]
     },
     {
+      "key": "nvidia_driver_cache",
+      "label": "NVIDIA 驱动更新缓存",
+      "risk": "caution",
+      "categoryId": "system",
+      "note": "NVIDIA App 更新驱动后残留的下载包与解压目录，常可达数 GB；只清 UpdateFramework/ota-artifacts 下的缓存和旧版 GeForce Experience Downloader，不触碰已安装驱动、设置与账号。清理前请退出 NVIDIA App，且不要在驱动下载/安装过程中清理。",
+      "rules": [
+        {
+          "id": "nvidia_driver_cache-1",
+          "name": "NVIDIA App Game Ready 驱动下载缓存（grd）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Game Ready 驱动下载包及 post-processing 解压缓存；安装完成后只是安装包残留，不影响已安装的驱动。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/UpdateFramework/ota-artifacts/grd",
+            "skipIfInUse": true,
+            "requiresAdmin": true
+          }
+        },
+        {
+          "id": "nvidia_driver_cache-2",
+          "name": "NVIDIA App Studio 驱动下载缓存（crd）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Studio（Creator Ready）驱动下载包及解压缓存；不影响已安装的驱动。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/UpdateFramework/ota-artifacts/crd",
+            "skipIfInUse": true,
+            "requiresAdmin": true
+          }
+        },
+        {
+          "id": "nvidia_driver_cache-3",
+          "name": "NVIDIA App 应用更新包缓存（nvapp）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "NVIDIA App 自身升级包缓存；不影响已安装的 NVIDIA App 与驱动。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/UpdateFramework/ota-artifacts/nvapp",
+            "skipIfInUse": true,
+            "requiresAdmin": true
+          }
+        },
+        {
+          "id": "nvidia_driver_cache-4",
+          "name": "GeForce Experience 旧版驱动下载缓存",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "旧版 GeForce Experience 的驱动安装包下载目录（%PROGRAMDATA%/NVIDIA Corporation/Downloader）；升级到 NVIDIA App 后可能仍有旧安装包残留。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%PROGRAMDATA%/NVIDIA Corporation/Downloader",
+            "skipIfInUse": true,
+            "requiresAdmin": true
+          }
+        },
+        {
+          "id": "nvidia_driver_cache-5",
+          "name": "NVIDIA App 更新/运行日志",
+          "risk": "safe",
+          "source": "imported",
+          "version": 1,
+          "note": "NVIDIA App 日志（%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/Logs）；排障时可能有用，可跳过。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%PROGRAMDATA%/NVIDIA Corporation/NVIDIA App/Logs",
+            "skipIfInUse": true,
+            "requiresAdmin": true
+          }
+        },
+        {
+          "id": "nvidia_driver_cache-6",
+          "name": "NVIDIA 旧版独立安装包解压残留（C:\\NVIDIA）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "旧版 NVIDIA 独立安装程序默认把 DisplayDriver 等安装包解压到 %SYSTEMDRIVE%/NVIDIA；安装完成后只是安装包残留，不影响已安装驱动。确认无安装程序运行时清理。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%SYSTEMDRIVE%/NVIDIA",
+            "skipIfInUse": true,
+            "requiresAdmin": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "amd_driver_cache",
+      "label": "AMD 驱动安装残留",
+      "risk": "caution",
+      "categoryId": "system",
+      "note": "AMD 显卡/芯片组驱动安装程序通常会把安装包解压到 %SYSTEMDRIVE%/AMD（C:\\AMD）；安装完成并重启确认稳定后，该目录只是安装包/解压缓存残留，可释放数 GB。已安装驱动位于 Windows DriverStore 与 Program Files，不在该目录；清理前请确认 AMD 安装程序未运行、近期不需要回滚同一版本。",
+      "rules": [
+        {
+          "id": "amd_driver_cache-1",
+          "name": "AMD 驱动安装包解压残留（C:\\AMD）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 C:\\AMD 下的解压安装包/日志/临时安装文件；不触碰 C:\\Windows\\System32\\DriverStore 或已安装的 AMD 软件。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%SYSTEMDRIVE%/AMD",
+            "skipIfInUse": true,
+            "requiresAdmin": true
+          }
+        }
+      ]
+    },
+    {
+      "key": "ai_tool_caches",
+      "label": "AI 工具缓存（WorkBuddy/豆包/Trae/Claude/Cursor 等）",
+      "risk": "caution",
+      "categoryId": "apps",
+      "note": "覆盖 WorkBuddy、CodeBuddy、豆包桌面端、Trae、Claude Desktop、Cursor、Windsurf 等热门 AI 工具的 Chromium/Electron 缓存、日志、traces、Crashpad 与扩展下载缓存。只清可再生缓存/日志目录；绝不触碰 .workbuddy/.codebuddy/.claude/.cursor 下会话、工作空间、登录态、技能、记忆、配置和数据库，也不触碰豆包 User Data 下的 Network/Cookies/Local Storage/IndexedDB/DoubaoStorage 等用户数据；清理前请完全退出相应客户端。日志与 traces 排障时可能有用，默认不勾选。",
+      "rules": [
+        {
+          "id": "ai_tool_caches-1",
+          "name": "WorkBuddy 用户数据日志（.workbuddy/logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 .workbuddy/logs；同目录的 projects、workspace、sessions、auth、skills、memory、binaries 与 workbuddy.db 均不触碰。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%USERPROFILE%/.workbuddy/logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-2",
+          "name": "WorkBuddy 执行轨迹（.workbuddy/traces）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理执行轨迹 traces；排障时可能有用，同目录的会话与工作区数据不触碰。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%USERPROFILE%/.workbuddy/traces",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-3",
+          "name": "WorkBuddy 运行缓存（.workbuddy/cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理可再生的 cache 目录；不清理 .workbuddy 根目录、projects、workspace、sessions 或登录态。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%USERPROFILE%/.workbuddy/cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-4",
+          "name": "WorkBuddy 程序日志（LocalAppData/WorkBuddy/logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "WorkBuddy 客户端日志目录；清理前请完全退出 WorkBuddy。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/WorkBuddy/logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-5",
+          "name": "WorkBuddy 程序缓存（LocalAppData/WorkBuddy/Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "WorkBuddy 客户端可再生的 Chromium/更新缓存；不影响工作空间文件与账号登录。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/WorkBuddy/Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-6",
+          "name": "CodeBuddy IDE 日志",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "CodeBuddy IDE 日志目录（%APPDATA%/CodeBuddy/logs）；排障时可能有用。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/CodeBuddy/logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-7",
+          "name": "CodeBuddy IDE 缓存",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 Cache 缓存目录；不触碰 User/globalStorage、历史记录、配置与插件数据。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/CodeBuddy/Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-8",
+          "name": "CodeBuddy IDE Code Cache",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "V8 编译缓存，可自动重建；不影响扩展与设置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/CodeBuddy/Code Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-9",
+          "name": "CodeBuddy IDE CachedData",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "已解压的扩展/运行数据缓存，可自动重建；不影响已安装扩展配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/CodeBuddy/CachedData",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-10",
+          "name": "CodeBuddy IDE 扩展安装包缓存",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "扩展 VSIX 下载缓存；已安装扩展不受影响，需要时重新下载。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/CodeBuddy/CachedExtensionVSIXs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-11",
+          "name": "CodeBuddy CLI 日志（.codebuddy/logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 CodeBuddy CLI 的 logs；不触碰 ~/.codebuddy 下的 projects、settings、plugins、memories 与 history.jsonl。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%USERPROFILE%/.codebuddy/logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-12",
+          "name": "CodeBuddy CLI 执行轨迹（.codebuddy/traces）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 traces；CodeBuddy 官方 cleanup 也会清理过期 traces，保留会话与配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%USERPROFILE%/.codebuddy/traces",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-13",
+          "name": "CodeBuddy CLI 诊断数据（.codebuddy/diagnostics）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 diagnostics 诊断数据；不触碰会话记录与配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%USERPROFILE%/.codebuddy/diagnostics",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-14",
+          "name": "CodeBuddy CLI 缓存（.codebuddy/cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理可再生的 cache 目录；不清理 ~/.codebuddy 根目录、项目状态、插件或记忆。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%USERPROFILE%/.codebuddy/cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-15",
+          "name": "豆包桌面端 HTTP 缓存（Default/Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 %LOCALAPPDATA%/Doubao/User Data/Default/Cache；不触碰同目录的 Network、Cookies、Local Storage、Session Storage、IndexedDB、DoubaoStorage、Local Extension Settings 等用户数据。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/Default/Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-16",
+          "name": "豆包桌面端代码缓存（Default/Code Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "V8 脚本编译缓存，可自动重建；不影响登录态、会话或设置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/Default/Code Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-17",
+          "name": "豆包桌面端 GPU 缓存（Default/GPUCache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Electron GPU 进程缓存，可自动重建；首次重开页面可能稍慢。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/Default/GPUCache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-18",
+          "name": "豆包桌面端 Dawn 图形缓存（Default/DawnGraphiteCache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Chromium Dawn/Graphite 图形着色缓存，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/Default/DawnGraphiteCache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-19",
+          "name": "豆包桌面端 WebGPU 缓存（Default/DawnWebGPUCache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Chromium WebGPU 缓存，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/Default/DawnWebGPUCache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-20",
+          "name": "豆包桌面端着色器缓存（ShaderCache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "User Data 顶层 ShaderCache，可自动重建；不影响聊天记录与登录态。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/ShaderCache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-21",
+          "name": "豆包桌面端 GrShaderCache",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Chromium GrShaderCache，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/GrShaderCache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-22",
+          "name": "豆包桌面端 GraphiteDawnCache",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Chromium GraphiteDawnCache，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/GraphiteDawnCache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-23",
+          "name": "豆包桌面端崩溃转储（Crashpad）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Crashpad 崩溃转储；排障时可能有用，默认不勾选。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/Crashpad",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-24",
+          "name": "豆包桌面端本地轨迹（Local Traces）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "本地诊断轨迹目录，可清理；排障时可能有用。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/Local Traces",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-25",
+          "name": "豆包桌面端组件扩展缓存（component_crx_cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Chromium 组件 CRX 下载缓存，可重新下载；不影响已安装组件。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/component_crx_cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-26",
+          "name": "豆包桌面端扩展安装包缓存（extensions_crx_cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Chromium 扩展 CRX 下载缓存，可重新下载；不影响已安装扩展配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/extensions_crx_cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-27",
+          "name": "豆包桌面端 gecko_cache",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "豆包客户端 gecko_cache 缓存目录，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/gecko_cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-28",
+          "name": "豆包桌面端更新下载缓存（update_data）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "豆包客户端更新下载缓存；清理前请退出豆包，且不要在自动更新进行中清理。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Doubao/User Data/update_data",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-29",
+          "name": "Trae IDE 日志（%APPDATA%/Trae/Logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 Trae 国际版 Logs 日志；不触碰 ModularData/ai-agent/snapshot（会话快照）、数据库、User/globalStorage 与配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Trae/Logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-30",
+          "name": "Trae CN 日志（%APPDATA%/Trae CN/Logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "TRAE 官方支持确认 Logs 可清理（可占数 GB）；不触碰 ModularData/ai-agent/snapshot、database.db 与用户配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Trae CN/Logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-31",
+          "name": "Claude Desktop 缓存（%APPDATA%/Claude/Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理传统安装的 Electron Cache；不触碰 claude_desktop_config.json、Extensions、Cowork 会话、local-agent-mode-sessions、claude-code-sessions 与登录数据。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Claude/Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-32",
+          "name": "Claude Desktop 代码缓存（%APPDATA%/Claude/Code Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Electron V8 代码缓存，可自动重建；不影响账号与配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Claude/Code Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-33",
+          "name": "Claude Desktop GPU 缓存（%APPDATA%/Claude/GPUCache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Electron GPU 缓存，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Claude/GPUCache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-34",
+          "name": "Claude Desktop 日志（%APPDATA%/Claude/logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "应用日志；排障时可能包含 MCP 错误，默认不勾选。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Claude/logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-35",
+          "name": "Claude Desktop MSIX 缓存（LocalCache Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Microsoft Store/MSIX 安装的 Claude 使用包虚拟化路径；仅清理 LocalCache/Roaming/Claude/Cache。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-36",
+          "name": "Claude Desktop MSIX 代码缓存（LocalCache Code Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "MSIX 安装的 Claude Electron 代码缓存，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/Code Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-37",
+          "name": "Claude Desktop MSIX GPU 缓存（LocalCache GPUCache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "MSIX 安装的 Claude Electron GPU 缓存，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/GPUCache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-38",
+          "name": "Claude Desktop MSIX 日志（LocalCache logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "MSIX 安装的 Claude 日志目录；排障时可能有用。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-39",
+          "name": "Cursor 缓存（%APPDATA%/Cursor/Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 Cursor 的 Cache；不触碰 User/globalStorage、workspaceStorage（会话/工作区数据库）、History、Backups、.cursor 项目数据与配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Cursor/Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-40",
+          "name": "Cursor 代码缓存（%APPDATA%/Cursor/Code Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "VS Code 衍生 IDE 的 V8 代码缓存，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Cursor/Code Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-41",
+          "name": "Cursor CachedData",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Cursor 的扩展/运行数据缓存，可自动重建；不影响已安装扩展配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Cursor/CachedData",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-42",
+          "name": "Cursor 日志（%APPDATA%/Cursor/logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Cursor 按启动时间生成的日志目录；排障时可能有用。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Cursor/logs",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-43",
+          "name": "Windsurf 缓存（%APPDATA%/Windsurf/Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "仅清理 Windsurf 的 Cache；不触碰 User 设置、globalStorage、Workspaces、会话历史与扩展目录。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Windsurf/Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-44",
+          "name": "Windsurf 代码缓存（Code Cache）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Electron/VS Code 衍生 IDE 的 V8 代码缓存，可自动重建。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Windsurf/Code Cache",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-45",
+          "name": "Windsurf CachedData",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Windsurf 的运行数据缓存，可自动重建；不影响扩展配置。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Windsurf/CachedData",
+            "skipIfInUse": true
+          }
+        },
+        {
+          "id": "ai_tool_caches-46",
+          "name": "Windsurf 日志（%APPDATA%/Windsurf/logs）",
+          "risk": "caution",
+          "source": "imported",
+          "version": 1,
+          "note": "Windsurf 主日志目录（main.log / renderer.log 等）；排障时可能有用。",
+          "target": {
+            "type": "clear_dir",
+            "path": "%APPDATA%/Windsurf/logs",
+            "skipIfInUse": true
+          }
+        }
+      ]
+    },
+    {
       "key": "web_cache",
       "label": "浏览器/网页缓存",
       "risk": "safe",
@@ -1905,7 +2628,8 @@
             "type": "files_by_rule",
             "base": "~/Downloads",
             "olderThanDays": 180,
-            "minSizeMb": 100
+            "minSizeMb": 100,
+            "readonly": true
           }
         },
         {
@@ -1919,7 +2643,8 @@
             "base": "~/Downloads",
             "pattern": "*.exe",
             "olderThanDays": 30,
-            "minSizeMb": 1
+            "minSizeMb": 1,
+            "readonly": true
           }
         },
         {
@@ -1933,7 +2658,8 @@
             "base": "~/Downloads",
             "pattern": "*.msi",
             "olderThanDays": 30,
-            "minSizeMb": 1
+            "minSizeMb": 1,
+            "readonly": true
           }
         }
       ]
@@ -1966,6 +2692,7 @@
           "target": {
             "type": "clear_dir",
             "path": "%WINDIR%/Prefetch",
+            "skipIfInUse": true,
             "requiresAdmin": true
           }
         },
@@ -1978,6 +2705,7 @@
           "target": {
             "type": "clear_dir",
             "path": "%WINDIR%/Temp",
+            "skipIfInUse": true,
             "requiresAdmin": true
           }
         },
@@ -1990,6 +2718,7 @@
           "target": {
             "type": "clear_dir",
             "path": "%WINDIR%/SystemTemp",
+            "skipIfInUse": true,
             "requiresAdmin": true
           }
         },
@@ -2496,7 +3225,8 @@
           "target": {
             "type": "delete_dir",
             "path": "%SYSTEMDRIVE%/Windows.old",
-            "requiresAdmin": true
+            "requiresAdmin": true,
+            "readonly": true
           }
         }
       ]

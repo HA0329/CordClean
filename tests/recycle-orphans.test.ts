@@ -356,10 +356,11 @@ describe('analyzeRecycleSidDirectory：临时目录构造的 $Recycle.Bin 结构
     expect(brokenDraft.note).toContain('$I 元数据损坏')
     expect(brokenDraft.meta).toMatchObject({ broken: true })
 
-    // 正常配对的草稿仍是 safe（默认勾选由内核按任务默认值决定）
+    // 正常配对也不再默认勾选：清空回收站属于不可恢复操作，必须显式确认
     const normalDraft = recyclePairToDraft(pairA)
-    expect(normalDraft.risk).toBe('safe')
-    expect(normalDraft.defaultSelected).not.toBe(false)
+    expect(normalDraft.risk).toBe('caution')
+    expect(normalDraft.defaultSelected).toBe(false)
+    expect(normalDraft.irreversible).toBe(true)
     expect(normalDraft.meta).toMatchObject({ original: 'C:\\Users\\测试\\文档.txt', broken: false })
 
     // 大小写不一致的名字也能配对成功

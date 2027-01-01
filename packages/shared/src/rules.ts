@@ -63,6 +63,8 @@ export interface RuleTarget {
   excludeDirs?: string[]
   /** 需要管理员权限才能完整清理 */
   requiresAdmin?: boolean
+  /** 只读报告：扫描结果仅进入受保护/只读视图，不作为清理候选（如个人下载目录） */
+  readonly?: boolean
 }
 
 /** 一条完整规则 */

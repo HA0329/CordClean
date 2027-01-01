@@ -181,12 +181,14 @@ export class CleanerService extends Service implements CleanerLike {
         const clearCheck = isClear ? policyRef.checkClear(path) : undefined
         policy = clearCheck?.allowed ? clearCheck : policyRef.check(path)
       }
+      const readonly = draft.readonly === true
+      const irreversible = draft.irreversible === true
       const risk = draft.risk ?? task.risk
       const size = Math.max(0, Math.trunc(draft.size ?? 0))
       const recommended = draft.recommended
       const defaultSelected =
         draft.defaultSelected ??
-        (!policy.allowed
+        (!policy.allowed || readonly || irreversible
           ? false
           : recommended !== false && risk === 'safe' && (task.defaultSelected ?? true))
       const item: CleanItem = {
@@ -200,7 +202,9 @@ export class CleanerService extends Service implements CleanerLike {
         category: task.category,
         defaultSelected,
         ...(recommended !== undefined ? { recommended } : {}),
-        protected: !policy.allowed,
+        protected: !policy.allowed || readonly,
+        ...(irreversible ? { irreversible: true } : {}),
+        ...(readonly ? { readonly: true } : {}),
         mtimeMs: draft.mtimeMs,
         meta: draft.meta,
         note: draft.note,

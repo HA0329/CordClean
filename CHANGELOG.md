@@ -1,3 +1,16 @@
+## v0.36.2.6 — 2027-01-01
+
+> 发布说明：[docs/release-notes-v0.36.2.6.md](docs/release-notes-v0.36.2.6.md)
+
+主题：**清理安全策略收敛 + 热门应用规则库扩充**。回收站默认不选并加不可逆确认；下载目录、`Windows.old` 改为只读报告；启动项优先 `StartupApproved` 禁用；新增系统工具只读引导、内存预警与清理前后系统盘对比；规则库由 37 类 / 395 条扩充到 40 类 / 448 条，新增 NVIDIA/AMD 驱动安装缓存与 WorkBuddy、CodeBuddy、豆包、Trae、Claude Desktop、Cursor、Windsurf 缓存日志规则。
+
+- **安全策略**：回收站改 `risky`、`defaultSelected: false`、`irreversible: true`；确认弹窗需勾选不可恢复；下载目录与 `Windows.old` 加 `readonly: true`；`CleanItem` / `RuleTarget` 新增只读/不可逆标记。
+- **启动项**：HKCU Run、用户启动文件夹写 `StartupApproved` 禁用键（可恢复），计划任务 `/DISABLE`；HKLM / 公共启动文件夹保留 `.reg` 备份；新增安全软件/OEM/输入法/云同步“建议保留”提示。
+- **系统工具与诊断**：清理页新增 `cleanmgr` / 存储感知 / DISM / 任务管理器 / Windows.old / 还原点只读引导卡片；概览新增内存 ≥85% 预警；清理结果页展示系统盘前后可用空间；更新缓存保持 `skipIfInUse` 不停止服务，Prefetch/Windows Temp/SystemTemp 补占用跳过与管理员标记。
+- **规则库**：新增 NVIDIA 驱动更新缓存 6 条、AMD 驱动安装残留 1 条、AI 工具缓存 46 条（WorkBuddy/CodeBuddy/豆包/Trae/Claude/Cursor/Windsurf）；全部 `caution`、默认不选、`skipIfInUse`，明确不触碰用户会话、工作空间、登录态、配置与已安装驱动。
+- **文档与验证**：更新审查报告、README、缺陷记录、release notes 与当前口径；facts、docs、SDK、内置 worker、桌面端产物同步；规则相关 22 用例通过，typecheck / facts / docs / plugins / product-baseline / ui-layout / build:desktop 通过。
+- **发布**：版本号 `0.36.2.5 → 0.36.2.6`；源码 zip 生成于仓库外上级目录；本地无 `git`，未提交/推送远端。
+
 ## v0.36.2.5 — 2026-12-23
 
 > 发布说明：[docs/release-notes-v0.36.2.5.md](docs/release-notes-v0.36.2.5.md)

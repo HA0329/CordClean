@@ -80,6 +80,10 @@ export interface CleanItem {
   recommended?: boolean
   /** 是否被路径策略保护（保护项不可清理） */
   protected?: boolean
+  /** 是否属于不可恢复操作（如清空回收站、Windows.old）；默认不推荐，需单独二次确认 */
+  irreversible?: boolean
+  /** 是否仅为只读报告项（如个人下载目录）：不可清理，只在受保护/只读视图中展示 */
+  readonly?: boolean
   /** 插件附加的元数据（如文件修改时间、分组标签） */
   meta?: Record<string, unknown>
   /** 面向用户的一句话说明 */
@@ -98,6 +102,10 @@ export interface CleanItemDraft {
   defaultSelected?: boolean
   /** 是否进入默认推荐集合；false = 安全但不自动勾选 */
   recommended?: boolean
+  /** 不可恢复操作标记：不会被推荐/批量全选，确认时需要单独二次确认 */
+  irreversible?: boolean
+  /** 只读报告标记：不参与清理，只进入受保护/只读视图 */
+  readonly?: boolean
   meta?: Record<string, unknown>
   note?: string
 }
