@@ -150,4 +150,4 @@ AI 生成的插件同样是第三方代码，不能因为“是本地生成的�
 
 ## 11. 许可
 
-提交即表示你同意以本项目的 [MIT License](LICENSE) 授权你的贡献。项目不要求签署 CLA。
+提交即表示你同意以本项目的 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权你的贡献。项目不要求签署 CLA。
