@@ -1,0 +1,66 @@
+name: Sync license wording
+
+on:
+  push:
+    paths:
+      - ".github/workflows/license-text-sync.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Replace license wording
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          targets = [
+              Path('CordClean-项目介绍.html'),
+              Path('docs/mentor-brief/01-head.html'),
+              Path('docs/mentor-brief/03-body-b.html'),
+              Path('docs/mentor-brief/04-body-c.html'),
+          ]
+          reps = [
+              ('<span class="meta-item"><b>MIT</b> 开源许可</span>', '<span class="meta-item"><b>PolyForm</b> 非商业许可</span>'),
+              ('MIT License', 'PolyForm Noncommercial License 1.0.0'),
+              ('MIT 许可', 'PolyForm Noncommercial 1.0.0 非商业许可'),
+          ]
+          changed = []
+          for p in targets:
+              if not p.exists():
+                  continue
+              s = p.read_text(encoding='utf-8')
+              orig = s
+              for a, b in reps:
+                  s = s.replace(a, b)
+              if s != orig:
+                  p.write_text(s, encoding='utf-8')
+                  changed.append(str(p))
+          rp = Path('README.md')
+          rs = rp.read_text(encoding='utf-8')
+          old = rs
+          rs = rs.replace('安全政策：[SECURITY.md](SECURITY.md)', '安全政策：[SECURITY.md](SECURITY.md) · 许可：[LICENSE](LICENSE)', 1)
+          if '## 13. 许可' not in rs:
+              rs = rs.rstrip() + '\n\n## 13. 许可\n\n本项目采用 **PolyForm Noncommercial License 1.0.0**，仅允许非商业用途（包括个人学习、研究、教学、公益等）。任何商业使用、商业产品集成、付费分发或企业内部商业用途，均需事先取得作者书面授权。\n\n- 许可全文：[LICENSE](LICENSE)\n- 说明：此前已按 MIT License 发布的版本仍适用当时的 MIT 许可；自本次许可变更起，主分支及后续版本适用 PolyForm Noncommercial License 1.0.0。\n'
+          if rs != old:
+              rp.write_text(rs, encoding='utf-8')
+              changed.append('README.md')
+          print('changed:', changed)
+          if not changed:
+              raise SystemExit('no license wording changes found')
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/license-text-sync.yml
+          git add -A
+          git diff --cached --quiet && echo 'no changes' && exit 0
+          git commit -m "docs(license): replace remaining MIT wording with PolyForm Noncommercial [skip ci]"
+          git push
