@@ -30,6 +30,8 @@ jobs:
           pnpm plugins:check *> plugins-check.log
           $code = $LASTEXITCODE
           "exit=$code" | Out-File -Append -Encoding utf8 plugins-check.log
+          pnpm exec tsx -e "import { buildBuiltinManifest } from './scripts/plugins/generate-builtin-manifest.ts'; import { writeFileSync } from 'node:fs'; const r = buildBuiltinManifest(process.cwd()); writeFileSync('generated-manifest.ts', r.content); writeFileSync('generated-manifest.log', JSON.stringify({errors:r.errors,ok:r.ok},null,2));" *> manifest-debug.log
+          "exit=$LASTEXITCODE" | Out-File -Append -Encoding utf8 manifest-debug.log
           Get-Content plugins-check.log | ForEach-Object { Write-Host $_ }
           exit 0
       - name: Commit log
@@ -37,6 +39,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f plugins-check.log
-          git commit -m "debug: capture plugins check log [skip ci]"
+          git add -f plugins-check.log generated-manifest.ts generated-manifest.log manifest-debug.log
+          git commit -m "debug: capture plugins check log and generated manifest [skip ci]"
           git push origin HEAD:sync/v0.36.2.6
